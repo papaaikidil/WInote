@@ -431,7 +431,7 @@ class TableItem(
     /** Untuk tiap sel: nomor sel gabungan yang menutupinya di [merges], atau -1. */
     private val mergeOf: IntArray by lazy {
         val a = IntArray(rows * cols) { -1 }
-        merges.forEachIndexed { i, m -> for (rr in m.r until m.r + m.rs) for (cc in m.c until m.c + m.cs) a[rr * cols + cc] = i }
+        this.merges.forEachIndexed { i, m -> for (rr in m.r until m.r + m.rs) for (cc in m.c until m.c + m.cs) a[rr * cols + cc] = i }
         a
     }
 
