@@ -203,12 +203,14 @@ fun EditorScreen(state: AppState) {
             }
         }
 
+        // Panel tidak melewati tepi bawah layar (HP mendatar) atau bilah bawah (HP tegak); isinya bergulir.
+        val panelBottom = 10.dp + bottomLift
         when (state.panel) {
-            Panel.BRUSHES -> BrushPanel(state, Modifier.align(Alignment.TopEnd).padding(top = 58.dp + top, end = 10.dp))
-            Panel.LAYERS -> LayersPanel(state, Modifier.align(Alignment.TopEnd).padding(top = 58.dp + top, end = 10.dp))
-            Panel.COLOR -> ColorPanel(state, Modifier.align(Alignment.TopEnd).padding(top = 58.dp + top, end = 10.dp))
-            Panel.ACTIONS -> ActionsPanel(state, Modifier.align(Alignment.TopStart).padding(top = 58.dp + top, start = 10.dp))
-            Panel.ADJUST -> AdjustMenu(state, Modifier.align(Alignment.TopStart).padding(top = 58.dp + top, start = 60.dp))
+            Panel.BRUSHES -> BrushPanel(state, Modifier.align(Alignment.TopEnd).padding(top = 58.dp + top, end = 10.dp, bottom = panelBottom))
+            Panel.LAYERS -> LayersPanel(state, Modifier.align(Alignment.TopEnd).padding(top = 58.dp + top, end = 10.dp, bottom = panelBottom))
+            Panel.COLOR -> ColorPanel(state, Modifier.align(Alignment.TopEnd).padding(top = 58.dp + top, end = 10.dp, bottom = panelBottom))
+            Panel.ACTIONS -> ActionsPanel(state, Modifier.align(Alignment.TopStart).padding(top = 58.dp + top, start = 10.dp, bottom = panelBottom))
+            Panel.ADJUST -> AdjustMenu(state, Modifier.align(Alignment.TopStart).padding(top = 58.dp + top, start = 60.dp, bottom = panelBottom))
             Panel.NONE -> Unit
         }
 

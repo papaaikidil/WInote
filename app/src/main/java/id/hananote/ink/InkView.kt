@@ -3969,11 +3969,15 @@ class InkView(context: Context) : View(context) {
             val d = abs(px - (t.x + t.colEdge(k)))
             // Pegangan kecil di atas garis kolom juga bisa dipegang.
             val onHandle = py < t.y && d < slop * 1.5f
-            if (d < bestD || onHandle) { bestD = min(d, bestD); best = true to k }
+            // Di dalam tabel, bidang pegang garis paling seperempat lebar kolom di sebelahnya: tabel yang tampil
+            // kecil (HP) tetap bisa diseret untuk memilih sel di bagian tengahnya.
+            val reach = if (py < t.y) slop else min(slop, min(t.colEdge(k) - t.colEdge(k - 1), t.colEdge(k + 1) - t.colEdge(k)) * 0.25f)
+            if ((d < bestD && d < reach) || onHandle) { bestD = min(d, bestD); best = true to k }
         }
         if (py >= t.y - slop) for (k in 1 until t.rows) {
             val d = abs(py - (t.y + t.rowEdge(k)))
-            if (d < bestD) { bestD = d; best = false to k }
+            val reach = min(slop, min(t.rowEdge(k) - t.rowEdge(k - 1), t.rowEdge(k + 1) - t.rowEdge(k)) * 0.25f)
+            if (d < bestD && d < reach) { bestD = d; best = false to k }
         }
         return best
     }
