@@ -1,0 +1,3 @@
+layar 1080 x 2400, density 420
+tepi baris: 1378 1421 1464 1507 1549 | tepi kolom: 149 409 669 929
+tepi baris: 854 897 940 983 1025 | tepi kolom: 149 409 669 929
