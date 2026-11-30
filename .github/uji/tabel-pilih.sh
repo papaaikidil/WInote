@@ -154,7 +154,7 @@ from PIL import Image
 im = Image.open('/tmp/t.png').convert('RGB'); W, H = im.size; px = im.load()
 def gray(p): return abs(p[0] - 90) < 16 and abs(p[1] - 96) < 16 and abs(p[2] - 112) < 16
 rows = []
-for y in range(int(H * 0.30), int(H * 0.96)):
+for y in range(int(H * 0.22), int(H * 0.96)):
     xs = [x for x in range(int(W * 0.12), int(W * 0.97), 2) if gray(px[x, y])]
     if len(xs) > W * 0.10:
         rows.append((y, min(xs), max(xs)))
@@ -207,7 +207,10 @@ ketik "Nama"; tap_node "Sel berikutnya" 1; ketik "Harga"; tap_node "Sel berikutn
 tap_node "Sel berikutnya" 1; ketik "Apel"; tap_node "Sel berikutnya" 1; ketik "5000"; tap_node "Sel berikutnya" 1; ketik "2"
 tap_node "Sel berikutnya" 1; ketik "Jeruk"; tap_node "Sel berikutnya" 1; ketik "7000"; tap_node "Sel berikutnya" 1; ketik "1"
 tap_node "Sel berikutnya" 1; ketik "Mangga"; tap_node "Sel berikutnya" 1; ketik "9000"; tap_node "Sel berikutnya" 1; ketik "3"
+# Keyboard muncul dan halaman bergeser: cari letak tabel lagi.
+kotak_tabel
 adb shell input tap $(sel 0 0); sleep 2
+kotak_tabel
 shot pegangan
 # ---------- 2. Seret jari dari sel (1,0) ke (2,1): 2 x 2 sel terpilih ----------
 adb shell input swipe $(sel 1 0) $(sel 2 1) 900; sleep 2
@@ -220,6 +223,7 @@ shot diwarnai
 tap_node "Kembali" 1 || true
 tap_node "Gabung sel" 2 || echo "GABUNG SEL TIDAK ADA"
 shot digabung
+kotak_tabel
 # ---------- 4. Ketuk pegangan kolom 3, hapus kolomnya ----------
 adb shell input tap $(kol 2); sleep 2
 shot kolom-3
