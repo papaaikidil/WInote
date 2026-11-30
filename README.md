@@ -1293,6 +1293,25 @@ chip Mode baca menandai halaman ini secara manual.
   Segitiga, Belah ketupat, Segi enam, Bintang, Hati) pindah ke tombol **Bentuk** tersendiri. Tombol yang sedang dipakai
   disorot.
 
+## Perubahan 0.1.144: Lebih nyaman di layar HP
+
+Dicek di layar seukuran HP (1080 × 2400, 420 dpi), lalu yang kurang diperbaiki:
+
+- **Catatan, dok alat bawah**: dari 13 alat sempit (±30 dp) menjadi 7 tombol selebar jari: alat tulis (Pena,
+  Pensil, Kuas, Qalam, Cat air, Spidol, Selotip; ketuk lagi untuk memilih), Stabilo, Penghapus, Bentuk, Pilih,
+  Teks, serta warna & ketebalan.
+- **Catatan, kelompok fitur**: di HP tegak, judul kelompok tersusun 3 × 2 dan tombolnya berlipat ke baris berikut,
+  jadi Halaman, PDF, Tabel, Tanggal, dan Mind map tidak lagi tersembunyi di luar layar. Di HP mendatar tetap satu
+  baris.
+- **Catatan, bilah atas**: Daftar isi dan Mode baca pindah ke menu ⋮ di HP, jadi judul catatan tidak terpotong.
+- **Tabel di layar kecil**: bidang pegang garis tabel dibatasi seperempat lebar/tinggi sel, jadi menyeret di tengah
+  sel memilih sel, bukan menggeser garis.
+- **Gambar, HP tegak**: Kuas, Baur, Penghapus, Layer, dan Warna pindah ke bilah bawah (sebelumnya terpotong di
+  kanan layar). Galeri dan layar Kanvas baru tersusun dua baris, jadi tombol Buat terlihat.
+- **Gambar, HP mendatar**: penggeser ukuran dan opasitas dipendekkan supaya tidak menabrak bilah atas; panel tidak
+  melewati tepi bawah layar.
+- Tulisan "tablet" di layar Cadangan, laporan galat, presentasi, dan gambar diganti "perangkat ini".
+
 ## Perubahan 0.1.143: Tombol panah keyboard dan Garis & warna untuk sel terpilih
 
 - **Tombol panah keyboard fisik menggerakkan kursor** saat mengetik (teks, stiker, sel tabel, ide mind map), tidak
