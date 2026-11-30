@@ -160,15 +160,15 @@ kotak_tabel() {
   read TX0 TY0 TX1 TY1 < <(python3 - <<'PY'
 from PIL import Image
 im = Image.open('/tmp/t.png').convert('RGB'); W, H = im.size; px = im.load()
-xs = []; ys = []
-# Hanya di area halaman: di bawah bilah alat dan di kanan daftar halaman (yang juga punya titik warna biru).
-for y in range(int(H * 0.33), int(H * 0.96), 2):
-    for x in range(int(W * 0.12), int(W * 0.97), 2):
-        r, g, b = px[x, y]
-        if abs(r - 90) < 14 and abs(g - 96) < 14 and abs(b - 112) < 14:
-            xs.append(x); ys.append(y)
-if xs:
-    print(min(xs), min(ys), max(xs), max(ys))
+# Garis tabel: baris piksel yang panjang berwarna abu-abu garis tabel (5A6070), bukan huruf PDF.
+def gray(p): return abs(p[0] - 90) < 16 and abs(p[1] - 96) < 16 and abs(p[2] - 112) < 16
+rows = []
+for y in range(int(H * 0.30), int(H * 0.96)):
+    xs = [x for x in range(int(W * 0.12), int(W * 0.97), 2) if gray(px[x, y])]
+    if len(xs) > W * 0.15:
+        rows.append((y, min(xs), max(xs)))
+if rows:
+    print(min(r[1] for r in rows), rows[0][0], max(r[2] for r in rows), rows[-1][0])
 else:
     print(0, 0, 0, 0)
 PY
