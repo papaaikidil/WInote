@@ -3127,7 +3127,10 @@ class InkView(context: Context) : View(context) {
         inverseMatrix.mapPoints(pt)
         typeInverse.mapPoints(pt)
         val k = (typeMatrix.mapRadius(1f) * scale).coerceAtLeast(0.01f)
-        val slop = 14f * density / k
+        var slop = 14f * density / k
+        // Sel tabel: kelonggaran tidak boleh masuk jauh ke sel sebelahnya (tabel tampil kecil di HP), supaya
+        // seretan dari sel sebelah tetap memilih sel dari sana.
+        if (tt is CellTarget) slop = min(slop, min(typeBox.width(), typeBox.height()) * 0.25f)
         return pt[0] >= typeBox.left - slop && pt[0] <= typeBox.right + slop &&
             pt[1] >= typeBox.top - slop && pt[1] <= typeBox.bottom + slop
     }
