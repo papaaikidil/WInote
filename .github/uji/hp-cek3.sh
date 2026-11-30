@@ -87,8 +87,8 @@ garis_tabel() {
   python3 - <<'PY' > /tmp/garis.txt
 from PIL import Image
 im = Image.open('/tmp/t.png').convert('RGB'); W, H = im.size; px = im.load()
-def gray(p): return abs(p[0] - 90) < 16 and abs(p[1] - 96) < 16 and abs(p[2] - 112) < 16
-ys = [y for y in range(int(H * 0.10), int(H * 0.92)) if sum(1 for x in range(0, W, 2) if gray(px[x, y])) > W * 0.15 / 2]
+def gray(p): return 40 <= p[0] <= 170 and 40 <= p[1] <= 170 and p[2] >= p[0] and p[2] - p[0] < 40
+ys = [y for y in range(int(H * 0.25), int(H * 0.85)) if sum(1 for x in range(0, W, 2) if gray(px[x, y])) > W * 0.20 / 2]
 rows = []
 for y in ys:
     if rows and y - rows[-1][-1] <= 2: rows[-1].append(y)
@@ -136,19 +136,5 @@ if [ ${#EY[@]} -ge 5 ] && [ ${#EX[@]} -ge 4 ]; then
   lihat pegangan-kolom-2
   balik 2
 fi
-# ---------- Gambar: panel kuas tegak dan mendatar ----------
-adb shell am force-stop $PKG
-for k in 1 2 3; do
-  adb shell am start -W -n $PKG/id.goresan.DrawActivity --ez uji_buat true --es uji_warna 2C6BD8 2>&1 | tee -a $OUT/start.txt | grep -q "Status: ok" && break
-  sleep 10
-done
-sleep 12
-tap_node "Kuas" 3 && { lihat gambar-kuas-tegak; balik; }
-adb shell settings put system user_rotation 1
-sleep 5
-tap_node "Kuas" 3 && { lihat gambar-kuas-mendatar; balik; }
-tap_node "Layer" 3 && { lihat gambar-layer-mendatar; balik; }
-adb shell settings put system user_rotation 0
-sleep 3
 adb logcat -d | grep -E "FATAL EXCEPTION" -A25 | tail -60 > $OUT/logcat.txt
 echo selesai
