@@ -88,7 +88,7 @@ garis_tabel() {
 from PIL import Image
 im = Image.open('/tmp/t.png').convert('RGB'); W, H = im.size; px = im.load()
 def gray(p): return 40 <= p[0] <= 170 and 40 <= p[1] <= 170 and p[2] >= p[0] and p[2] - p[0] < 40
-ys = [y for y in range(int(H * 0.25), int(H * 0.85)) if sum(1 for x in range(0, W, 2) if gray(px[x, y])) > W * 0.20 / 2]
+ys = [y for y in range(int(H * 0.25), int(H * 0.78)) if sum(1 for x in range(0, W, 2) if gray(px[x, y])) > W * 0.20 / 2]
 rows = []
 for y in ys:
     if rows and y - rows[-1][-1] <= 2: rows[-1].append(y)
