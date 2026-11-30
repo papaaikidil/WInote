@@ -1293,6 +1293,21 @@ chip Mode baca menandai halaman ini secara manual.
   Segitiga, Belah ketupat, Segi enam, Bintang, Hati) pindah ke tombol **Bentuk** tersendiri. Tombol yang sedang dipakai
   disorot.
 
+## Perubahan 0.1.142: Pilih kolom, baris, dan beberapa sel dengan jari
+
+- Saat mengetik di sel tabel, muncul **pegangan** kecil di atas tiap kolom, di kiri tiap baris, dan di sudut kiri
+  atas tabel:
+  - Ketuk pegangan kolom untuk memilih **seluruh kolom**, pegangan baris untuk **seluruh baris**, sudut kiri atas
+    untuk **seluruh tabel**. Seret jari di sepanjang pegangan untuk memilih beberapa kolom atau baris sekaligus.
+- **Seret jari (atau pena) melewati sel-sel** untuk memilih kotak sel, seperti di Word: mulai dari sel mana pun di
+  tabel itu, termasuk dari sel yang sedang diketik (begitu jari keluar dari selnya, yang terpilih jadi sel-selnya).
+  Pilihan otomatis meluas bila memotong sel gabungan.
+- Selama beberapa sel dipilih, bilah atas berisi: **Gabung sel**, **Warna sel** (warna tabel atau warna sendiri),
+  **Kosongkan** (hapus isinya), **Hapus baris**, **Hapus kolom** (tabel memendek/menyempit, kolom lain tetap
+  lebarnya), dan ✕ untuk batal memilih.
+- Ketuk sel mana pun atau mulai mengetik untuk selesai memilih. Menggeser halaman saat mengetik di tabel tetap bisa
+  dengan dua jari atau dari luar tabel. Semua langkah bisa diurungkan.
+
 ## Perubahan 0.1.141: Gabung dan pisah sel tabel
 
 - Saat mengetik di sel tabel, ketuk **Gabung & pisah** di bilah atas:
