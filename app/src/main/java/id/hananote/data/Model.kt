@@ -533,10 +533,10 @@ class TableItem(
     fun withMerges(merges: List<CellSpan>): TableItem = rebuilt(merges = merges)
 
     /**
-     * Gabungkan sel dari baris [r0] kolom [c0] sampai baris [r1] kolom [c1] jadi satu sel. Kotaknya diperluas bila
-     * memotong sel gabungan lain. Isi sel-sel itu disatukan (dipisah baris baru) di sel kiri atas, seperti di Word.
+     * Kotak sel dari baris [r0] kolom [c0] sampai baris [r1] kolom [c1] (urutan bebas), diperluas sampai tidak ada
+     * sel gabungan yang terpotong olehnya, seperti pilihan sel di Word.
      */
-    fun withMerged(r0: Int, c0: Int, r1: Int, c1: Int): TableItem {
+    fun rangeBox(r0: Int, c0: Int, r1: Int, c1: Int): CellSpan {
         var top = minOf(r0, r1).coerceIn(0, rows - 1)
         var left = minOf(c0, c1).coerceIn(0, cols - 1)
         var bottom = maxOf(r0, r1).coerceIn(0, rows - 1)
@@ -553,8 +553,112 @@ class TableItem(
                 if (m.lastCol > right) { right = m.lastCol; grew = true }
             }
         }
-        val box = CellSpan(top, left, bottom - top + 1, right - left + 1)
+        return CellSpan(top, left, bottom - top + 1, right - left + 1)
+    }
+
+    /** Sel-sel yang tampil di dalam kotak [box]: (baris, kolom) sel kiri atas masing-masing. */
+    fun cellsIn(box: CellSpan): List<Pair<Int, Int>> = spans().filter { box.contains(it.r, it.c) }.map { it.r to it.c }
+
+    /** Ada sel berisi teks di dalam kotak [box]. */
+    fun hasTextIn(box: CellSpan): Boolean = cellsIn(box).any { (r, c) -> cell(r, c).isNotBlank() }
+
+    /** Isi sel-sel di dalam kotak [box] dikosongkan; warna dan gabungannya tetap. */
+    fun withCellsCleared(box: CellSpan): TableItem {
+        val next = cells.toMutableList()
+        for ((r, c) in cellsIn(box)) next[r * cols + c] = ""
+        return rebuilt(cells = next)
+    }
+
+    /**
+     * Baris [r0] sampai [r1] dibuang; tabel memendek setinggi baris-baris itu. Sel gabungan yang melewatinya
+     * dipendekkan (isinya pindah ke baris pertama yang tersisa). Null bila semua baris akan terbuang.
+     */
+    fun withRowsRemoved(r0: Int, r1: Int): TableItem? {
+        val a = minOf(r0, r1).coerceIn(0, rows - 1)
+        val b = maxOf(r0, r1).coerceIn(0, rows - 1)
+        val gone = b - a + 1
+        if (gone >= rows) return null
+        val heights = ArrayList<Float>()
+        for (i in 0 until rows) if (i !in a..b) heights.add(rowEdge(i + 1) - rowEdge(i))
+        val src = cells.toMutableList()
+        val srcFills = cellFills.toMutableList()
+        val nextMerges = ArrayList<CellSpan>()
+        for (m in merges) {
+            val kept = (m.r..m.lastRow).filter { it !in a..b }
+            if (kept.isEmpty()) continue
+            val first = kept.first()
+            if (first != m.r) {
+                src[first * cols + m.c] = cell(m.r, m.c)
+                srcFills[first * cols + m.c] = cellFill(m.r, m.c)
+            }
+            val nr = if (first < a) first else first - gone
+            nextMerges.add(CellSpan(nr, m.c, kept.size, m.cs))
+        }
+        val nextCells = ArrayList<String>()
+        val nextFills = ArrayList<Int>()
+        for (i in 0 until rows) {
+            if (i in a..b) continue
+            for (c in 0 until cols) {
+                nextCells.add(src[i * cols + c])
+                nextFills.add(srcFills[i * cols + c])
+            }
+        }
+        return rebuilt(
+            h = heights.sum(), rows = rows - gone, rowSizes = heights.toFloatArray(), cells = nextCells,
+            fills = nextFills, merges = nextMerges.filter { it.merged },
+        )
+    }
+
+    /**
+     * Kolom [c0] sampai [c1] dibuang; tabel menyempit selebar kolom-kolom itu, kolom lain tetap lebarnya. Sel
+     * gabungan yang melewatinya disempitkan (isinya pindah ke kolom pertama yang tersisa). Null bila semua kolom
+     * akan terbuang.
+     */
+    fun withColsRemoved(c0: Int, c1: Int): TableItem? {
+        val a = minOf(c0, c1).coerceIn(0, cols - 1)
+        val b = maxOf(c0, c1).coerceIn(0, cols - 1)
+        val gone = b - a + 1
+        if (gone >= cols) return null
+        val widths = ArrayList<Float>()
+        for (j in 0 until cols) if (j !in a..b) widths.add(colEdge(j + 1) - colEdge(j))
+        val src = cells.toMutableList()
+        val srcFills = cellFills.toMutableList()
+        val nextMerges = ArrayList<CellSpan>()
+        for (m in merges) {
+            val kept = (m.c..m.lastCol).filter { it !in a..b }
+            if (kept.isEmpty()) continue
+            val first = kept.first()
+            if (first != m.c) {
+                src[m.r * cols + first] = cell(m.r, m.c)
+                srcFills[m.r * cols + first] = cellFill(m.r, m.c)
+            }
+            val nc = if (first < a) first else first - gone
+            nextMerges.add(CellSpan(m.r, nc, m.rs, kept.size))
+        }
+        val nextCells = ArrayList<String>()
+        val nextFills = ArrayList<Int>()
+        for (r in 0 until rows) for (j in 0 until cols) {
+            if (j in a..b) continue
+            nextCells.add(src[r * cols + j])
+            nextFills.add(srcFills[r * cols + j])
+        }
+        return rebuilt(
+            w = widths.sum(), cols = cols - gone, colSizes = widths.toFloatArray(), cells = nextCells,
+            fills = nextFills, merges = nextMerges.filter { it.merged },
+        )
+    }
+
+    /**
+     * Gabungkan sel dari baris [r0] kolom [c0] sampai baris [r1] kolom [c1] jadi satu sel. Kotaknya diperluas bila
+     * memotong sel gabungan lain. Isi sel-sel itu disatukan (dipisah baris baru) di sel kiri atas, seperti di Word.
+     */
+    fun withMerged(r0: Int, c0: Int, r1: Int, c1: Int): TableItem {
+        val box = rangeBox(r0, c0, r1, c1)
         if (!box.merged) return this
+        val top = box.r
+        val left = box.c
+        val bottom = box.lastRow
+        val right = box.lastCol
         val texts = ArrayList<String>()
         var fill = 0
         for (s in spans()) {

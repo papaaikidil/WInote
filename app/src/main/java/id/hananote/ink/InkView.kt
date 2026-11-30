@@ -45,6 +45,7 @@ import id.hananote.data.TextLists
 import id.hananote.data.EraserMode
 import id.hananote.data.TableBorders
 import id.hananote.data.TableItem
+import id.hananote.data.CellSpan
 import id.hananote.data.TapeItem
 import id.hananote.data.TapeShape
 import id.hananote.data.Align
@@ -315,7 +316,7 @@ class InkView(context: Context) : View(context) {
     private val afterBake = ArrayList<Runnable>()
 
     // ---- sentuhan ----
-    private enum class Mode { NONE, DRAW, ERASE, SHAPE, PAN, ZOOM, IGNORE, RULER, SELECT, TURN, TYPESEL, TYPEOUT, MAPNODE, MAPBLANK, CHECKTAP, TABLELINE, TAPE, TAPETAP, PDFSEL, PDFFIELD }
+    private enum class Mode { NONE, DRAW, ERASE, SHAPE, PAN, ZOOM, IGNORE, RULER, SELECT, TURN, TYPESEL, TYPEOUT, MAPNODE, MAPBLANK, CHECKTAP, TABLELINE, CELLRANGE, TAPE, TAPETAP, PDFSEL, PDFFIELD }
     private var mode = Mode.NONE
     private var activePointer = -1
     private var activeIsFinger = false
@@ -2892,6 +2893,8 @@ class InkView(context: Context) : View(context) {
         }
         override fun setText(value: String) {
             val t = cellTable() ?: return
+            // Mengetik saat beberapa sel dipilih: pilihannya selesai, ketikan masuk ke sel yang sedang diketik.
+            if (cellRange != null && value != text) clearCellRange()
             setTableLive(InkRenderer.fitTable(t.withCell(cellR, cellC, value)))
         }
         override fun end(commit: Boolean) = endCellEdit(commit)
@@ -3126,10 +3129,26 @@ class InkView(context: Context) : View(context) {
                 invalidate()
                 return
             }
+            // Pegangan di atas kolom / di kiri baris: pilih seluruh kolom atau baris (seret untuk beberapa).
+            cellHandleAt(ct, x, y)?.let { (axis, k) ->
+                startCellRange(ct, axis, k, k)
+                return
+            }
         }
         if (insideType(x, y)) {
             typeDownInside(e, i)
             return
+        }
+        // Sel lain di tabel yang sama: seret untuk memilih beberapa sel sekaligus; ketukan pindah ke sel itu.
+        cellTable()?.let { ct ->
+            if (typeTarget is CellTarget) {
+                val pp = toPage(x, y)
+                if (pp.x >= ct.x && pp.x <= ct.x + ct.w && pp.y >= ct.y && pp.y <= ct.y + ct.h) {
+                    val (r, c) = cellIndexAt(ct, pp.x, pp.y)
+                    startCellRange(ct, 0, r, c)
+                    return
+                }
+            }
         }
         // Di luar: jari tetap bisa menggeser halaman (ketukan menyelesaikan), pena langsung menyelesaikan.
         // Di mode teks pena juga menggeser, dan ketukannya memindah kursor ke tempat lain.
@@ -3145,6 +3164,7 @@ class InkView(context: Context) : View(context) {
     private fun typeDownInside(e: MotionEvent, i: Int) {
         val x = e.getX(i)
         val y = e.getY(i)
+        clearCellRange()
         mode = Mode.TYPESEL
         activePointer = e.getPointerId(i)
         downX = x
@@ -3186,6 +3206,7 @@ class InkView(context: Context) : View(context) {
             typeCheckAt = -1
             typeAnchorOff = typeOffsetAt(downX, downY)
         }
+        if (typeTarget is CellTarget && cellLeftTo(x, y)) return
         val off = typeOffsetAt(x, y)
         if (typeWord) {
             onTypeCursor?.invoke(min(typeWordA, off), max(typeWordB, off))
@@ -3346,6 +3367,23 @@ class InkView(context: Context) : View(context) {
 
     private fun drawTyping(canvas: Canvas) {
         val tt = typeTarget ?: return
+        // Sel tabel: pegangan pilih kolom/baris, dan sel-sel yang sedang dipilih sekaligus (tanpa kursor).
+        var lift = 0f
+        if (tt is CellTarget) {
+            val t = cellTable()
+            if (t != null) {
+                drawCellHandles(canvas, t)
+                val b = cellRange
+                // Bilah alat melayang tidak menutupi pegangan kolom di atas baris pertama.
+                if ((b?.r ?: t.spanAt(cellR, cellC).r) == 0) lift = handleReach
+                if (b != null) {
+                    drawCellRange(canvas, t, b)
+                    typeBox.set(t.x + t.colEdge(b.c), t.y + t.rowEdge(b.r), t.x + t.colEdge(b.c + b.cs), t.y + t.rowEdge(b.r + b.rs))
+                    reportAnchor(typeBox, null, lift)
+                    return
+                }
+            }
+        }
         val lay = tt.layout()
         tt.toPage(typeMatrix)
         tt.box(typeBox)
@@ -3409,11 +3447,11 @@ class InkView(context: Context) : View(context) {
             canvas.drawLine(x, top, x, bottom, typePaint)
         }
         canvas.restore()
-        reportAnchor(typeBox, typeMatrix)
+        reportAnchor(typeBox, typeMatrix, lift)
     }
 
     /** Beri tahu letak bilah alat melayang bila berubah ([box] dalam koordinat [m], lalu halaman). */
-    private fun reportAnchor(box: RectF?, m: Matrix?) {
+    private fun reportAnchor(box: RectF?, m: Matrix?, lift: Float = 0f) {
         if (box == null || box.isEmpty) {
             if (anchorKnown) {
                 anchorKnown = false
@@ -3424,6 +3462,7 @@ class InkView(context: Context) : View(context) {
         anchorRect.set(box)
         m?.mapRect(anchorRect)
         viewMatrix.mapRect(anchorRect)
+        anchorRect.top -= lift
         if (anchorKnown && abs(anchorRect.left - anchorLast.left) < 0.5f && abs(anchorRect.top - anchorLast.top) < 0.5f &&
             abs(anchorRect.right - anchorLast.right) < 0.5f && abs(anchorRect.bottom - anchorLast.bottom) < 0.5f
         ) return
@@ -3525,6 +3564,7 @@ class InkView(context: Context) : View(context) {
         if (r !in 0 until cur.rows || c !in 0 until cur.cols) return false
         if (!sameTable) cancelInteraction()
         clearSelection()
+        clearCellRange()
         val sp = cur.spanAt(r, c)
         cellTableId = cur.id
         cellR = sp.r
@@ -3599,6 +3639,7 @@ class InkView(context: Context) : View(context) {
     }
 
     private fun endCellEdit(commit: Boolean) {
+        clearCellRange()
         val before = cellBefore
         val cur = cellTable()
         cellTableId = 0L
@@ -3635,6 +3676,222 @@ class InkView(context: Context) : View(context) {
         pendingChange = null
         refreshRegion(r)
         onStrokesChanged?.invoke()
+    }
+
+    // ---- beberapa sel dipilih sekaligus (seret dengan jari atau pena, atau lewat pegangan kolom/baris) ----
+
+    /** Kotak sel yang dipilih di tabel yang selnya sedang diketik, atau null. */
+    private var cellRange: CellSpan? = null
+    /** Asal seretan pilihan: 0 dari sebuah sel, 1 pegangan kolom, 2 pegangan baris, 3 sudut (seluruh tabel). */
+    private var rangeAxis = 0
+    /** Baris dan kolom tempat seretan pilihan dimulai. */
+    private var rangeR0 = 0
+    private var rangeC0 = 0
+    private var rangeMoved = false
+    private val handlePt = FloatArray(4)
+
+    /** Pilihan beberapa sel berubah: nomor tabel dan kotak selnya (null = tidak ada lagi). */
+    var onCellRange: ((Long, CellSpan?) -> Unit)? = null
+
+    /** Tabel dan kotak sel yang sedang dipilih sekaligus, atau null. */
+    fun cellRange(): Pair<TableItem, CellSpan>? {
+        val t = cellTable() ?: return null
+        val b = cellRange ?: return null
+        return t to b
+    }
+
+    /** Pilih sel-sel dalam kotak [box] di tabel yang selnya sedang diketik. */
+    fun selectCellRange(box: CellSpan) {
+        val t = cellTable() ?: return
+        setCellRange(t, box.r, box.c, box.lastRow, box.lastCol)
+    }
+
+    fun clearCellRange() {
+        if (cellRange == null) return
+        cellRange = null
+        onCellRange?.invoke(cellTableId, null)
+        invalidate()
+    }
+
+    private fun setCellRange(t: TableItem, r0: Int, c0: Int, r1: Int, c1: Int) {
+        val box = t.rangeBox(r0, c0, r1, c1)
+        if (box == cellRange) return
+        cellRange = box
+        onCellRange?.invoke(t.id, box)
+        invalidate()
+    }
+
+    /** Baris dan kolom (bukan sel kiri atas gabungannya) di titik halaman ini, dibatasi ke dalam tabel. */
+    private fun cellIndexAt(t: TableItem, px: Float, py: Float): Pair<Int, Int> {
+        var c = 0
+        while (c < t.cols - 1 && px > t.x + t.colEdge(c + 1)) c++
+        var r = 0
+        while (r < t.rows - 1 && py > t.y + t.rowEdge(r + 1)) r++
+        return r to c
+    }
+
+    /** Jarak pegangan pilih kolom/baris dari tepi tabel, dan lebar bidang sentuhnya (dp). */
+    private val handleGap get() = 13f * density
+    private val handleReach get() = 30f * density
+
+    /** Tepi tabel di layar ke [handlePt]: kiri, atas, kanan, bawah. */
+    private fun tableOnScreen(t: TableItem) {
+        handlePt[0] = t.x
+        handlePt[1] = t.y
+        handlePt[2] = t.x + t.w
+        handlePt[3] = t.y + t.h
+        viewMatrix.mapPoints(handlePt)
+    }
+
+    /**
+     * Pegangan pilih di titik layar ini: (1, kolom) di atas tabel, (2, baris) di kiri tabel, atau (3, 0) di sudut
+     * kiri atas untuk seluruh tabel. Null bila bukan di pegangan.
+     */
+    private fun cellHandleAt(t: TableItem, vx: Float, vy: Float): Pair<Int, Int>? {
+        if (typeTarget !is CellTarget || readOnly) return null
+        tableOnScreen(t)
+        val left = handlePt[0]
+        val top = handlePt[1]
+        val right = handlePt[2]
+        val bottom = handlePt[3]
+        val reach = handleReach
+        val near = 2f * density
+        if (vx < left - near && vx >= left - reach && vy < top - near && vy >= top - reach) return 3 to 0
+        if (vy >= top - reach && vy < top - near && vx >= left && vx <= right) {
+            val pp = toPage(vx, vy)
+            return 1 to cellIndexAt(t, pp.x, t.y).second
+        }
+        if (vx >= left - reach && vx < left - near && vy >= top && vy <= bottom) {
+            val pp = toPage(vx, vy)
+            return 2 to cellIndexAt(t, t.x, pp.y).first
+        }
+        return null
+    }
+
+    /** Mulai memilih beberapa sel: dari pegangan ([axis] 1..3, langsung terpilih) atau dari sel [r],[c] ([axis] 0). */
+    private fun startCellRange(t: TableItem, axis: Int, r: Int, c: Int) {
+        mode = Mode.CELLRANGE
+        rangeAxis = axis
+        rangeR0 = r
+        rangeC0 = c
+        rangeMoved = false
+        when (axis) {
+            1 -> setCellRange(t, 0, c, t.rows - 1, c)
+            2 -> setCellRange(t, r, 0, r, t.cols - 1)
+            3 -> setCellRange(t, 0, 0, t.rows - 1, t.cols - 1)
+        }
+        if (axis != 0) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+    }
+
+    /**
+     * Seretan dari sel yang sedang diketik keluar ke sel lain di tabel yang sama: berubah jadi pilihan beberapa
+     * sel (seperti di Word). Hasil true bila sudah berubah.
+     */
+    private fun cellLeftTo(vx: Float, vy: Float): Boolean {
+        if (typeCheckAt >= 0) return false
+        val t = cellTable() ?: return false
+        val pp = toPage(vx, vy)
+        if (pp.x < t.x || pp.x > t.x + t.w || pp.y < t.y || pp.y > t.y + t.h) return false
+        val (r, c) = cellIndexAt(t, pp.x, pp.y)
+        if (t.spanAt(cellR, cellC).contains(r, c)) return false
+        // Blok teks yang sempat terpilih di sel itu dilepas; yang dipilih sekarang sel-selnya.
+        val keep = if (typeWord) typeWordA else typeAnchorOff
+        onTypeCursor?.invoke(keep, keep)
+        typeWord = false
+        mode = Mode.CELLRANGE
+        rangeAxis = 0
+        rangeR0 = cellR
+        rangeC0 = cellC
+        rangeMoved = true
+        setCellRange(t, cellR, cellC, r, c)
+        return true
+    }
+
+    private fun cellRangeMove(vx: Float, vy: Float) {
+        val t = cellTable() ?: return
+        if (!rangeMoved && hypot(vx - downX, vy - downY) < touchSlop) return
+        rangeMoved = true
+        val pp = toPage(vx, vy)
+        val (r, c) = cellIndexAt(t, pp.x, pp.y)
+        when (rangeAxis) {
+            1 -> setCellRange(t, 0, rangeC0, t.rows - 1, c)
+            2 -> setCellRange(t, rangeR0, 0, r, t.cols - 1)
+            3 -> Unit
+            else -> if (t.spanAt(rangeR0, rangeC0).contains(r, c)) clearCellRange() else setCellRange(t, rangeR0, rangeC0, r, c)
+        }
+    }
+
+    private fun cellRangeUp(commit: Boolean) {
+        val axis = rangeAxis
+        val moved = rangeMoved
+        rangeAxis = 0
+        rangeMoved = false
+        if (!commit) {
+            if (axis == 0 && moved) clearCellRange()
+            return
+        }
+        // Hanya diketuk di sel lain: pilihan selesai, pindah mengetik ke sel itu.
+        if (axis == 0 && !moved) {
+            clearCellRange()
+            tapOutsideEditing(downX, downY)
+        }
+    }
+
+    /** Pegangan pilih kolom (di atas) dan baris (di kiri) tabel yang selnya sedang diketik; yang terpilih lebih pekat. */
+    private fun drawCellHandles(canvas: Canvas, t: TableItem) {
+        if (readOnly) return
+        tableOnScreen(t)
+        val left = handlePt[0]
+        val top = handlePt[1]
+        val box = cellRange
+        val allRows = box != null && box.r == 0 && box.rs == t.rows
+        val allCols = box != null && box.c == 0 && box.cs == t.cols
+        val th = 3.5f * density
+        val maxHalf = 15f * density
+        val q = FloatArray(2)
+        handlePaint.style = Paint.Style.FILL
+        for (k in 0 until t.cols) {
+            q[0] = t.x + (t.colEdge(k) + t.colEdge(k + 1)) / 2f
+            q[1] = t.y
+            viewMatrix.mapPoints(q)
+            val half = min(maxHalf, (t.colEdge(k + 1) - t.colEdge(k)) * scale * 0.3f).coerceAtLeast(th)
+            val on = allRows && box != null && k in box.c..box.lastCol
+            handlePaint.color = if (on) accentColor else InkRenderer.withAlpha(accentColor, 0.38f)
+            val cy = top - handleGap
+            canvas.drawRoundRect(q[0] - half, cy - th, q[0] + half, cy + th, th, th, handlePaint)
+        }
+        for (k in 0 until t.rows) {
+            q[0] = t.x
+            q[1] = t.y + (t.rowEdge(k) + t.rowEdge(k + 1)) / 2f
+            viewMatrix.mapPoints(q)
+            val half = min(maxHalf, (t.rowEdge(k + 1) - t.rowEdge(k)) * scale * 0.3f).coerceAtLeast(th)
+            val on = allCols && box != null && k in box.r..box.lastRow
+            handlePaint.color = if (on) accentColor else InkRenderer.withAlpha(accentColor, 0.38f)
+            val cx = left - handleGap
+            canvas.drawRoundRect(cx - th, q[1] - half, cx + th, q[1] + half, th, th, handlePaint)
+        }
+        // Sudut kiri atas: pilih seluruh tabel.
+        handlePaint.color = if (allRows && allCols) accentColor else InkRenderer.withAlpha(accentColor, 0.38f)
+        canvas.drawCircle(left - handleGap, top - handleGap, th * 1.4f, handlePaint)
+    }
+
+    /** Kotak sel yang dipilih: diberi warna samar dan garis tepi. */
+    private fun drawCellRange(canvas: Canvas, t: TableItem, b: CellSpan) {
+        canvas.save()
+        canvas.concat(viewMatrix)
+        val l = t.x + t.colEdge(b.c)
+        val r = t.x + t.colEdge(b.c + b.cs)
+        val top = t.y + t.rowEdge(b.r)
+        val bottom = t.y + t.rowEdge(b.r + b.rs)
+        typePaint.pathEffect = null
+        typePaint.style = Paint.Style.FILL
+        typePaint.color = InkRenderer.withAlpha(accentColor, 0.22f)
+        canvas.drawRect(l, top, r, bottom, typePaint)
+        typePaint.style = Paint.Style.STROKE
+        typePaint.strokeWidth = 2f * density / scale
+        typePaint.color = accentColor
+        canvas.drawRect(l, top, r, bottom, typePaint)
+        canvas.restore()
     }
 
     // ---- garis dalam tabel digeser ----
@@ -4576,6 +4833,11 @@ class InkView(context: Context) : View(context) {
                 startZoom(e, skip = -1)
             }
             Mode.TABLELINE -> Unit
+            Mode.CELLRANGE -> if (!stylus) {
+                // Jari kedua: batalkan seretan pilihan sel, perbesar atau geser halaman.
+                cellRangeUp(commit = false)
+                startZoom(e, skip = -1)
+            }
             Mode.TYPESEL, Mode.TYPEOUT, Mode.MAPNODE, Mode.MAPBLANK -> {
                 if (!stylus) {
                     // Jari kedua: batalkan ketukan/seretan, perbesar atau geser halaman.
@@ -4688,6 +4950,11 @@ class InkView(context: Context) : View(context) {
                 if (i < 0) return
                 tableLineMove(e.getX(i), e.getY(i))
             }
+            Mode.CELLRANGE -> {
+                val i = e.findPointerIndex(activePointer)
+                if (i < 0) return
+                cellRangeMove(e.getX(i), e.getY(i))
+            }
             Mode.CHECKTAP -> {
                 val i = e.findPointerIndex(activePointer)
                 if (i < 0) return
@@ -4765,6 +5032,7 @@ class InkView(context: Context) : View(context) {
             Mode.SELECT -> if (id == activePointer) { selectUp(commit = true); mode = Mode.IGNORE }
             Mode.TURN -> if (id == activePointer) { releaseTurn(commit = true); mode = Mode.IGNORE }
             Mode.TYPESEL -> if (id == activePointer) { typeUp(); mode = Mode.IGNORE }
+            Mode.CELLRANGE -> if (id == activePointer) { cellRangeUp(commit = true); mode = Mode.IGNORE }
             Mode.MAPNODE -> if (id == activePointer) { mapNodeUp(commit = true); mode = Mode.IGNORE }
             Mode.TYPEOUT, Mode.MAPBLANK -> if (id == activePointer) mode = Mode.IGNORE
             Mode.RULER -> {
@@ -4819,6 +5087,7 @@ class InkView(context: Context) : View(context) {
             Mode.PDFFIELD -> pdfFieldUp(commit)
             Mode.CHECKTAP -> if (commit) toggleCheckboxAt(checkTapX, checkTapY)
             Mode.TABLELINE -> tableLineUp(commit)
+            Mode.CELLRANGE -> cellRangeUp(commit)
             Mode.PAN -> {
                 val tapped = !panMoved && (activeIsFinger || panTapAny) && commit
                 val outside = tapOutside

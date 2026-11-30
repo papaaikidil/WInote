@@ -848,6 +848,13 @@ class EditorController(private val repo: Repository, val noteId: String) {
         }
         v.onTextTapped = { t, at -> startEditing(t, at) }
         v.onCellTapped = { t, r, cc -> editCell(t, r, cc) }
+        v.onCellRange = { id, box ->
+            cellRange = if (box == null) null else v.tableById(id)?.let { t -> CellRangePick(id, box, t.rows, t.cols, t.cellsIn(box).size) }
+            if (box != null && !prefs.getBoolean("hint_cell_range", false)) {
+                prefs.edit().putBoolean("hint_cell_range", true).apply()
+                notice = "Beberapa sel dipilih: gabung, beri warna, kosongkan, atau hapus baris/kolomnya lewat bilah di atas."
+            }
+        }
         // Mode Pensil: teks diketuk sekali dipilih untuk digeser (kembali ke pena setelah dilepas),
         // diketuk dua kali langsung diketik.
         v.onTextPicked = {
@@ -1753,7 +1760,11 @@ class EditorController(private val repo: Repository, val noteId: String) {
         cellFillPick = null
         val v = view ?: return
         CrashLog.note("warna sel tabel (warna sendiri)")
-        if (v.typingCell()?.first?.id == p.tableId) {
+        val box = p.box
+        if (box != null) {
+            // Warna sendiri untuk sel-sel yang tadi dipilih sekaligus.
+            v.restyleTable(p.tableId) { t -> t.withCellFill(t.cellsIn(box), fill) }
+        } else if (v.typingCell()?.first?.id == p.tableId) {
             v.fillCellEdit(fill, p.scope)
         } else {
             v.restyleTable(p.tableId) { t -> t.withCellFill(t.scopeCells(p.r, p.c, p.scope), fill) }
@@ -2767,7 +2778,13 @@ class EditorController(private val repo: Repository, val noteId: String) {
             keyboardTick++
             if (!prefs.getBoolean("hint_table_cell", false)) {
                 prefs.edit().putBoolean("hint_table_cell", true).apply()
-                notice = "Mengetik di sel tabel: ketuk sel lain untuk pindah, atau pakai tombol ‹ › di bilah atas."
+                prefs.edit().putBoolean("hint_cell_handles", true).apply()
+                notice = "Mengetik di sel tabel: ketuk sel lain untuk pindah. Seret melewati beberapa sel, atau ketuk " +
+                    "pegangan di atas kolom / di kiri baris, untuk memilih beberapa sel sekaligus."
+            } else if (!prefs.getBoolean("hint_cell_handles", false)) {
+                prefs.edit().putBoolean("hint_cell_handles", true).apply()
+                notice = "Baru: seret jari melewati beberapa sel, atau ketuk pegangan di atas kolom / di kiri baris, " +
+                    "untuk memilih kolom, baris, atau beberapa sel sekaligus."
             }
         }
     }
@@ -2850,6 +2867,96 @@ class EditorController(private val repo: Repository, val noteId: String) {
         if (!v.restyleTable(t.id) { it.withSplit(s.r, s.c, s.rs, s.cs) ?: it }) return
         val t2 = v.tableById(t.id) ?: return
         editCell(t2, s.r, s.c)
+    }
+
+    // ---------- beberapa sel dipilih sekaligus ----------
+
+    /** Sel-sel tabel yang sedang dipilih sekaligus (diseret dengan jari/pena, atau lewat pegangan kolom/baris). */
+    var cellRange by mutableStateOf<CellRangePick?>(null)
+
+    fun clearCellRange() {
+        view?.clearCellRange()
+        cellRange = null
+    }
+
+    /** Gabungkan sel-sel yang dipilih jadi satu sel (isinya disatukan), lalu lanjut mengetik di sel gabungannya. */
+    fun rangeMerge() {
+        val v = view ?: return
+        val (t, b) = v.cellRange() ?: return
+        if (t.cellsIn(b).size < 2) {
+            notice = "Pilih dua sel atau lebih untuk digabung."
+            return
+        }
+        CrashLog.note("gabung sel pilihan ${b.rs}x${b.cs}")
+        finishEditing(commit = true)
+        if (!v.restyleTable(t.id) { it.withMerged(b.r, b.c, b.lastRow, b.lastCol) }) return
+        val t2 = v.tableById(t.id) ?: return
+        editCell(t2, b.r, b.c)
+    }
+
+    /** Warna isi sel-sel yang dipilih; 0 = kembali mengikuti warna tabel. Pilihannya tetap. */
+    fun rangeFill(fill: Int) {
+        val v = view ?: return
+        val (t, b) = v.cellRange() ?: return
+        CrashLog.note("warna sel pilihan")
+        v.restyleTable(t.id) { it.withCellFill(it.cellsIn(b), fill) }
+        typeStyleTick++
+    }
+
+    /** Warna sendiri untuk sel-sel yang dipilih (lewat pemilih warna). */
+    fun pickRangeFill() {
+        val (t, b) = view?.cellRange() ?: return
+        cellFillPick = CellFillPick(t.id, b.r, b.c, 0, b)
+    }
+
+    /** Kosongkan isi sel-sel yang dipilih (bisa diurungkan); pilihannya tetap. */
+    fun rangeClear() {
+        val v = view ?: return
+        val (t, b) = v.cellRange() ?: return
+        if (!t.hasTextIn(b)) {
+            notice = "Sel yang dipilih sudah kosong."
+            return
+        }
+        CrashLog.note("kosongkan sel pilihan")
+        finishEditing(commit = true)
+        if (!v.restyleTable(t.id) { it.withCellsCleared(b) }) return
+        val t2 = v.tableById(t.id) ?: return
+        editCell(t2, b.r, b.c)
+        v.selectCellRange(b)
+    }
+
+    /** Hapus baris-baris yang dipilih (bisa diurungkan); tabel memendek. */
+    fun rangeDeleteRows() {
+        val v = view ?: return
+        val (t, b) = v.cellRange() ?: return
+        if (b.rs >= t.rows) {
+            notice = "Semua baris dipilih. Untuk menghapus tabelnya, pilih tabel lalu hapus."
+            return
+        }
+        CrashLog.note("hapus ${b.rs} baris tabel")
+        finishEditing(commit = true)
+        if (!v.restyleTable(t.id) { it.withRowsRemoved(b.r, b.lastRow) ?: it }) return
+        val t2 = v.tableById(t.id) ?: return
+        val s = t2.spanAt(b.r.coerceAtMost(t2.rows - 1), b.c.coerceAtMost(t2.cols - 1))
+        editCell(t2, s.r, s.c)
+        notice = if (b.rs == 1) "Baris dihapus." else "${b.rs} baris dihapus."
+    }
+
+    /** Hapus kolom-kolom yang dipilih (bisa diurungkan); tabel menyempit. */
+    fun rangeDeleteCols() {
+        val v = view ?: return
+        val (t, b) = v.cellRange() ?: return
+        if (b.cs >= t.cols) {
+            notice = "Semua kolom dipilih. Untuk menghapus tabelnya, pilih tabel lalu hapus."
+            return
+        }
+        CrashLog.note("hapus ${b.cs} kolom tabel")
+        finishEditing(commit = true)
+        if (!v.restyleTable(t.id) { it.withColsRemoved(b.c, b.lastCol) ?: it }) return
+        val t2 = v.tableById(t.id) ?: return
+        val s = t2.spanAt(b.r.coerceAtMost(t2.rows - 1), b.c.coerceAtMost(t2.cols - 1))
+        editCell(t2, s.r, s.c)
+        notice = if (b.cs == 1) "Kolom dihapus." else "${b.cs} kolom dihapus."
     }
 
     /** Sel (atau sel gabungan) yang sedang diketik, atau null. */
@@ -8067,7 +8174,7 @@ private fun FloatingBar(anchor: android.graphics.RectF, content: @Composable () 
     }
 }
 
-private enum class BarPanel { FONT, COLOR, CELL_FILL, CELL_MERGE }
+private enum class BarPanel { FONT, COLOR, CELL_FILL, CELL_MERGE, RANGE_FILL }
 
 /** Sel tabel yang akan dibelah lewat dialog Pisah sel: nomor tabel dan selnya. */
 class CellSplitPick(val tableId: Long, val span: CellSpan)
@@ -8111,8 +8218,75 @@ private fun CellMergePanel(c: EditorController) {
     Spacer(Modifier.width(6.dp))
 }
 
-/** Sel tabel yang akan diberi warna sendiri: nomor tabel, baris, kolom, dan cakupannya (lihat [TableItem.scopeCells]). */
-class CellFillPick(val tableId: Long, val r: Int, val c: Int, val scope: Int)
+/**
+ * Sel tabel yang akan diberi warna sendiri: nomor tabel, baris, kolom, dan cakupannya (lihat [TableItem.scopeCells]),
+ * atau kotak sel yang dipilih sekaligus ([box]).
+ */
+class CellFillPick(val tableId: Long, val r: Int, val c: Int, val scope: Int, val box: CellSpan? = null)
+
+/** Sel-sel yang dipilih sekaligus: kotaknya, ukuran tabelnya, dan banyak sel yang tampil di dalamnya. */
+class CellRangePick(val tableId: Long, val box: CellSpan, val rows: Int, val cols: Int, val cells: Int) {
+    val allRows: Boolean get() = box.r == 0 && box.rs >= rows
+    val allCols: Boolean get() = box.c == 0 && box.cs >= cols
+}
+
+/** Bilah untuk sel-sel yang dipilih sekaligus: gabung, warna, kosongkan, hapus baris/kolom. */
+@Composable
+private fun CellRangeBar(c: EditorController, range: CellRangePick, onFill: () -> Unit) {
+    IconButton(onClick = { c.clearCellRange() }) { Icon(Icons.Filled.Close, contentDescription = "Batal memilih sel") }
+    val what = when {
+        range.allRows && range.box.cs == 1 -> "Kolom ${range.box.c + 1}"
+        range.allCols && range.box.rs == 1 -> "Baris ${range.box.r + 1}"
+        range.allRows && range.allCols -> "Seluruh tabel"
+        range.allRows -> "${range.box.cs} kolom"
+        range.allCols -> "${range.box.rs} baris"
+        else -> "${range.box.rs} × ${range.box.cs} sel"
+    }
+    Text(what, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(end = 6.dp))
+    BarDivider()
+    TextButton(onClick = { c.rangeMerge() }, enabled = range.cells > 1) {
+        Icon(Icons.Filled.CallMerge, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(4.dp))
+        Text("Gabung sel")
+    }
+    TextButton(onClick = onFill) {
+        Icon(Icons.Filled.FormatColorFill, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(4.dp))
+        Text("Warna sel")
+    }
+    TextButton(onClick = { c.rangeClear() }) {
+        Icon(Icons.Filled.DeleteSweep, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(4.dp))
+        Text("Kosongkan")
+    }
+    BarDivider()
+    TextButton(onClick = { c.rangeDeleteRows() }, enabled = !range.allRows) {
+        Icon(Icons.Filled.TableRows, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(4.dp))
+        Text("Hapus baris")
+    }
+    TextButton(onClick = { c.rangeDeleteCols() }, enabled = !range.allCols) {
+        Icon(Icons.Filled.ViewColumn, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(4.dp))
+        Text("Hapus kolom")
+    }
+    Button(onClick = { c.finishEditing(commit = true) }, modifier = Modifier.padding(start = 4.dp, end = 2.dp)) {
+        Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text("Selesai")
+    }
+}
+
+/** Warna isi untuk sel-sel yang dipilih sekaligus. */
+@Composable
+private fun RangeFillPanel(c: EditorController) {
+    NoFillDot(onClick = { c.rangeFill(0) })
+    TableFillColors.forEachIndexed { i, col ->
+        ColorDot(Color(col), false, { c.rangeFill(col) }, size = 24.dp, description = "Sel ${TableFillNames[i]}")
+    }
+    CustomColorDot(onClick = { c.pickRangeFill() }, size = 24.dp)
+    Spacer(Modifier.width(6.dp))
+}
 
 /** Warna isi sel yang sedang diketik: untuk sel ini, barisnya, kolomnya, atau semua sel. */
 @Composable
@@ -8170,7 +8344,19 @@ private fun TextTypeBar(c: EditorController, value: TextFieldValue, fonts: List<
             CellMergePanel(c)
             return
         }
+        BarPanel.RANGE_FILL -> if (c.cellRange != null) {
+            IconButton(onClick = { panel = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali") }
+            RangeFillPanel(c)
+            return
+        }
         null -> Unit
+    }
+    val range = c.cellRange
+    // Pilihan sel selesai saat panel warnanya terbuka: kembali ke bilah biasa.
+    LaunchedEffect(range == null) { if (range == null && panel == BarPanel.RANGE_FILL) panel = null }
+    if (c.typeKind == TypeKind.CELL && range != null) {
+        CellRangeBar(c, range, onFill = { panel = BarPanel.RANGE_FILL })
+        return
     }
     if (c.typeKind == TypeKind.CELL) {
         IconButton(onClick = { c.cellStep(-1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Sel sebelumnya") }
@@ -8391,7 +8577,7 @@ private fun NewTextBar(c: EditorController, fonts: List<FontEntry>, onAddFont: (
             Spacer(Modifier.width(6.dp))
             return
         }
-        BarPanel.CELL_FILL, BarPanel.CELL_MERGE, null -> Unit
+        BarPanel.CELL_FILL, BarPanel.CELL_MERGE, BarPanel.RANGE_FILL, null -> Unit
     }
     TextButton(onClick = { panel = BarPanel.FONT }) {
         Text(fonts.firstOrNull { it.id == c.lastFont }?.name ?: "Huruf", maxLines = 1)
