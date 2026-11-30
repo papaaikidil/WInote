@@ -1,0 +1,3 @@
+tabel di layar: 737 830 2089 1127 (4 x 3)
+tabel di layar: 737 746 2089 1043 (4 x 3)
+tabel di layar: 737 672 2089 821 (4 x 3)
