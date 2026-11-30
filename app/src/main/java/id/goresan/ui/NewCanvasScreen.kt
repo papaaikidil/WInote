@@ -202,9 +202,34 @@ fun NewCanvasScreen(state: AppState, onDismiss: () -> Unit, onCreated: () -> Uni
 
     // Lapisan layar penuh di atas galeri (bukan jendela dialog, supaya bilah sistem tetap tersembunyi).
     BackHandler { onDismiss() }
+    // HP tegak: kepala dua baris (judul + Batal/Buat, lalu nama karya) supaya tombol Buat tidak terdorong ke luar layar.
+    val phone = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
+    val create = {
+        onCreated()
+        state.createArtwork(name, wPx, hPx, dpi, bgc, !bgHidden, paper, profile)
+    }
     Box(Modifier.fillMaxSize()) {
         Surface(color = Color(0xFF1B1B1F), modifier = Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 18.dp)) {
+            Column(Modifier.fillMaxSize().padding(horizontal = if (phone) 16.dp else 24.dp, vertical = if (phone) 12.dp else 18.dp)) {
+                if (phone) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Text("Kanvas khusus", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClick = onDismiss) { Text("Batal", fontSize = 16.sp) }
+                        Spacer(Modifier.width(4.dp))
+                        Button(
+                            enabled = valid,
+                            onClick = create,
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF6C453), contentColor = Color(0xFF3A2A00)),
+                        ) { Text("Buat", fontWeight = FontWeight.SemiBold, fontSize = 16.sp) }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = name, onValueChange = { name = it.take(60) }, singleLine = true,
+                        label = { Text("Nama karya") },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else
                 // Kepala: judul, nama karya, Batal, Buat.
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     Text("Kanvas khusus", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
@@ -219,22 +244,19 @@ fun NewCanvasScreen(state: AppState, onDismiss: () -> Unit, onCreated: () -> Uni
                     Spacer(Modifier.width(8.dp))
                     Button(
                         enabled = valid,
-                        onClick = {
-                            onCreated()
-                            state.createArtwork(name, wPx, hPx, dpi, bgc, !bgHidden, paper, profile)
-                        },
+                        onClick = create,
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF6C453), contentColor = Color(0xFF3A2A00)),
                     ) { Text("Buat", fontWeight = FontWeight.SemiBold, fontSize = 16.sp) }
                 }
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(if (phone) 12.dp else 18.dp))
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                     // Tablet tegak/layar sempit: menu pindah ke atas supaya papan angka tidak terpotong.
                     val narrow = maxWidth < 860.dp
                     val tabs: @Composable (Modifier) -> Unit = { m ->
-                        SideItem(Icons.Filled.AspectRatio, "Ukuran", tab == 0, m) { tab = 0 }
-                        SideItem(Icons.Filled.Dashboard, "Ukuran siap pakai", tab == 1, m) { tab = 1; select(-1) }
-                        SideItem(Icons.Filled.Wallpaper, "Properti kanvas", tab == 2, m) { tab = 2; select(-1) }
-                        SideItem(Icons.Filled.ViewInAr, "Model 3D", tab == 3, m) { tab = 3; select(-1) }
+                        SideItem(Icons.Filled.AspectRatio, "Ukuran", tab == 0, m, phone) { tab = 0 }
+                        SideItem(Icons.Filled.Dashboard, if (phone) "Siap pakai" else "Ukuran siap pakai", tab == 1, m, phone) { tab = 1; select(-1) }
+                        SideItem(Icons.Filled.Wallpaper, if (phone) "Properti" else "Properti kanvas", tab == 2, m, phone) { tab = 2; select(-1) }
+                        SideItem(Icons.Filled.ViewInAr, "Model 3D", tab == 3, m, phone) { tab = 3; select(-1) }
                     }
                     val body: @Composable (Modifier) -> Unit = { bm ->
                         Column(bm.verticalScroll(rememberScrollState())) {
@@ -350,7 +372,26 @@ fun NewCanvasScreen(state: AppState, onDismiss: () -> Unit, onCreated: () -> Uni
 }
 
 @Composable
-private fun SideItem(icon: ImageVector, label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun SideItem(icon: ImageVector, label: String, selected: Boolean, modifier: Modifier, compact: Boolean = false, onClick: () -> Unit) {
+    if (compact) {
+        // HP: ikon di atas label pendek, supaya keempat tab muat tanpa terpotong.
+        Column(
+            modifier
+                .clip(RoundedCornerShape(10.dp))
+                .background(if (selected) Color(0xFF2F5BEA) else Color.Transparent)
+                .clickable { onClick() }
+                .padding(horizontal = 4.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Icon(icon, null, tint = if (selected) Color.White else Muted, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.height(4.dp))
+            Text(
+                label, color = if (selected) Color.White else Color(0xFFCFCFD6), fontSize = 12.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        return
+    }
     Row(
         modifier
             .clip(RoundedCornerShape(10.dp))

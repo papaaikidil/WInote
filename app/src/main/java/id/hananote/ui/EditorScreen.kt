@@ -5797,7 +5797,8 @@ private fun PhoneEditor(
             )
             if (c.editingText == null && !c.readMode) {
                 Column(Modifier.background(MaterialTheme.colorScheme.surface)) {
-                    FeatureBar(c, insert, onDialog, phone = true)
+                    // HP tegak: kelompok fitur berlipat; HP mendatar cukup lebar untuk satu baris.
+                    FeatureBar(c, insert, onDialog, phone = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600)
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 }
             }
