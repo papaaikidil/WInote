@@ -1293,6 +1293,19 @@ chip Mode baca menandai halaman ini secara manual.
   Segitiga, Belah ketupat, Segi enam, Bintang, Hati) pindah ke tombol **Bentuk** tersendiri. Tombol yang sedang dipakai
   disorot.
 
+## Perubahan 0.1.143: Tombol panah keyboard dan Garis & warna untuk sel terpilih
+
+- **Tombol panah keyboard fisik menggerakkan kursor** saat mengetik (teks, stiker, sel tabel, ide mind map), tidak
+  lagi memindahkan sorotan ke tombol-tombol di layar:
+  - Kiri/kanan per huruf, atas/bawah per baris (letak mendatarnya dipertahankan), **Home/End** ke awal/akhir baris.
+  - **Shift** + panah memperluas blok, **Ctrl** + kiri/kanan per kata, Ctrl + Home/End ke awal/akhir teks.
+  - Di tepi sel tabel, panah pindah ke sel di sebelahnya seperti di Word (kanan/bawah: kursor di awal sel; kiri/atas:
+    di akhir sel).
+  - Di kolom teks lain (judul, pencarian, dialog) panah juga menggerakkan kursor.
+- Saat beberapa sel dipilih, bilah atas juga berisi **Garis & warna** (garis, tebal garis, dan warna seluruh tabel).
+- Bilah melayang untuk sel tabel (di mode Pensil/Pilih) diletakkan di atas tabel, atau di bawah sel bila tidak
+  muat, jadi tidak lagi menutupi baris lain dan pegangan kolom.
+
 ## Perubahan 0.1.142: Pilih kolom, baris, dan beberapa sel dengan jari
 
 - Saat mengetik di sel tabel, muncul **pegangan** kecil di atas tiap kolom, di kiri tiap baris, dan di sudut kiri
