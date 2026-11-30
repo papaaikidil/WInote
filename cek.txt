@@ -1,0 +1,8 @@
+ADA: 2 × 2 sel
+ADA: Kolom 3
+TIDAK ADA: 3 baris
+TIDAK ADA: Baris 4
+ADA: Seluruh tabel
+Hapus baris enabled=true
+Hapus kolom enabled=true
+ADA: Baris 1
