@@ -1293,6 +1293,19 @@ chip Mode baca menandai halaman ini secara manual.
   Segitiga, Belah ketupat, Segi enam, Bintang, Hati) pindah ke tombol **Bentuk** tersendiri. Tombol yang sedang dipakai
   disorot.
 
+## Perubahan 0.1.141: Gabung dan pisah sel tabel
+
+- Saat mengetik di sel tabel, ketuk **Gabung & pisah** di bilah atas:
+  - **Gabung kanan / Gabung bawah**: sel digabung dengan sel di sebelahnya (ketuk lagi untuk menggabung lebih
+    banyak). **Gabung sebaris / Gabung sekolom**: selebar satu baris atau setinggi satu kolom penuh, cocok untuk judul.
+  - Isi sel-sel yang digabung disatukan di sel gabungan, seperti di Word.
+  - **Pisah sel…**: pilih jadi berapa kolom dan baris. Sel biasa dibelah dengan garis baru (kolom dibagi rata, baris
+    baru setinggi barisnya sehingga tabel memanjang); sel lain di kolom/baris itu tetap utuh.
+  - **Lepas gabungan**: sel gabungan kembali jadi sel-sel semula.
+- Sel gabungan ikut garis, warna, baris judul, pindah sel (‹ ›), tambah baris, dan tetap tersimpan. Semua langkah bisa
+  diurungkan.
+- Catatan yang dibuka di WInote versi lama tetap aman: tabelnya tampil tanpa sel gabungan.
+
 ## Perubahan 0.1.140: Tombol Pilih yang selalu ada
 
 - **Pilih** (penunjuk untuk memilih benda) sekarang punya tombol sendiri tepat setelah Pensil | Teks, dan selalu
