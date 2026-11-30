@@ -71,6 +71,10 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.StayCurrentLandscape
 import androidx.compose.material.icons.filled.StayCurrentPortrait
 import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.VerticalSplit
+import androidx.compose.material.icons.filled.ViewColumn
+import androidx.compose.material.icons.filled.TableRows
+import androidx.compose.material.icons.filled.CallMerge
 import androidx.compose.material.icons.filled.BorderAll
 import androidx.compose.material.icons.filled.FormatColorFill
 import androidx.compose.material.icons.filled.Adjust
@@ -126,6 +130,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Redo
@@ -237,6 +242,7 @@ import id.hananote.data.ShapeKind
 import id.hananote.data.TapeColors
 import id.hananote.data.TapeShape
 import id.hananote.data.StickyItem
+import id.hananote.data.CellSpan
 import id.hananote.data.TableItem
 import id.hananote.data.TableFillColors
 import id.hananote.data.TableFillNames
@@ -2766,29 +2772,113 @@ class EditorController(private val repo: Repository, val noteId: String) {
         }
     }
 
-    /** Pindah ke sel sebelumnya/berikutnya; setelah sel terakhir, baris baru ditambahkan. */
+    /** Pindah ke sel sebelumnya/berikutnya (sel gabungan dihitung satu); setelah sel terakhir, baris baru ditambahkan. */
     fun cellStep(dir: Int) {
         val v = view ?: return
         val (t, r, c) = v.typingCell() ?: return
-        var k = r * t.cols + c + dir
+        val order = t.spans()
+        val k = order.indexOfFirst { it.r == r && it.c == c }.coerceAtLeast(0) + dir
         val id = t.id
-        if (k < 0) k = 0
-        if (k >= t.rows * t.cols) {
+        if (k >= order.size) {
             finishEditing(commit = true)
             val grown = v.addTableRow(id, t.rows - 1) ?: return
             editCell(grown, grown.rows - 1, 0)
             return
         }
-        editCell(t, k / t.cols, k % t.cols)
+        val to = order[k.coerceAtLeast(0)]
+        editCell(t, to.r, to.c)
     }
 
     /** Tambah baris kosong di bawah sel yang sedang diketik, lalu lanjut mengetik di baris itu. */
     fun cellAddRow() {
         val v = view ?: return
         val (t, r, c) = v.typingCell() ?: return
+        val last = t.spanAt(r, c).lastRow
         finishEditing(commit = true)
-        val grown = v.addTableRow(t.id, r) ?: return
-        editCell(grown, r + 1, c)
+        val grown = v.addTableRow(t.id, last) ?: return
+        editCell(grown, last + 1, c)
+    }
+
+    // ---------- gabung dan pisah sel ----------
+
+    /**
+     * Gabungkan sel yang sedang diketik dengan sel di sebelahnya: [how] 0 ke kanan, 1 ke bawah, 2 sebaris penuh,
+     * 3 sekolom penuh. Isi sel-selnya disatukan, lalu mengetik lanjut di sel gabungannya. Bisa diurungkan.
+     */
+    fun cellMerge(how: Int) {
+        val v = view ?: return
+        val (t, r, c) = v.typingCell() ?: return
+        val s = t.spanAt(r, c)
+        val box = when (how) {
+            0 -> if (s.lastCol + 1 < t.cols) intArrayOf(s.r, s.c, s.lastRow, s.lastCol + 1) else null
+            1 -> if (s.lastRow + 1 < t.rows) intArrayOf(s.r, s.c, s.lastRow + 1, s.lastCol) else null
+            2 -> if (t.cols > s.cs) intArrayOf(s.r, 0, s.lastRow, t.cols - 1) else null
+            else -> if (t.rows > s.rs) intArrayOf(0, s.c, t.rows - 1, s.lastCol) else null
+        }
+        if (box == null) {
+            notice = when (how) {
+                0 -> "Tidak ada sel di sebelah kanannya."
+                1 -> "Tidak ada sel di bawahnya."
+                2 -> "Sel ini sudah selebar barisnya."
+                else -> "Sel ini sudah setinggi kolomnya."
+            }
+            return
+        }
+        CrashLog.note("gabung sel tabel ($how)")
+        finishEditing(commit = true)
+        if (!v.restyleTable(t.id) { it.withMerged(box[0], box[1], box[2], box[3]) }) return
+        val t2 = v.tableById(t.id) ?: return
+        val a = t2.spanAt(box[0], box[1])
+        editCell(t2, a.r, a.c)
+        if (!prefs.getBoolean("hint_cell_merge", false)) {
+            prefs.edit().putBoolean("hint_cell_merge", true).apply()
+            notice = "Sel digabung; isinya disatukan di sel gabungan. Kembalikan dengan Gabung & pisah → Lepas gabungan."
+        }
+    }
+
+    /** Sel gabungan yang sedang diketik dikembalikan jadi sel-sel semula (isinya tetap di sel kiri atas). */
+    fun cellUnmerge() {
+        val v = view ?: return
+        val (t, r, c) = v.typingCell() ?: return
+        val s = t.spanAt(r, c)
+        if (!s.merged) {
+            notice = "Sel ini bukan sel gabungan."
+            return
+        }
+        CrashLog.note("lepas gabungan sel")
+        finishEditing(commit = true)
+        if (!v.restyleTable(t.id) { it.withSplit(s.r, s.c, s.rs, s.cs) ?: it }) return
+        val t2 = v.tableById(t.id) ?: return
+        editCell(t2, s.r, s.c)
+    }
+
+    /** Sel (atau sel gabungan) yang sedang diketik, atau null. */
+    fun typingSpan(): CellSpan? = view?.typingCell()?.let { (t, r, cc) -> t.spanAt(r, cc) }
+
+    /** Sel yang akan dibelah lewat dialog Pisah sel (dialog bisa mengakhiri ketikan di sel). */
+    var cellSplitPick by mutableStateOf<CellSplitPick?>(null)
+
+    fun pickCellSplit() {
+        val (t, r, c) = view?.typingCell() ?: return
+        cellSplitPick = CellSplitPick(t.id, t.spanAt(r, c))
+    }
+
+    /** Belah sel yang dipilih jadi [rowsN] baris × [colsN] kolom (bisa diurungkan), lalu lanjut mengetik di bagian pertamanya. */
+    fun applyCellSplit(rowsN: Int, colsN: Int) {
+        val p = cellSplitPick ?: return
+        cellSplitPick = null
+        val v = view ?: return
+        if (v.typingCell()?.first?.id == p.tableId) finishEditing(commit = true)
+        val t = v.tableById(p.tableId) ?: return
+        val next = t.withSplit(p.span.r, p.span.c, rowsN, colsN)
+        if (next == null) {
+            notice = "Sel ini tidak bisa dibelah jadi $colsN kolom × $rowsN baris."
+            return
+        }
+        CrashLog.note("pisah sel tabel $colsN x $rowsN")
+        if (!v.restyleTable(p.tableId) { next }) return
+        val t2 = v.tableById(p.tableId) ?: return
+        editCell(t2, p.span.r, p.span.c)
     }
 
     private fun applyTypeValue(value: TextFieldValue) {
@@ -4596,6 +4686,9 @@ fun EditorScreen(
     c.bgRemoval?.let { RemoveBgDialog(c, it) }
     c.voice?.let { VoiceDialog(c, it) }
     c.pdfEditing?.let { t -> PdfEditDialog(t, onDismiss = { c.pdfEditing = null }) { c.pdfApplyEdit(it) } }
+    c.cellSplitPick?.let { pick ->
+        CellSplitDialog(pick.span, onDismiss = { c.cellSplitPick = null }) { rowsN, colsN -> c.applyCellSplit(rowsN, colsN) }
+    }
     c.cellFillPick?.let {
         ColorPickerDialog(0xFFDEEAF6.toInt(), onDismiss = { c.cellFillPick = null }) { col -> c.applyCellFillPick(col) }
     }
@@ -7974,7 +8067,49 @@ private fun FloatingBar(anchor: android.graphics.RectF, content: @Composable () 
     }
 }
 
-private enum class BarPanel { FONT, COLOR, CELL_FILL }
+private enum class BarPanel { FONT, COLOR, CELL_FILL, CELL_MERGE }
+
+/** Sel tabel yang akan dibelah lewat dialog Pisah sel: nomor tabel dan selnya. */
+class CellSplitPick(val tableId: Long, val span: CellSpan)
+
+/** Gabung sel ke kanan/bawah/sebaris/sekolom, pisah sel, atau lepas gabungan untuk sel yang sedang diketik. */
+@Composable
+private fun CellMergePanel(c: EditorController) {
+    @Suppress("UNUSED_VARIABLE") val tick = c.typeStyleTick
+    val merged = c.typingSpan()?.merged ?: false
+    TextButton(onClick = { c.cellMerge(0) }) {
+        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(4.dp))
+        Text("Gabung kanan")
+    }
+    TextButton(onClick = { c.cellMerge(1) }) {
+        Icon(Icons.Filled.ArrowDownward, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(4.dp))
+        Text("Gabung bawah")
+    }
+    TextButton(onClick = { c.cellMerge(2) }) {
+        Icon(Icons.Filled.TableRows, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(4.dp))
+        Text("Gabung sebaris")
+    }
+    TextButton(onClick = { c.cellMerge(3) }) {
+        Icon(Icons.Filled.ViewColumn, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(4.dp))
+        Text("Gabung sekolom")
+    }
+    BarDivider()
+    TextButton(onClick = { c.pickCellSplit() }) {
+        Icon(Icons.Filled.VerticalSplit, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(4.dp))
+        Text("Pisah sel…")
+    }
+    TextButton(onClick = { c.cellUnmerge() }, enabled = merged) {
+        Icon(Icons.Filled.GridOn, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(4.dp))
+        Text("Lepas gabungan")
+    }
+    Spacer(Modifier.width(6.dp))
+}
 
 /** Sel tabel yang akan diberi warna sendiri: nomor tabel, baris, kolom, dan cakupannya (lihat [TableItem.scopeCells]). */
 class CellFillPick(val tableId: Long, val r: Int, val c: Int, val scope: Int)
@@ -8030,6 +8165,11 @@ private fun TextTypeBar(c: EditorController, value: TextFieldValue, fonts: List<
             CellFillPanel(c)
             return
         }
+        BarPanel.CELL_MERGE -> {
+            IconButton(onClick = { panel = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali") }
+            CellMergePanel(c)
+            return
+        }
         null -> Unit
     }
     if (c.typeKind == TypeKind.CELL) {
@@ -8039,6 +8179,11 @@ private fun TextTypeBar(c: EditorController, value: TextFieldValue, fonts: List<
             Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(2.dp))
             Text("Baris")
+        }
+        TextButton(onClick = { panel = BarPanel.CELL_MERGE }) {
+            Icon(Icons.Filled.CallMerge, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(4.dp))
+            Text("Gabung & pisah")
         }
         TextButton(onClick = { panel = BarPanel.CELL_FILL }) {
             Icon(Icons.Filled.FormatColorFill, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -8246,7 +8391,7 @@ private fun NewTextBar(c: EditorController, fonts: List<FontEntry>, onAddFont: (
             Spacer(Modifier.width(6.dp))
             return
         }
-        BarPanel.CELL_FILL, null -> Unit
+        BarPanel.CELL_FILL, BarPanel.CELL_MERGE, null -> Unit
     }
     TextButton(onClick = { panel = BarPanel.FONT }) {
         Text(fonts.firstOrNull { it.id == c.lastFont }?.name ?: "Huruf", maxLines = 1)

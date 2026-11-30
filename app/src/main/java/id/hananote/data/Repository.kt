@@ -1422,7 +1422,7 @@ object PageIO {
 
     private fun writeTableLook(out: DataOutputStream, t: TableItem) {
         val st = t.style
-        if (st == TableStyle() && !t.hasCellFills) return
+        if (st == TableStyle() && !t.hasCellFills && !t.hasMerges) return
         out.writeInt(TABLE_LOOK)
         out.writeInt(st.borders)
         out.writeFloat(st.lineWidth)
@@ -1432,6 +1432,14 @@ object PageIO {
         val fills = if (t.hasCellFills) t.cellFills else emptyList()
         out.writeInt(fills.size)
         for (f in fills) out.writeInt(f)
+        // Sel gabungan (sejak 0.1.141): versi sebelumnya berhenti membaca di atas dan melewatinya.
+        out.writeInt(t.merges.size)
+        for (m in t.merges) {
+            out.writeInt(m.r)
+            out.writeInt(m.c)
+            out.writeInt(m.rs)
+            out.writeInt(m.cs)
+        }
     }
 
     /** Garis dan warna tabel yang tersimpan setelah data bendanya; bila tidak ada, tabelnya tetap seperti semula. */
@@ -1445,8 +1453,15 @@ object PageIO {
         val n = d.readInt()
         if (n < 0 || n > 20_000) return t
         val fills = List(n) { d.readInt() }
-        val styled = t.withStyle(TableStyle(borders, lw, fill, headerFill, banded))
-        return if (fills.size == t.rows * t.cols) styled.withCellFills(fills) else styled
+        var styled = t.withStyle(TableStyle(borders, lw, fill, headerFill, banded))
+        if (fills.size == t.rows * t.cols) styled = styled.withCellFills(fills)
+        if (d.available() >= 4) {
+            val m = d.readInt()
+            if (m in 1..10_000 && d.available() >= m * 16) {
+                styled = styled.withMerges(List(m) { CellSpan(d.readInt(), d.readInt(), d.readInt(), d.readInt()) })
+            }
+        }
+        return styled
     }
 
     private fun writeItemBody(out: DataOutputStream, it: PageItem) {

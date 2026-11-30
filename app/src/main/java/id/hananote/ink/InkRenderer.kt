@@ -742,7 +742,9 @@ object InkRenderer {
             val face = FontRegistry.typeface(t.font)
             typeface = if (bold) Typeface.create(face, Typeface.BOLD) else face
         }
-        val w = (t.colEdge(c + 1) - t.colEdge(c) - pad * 2).toInt().coerceAtLeast(4)
+        // Sel gabungan: teks mengalir selebar semua kolom yang digabung.
+        val sp = t.spanAt(r, c)
+        val w = (t.colEdge(sp.c + sp.cs) - t.colEdge(sp.c) - pad * 2).toInt().coerceAtLeast(4)
         val body = listText(t.cell(r, c), tp)
         return aligned(StaticLayout.Builder.obtain(body, 0, body.length, tp, w), t.align)
             .setLineSpacing(0f, 1.1f)
@@ -752,10 +754,11 @@ object InkRenderer {
 
     fun cellTextLeft(t: TableItem, c: Int) = t.x + t.colEdge(c) + cellPad(t)
 
-    /** Teks sel di tengah tinggi barisnya; bila tidak muat, mulai dari atas. */
-    fun cellTextTop(t: TableItem, r: Int, l: Layout): Float {
-        val top = t.y + t.rowEdge(r)
-        val rh = t.rowEdge(r + 1) - t.rowEdge(r)
+    /** Teks sel di tengah tinggi barisnya (setinggi semua baris bila selnya digabung); bila tidak muat, mulai dari atas. */
+    fun cellTextTop(t: TableItem, r: Int, c: Int, l: Layout): Float {
+        val sp = t.spanAt(r, c)
+        val top = t.y + t.rowEdge(sp.r)
+        val rh = t.rowEdge(sp.r + sp.rs) - t.rowEdge(sp.r)
         val pad = cellPad(t)
         val free = rh - l.height
         return top + if (free > pad * 2) free / 2f else pad
@@ -767,15 +770,49 @@ object InkRenderer {
         val heights = FloatArray(t.rows) { t.rowEdge(it + 1) - t.rowEdge(it) }
         val pad = cellPad(t)
         var changed = false
-        for (r in 0 until t.rows) for (c in 0 until t.cols) {
-            if (t.cell(r, c).isEmpty()) continue
-            val need = cellLayout(t, r, c).height + pad * 2
-            if (need > heights[r] + 0.5f) {
-                heights[r] = need
+        // Sel satu baris dulu, lalu sel gabungan yang setinggi beberapa baris (kekurangannya ke baris terakhirnya).
+        val spans = t.spans().filter { t.cell(it.r, it.c).isNotEmpty() }.sortedBy { it.rs }
+        for (sp in spans) {
+            val need = cellLayout(t, sp.r, sp.c).height + pad * 2
+            var have = 0f
+            for (i in sp.r..sp.lastRow) have += heights[i]
+            if (need > have + 0.5f) {
+                heights[sp.lastRow] += need - have
                 changed = true
             }
         }
         return if (changed) t.withRowHeights(heights) else t
+    }
+
+    /**
+     * Potongan garis dalam tabel yang benar-benar tampil: garis di dalam sel gabungan dilewati. [horiz] dipanggil
+     * dengan (y, x0, x1) untuk garis antarbaris, [vert] dengan (x, y0, y1) untuk garis antarkolom (koordinat halaman).
+     */
+    fun insideLines(t: TableItem, horiz: (Float, Float, Float) -> Unit, vert: (Float, Float, Float) -> Unit) {
+        for (k in 1 until t.rows) {
+            val yy = t.y + t.rowEdge(k)
+            var start = -1
+            for (j in 0..t.cols) {
+                val open = j < t.cols && (!t.hasMerges || t.spanAt(k - 1, j) != t.spanAt(k, j))
+                if (open && start < 0) start = j
+                if (!open && start >= 0) {
+                    horiz(yy, t.x + t.colEdge(start), t.x + t.colEdge(j))
+                    start = -1
+                }
+            }
+        }
+        for (k in 1 until t.cols) {
+            val xx = t.x + t.colEdge(k)
+            var start = -1
+            for (i in 0..t.rows) {
+                val open = i < t.rows && (!t.hasMerges || t.spanAt(i, k - 1) != t.spanAt(i, k))
+                if (open && start < 0) start = i
+                if (!open && start >= 0) {
+                    vert(xx, t.y + t.rowEdge(start), t.y + t.rowEdge(i))
+                    start = -1
+                }
+            }
+        }
     }
 
     /** Warna latar satu sel (0 = tanpa warna): warna sel sendiri, baris judul, baris selang-seling, atau isi tabel. */
@@ -813,11 +850,11 @@ object InkRenderer {
         paint.style = Paint.Style.FILL
         val l = t.x
         val top = t.y
-        for (r in 0 until t.rows) for (k in 0 until t.cols) {
-            val bg = cellBackground(t, r, k)
+        for (sp in t.spans()) {
+            val bg = cellBackground(t, sp.r, sp.c)
             if (bg == 0) continue
             paint.color = bg
-            c.drawRect(l + t.colEdge(k), top + t.rowEdge(r), l + t.colEdge(k + 1), top + t.rowEdge(r + 1), paint)
+            c.drawRect(l + t.colEdge(sp.c), top + t.rowEdge(sp.r), l + t.colEdge(sp.c + sp.cs), top + t.rowEdge(sp.r + sp.rs), paint)
         }
     }
 
@@ -834,8 +871,11 @@ object InkRenderer {
         if (st.has(TableBorders.INSIDE_H) || st.has(TableBorders.INSIDE_V)) {
             paint.strokeWidth = st.innerWidth
             paint.strokeCap = Paint.Cap.BUTT
-            if (st.has(TableBorders.INSIDE_H)) for (k in 1 until t.rows) { val yy = top + t.rowEdge(k); c.drawLine(l, yy, r, yy, paint) }
-            if (st.has(TableBorders.INSIDE_V)) for (k in 1 until t.cols) { val xx = l + t.colEdge(k); c.drawLine(xx, top, xx, b, paint) }
+            insideLines(
+                t,
+                horiz = { yy, x0, x1 -> if (st.has(TableBorders.INSIDE_H)) c.drawLine(x0, yy, x1, yy, paint) },
+                vert = { xx, y0, y1 -> if (st.has(TableBorders.INSIDE_V)) c.drawLine(xx, y0, xx, y1, paint) },
+            )
         }
         paint.strokeWidth = st.outerWidth
         if (st.borders and TableBorders.OUTSIDE == TableBorders.OUTSIDE) {
@@ -854,12 +894,12 @@ object InkRenderer {
 
     private fun drawCells(c: Canvas, t: TableItem) {
         if (!t.hasText) return
-        for (r in 0 until t.rows) for (k in 0 until t.cols) {
-            if (t.cell(r, k).isEmpty()) continue
-            val l = cellLayout(t, r, k)
+        for (sp in t.spans()) {
+            if (t.cell(sp.r, sp.c).isEmpty()) continue
+            val l = cellLayout(t, sp.r, sp.c)
             c.save()
-            c.clipRect(t.x + t.colEdge(k), t.y + t.rowEdge(r), t.x + t.colEdge(k + 1), t.y + t.rowEdge(r + 1))
-            c.translate(cellTextLeft(t, k), cellTextTop(t, r, l))
+            c.clipRect(t.x + t.colEdge(sp.c), t.y + t.rowEdge(sp.r), t.x + t.colEdge(sp.c + sp.cs), t.y + t.rowEdge(sp.r + sp.rs))
+            c.translate(cellTextLeft(t, sp.c), cellTextTop(t, sp.r, sp.c, l))
             l.draw(c)
             c.restore()
         }

@@ -2878,15 +2878,16 @@ class InkView(context: Context) : View(context) {
         override fun layout(): StaticLayout = cellTable()?.let { InkRenderer.cellLayout(it, cellR, cellC) } ?: emptyLayout
         override fun toPage(out: Matrix) {
             val t = cellTable() ?: run { out.reset(); return }
-            out.setTranslate(InkRenderer.cellTextLeft(t, cellC), InkRenderer.cellTextTop(t, cellR, layout()))
+            out.setTranslate(InkRenderer.cellTextLeft(t, cellC), InkRenderer.cellTextTop(t, cellR, cellC, layout()))
         }
         override fun box(out: RectF) {
             val t = cellTable() ?: run { out.setEmpty(); return }
             val left = InkRenderer.cellTextLeft(t, cellC)
-            val top = InkRenderer.cellTextTop(t, cellR, layout())
+            val top = InkRenderer.cellTextTop(t, cellR, cellC, layout())
+            val sp = t.spanAt(cellR, cellC)
             out.set(
-                t.x + t.colEdge(cellC) - left, t.y + t.rowEdge(cellR) - top,
-                t.x + t.colEdge(cellC + 1) - left, t.y + t.rowEdge(cellR + 1) - top,
+                t.x + t.colEdge(sp.c) - left, t.y + t.rowEdge(sp.r) - top,
+                t.x + t.colEdge(sp.c + sp.cs) - left, t.y + t.rowEdge(sp.r + sp.rs) - top,
             )
         }
         override fun setText(value: String) {
@@ -3524,9 +3525,10 @@ class InkView(context: Context) : View(context) {
         if (r !in 0 until cur.rows || c !in 0 until cur.cols) return false
         if (!sameTable) cancelInteraction()
         clearSelection()
+        val sp = cur.spanAt(r, c)
         cellTableId = cur.id
-        cellR = r
-        cellC = c
+        cellR = sp.r
+        cellC = sp.c
         cellBefore = cur
         startTyping(CellTarget())
         bringTypingIntoView()
@@ -3535,6 +3537,9 @@ class InkView(context: Context) : View(context) {
 
     /** Tabel, baris, dan kolom sel yang sedang diketik. */
     fun typingCell(): Triple<TableItem, Int, Int>? = cellTable()?.let { Triple(it, cellR, cellC) }
+
+    /** Tabel bernomor [id] di halaman ini, atau null. */
+    fun tableById(id: Long): TableItem? = items.firstOrNull { it.id == id } as? TableItem
 
     private fun setTableLive(next: TableItem) {
         val cur = cellTable() ?: return
@@ -3619,7 +3624,7 @@ class InkView(context: Context) : View(context) {
             fin.align == before.align && fin.h == before.h && fin.rows == before.rows &&
             fin.colFrac.contentEquals(before.colFrac) && fin.rowFrac.contentEquals(before.rowFrac) &&
             fin.style == before.style && fin.cellFills == before.cellFills && fin.color == before.color &&
-            fin.header == before.header
+            fin.header == before.header && fin.merges == before.merges
         ) {
             items[idx] = before
             refreshRegion(r)
@@ -3668,7 +3673,11 @@ class InkView(context: Context) : View(context) {
     private fun rowNeed(t: TableItem, r: Int): Float {
         var need = 10f
         val pad = InkRenderer.cellPad(t)
-        for (c in 0 until t.cols) if (t.cell(r, c).isNotEmpty()) need = max(need, InkRenderer.cellLayout(t, r, c).height + pad * 2)
+        // Sel gabungan yang setinggi beberapa baris tidak dihitung di sini.
+        for (sp in t.spans()) {
+            if (sp.r != r || sp.rs != 1 || t.cell(sp.r, sp.c).isEmpty()) continue
+            need = max(need, InkRenderer.cellLayout(t, sp.r, sp.c).height + pad * 2)
+        }
         return need
     }
 
@@ -3761,7 +3770,9 @@ class InkView(context: Context) : View(context) {
         while (c < t.cols - 1 && px > t.x + t.colEdge(c + 1)) c++
         var r = 0
         while (r < t.rows - 1 && py > t.y + t.rowEdge(r + 1)) r++
-        return Triple(t, r, c)
+        // Sel gabungan: selalu sel kiri atasnya (tempat isinya disimpan).
+        val sp = t.spanAt(r, c)
+        return Triple(t, sp.r, sp.c)
     }
 
     /** Tabel diketuk dua kali dengan cepat di tempat yang sama: selnya dibuka untuk diketik. */
@@ -5504,8 +5515,11 @@ class InkView(context: Context) : View(context) {
             if (!st.has(TableBorders.BOTTOM)) canvas.drawLine(l, b, r, b, gridPaint)
             if (!st.has(TableBorders.LEFT)) canvas.drawLine(l, top, l, b, gridPaint)
             if (!st.has(TableBorders.RIGHT)) canvas.drawLine(r, top, r, b, gridPaint)
-            if (!st.has(TableBorders.INSIDE_H)) for (k in 1 until t.rows) { val yy = top + t.rowEdge(k); canvas.drawLine(l, yy, r, yy, gridPaint) }
-            if (!st.has(TableBorders.INSIDE_V)) for (k in 1 until t.cols) { val xx = l + t.colEdge(k); canvas.drawLine(xx, top, xx, b, gridPaint) }
+            InkRenderer.insideLines(
+                t,
+                horiz = { yy, x0, x1 -> if (!st.has(TableBorders.INSIDE_H)) canvas.drawLine(x0, yy, x1, yy, gridPaint) },
+                vert = { xx, y0, y1 -> if (!st.has(TableBorders.INSIDE_V)) canvas.drawLine(xx, y0, xx, y1, gridPaint) },
+            )
         }
     }
 

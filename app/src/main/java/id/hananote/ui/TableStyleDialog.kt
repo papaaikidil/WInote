@@ -59,6 +59,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import id.hananote.data.CellSpan
 import id.hananote.data.InkColorNames
 import id.hananote.data.InkColors
 import id.hananote.data.TableBorders
@@ -337,5 +338,70 @@ private fun TablePreview(t: TableItem) {
                 nc.restore()
             }
         }
+    }
+}
+
+/** Pembagi [n] (1 sampai [n]), untuk pilihan belah sel gabungan yang rata. */
+private fun divisors(n: Int): List<Int> = (1..n).filter { n % it == 0 }
+
+/**
+ * Pisah sel, seperti di Word: pilih jadi berapa kolom dan baris. Sel gabungan dibelah mengikuti garis yang sudah ada
+ * (pilihannya hanya yang membagi rata); sel biasa dibelah dengan garis baru.
+ */
+@Composable
+fun CellSplitDialog(span: CellSpan, onDismiss: () -> Unit, onSplit: (rowsN: Int, colsN: Int) -> Unit) {
+    val colChoices = if (span.cs > 1) divisors(span.cs) else (1..5).toList()
+    val rowChoices = if (span.rs > 1) divisors(span.rs) else (1..5).toList()
+    var cols by remember { mutableIntStateOf(if (span.merged) span.cs else 2) }
+    var rows by remember { mutableIntStateOf(if (span.merged) span.rs else 1) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Pisah sel") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (span.merged) {
+                    Text(
+                        "Sel gabungan ini selebar ${span.cs} kolom × ${span.rs} baris.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                Text("Jumlah kolom", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                    colChoices.forEach { n -> CountChip("$n kolom", cols == n) { cols = n } }
+                }
+                Text("Jumlah baris", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                    rowChoices.forEach { n -> CountChip("$n baris", rows == n) { rows = n } }
+                }
+                Text(
+                    if (span.merged) "Pilih ${span.cs} kolom × ${span.rs} baris untuk mengembalikan semua sel seperti semula."
+                    else "Kolom dibagi rata selebar sel ini; baris baru setinggi baris ini sehingga tabel memanjang. " +
+                        "Sel lain di kolom atau baris yang sama tetap utuh.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text("Isi sel tetap di bagian kiri atas.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSplit(rows, cols) }, enabled = rows > 1 || cols > 1) { Text("Pisah") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
+    )
+}
+
+@Composable
+private fun CountChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (selected) scheme.primaryContainer else Color.Transparent)
+            .border(1.dp, if (selected) scheme.primary else scheme.outlineVariant, RoundedCornerShape(10.dp))
+            .clickable(role = Role.RadioButton, onClick = onClick)
+            .semantics { contentDescription = label; this.selected = selected }
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        Text(label, style = MaterialTheme.typography.labelLarge, color = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant)
     }
 }
