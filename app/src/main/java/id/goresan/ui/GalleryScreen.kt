@@ -96,8 +96,43 @@ fun GalleryScreen(state: AppState) {
         androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
     ) { uri -> if (uri != null) state.importFile(uri) }
 
+    // Layar sempit (HP tegak): judul di baris atas, tombol Impor dan Kanvas baru di baris bawahnya.
+    val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
     Column(Modifier.fillMaxSize().background(Color(0xFF121214)).windowInsetsPadding(WindowInsets.statusBars)) {
-        Row(
+        if (narrow) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = { state.onExit?.invoke() }) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali ke WInote", tint = Color.White)
+                }
+                Text("Gambar", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
+                Spacer(Modifier.width(10.dp))
+                Text("${arts.size} karya", color = Muted, fontSize = 14.sp)
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { state.showReport = true }) { Text("Laporan", color = Muted) }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                androidx.compose.material3.OutlinedButton(onClick = { importPicker.launch(arrayOf("*/*")) }, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Filled.FileOpen, null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Impor")
+                }
+                Button(
+                    onClick = { showNew = true },
+                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color(0xFF00213F)),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(Icons.Filled.Add, null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Kanvas baru", fontWeight = FontWeight.SemiBold)
+                }
+            }
+        } else Row(
             Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -136,10 +171,10 @@ fun GalleryScreen(state: AppState) {
             }
         } else {
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(230.dp),
-                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(20.dp),
-                verticalArrangement = Arrangement.spacedBy(22.dp),
+                columns = GridCells.Adaptive(if (narrow) 150.dp else 230.dp),
+                contentPadding = PaddingValues(horizontal = if (narrow) 16.dp else 24.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (narrow) 12.dp else 20.dp),
+                verticalArrangement = Arrangement.spacedBy(if (narrow) 16.dp else 22.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
                 items(arts, key = { it.id }) { art ->
@@ -232,7 +267,7 @@ fun GalleryScreen(state: AppState) {
         AlertDialog(
             onDismissRequest = { deleteFor = null },
             title = { Text("Hapus \"${art.name}\"?") },
-            text = { Text("Karya ini akan dihapus permanen dari tablet dan tidak bisa dikembalikan.") },
+            text = { Text("Karya ini akan dihapus permanen dari perangkat ini dan tidak bisa dikembalikan.") },
             confirmButton = {
                 TextButton(onClick = {
                     deleteFor = null

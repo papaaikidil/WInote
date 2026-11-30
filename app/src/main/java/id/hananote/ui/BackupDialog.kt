@@ -73,7 +73,7 @@ fun BackupDialog(repo: Repository, onDismiss: () -> Unit) {
         title = { Text("Cadangan") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Folder cadangan di tablet", style = MaterialTheme.typography.labelLarge)
+                Text("Folder cadangan di perangkat ini", style = MaterialTheme.typography.labelLarge)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(8.dp))
@@ -146,7 +146,7 @@ fun BackupDialog(repo: Repository, onDismiss: () -> Unit) {
 
                 HorizontalDivider()
                 Text(
-                    "Supaya aman juga bila tablet hilang, sesekali simpan cadangan ke Google Drive: pilih Drive di layar simpan.",
+                    "Supaya aman juga bila HP/tablet hilang, sesekali simpan cadangan ke Google Drive: pilih Drive di layar simpan.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -172,7 +172,7 @@ fun BackupDialog(repo: Repository, onDismiss: () -> Unit) {
             title = { Text("Pulihkan cadangan?") },
             text = {
                 Text(
-                    "Catatan yang belum ada di tablet ditambahkan, dan catatan yang versi cadangannya lebih baru diperbarui. " +
+                    "Catatan yang belum ada di perangkat ini ditambahkan, dan catatan yang versi cadangannya lebih baru diperbarui. " +
                         "Tidak ada catatan yang dihapus.",
                 )
             },

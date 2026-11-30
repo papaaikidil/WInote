@@ -10,6 +10,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -147,6 +148,7 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.ArrowDropUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -427,6 +429,9 @@ class EditorController(private val repo: Repository, val noteId: String) {
     var index by mutableIntStateOf(0)
         private set
     var tool by mutableStateOf(Tool.PEN)
+        private set
+    /** Alat tulis terakhir dari kelompok pena (untuk tombol alat tulis di dok HP). */
+    var lastPen by mutableStateOf(Tool.PEN)
         private set
     private val colors = mutableStateMapOf<Tool, Int>()
     private val widths = mutableStateMapOf<Tool, Float>()
@@ -741,6 +746,8 @@ class EditorController(private val repo: Repository, val noteId: String) {
             widths[t] = prefs.getFloat("width_${t.name}", t.defaultWidth)
         }
         tool = runCatching { Tool.valueOf(prefs.getString("tool", "PEN") ?: "PEN") }.getOrDefault(Tool.PEN)
+        lastPen = runCatching { Tool.valueOf(prefs.getString("last_pen", "") ?: "") }.getOrNull()?.takeIf { it in PhonePens }
+            ?: tool.takeIf { it in PhonePens } ?: Tool.PEN
         index = prefs.getInt("page_$noteId", 0).coerceIn(0, pages.lastIndex)
         CrashLog.note("buka catatan (${pages.size} halaman)")
         prefetchHandwriting()
@@ -1103,7 +1110,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        convert = ConvertState.Failed("Kamus tulisan tangan belum bisa diunduh. Sambungkan tablet ke internet, lalu coba lagi.")
+                        convert = ConvertState.Failed("Kamus tulisan tangan belum bisa diunduh. Sambungkan perangkat ke internet, lalu coba lagi.")
                         return@launch
                     }
                 }
@@ -1204,6 +1211,10 @@ class EditorController(private val repo: Repository, val noteId: String) {
         setTypeMode(false)
         mode = InputMode.INK
         prefs.edit().putString("tool", t.name).apply()
+        if (t in PhonePens) {
+            lastPen = t
+            prefs.edit().putString("last_pen", t.name).apply()
+        }
     }
 
     private fun setTypeMode(on: Boolean) {
@@ -4140,7 +4151,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
         }
         if (!showOnScreen(context)) {
             if (!focusMode) toggleFocus()
-            notice = "Belum ada layar lain yang tersambung, jadi halaman tampil layar penuh di tablet dengan laser. " +
+            notice = "Belum ada layar lain yang tersambung, jadi halaman tampil layar penuh di perangkat ini dengan laser. " +
                 "Sambungkan proyektor atau monitor (kabel USB-C ke HDMI, atau layar nirkabel) dan halaman langsung tampil di sana."
         }
     }
@@ -4163,7 +4174,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
         presentScreen = d.name?.takeIf { it.isNotBlank() } ?: "layar lain"
         // Ada layar lain: tablet kembali ke tampilan biasa supaya tombol dan halaman lain tetap terjangkau.
         if (focusMode && !focusBeforePresent) toggleFocus()
-        notice = "Presentasi tampil di $presentScreen. Yang tampil di sana hanya halaman dan laser; tombol tetap di tablet."
+        notice = "Presentasi tampil di $presentScreen. Yang tampil di sana hanya halaman dan laser; tombol tetap di perangkat ini."
         refreshPresentation()
         return true
     }
@@ -4172,7 +4183,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
         presentScreen = ""
         presentJob?.cancel()
         if (presenting) {
-            notice = "Layar presentasi terputus. Halaman tampil layar penuh di tablet."
+            notice = "Layar presentasi terputus. Halaman tampil layar penuh di perangkat ini."
             if (!focusMode) toggleFocus()
         }
     }
@@ -5218,11 +5229,25 @@ private fun TabletEditor(
  * Sisipkan, Suara, Tulisan, Alat, dan Halaman. Tiap kelompok bisa dilipat dengan mengetuk judulnya,
  * supaya bilah tidak penuh; pilihan buka/tutup tiap kelompok diingat.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FeatureBar(c: EditorController, insert: InsertActions, onDialog: (EditorDialog) -> Unit) {
+private fun FeatureBar(c: EditorController, insert: InsertActions, onDialog: (EditorDialog) -> Unit, phone: Boolean = false) {
     Column(Modifier.fillMaxWidth()) {
-        // Baris judul kelompok. Tombol kelompok yang dibuka turun di baris bawahnya, dan naik lagi saat disembunyikan.
-        Row(
+        // HP: layar sempit, jadi judul kelompok tersusun 3 x 2 dan tombolnya berlipat ke baris berikut, tidak ada
+        // yang tersembunyi di luar layar.
+        if (phone) Column(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            listOf(
+                listOf("Sisipkan" to Icons.Filled.AddCircle, "Suara" to Icons.Filled.Mic, "Tulisan" to Icons.Filled.TextFields),
+                listOf("Alat" to Icons.Filled.Straighten, "Halaman" to Icons.Filled.AutoStories, "PDF" to Icons.Filled.PictureAsPdf),
+            ).forEach { line ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    line.forEach { (label, icon) -> FeaturePill(c, label, icon, Modifier.weight(1f), compact = true) }
+                }
+            }
+        } else Row(
             Modifier
                 .fillMaxWidth()
                 .height(52.dp)
@@ -5253,7 +5278,13 @@ private fun FeatureBar(c: EditorController, insert: InsertActions, onDialog: (Ed
             Column {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
                 Crossfade(targetState = target, animationSpec = tween(160), label = "kelompok") { g ->
-                    Row(
+                    if (phone) FlowRow(
+                        Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        FeatureGroupButtons(c, g, insert, onDialog)
+                    } else Row(
                         Modifier
                             .fillMaxWidth()
                             .height(58.dp)
@@ -5336,19 +5367,26 @@ private fun FeatureGroupButtons(c: EditorController, group: String?, insert: Ins
  * naik dan tersembunyi.
  */
 @Composable
-private fun FeaturePill(c: EditorController, label: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+private fun FeaturePill(
+    c: EditorController,
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+) {
     val open = c.isGroupOpen(label)
     val bg = if (open) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
     val fg = if (open) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
     val turn by animateFloatAsState(if (open) 180f else 0f, tween(220), label = "panah")
     Row(
-        Modifier
-            .height(40.dp)
+        modifier
+            .height(if (compact) 36.dp else 40.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(bg)
             .toolClick(if (open) "Sembunyikan $label" else "Tampilkan $label") { c.toggleGroup(label) }
             .padding(start = 10.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = if (compact) Arrangement.Center else Arrangement.Start,
     ) {
         Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))
@@ -5742,22 +5780,24 @@ private fun PhoneEditor(
                     }
                 },
                 actions = {
-                    NoteNavButtons(c, onDialog)
-                    ReadModeButton(c)
+                    // Layar HP sempit: cari dan layar penuh tetap di sini; daftar isi dan mode baca pindah ke menu,
+                    // supaya judul catatan tidak terpotong.
+                    SearchButton(c)
+                    if (c.readMode) ReadModeButton(c)
                     IconButton(onClick = { c.toggleFocus() }) {
                         Icon(Icons.Filled.Fullscreen, contentDescription = if (c.readMode) "Layar penuh untuk membaca" else "Layar penuh untuk menulis")
                     }
                     if (c.readMode) {
                         IconButton(onClick = { onDialog(EditorDialog.Export) }) { Icon(Icons.Filled.Share, contentDescription = "Bagikan atau ekspor") }
                     } else {
-                        MoreMenu(c, onDialog, includePaper = true, includeRuler = false)
+                        MoreMenu(c, onDialog, includePaper = true, includeRuler = false, phone = true)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
             )
             if (c.editingText == null && !c.readMode) {
                 Column(Modifier.background(MaterialTheme.colorScheme.surface)) {
-                    FeatureBar(c, insert, onDialog)
+                    FeatureBar(c, insert, onDialog, phone = true)
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 }
             }
@@ -5795,6 +5835,13 @@ private fun PhoneEditor(
     }
 }
 
+/** Alat tulis yang dikumpulkan di satu tombol dok HP (Stabilo dan Penghapus punya tombol sendiri). */
+val PhonePens = listOf(Tool.PEN, Tool.PENCIL, Tool.BRUSH, Tool.QALAM, Tool.WATERCOLOR, Tool.MARKER)
+
+/**
+ * Dok alat di HP: tujuh tombol selebar jari. Pena dan kawan-kawannya di satu tombol (ketuk lagi untuk memilih alat
+ * tulis lain atau selotip), lalu Stabilo, Penghapus, Bentuk, Pilih, Teks, dan warna/ketebalan.
+ */
 @Composable
 private fun PhoneDock(c: EditorController, onOptions: () -> Unit) {
     Surface(tonalElevation = 3.dp, shadowElevation = 8.dp) {
@@ -5806,7 +5853,8 @@ private fun PhoneDock(c: EditorController, onOptions: () -> Unit) {
                 .height(62.dp),
             verticalAlignment = Alignment.Bottom,
         ) {
-            Tool.tray.forEach { t ->
+            PhonePenSlot(c, onOptions, Modifier.weight(1f))
+            listOf(Tool.HIGHLIGHTER, Tool.ERASER).forEach { t ->
                 val selected = c.mode == InputMode.INK && t == c.tool
                 Box(
                     Modifier
@@ -5833,16 +5881,6 @@ private fun PhoneDock(c: EditorController, onOptions: () -> Unit) {
                 Modifier
                     .weight(1f)
                     .height(56.dp)
-                    .toolClick { if (c.mode == InputMode.TAPE) onOptions() else c.selectTape() }
-                    .semantics { contentDescription = "Selotip" },
-                contentAlignment = Alignment.BottomCenter,
-            ) {
-                TapeGlyph(Color(c.colorOf(Tool.TAPE)), c.mode == InputMode.TAPE)
-            }
-            Box(
-                Modifier
-                    .weight(1f)
-                    .height(56.dp)
                     .toolClick { c.selectPointer() }
                     .semantics { contentDescription = "Pilih" },
                 contentAlignment = Alignment.BottomCenter,
@@ -5861,15 +5899,58 @@ private fun PhoneDock(c: EditorController, onOptions: () -> Unit) {
             }
             Box(
                 Modifier
-                    .align(Alignment.CenterVertically)
-                    .padding(start = 2.dp, end = 4.dp)
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .toolClick("Warna dan ketebalan", onOptions),
+                    .weight(1f)
+                    .height(56.dp)
+                    .toolClick("Warna dan ketebalan", onOptions)
+                    .semantics { contentDescription = "Warna dan ketebalan" },
                 contentAlignment = Alignment.Center,
             ) {
                 val dot = if (c.styleTool == Tool.ERASER || c.mode == InputMode.SELECT) MaterialTheme.colorScheme.outline else Color(c.colorOf(c.styleTool))
-                Box(Modifier.size(24.dp).clip(CircleShape).background(dot).border(2.dp, MaterialTheme.colorScheme.surface, CircleShape))
+                Box(Modifier.size(28.dp).clip(CircleShape).background(dot).border(2.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape))
+            }
+        }
+    }
+}
+
+/**
+ * Tombol alat tulis di dok HP: menampilkan alat tulis terakhir (Pena, Pensil, Kuas, Qalam, Cat air, Spidol) atau
+ * Selotip. Ketuk untuk memakainya; bila sudah dipakai, ketuk lagi untuk daftar alat tulis lain.
+ */
+@Composable
+private fun PhonePenSlot(c: EditorController, onOptions: () -> Unit, modifier: Modifier) {
+    var open by remember { mutableStateOf(false) }
+    val tape = c.mode == InputMode.TAPE
+    val pen = c.lastPen
+    val on = tape || (c.mode == InputMode.INK && c.tool in PhonePens)
+    val label = if (tape) "Selotip" else pen.label
+    Box(
+        modifier
+            .height(56.dp)
+            .toolClick(if (on) "Pilih alat tulis lain" else label) { if (on) open = true else c.selectTool(pen) }
+            .semantics { contentDescription = "Alat tulis: $label" },
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        if (tape) TapeGlyph(Color(c.colorOf(Tool.TAPE)), true) else ToolGlyph(pen, Color(c.colorOf(pen)), on)
+        // Tanda ada pilihan alat lain di tombol ini.
+        Icon(
+            Icons.Filled.ArrowDropUp,
+            contentDescription = null,
+            tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.align(Alignment.TopEnd).size(18.dp),
+        )
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            Column(Modifier.width(230.dp).padding(horizontal = 6.dp)) {
+                TraySection("Alat tulis")
+                PhonePens.forEach { t ->
+                    TrayMenuRow(t.label, c.mode == InputMode.INK && c.tool == t, onClick = { open = false; c.selectTool(t) }) {
+                        SmallToolGlyph(c, t.name)
+                    }
+                }
+                HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                TrayMenuRow("Selotip", tape, onClick = { open = false; c.selectTape() }) { SmallToolGlyph(c, "Selotip") }
+                TrayMenuRow("Warna dan ketebalan", false, onClick = { open = false; onOptions() }) {
+                    Icon(Icons.Filled.Tune, contentDescription = null, modifier = Modifier.size(22.dp))
+                }
             }
         }
     }
@@ -6648,6 +6729,18 @@ private fun ReadModeButton(c: EditorController) {
     }
 }
 
+/** Tombol cari di catatan (buka/tutup kolom cari). */
+@Composable
+private fun SearchButton(c: EditorController) {
+    IconButton(onClick = { if (c.searchOpen) c.closeSearch() else c.openSearch() }) {
+        Icon(
+            Icons.Filled.Search,
+            contentDescription = if (c.searchOpen) "Tutup pencarian" else "Cari di catatan",
+            tint = if (c.searchOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
 /** Tanda Mode baca di atas halaman, dengan tombol untuk kembali menyunting (dan keluar layar penuh). */
 @Composable
 private fun ReadModeChip(c: EditorController, modifier: Modifier) {
@@ -6687,7 +6780,7 @@ private fun PresentationChip(c: EditorController, modifier: Modifier) {
             Icon(Icons.Filled.Slideshow, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(
-                if (c.presentScreen.isNotEmpty()) "Presentasi di ${c.presentScreen}" else "Presentasi di tablet",
+                if (c.presentScreen.isNotEmpty()) "Presentasi di ${c.presentScreen}" else "Presentasi di perangkat ini",
                 style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -6919,11 +7012,31 @@ private fun InsertMenu(insert: InsertActions, labeled: Boolean) {
 }
 
 @Composable
-private fun MoreMenu(c: EditorController, onDialog: (EditorDialog) -> Unit, includePaper: Boolean, includeRuler: Boolean) {
+private fun MoreMenu(
+    c: EditorController,
+    onDialog: (EditorDialog) -> Unit,
+    includePaper: Boolean,
+    includeRuler: Boolean,
+    phone: Boolean = false,
+) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Pilihan lain") }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (phone) {
+                // Di HP tombol-tombol ini tidak muat di bilah atas.
+                DropdownMenuItem(
+                    text = { Text("Daftar isi") },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.Toc, null) },
+                    onClick = { open = false; onDialog(EditorDialog.Outline()) },
+                )
+                DropdownMenuItem(
+                    text = { Text("Mode baca") },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.MenuBook, null) },
+                    onClick = { open = false; c.toggleReadMode() },
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            }
             if (includePaper) {
                 DropdownMenuItem(
                     text = { Text("Pengaturan kertas") },
@@ -8826,13 +8939,7 @@ private fun OrientationChoice(label: String, landscape: Boolean, selected: Boole
 /** Tombol cari di catatan dan daftar isi di bilah judul. */
 @Composable
 private fun NoteNavButtons(c: EditorController, onDialog: (EditorDialog) -> Unit) {
-    IconButton(onClick = { if (c.searchOpen) c.closeSearch() else c.openSearch() }) {
-        Icon(
-            Icons.Filled.Search,
-            contentDescription = if (c.searchOpen) "Tutup pencarian" else "Cari di catatan",
-            tint = if (c.searchOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
+    SearchButton(c)
     IconButton(onClick = { onDialog(EditorDialog.Outline()) }) {
         Icon(Icons.AutoMirrored.Filled.Toc, contentDescription = "Daftar isi", tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }

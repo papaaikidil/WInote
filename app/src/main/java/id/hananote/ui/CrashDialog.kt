@@ -49,7 +49,7 @@ fun CrashDialog(fresh: Boolean, onDismiss: () -> Unit) {
                 } else {
                     Text(
                         if (fresh) "Maaf, ada galat. Penyebabnya sudah tersimpan. Bagikan laporan ini ke Claude (misalnya salin lalu tempel di obrolan) supaya bisa diperbaiki."
-                        else "${files.size} laporan tersimpan di tablet. Bagikan ke Claude supaya penyebabnya bisa diperbaiki.",
+                        else "${files.size} laporan tersimpan di perangkat ini. Bagikan ke Claude supaya penyebabnya bisa diperbaiki.",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Text(

@@ -19,6 +19,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.PanTool
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -141,6 +145,16 @@ fun EditorScreen(state: AppState) {
     }
 
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    // Layar sempit (HP tegak): kuas, baur, penghapus, layer, dan warna pindah ke bilah bawah supaya tidak terpotong.
+    val conf = androidx.compose.ui.platform.LocalConfiguration.current
+    val narrow = conf.screenWidthDp < 600
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val bottomLift = if (narrow) 60.dp + navBottom else 0.dp
+    // Layar pendek (HP mendatar): penggeser ukuran dan opasitas dipendekkan supaya tidak menabrak bilah atas.
+    val sideRoom = conf.screenHeightDp - 52 - top.value.toInt() - bottomLift.value.toInt() - 16
+    val sideFull = 226
+    val sideClear = (sideRoom - sideFull) / 2 >= 80
+    val sliderH = ((sideRoom - (if (sideClear) sideFull else sideFull - 44)) / 2).coerceIn(56, 180).dp
     Box(Modifier.fillMaxSize().background(Color(0xFF29292E))) {
         // Kanvas dibuat ulang (permukaan GL baru) saat ruang warna layar harus berganti.
         androidx.compose.runtime.key(state.canvasGen) {
@@ -168,11 +182,16 @@ fun EditorScreen(state: AppState) {
         } else if (state.paperEditing) {
             PaperPanel(state)
         } else if (!state.uiHidden) {
-            TopBar(state, Modifier.align(Alignment.TopCenter))
+            TopBar(state, Modifier.align(Alignment.TopCenter), narrow)
+            if (narrow) BottomToolBar(state, Modifier.align(Alignment.BottomCenter))
             SideBar(
                 state,
-                Modifier.align(if (state.prefs.sidebarRight) Alignment.CenterEnd else Alignment.CenterStart),
+                Modifier
+                    .align(if (state.prefs.sidebarRight) Alignment.CenterEnd else Alignment.CenterStart)
+                    .padding(top = 52.dp + top, bottom = bottomLift),
                 onHint = { dragHint = it },
+                sliderH = sliderH,
+                showClear = sideClear,
             )
         } else {
             Surface(
@@ -194,8 +213,8 @@ fun EditorScreen(state: AppState) {
         }
 
         if (state.fillActive) FillBar(state, Modifier.align(Alignment.TopCenter).padding(top = 58.dp + top))
-        if (state.xfActive) TransformBar(state, Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp))
-        if (state.selTool) SelectBar(state, Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp))
+        if (state.xfActive) TransformBar(state, Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp + bottomLift))
+        if (state.selTool) SelectBar(state, Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp + bottomLift))
         if (state.adjustKind >= 0) AdjustBar(state, Modifier.align(Alignment.TopCenter).padding(top = 58.dp + top))
         if (state.opacityLayer >= 0) {
             // Opasitas layer (ketuk dua jari di layer): geser jari ke kiri/kanan di mana saja; ketuk untuk selesai.
@@ -243,17 +262,17 @@ fun EditorScreen(state: AppState) {
             }
         }
         if (state.isFace && !state.uiHidden && !state.textEditing && !state.guideEditing && !state.paperEditing) {
-            FaceBar(state, Modifier.align(Alignment.BottomStart).padding(start = 76.dp, bottom = if (state.assist != 0) 112.dp else 14.dp))
+            FaceBar(state, Modifier.align(Alignment.BottomStart).padding(start = 76.dp, bottom = (if (state.assist != 0) 112.dp else 14.dp) + bottomLift))
         }
         if (state.is3D && !state.uiHidden && !state.textEditing && !state.guideEditing && !state.paperEditing) {
-            Model3DBar(state, Modifier.align(Alignment.BottomStart).padding(start = 76.dp, bottom = if (state.assist != 0) 112.dp else 14.dp))
+            Model3DBar(state, Modifier.align(Alignment.BottomStart).padding(start = 76.dp, bottom = (if (state.assist != 0) 112.dp else 14.dp) + bottomLift))
         }
         val timeline = state.assist != 0 && !state.uiHidden && !state.textEditing && !state.guideEditing &&
             !state.paperEditing && !state.xfActive && !state.selTool
         if (timeline) {
-            AnimTimeline(state, Modifier.align(Alignment.BottomCenter).padding(start = 76.dp, end = 76.dp, bottom = 14.dp))
+            AnimTimeline(state, Modifier.align(Alignment.BottomCenter).padding(start = if (narrow) 8.dp else 76.dp, end = if (narrow) 8.dp else 76.dp, bottom = 14.dp + bottomLift))
             if (state.assist == 1 && state.animSettingsOpen) {
-                AnimSettingsPanel(state, Modifier.align(Alignment.BottomCenter).padding(bottom = 116.dp))
+                AnimSettingsPanel(state, Modifier.align(Alignment.BottomCenter).padding(bottom = 116.dp + bottomLift))
             }
         }
         if (!state.uiHidden && !state.textEditing && !state.guideEditing && !state.paperEditing) ReferenceWindow(state)
@@ -283,7 +302,39 @@ fun EditorScreen(state: AppState) {
 }
 
 @Composable
-private fun TopBar(state: AppState, modifier: Modifier) {
+private fun TopBar(state: AppState, modifier: Modifier, narrow: Boolean = false) {
+    if (narrow) {
+        // HP tegak: hanya alat kiri; alat kanan ada di bilah bawah.
+        Row(
+            modifier
+                .fillMaxWidth()
+                .background(BarBg)
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .height(52.dp)
+                .pointerInput(Unit) { detectTapGestures { } }
+                .padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BarIcon(Icons.AutoMirrored.Filled.ArrowBack, "Galeri") { state.closeArtwork() }
+            BarIcon(Icons.Filled.Build, "Aksi", selected = state.panel == Panel.ACTIONS) {
+                if (!state.modalActive()) state.panel = if (state.panel == Panel.ACTIONS) Panel.NONE else Panel.ACTIONS
+            }
+            BarIcon(Icons.Filled.AutoFixHigh, "Penyesuaian", selected = state.panel == Panel.ADJUST || state.adjustKind >= 0) {
+                if (!state.modalActive()) state.panel = if (state.panel == Panel.ADJUST) Panel.NONE else Panel.ADJUST
+            }
+            BarIcon(Icons.Filled.HighlightAlt, "Pilihan", selected = state.selTool) { state.toggleSelTool() }
+            BarIcon(Icons.Filled.OpenWith, "Transformasi", selected = state.xfActive) {
+                if (state.xfActive) state.transformDone(true) else state.startTransform()
+            }
+            Spacer(Modifier.weight(1f))
+            val finger = state.prefs.fingerDraws
+            BarIcon(if (finger) Icons.Filled.PanTool else Icons.Filled.Edit, if (finger) "Jari + pena" else "Pena saja", selected = finger) {
+                state.prefs.fingerDraws = !finger
+                state.showFlash(if (!finger) "Jari ikut menggambar" else "Hanya pena yang menggambar; jari menggeser kanvas")
+            }
+        }
+        return
+    }
     Row(
         modifier
             .fillMaxWidth()
@@ -336,6 +387,30 @@ private fun TopBar(state: AppState, modifier: Modifier) {
     }
 }
 
+/** Bilah bawah di HP tegak: kuas, baur, penghapus, layer, dan warna, selebar jari. */
+@Composable
+private fun BottomToolBar(state: AppState, modifier: Modifier) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .background(BarBg)
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .height(60.dp)
+            .pointerInput(Unit) { detectTapGestures { } }
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceEvenly,
+    ) {
+        BarIcon(Icons.Filled.Brush, "Kuas", selected = state.tool == ToolKind.PAINT) { state.onToolIcon(ToolKind.PAINT) }
+        BarIcon(Icons.Filled.TouchApp, "Baur", selected = state.tool == ToolKind.SMUDGE) { state.onToolIcon(ToolKind.SMUDGE) }
+        BarIcon(EraserIcon, "Penghapus", selected = state.tool == ToolKind.ERASE) { state.onToolIcon(ToolKind.ERASE) }
+        BarIcon(Icons.Filled.Layers, "Layer", selected = state.panel == Panel.LAYERS) {
+            if (!state.modalActive()) state.panel = if (state.panel == Panel.LAYERS) Panel.NONE else Panel.LAYERS
+        }
+        ColorButton(state)
+    }
+}
+
 @Composable
 private fun ColorButton(state: AppState) {
     var origin by remember { mutableStateOf(Offset.Zero) }
@@ -379,7 +454,7 @@ private fun ColorButton(state: AppState) {
 }
 
 @Composable
-private fun SideBar(state: AppState, modifier: Modifier, onHint: (Int) -> Unit) {
+private fun SideBar(state: AppState, modifier: Modifier, onHint: (Int) -> Unit, sliderH: Dp = 180.dp, showClear: Boolean = true) {
     Column(
         modifier
             .padding(horizontal = 8.dp)
@@ -393,7 +468,7 @@ private fun SideBar(state: AppState, modifier: Modifier, onHint: (Int) -> Unit) 
         VerticalSlider(
             value = state.sideSize(),
             onChange = { state.setSideSize(it) },
-            modifier = Modifier.height(180.dp),
+            modifier = Modifier.height(sliderH),
             onStart = { onHint(1) },
             onEnd = { onHint(0); state.persistSliders() },
         )
@@ -412,7 +487,7 @@ private fun SideBar(state: AppState, modifier: Modifier, onHint: (Int) -> Unit) 
         VerticalSlider(
             value = state.sideOpacity(),
             onChange = { state.setSideOpacity(it) },
-            modifier = Modifier.height(180.dp),
+            modifier = Modifier.height(sliderH),
             onStart = { onHint(2) },
             onEnd = { onHint(0); state.persistSliders() },
         )
@@ -420,9 +495,10 @@ private fun SideBar(state: AppState, modifier: Modifier, onHint: (Int) -> Unit) 
         val pen = state.adjPenActive
         RepeatBarIcon(Icons.AutoMirrored.Filled.Undo, "Urungkan", enabled = if (pen) state.penUndo > 0 else state.canUndo) { state.undo() }
         RepeatBarIcon(Icons.AutoMirrored.Filled.Redo, "Ulangi", enabled = if (pen) state.penRedo > 0 else state.canRedo) { state.redo() }
-        Spacer(Modifier.height(6.dp))
-        // Bersihkan layer aktif (pengganti gestur gosok tiga jari); bisa diurungkan.
-        Box(
+        // Bersihkan layer aktif (pengganti gestur gosok tiga jari); bisa diurungkan. Di layar pendek tidak muat
+        // (masih ada di panel Layer).
+        if (showClear) Spacer(Modifier.height(6.dp))
+        if (showClear) Box(
             Modifier
                 .size(44.dp)
                 .clip(RoundedCornerShape(12.dp))

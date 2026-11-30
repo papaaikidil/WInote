@@ -313,7 +313,7 @@ fun NewCanvasScreen(state: AppState, onDismiss: () -> Unit, onCreated: () -> Uni
                                     Text("Face Paint", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                                     Spacer(Modifier.height(8.dp))
                                     Text(
-                                        "Melukis di wajah sendiri lewat kamera depan: wajah dikenali di tablet (ML Kit), cat menempel dan ikut " +
+                                        "Melukis di wajah sendiri lewat kamera depan: wajah dikenali di perangkat (ML Kit), cat menempel dan ikut " +
                                             "bergerak. Kanvasnya tekstur wajah 1024 × 1024; layer Peta wajah (tersembunyi) jadi panduan di tampilan 2D.",
                                         color = Muted, fontSize = 13.sp,
                                     )

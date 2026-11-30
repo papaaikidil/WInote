@@ -314,7 +314,7 @@ fun FacePaintLayer(state: AppState) {
                 Text("Face Paint memakai kamera depan", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Gambar kamera hanya diolah di tablet ini untuk menemukan wajah, tidak disimpan atau dikirim.",
+                    "Gambar kamera hanya diolah di perangkat ini untuk menemukan wajah, tidak disimpan atau dikirim.",
                     color = Muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.width(420.dp),
                 )
                 Spacer(Modifier.height(14.dp))
