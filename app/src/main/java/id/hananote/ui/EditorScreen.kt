@@ -369,6 +369,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke as DrawStroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.ContentScale
 import kotlinx.coroutines.CancellationException
 import id.hananote.data.PageMeta
@@ -2763,7 +2764,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
     }
 
     /** Ketik isi sel tabel langsung di dalam selnya (ketuk dua kali tabel, atau ketuk di mode Teks). */
-    fun editCell(t: TableItem, r: Int, c: Int) {
+    fun editCell(t: TableItem, r: Int, c: Int, caretAtStart: Boolean = false) {
         if (readMode) return
         val v = view ?: return
         finishEditing(commit = true)
@@ -2772,7 +2773,8 @@ class EditorController(private val repo: Repository, val noteId: String) {
             CrashLog.note("ketik sel tabel")
             typeKind = TypeKind.CELL
             val text = v.typingCell()?.let { (tt, rr, cc) -> tt.cell(rr, cc) } ?: ""
-            applyTypeValue(TextFieldValue(text, TextRange(text.length)))
+            caretGoalX = Float.NaN
+            applyTypeValue(TextFieldValue(text, TextRange(if (caretAtStart) 0 else text.length)))
             editSession++
             editSuggestions = emptyList()
             keyboardTick++
@@ -2996,6 +2998,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
     /** Ketikan dari keyboard. */
     fun onTypeInput(new: TextFieldValue) {
         val old = typeValue ?: return
+        caretGoalX = Float.NaN
         if (typeKind == TypeKind.CELL && new.text.length == old.text.length + 1 && new.text.count { it == '\t' } > old.text.count { it == '\t' }) {
             // Tab di sel tabel (keyboard fisik): pindah ke sel berikutnya, seperti di pengolah kata.
             cellStep(1)
@@ -3025,9 +3028,97 @@ class EditorController(private val repo: Repository, val noteId: String) {
     /** Kursor atau blok pilihan dipindah dengan ketukan/seretan di halaman. */
     private fun moveCursor(a: Int, b: Int) {
         if (sizeEntry != null) commitSizeEntry()
+        caretGoalX = Float.NaN
         val v = typeValue ?: return
         val n = v.text.length
         applyTypeValue(TextFieldValue(v.text, TextRange(a.coerceIn(0, n), b.coerceIn(0, n))))
+    }
+
+    /** Letak mendatar kursor yang dipertahankan saat naik/turun baris dengan tombol panah (NaN = belum ada). */
+    private var caretGoalX = Float.NaN
+
+    /**
+     * Tombol panah, Home, dan End keyboard fisik saat mengetik: kursor bergerak di teks yang sedang diketik (Shift
+     * memperluas blok, Ctrl per kata). Tanpa ini Android memindahkan sorotan fokus ke tombol-tombol di layar.
+     * Hasil true bila tombolnya ditangani di sini.
+     */
+    fun onTypeKey(e: androidx.compose.ui.input.key.KeyEvent): Boolean {
+        val k = e.nativeKeyEvent
+        val dir = when (k.keyCode) {
+            android.view.KeyEvent.KEYCODE_DPAD_LEFT -> 0
+            android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> 1
+            android.view.KeyEvent.KEYCODE_DPAD_UP -> 2
+            android.view.KeyEvent.KEYCODE_DPAD_DOWN -> 3
+            android.view.KeyEvent.KEYCODE_MOVE_HOME -> 4
+            android.view.KeyEvent.KEYCODE_MOVE_END -> 5
+            else -> return false
+        }
+        if (typeValue == null || sizeEntry != null) return false
+        // Lepasnya tombol juga ditelan, supaya tidak ada yang memindahkan fokus.
+        if (k.action != android.view.KeyEvent.ACTION_DOWN) return true
+        typeArrow(dir, k.isShiftPressed, k.isCtrlPressed)
+        return true
+    }
+
+    private fun typeArrow(dir: Int, shift: Boolean, ctrl: Boolean) {
+        val v = view ?: return
+        val tv = typeValue ?: return
+        val text = tv.text
+        val sel = tv.selection
+        v.clearCellRange()
+        // Ada blok, tanpa Shift: kiri ke awal blok, kanan ke akhirnya.
+        if (!shift && !sel.collapsed && dir <= 1) {
+            caretGoalX = Float.NaN
+            applyTypeValue(TextFieldValue(text, TextRange(if (dir == 0) sel.min else sel.max)))
+            return
+        }
+        val from = sel.end
+        var goal = Float.NaN
+        val to: Int? = when {
+            ctrl && dir <= 1 -> wordEdge(text, from, forward = dir == 1)
+            ctrl && dir >= 4 -> if (dir == 4) 0 else text.length
+            else -> v.typeCaretStep(from, dir, if (dir == 2 || dir == 3) caretGoalX else Float.NaN)?.let { (k, gx) ->
+                goal = gx
+                k
+            }
+        }
+        if (to == null) {
+            // Sudah di tepi sel tabel: pindah ke sel di sebelahnya, seperti di Word.
+            if (typeKind == TypeKind.CELL && !shift && dir <= 3) cellArrow(dir)
+            return
+        }
+        applyTypeValue(TextFieldValue(text, if (shift) TextRange(sel.start, to) else TextRange(to)))
+        caretGoalX = if (dir == 2 || dir == 3) goal else Float.NaN
+    }
+
+    /** Ujung kata berikutnya (maju) atau awal kata sebelumnya (mundur) dari [from]; null bila sudah di tepi teks. */
+    private fun wordEdge(s: String, from: Int, forward: Boolean): Int? {
+        var k = from.coerceIn(0, s.length)
+        if (forward) {
+            if (k >= s.length) return null
+            while (k < s.length && !s[k].isLetterOrDigit()) k++
+            while (k < s.length && s[k].isLetterOrDigit()) k++
+        } else {
+            if (k <= 0) return null
+            while (k > 0 && !s[k - 1].isLetterOrDigit()) k--
+            while (k > 0 && s[k - 1].isLetterOrDigit()) k--
+        }
+        return k
+    }
+
+    /** Panah di tepi sel tabel: pindah ke sel kiri/kanan/atas/bawah (kiri/kanan berlanjut ke baris sebelah). */
+    private fun cellArrow(dir: Int) {
+        val v = view ?: return
+        val (t, r, c) = v.typingCell() ?: return
+        val s = t.spanAt(r, c)
+        val next: Pair<Int, Int> = when (dir) {
+            0 -> if (s.c > 0) s.r to s.c - 1 else if (s.r > 0) s.r - 1 to t.cols - 1 else return
+            1 -> if (s.lastCol < t.cols - 1) s.r to s.lastCol + 1 else if (s.lastRow < t.rows - 1) s.lastRow + 1 to 0 else return
+            2 -> if (s.r > 0) s.r - 1 to s.c else return
+            else -> if (s.lastRow < t.rows - 1) s.lastRow + 1 to s.c else return
+        }
+        val to = t.spanAt(next.first, next.second)
+        editCell(t, to.r, to.c, caretAtStart = dir == 1 || dir == 3)
     }
 
     /** Keyboard ditutup: ketikan selesai (mind map tetap terbuka untuk disunting). */
@@ -8055,7 +8146,7 @@ private fun HiddenTypeField(c: EditorController, value: TextFieldValue) {
     BasicTextField(
         value = value,
         onValueChange = { c.onTypeInput(it) },
-        modifier = Modifier.size(1.dp).alpha(0f).focusRequester(focus),
+        modifier = Modifier.size(1.dp).alpha(0f).focusRequester(focus).onPreviewKeyEvent { c.onTypeKey(it) },
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
     )
     if (sizeValue != null) {
@@ -8253,6 +8344,11 @@ private fun CellRangeBar(c: EditorController, range: CellRangePick, onFill: () -
         Icon(Icons.Filled.FormatColorFill, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(4.dp))
         Text("Warna sel")
+    }
+    TextButton(onClick = { c.openTableLook() }) {
+        Icon(Icons.Filled.BorderAll, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(4.dp))
+        Text("Garis & warna")
     }
     TextButton(onClick = { c.rangeClear() }) {
         Icon(Icons.Filled.DeleteSweep, contentDescription = null, modifier = Modifier.size(18.dp))

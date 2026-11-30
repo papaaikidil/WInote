@@ -4,6 +4,9 @@ import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.view.InputDevice
+import android.view.KeyCharacterMap
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -71,6 +74,25 @@ class MainActivity : ComponentActivity() {
         // Aplikasi ditinggalkan: buat cadangan otomatis bila sudah waktunya dan ada perubahan.
         val app = applicationContext
         Repository.get(app).appScope.launch { Backups.maybeAuto(app) }
+    }
+
+    /**
+     * Tombol panah dari keyboard fisik: kolom teks Compose menganggap keyboard yang punya tombol arah sebagai
+     * "D-pad" dan memindahkan sorotan fokus ke tombol lain, bukan memindahkan kursor. Diteruskan seolah dari keyboard
+     * virtual, supaya di kolom teks mana pun kursornya yang bergerak.
+     */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val arrow = event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT ||
+            event.keyCode == KeyEvent.KEYCODE_DPAD_UP || event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN
+        val dev = event.device
+        if (arrow && dev != null && !dev.isVirtual && dev.keyboardType == InputDevice.KEYBOARD_TYPE_ALPHABETIC) {
+            val copy = KeyEvent(
+                event.downTime, event.eventTime, event.action, event.keyCode, event.repeatCount, event.metaState,
+                KeyCharacterMap.VIRTUAL_KEYBOARD, event.scanCode, event.flags, event.source,
+            )
+            return super.dispatchKeyEvent(copy)
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onResume() {

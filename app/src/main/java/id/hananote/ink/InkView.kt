@@ -3056,6 +3056,54 @@ class InkView(context: Context) : View(context) {
     }
 
     /** Posisi huruf pada titik layar ini di teks yang sedang diketik. */
+    /**
+     * Tujuan kursor untuk tombol keyboard fisik di teks yang sedang diketik, memakai tata letak teks yang tampil di
+     * halaman. [dir]: 0 kiri, 1 kanan, 2 atas, 3 bawah, 4 awal baris, 5 akhir baris. [goalX] letak mendatar yang
+     * dipertahankan saat naik/turun berturut-turut (NaN = dari [off]). Hasil: (letak baru, goalX), atau null bila
+     * kursor sudah di tepi (awal/akhir teks, baris pertama/terakhir).
+     */
+    fun typeCaretStep(off: Int, dir: Int, goalX: Float): Pair<Int, Float>? {
+        val tt = typeTarget ?: return null
+        val text = tt.text
+        val n = text.length
+        val o = off.coerceIn(0, n)
+        when (dir) {
+            0 -> {
+                if (o == 0) return null
+                var k = o - 1
+                if (k > 0 && Character.isLowSurrogate(text[k]) && Character.isHighSurrogate(text[k - 1])) k--
+                return k to Float.NaN
+            }
+            1 -> {
+                if (o >= n) return null
+                var k = o + 1
+                if (k < n && Character.isLowSurrogate(text[k]) && Character.isHighSurrogate(text[k - 1])) k++
+                return k to Float.NaN
+            }
+        }
+        val lay = tt.layout()
+        if (lay.text.length != n) return when (dir) {
+            2, 4 -> if (o == 0 && dir == 2) null else 0 to Float.NaN
+            else -> if (o == n && dir == 3) null else n to Float.NaN
+        }
+        val line = lay.getLineForOffset(o)
+        return when (dir) {
+            2, 3 -> {
+                val target = if (dir == 2) line - 1 else line + 1
+                if (target < 0 || target >= lay.lineCount) return null
+                val x = if (goalX.isNaN()) lay.getPrimaryHorizontal(o) else goalX
+                lay.getOffsetForHorizontal(target, x).coerceIn(0, n) to x
+            }
+            4 -> lay.getLineStart(line) to Float.NaN
+            else -> {
+                var e = lay.getLineVisibleEnd(line)
+                if (line == lay.lineCount - 1) e = maxOf(e, lay.getLineEnd(line))
+                if (e > 0 && e <= n && text[e - 1] == '\n') e--
+                e.coerceIn(lay.getLineStart(line), n) to Float.NaN
+            }
+        }
+    }
+
     private fun typeOffsetAt(vx: Float, vy: Float): Int {
         val tt = typeTarget ?: return 0
         val lay = tt.layout()
@@ -3368,14 +3416,17 @@ class InkView(context: Context) : View(context) {
     private fun drawTyping(canvas: Canvas) {
         val tt = typeTarget ?: return
         // Sel tabel: pegangan pilih kolom/baris, dan sel-sel yang sedang dipilih sekaligus (tanpa kursor).
-        var lift = 0f
+        var lift = Float.NaN
         if (tt is CellTarget) {
             val t = cellTable()
             if (t != null) {
                 drawCellHandles(canvas, t)
                 val b = cellRange
-                // Bilah alat melayang tidak menutupi pegangan kolom di atas baris pertama.
-                if ((b?.r ?: t.spanAt(cellR, cellC).r) == 0) lift = handleReach
+                // Bilah alat melayang di atas seluruh tabel (atau di bawah sel bila tidak muat), jadi tidak
+                // menutupi baris lain dan pegangan kolom. Bila tepi atas tabel sudah di luar layar, di dekat selnya.
+                tableOnScreen(t)
+                val above = handlePt[1] - handleReach
+                if (above >= 0f) lift = above
                 if (b != null) {
                     drawCellRange(canvas, t, b)
                     typeBox.set(t.x + t.colEdge(b.c), t.y + t.rowEdge(b.r), t.x + t.colEdge(b.c + b.cs), t.y + t.rowEdge(b.r + b.rs))
@@ -3451,7 +3502,8 @@ class InkView(context: Context) : View(context) {
     }
 
     /** Beri tahu letak bilah alat melayang bila berubah ([box] dalam koordinat [m], lalu halaman). */
-    private fun reportAnchor(box: RectF?, m: Matrix?, lift: Float = 0f) {
+    /** [topAt]: bila diisi (piksel layar), tepi atas kotak acuan dinaikkan sampai setinggi itu. */
+    private fun reportAnchor(box: RectF?, m: Matrix?, topAt: Float = Float.NaN) {
         if (box == null || box.isEmpty) {
             if (anchorKnown) {
                 anchorKnown = false
@@ -3462,7 +3514,7 @@ class InkView(context: Context) : View(context) {
         anchorRect.set(box)
         m?.mapRect(anchorRect)
         viewMatrix.mapRect(anchorRect)
-        anchorRect.top -= lift
+        if (!topAt.isNaN()) anchorRect.top = min(anchorRect.top, topAt)
         if (anchorKnown && abs(anchorRect.left - anchorLast.left) < 0.5f && abs(anchorRect.top - anchorLast.top) < 0.5f &&
             abs(anchorRect.right - anchorLast.right) < 0.5f && abs(anchorRect.bottom - anchorLast.bottom) < 0.5f
         ) return
