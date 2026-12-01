@@ -205,7 +205,7 @@ find_node "Tabel" | grep -q . && tap_node "Sisipkan" 2
 find_node "Ketuk untuk memilih. Lingkari dengan laso untuk memilih banyak." | grep -q . || tap_node "Pilih" 2
 shot mode-pilih
 kotak_tabel
-CX=$(( (TX0 + TX1) / 2 )); CY=$(( (TY0 + TY1) / 2 ))
+CX=$(( (TX0 + TX1) / 2 )); CY=$(( TY0 + (TY1 - TY0) * 3 / 8 ))
 adb shell input tap $CX $CY; sleep 2
 shot tabel-terpilih
 # ---------- Seret tabel dengan jari, potret selagi jari masih menempel ----------
