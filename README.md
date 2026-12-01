@@ -1293,6 +1293,33 @@ chip Mode baca menandai halaman ini secara manual.
   Segitiga, Belah ketupat, Segi enam, Bintang, Hati) pindah ke tombol **Bentuk** tersendiri. Tombol yang sedang dipakai
   disorot.
 
+## Perubahan 0.1.147: Sinkron Google Drive (tahap 1: catatan)
+
+- **Catatan otomatis tersimpan di Google Drive dan muncul di HP/tablet lain** yang memakai WInote dengan akun Google
+  yang sama. Nyalakan lewat ikon awan di rak → **Masuk dengan Google**.
+- Yang ikut: catatan (halaman, tulisan, gambar sisipan, PDF, rekaman), buku dan sub-buku, sampul, font. Gambar dari
+  ruang gambar **belum** ikut.
+- Kapan sinkron: saat aplikasi dibuka (lalu tiap 4 menit selama dipakai), 15 detik setelah berhenti menulis, saat
+  catatan ditutup, dan saat aplikasi ditinggalkan. Bisa juga **Sinkronkan sekarang**.
+- Aman dari kehilangan tulisan:
+  - Catatan yang dihapus masuk Sampah juga di perangkat lain (masih bisa dipulihkan).
+  - Dihapus di satu perangkat tetapi diubah di perangkat lain: yang diubah menang.
+  - Isi satu catatan diubah di dua perangkat sebelum sempat sinkron: keduanya disimpan; versi perangkat lain
+    menjadi catatan "… (dari <nama perangkat>)".
+  - Catatan yang sedang dibuka tidak ditimpa; perubahan dari perangkat lain masuk setelah catatan ditutup.
+- WInote hanya memakai folder data tersembunyi khusus WInote di Drive (izin `drive.appdata`); berkas Drive lain
+  tidak bisa dibuka. Isi catatan hanya diunggah ulang bila memang berubah.
+
+### Menyiapkan sinkron Google Drive (sekali, di Google Cloud Console)
+
+1. console.cloud.google.com → **New Project** "WInote".
+2. **APIs & Services → Library** → Google Drive API → **Enable**.
+3. **Google Auth Platform** → Get started: nama `WInote`, Audience **External**.
+4. **Data Access** → tambah izin `.../auth/drive.appdata`.
+5. **Audience** → **Publish app**.
+6. **Clients → Create client → Android**: paket `id.hananote.app`, SHA-1
+   `16:82:53:EA:94:60:24:38:A3:DD:07:4D:70:8B:38:7F:88:37:6C:EC` (sertifikat APK rilis).
+
 ## Perubahan 0.1.146: Pegangan garis tabel ikut saat tabel digeser
 
 - Tabel yang dipilih lalu dipindah atau diubah ukurannya: pegangan garis kecil di atas kolom dan di kiri baris kini
