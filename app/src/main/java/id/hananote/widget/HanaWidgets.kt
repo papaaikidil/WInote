@@ -457,7 +457,8 @@ private class NoteFactory(private val context: Context, private val widgetId: In
     private sealed class Row
     private class Check(val edit: Repository.CheckEdit, val label: String, val done: Boolean) : Row()
     private class Label(val text: String, val page: Int) : Row()
-    private class Strip(val page: Int, val y0: Int, val y1: Int) : Row()
+    /** Lajur halaman [y0, y1) (piksel selebar widget); gambarnya sudah disiapkan di [file] (null: digambar saat diminta). */
+    private class Strip(val page: Int, val y0: Int, val y1: Int, val file: java.io.File?, val key: String) : Row()
 
     private var noteId: String? = null
     private var pages: List<PageMeta> = emptyList()
@@ -477,10 +478,16 @@ private class NoteFactory(private val context: Context, private val widgetId: In
         synchronized(rendered) { rendered.clear() }
     }
 
+    /**
+     * Gambar lajur disiapkan di sini (sekali, lalu disimpan di cache dan dipakai lagi selama halamannya tidak
+     * berubah), bukan saat daftar digulir: menggambar halaman PDF saat digulir membuat butir tampil "Memuat…"
+     * sebentar lalu berganti tinggi, sehingga daftar tersentak-sentak.
+     */
     override fun onDataSetChanged() {
         synchronized(rendered) { rendered.clear() }
         crops.clear()
         val out = ArrayList<Row>()
+        val keep = HashSet<String>()
         try {
             val repo = Repository.get(context)
             val id = HanaWidgets.noteFor(context, widgetId)
@@ -493,6 +500,7 @@ private class NoteFactory(private val context: Context, private val widgetId: In
             }
             width = HanaWidgets.widgetWidthPx(context, widgetId)
             pages = repo.loadPages(note.id)
+            val base = java.io.File(context.cacheDir, "widget-lajur/${note.id}")
             val checks = ArrayList<Check>()
             val pageRows = ArrayList<Row>()
             val step = stripHeight(width)
@@ -506,12 +514,18 @@ private class NoteFactory(private val context: Context, private val widgetId: In
                 val k = width / p.width
                 val top = (crop.top * k).toInt().coerceAtLeast(0)
                 val bottom = ceil(crop.bottom * k).toInt().coerceAtMost(ceil(p.height * k).toInt())
+                val ranges = ArrayList<Pair<Int, Int>>()
                 var y = top
                 while (y < bottom) {
                     val e = min(bottom, y + step)
-                    pageRows.add(Strip(i, y, e))
+                    ranges.add(y to e)
                     y = e
                 }
+                val sig = pageSignature(repo, note.id, p, top, bottom)
+                keep.add(sig)
+                val dir = java.io.File(base, sig)
+                val ready = prepareStrips(repo, note.id, p, content, dir, ranges)
+                for ((a, b) in ranges) pageRows.add(Strip(i, a, b, if (ready) java.io.File(dir, "s$a.png") else null, "$sig/$a"))
             }
             if (checks.isNotEmpty()) {
                 val open = checks.count { !it.done }
@@ -520,10 +534,55 @@ private class NoteFactory(private val context: Context, private val widgetId: In
             }
             out.addAll(pageRows)
             if (pages.size > MAX_PAGES) out.add(Label("Ketuk untuk membuka ${pages.size - MAX_PAGES} halaman lainnya", MAX_PAGES))
+            // Lajur halaman yang sudah berubah dibuang dari cache.
+            base.listFiles()?.forEach { if (it.name !in keep) it.deleteRecursively() }
+            cleanOtherNotes()
         } catch (t: Throwable) {
             CrashLog.nonFatal("Isi widget catatan gagal dimuat", t)
         }
         rows = out
+    }
+
+    /** Ciri halaman: berubah bila isi, kertas, latar, lebar widget, atau bagian yang ditampilkan berubah. */
+    private fun pageSignature(repo: Repository, noteId: String, p: PageMeta, top: Int, bottom: Int): String {
+        val bin = java.io.File(repo.noteDir(noteId), "${p.id}.bin")
+        val raw = "v1|${p.id}|${p.width}x${p.height}|${p.template}|${p.paperColor}|${p.background}|$width|$top|$bottom|" +
+            "${bin.length()}|${bin.lastModified()}"
+        val md = java.security.MessageDigest.getInstance("SHA-1").digest(raw.toByteArray())
+        return md.joinToString("") { "%02x".format(it) }.take(20)
+    }
+
+    /** Gambar halaman sekali, potong jadi lajur, simpan di [dir]. Hasil false bila gagal (lajur digambar saat diminta). */
+    private fun prepareStrips(repo: Repository, noteId: String, p: PageMeta, content: PageContent, dir: java.io.File, ranges: List<Pair<Int, Int>>): Boolean {
+        val done = java.io.File(dir, "siap")
+        if (done.exists()) return true
+        dir.deleteRecursively()
+        dir.mkdirs()
+        val full = runCatching { InkRenderer.renderThumbnail(p, content, width, repo.noteDir(noteId)) }.getOrNull() ?: return false
+        return try {
+            for ((a, b) in ranges) {
+                if (a >= full.height) break
+                val h = (min(b, full.height) - a).coerceAtLeast(1)
+                val part = Bitmap.createBitmap(full, 0, a, full.width, h)
+                java.io.FileOutputStream(java.io.File(dir, "s$a.png")).use { part.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                part.recycle()
+            }
+            done.writeText("1")
+            true
+        } catch (e: Throwable) {
+            dir.deleteRecursively()
+            false
+        } finally {
+            full.recycle()
+        }
+    }
+
+    /** Cache lajur catatan yang tidak lagi ditampilkan widget mana pun dibuang. */
+    private fun cleanOtherNotes() {
+        val root = java.io.File(context.cacheDir, "widget-lajur")
+        val mgr = AppWidgetManager.getInstance(context)
+        val shown = mgr.getAppWidgetIds(ComponentName(context, NoteWidget::class.java)).mapNotNull { HanaWidgets.noteFor(context, it) }.toSet()
+        root.listFiles()?.forEach { if (it.name !in shown) it.deleteRecursively() }
     }
 
     /** Tinggi lajur supaya satu gambar lajur tetap sekitar 450 KB. */
@@ -621,11 +680,17 @@ private class NoteFactory(private val context: Context, private val widgetId: In
             }
             is Strip -> {
                 val rv = RemoteViews(pkg, R.layout.widget_note_strip)
-                val full = pageBitmap(r.page)
-                if (full != null && r.y0 < full.height) {
-                    val h = (min(r.y1, full.height) - r.y0).coerceAtLeast(1)
-                    val part = runCatching { Bitmap.createBitmap(full, 0, r.y0, full.width, h) }.getOrNull()
-                    if (part != null) rv.setImageViewBitmap(R.id.strip_image, part)
+                // Biasanya sudah siap di cache: cukup dibaca (cepat), tidak perlu menggambar halaman.
+                val cached = r.file?.takeIf { it.exists() }?.let { runCatching { BitmapFactory.decodeFile(it.path) }.getOrNull() }
+                if (cached != null) {
+                    rv.setImageViewBitmap(R.id.strip_image, cached)
+                } else {
+                    val full = pageBitmap(r.page)
+                    if (full != null && r.y0 < full.height) {
+                        val h = (min(r.y1, full.height) - r.y0).coerceAtLeast(1)
+                        val part = runCatching { Bitmap.createBitmap(full, 0, r.y0, full.width, h) }.getOrNull()
+                        if (part != null) rv.setImageViewBitmap(R.id.strip_image, part)
+                    }
                 }
                 if (id != null) rv.setOnClickFillInIntent(R.id.strip_root, HanaWidgets.openFill(id, r.page))
                 rv
@@ -634,10 +699,36 @@ private class NoteFactory(private val context: Context, private val widgetId: In
         }
     }
 
-    override fun getLoadingView(): RemoteViews? = null
+    /** Pengganti sementara: polos setinggi satu lajur (bukan tulisan "Memuat…" yang lebih pendek). */
+    override fun getLoadingView(): RemoteViews {
+        val rv = RemoteViews(context.packageName, R.layout.widget_note_strip_loading)
+        if (Build.VERSION.SDK_INT >= 31) {
+            runCatching { rv.setViewLayoutHeight(R.id.strip_loading, stripHeight(width).toFloat(), android.util.TypedValue.COMPLEX_UNIT_PX) }
+        }
+        return rv
+    }
+
     override fun getViewTypeCount() = 3
-    override fun getItemId(position: Int): Long = position.toLong()
-    override fun hasStableIds() = false
+
+    /** Nomor tetap tiap butir: butir yang tidak berubah tidak dimuat ulang saat isi widget diperbarui. */
+    override fun getItemId(position: Int): Long {
+        val key = when (val r = rows.getOrNull(position)) {
+            is Check -> "c|${r.edit.pageId}|${r.edit.sticky}|${r.edit.index}|${r.edit.itemId}|${r.edit.at}|${r.done}|${r.label}"
+            is Label -> "l|${r.page}|${r.text}"
+            is Strip -> "s|${r.key}"
+            null -> "n|$position"
+        }
+        return stableId(key)
+    }
+
+    override fun hasStableIds() = true
+
+    private fun stableId(s: String): Long {
+        val d = java.security.MessageDigest.getInstance("MD5").digest(s.toByteArray())
+        var v = 0L
+        for (i in 0 until 8) v = (v shl 8) or (d[i].toLong() and 0xFF)
+        return v
+    }
 
     companion object {
         const val MAX_PAGES = 30
