@@ -156,9 +156,37 @@ class MainActivity : ComponentActivity() {
         }.start()
     }
 
+    /**
+     * Uji (APK debug): "uji_widget" = pasang widget "Satu catatan" untuk catatan itu di layar utama (lewat dialog
+     * peluncur); setelah dipasang, peluncur memanggil kembali dengan "uji_widget_ok" + nomor widgetnya.
+     */
+    private fun handleWidgetTest(intent: Intent?) {
+        if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0) return
+        val ok = intent?.getStringExtra("uji_widget_ok")
+        if (ok != null) {
+            val wid = intent.getIntExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, -1)
+            intent.removeExtra("uji_widget_ok")
+            if (wid >= 0) {
+                HanaWidgets.setNoteFor(applicationContext, wid, ok)
+                HanaWidgets.update(applicationContext, android.appwidget.AppWidgetManager.getInstance(applicationContext), wid, recent = false)
+                java.io.File(filesDir, "widget-ok.txt").writeText("$wid")
+            }
+            return
+        }
+        val noteId = intent?.getStringExtra("uji_widget") ?: return
+        intent.removeExtra("uji_widget")
+        val mgr = android.appwidget.AppWidgetManager.getInstance(applicationContext)
+        val back = Intent(this, MainActivity::class.java).putExtra("uji_widget_ok", noteId)
+        val pi = android.app.PendingIntent.getActivity(
+            this, 77, back, android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_MUTABLE,
+        )
+        runCatching { mgr.requestPinAppWidget(android.content.ComponentName(this, id.hananote.widget.NoteWidget::class.java), null, pi) }
+    }
+
     /** Uji (APK debug): "uji_sinkron" = sinkron sekarang, hasilnya ditulis ke sinkron-hasil.txt di folder data. */
     private fun handleTestIntent(intent: Intent?) {
         handleExportTest(intent)
+        handleWidgetTest(intent)
         if (intent?.getBooleanExtra("uji_sinkron", false) != true) return
         if (Repository.testConfig(applicationContext) == null) return
         intent.removeExtra("uji_sinkron")
