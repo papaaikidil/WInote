@@ -1293,6 +1293,16 @@ chip Mode baca menandai halaman ini secara manual.
   Segitiga, Belah ketupat, Segi enam, Bintang, Hati) pindah ke tombol **Bentuk** tersendiri. Tombol yang sedang dipakai
   disorot.
 
+## Perubahan 0.1.150: Widget "Satu catatan" tidak tersentak saat digulir
+
+- Sebelumnya gambar tiap halaman (terutama PDF/hasil pindaian) baru digambar saat widget digulir. Selama itu butir
+  tampil "Memuat…" yang lebih pendek, lalu berganti gambar yang lebih tinggi, sehingga daftar tersentak-sentak.
+- Sekarang gambar halaman disiapkan sekali saat isi widget dimuat, disimpan di cache, dan dipakai lagi selama
+  halamannya tidak berubah. Saat digulir cukup dibaca (beberapa milidetik).
+- Gambar halaman disimpan lebih hemat (16-bit, lebar paling besar 600 piksel) supaya banyak butir muat di simpanan
+  layar utama, yang hanya sekitar 2 MB; butir yang belum siap tampil polos setinggi aslinya, bukan "Memuat…".
+- Pertama kali setelah pembaruan, widget perlu beberapa detik untuk menyiapkan halaman-halamannya.
+
 ## Perubahan 0.1.149: Buka dan sunting dokumen Word
 
 - **Buka dokumen Word (.docx dan .doc lama)**: di rak, **Catatan baru → Buka dokumen Word…**, atau dari aplikasi lain
