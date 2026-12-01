@@ -16,6 +16,7 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import id.hananote.data.CalendarItem
 import id.hananote.data.MindMapItem
+import id.hananote.data.FrameItem
 import id.hananote.data.AudioItem
 import id.hananote.data.IndoDate
 import java.time.LocalDate
@@ -995,6 +996,7 @@ object InkRenderer {
                 paint.isAntiAlias = true
             }
             is MindMapItem -> MindMapRenderer.drawItem(c, item)
+            is FrameItem -> Frames.draw(c, item, paint, imageDir, scale)
             is AudioItem -> drawAudio(c, item, paint, playing = false)
             is TableItem -> {
                 drawTableFills(c, item, paint)

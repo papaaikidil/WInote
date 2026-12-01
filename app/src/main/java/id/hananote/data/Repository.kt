@@ -1038,6 +1038,8 @@ class Repository private constructor(context: Context) {
 
     /** Permintaan membuka halaman tertentu dari catatan yang (mungkin) sedang terbuka. */
     val pageJump = MutableStateFlow<Pair<String, Int>?>(null)
+    /** Uji (APK debug): gambar yang disisipkan ke catatan yang sedang terbuka. */
+    val testImages = MutableStateFlow<List<File>?>(null)
 
     /**
      * Centang atau batalkan kotak centang langsung di berkas halaman (dari widget). Teks atau stikernya dicari
@@ -1611,6 +1613,7 @@ object PageIO {
     private const val ITEM_AUDIO = 7
     private const val ITEM_TAPE = 8
     private const val ITEM_COVER = 9
+    private const val ITEM_FRAME = 10
 
     private fun DataOutputStream.writeStr(s: String) {
         val b = s.toByteArray(Charsets.UTF_8)
@@ -1671,6 +1674,7 @@ object PageIO {
                     is AudioItem -> ITEM_AUDIO
                     is TapeItem -> ITEM_TAPE
                     is CoverItem -> ITEM_COVER
+                    is FrameItem -> ITEM_FRAME
                 }
                 // Isi tiap benda diawali panjangnya, jadi versi lama bisa melewati jenis benda yang belum dikenalnya.
                 buf.reset()
@@ -1754,6 +1758,12 @@ object PageIO {
             }
             is AudioItem -> { out.writeStr(it.file); out.writeLong(it.durationMs) }
             is CoverItem -> out.writeInt(it.color)
+            is FrameItem -> {
+                out.writeByte(it.shape.ordinal)
+                out.writeStr(it.file)
+                out.writeFloat(it.zoom); out.writeFloat(it.panX); out.writeFloat(it.panY)
+                out.writeFloat(it.feather)
+            }
             is TapeItem -> {
                 out.writeByte(it.shape.ordinal)
                 out.writeInt(it.color)
@@ -1979,6 +1989,15 @@ object PageIO {
             }
             ITEM_AUDIO -> { val f = inp.readStr(); AudioItem(x, y, w, h, f, inp.readLong()) }
             ITEM_COVER -> CoverItem(x, y, w, h, inp.readInt())
+            ITEM_FRAME -> {
+                val shape = FrameShape.entries.getOrElse(inp.readByte().toInt()) { FrameShape.RECT }
+                val file = inp.readStr()
+                fun f(lo: Float, hi: Float, d: Float) = inp.readFloat().takeIf { it.isFinite() }?.coerceIn(lo, hi) ?: d
+                val zoom = f(1f, FrameItem.MAX_ZOOM, 1f)
+                val px = f(-1f, 1f, 0f)
+                val py = f(-1f, 1f, 0f)
+                FrameItem(x, y, w, h, shape, file, rot, zoom, px, py, f(0f, 0.5f, 0f))
+            }
             ITEM_TAPE -> {
                 val shape = TapeShape.entries.getOrElse(inp.readByte().toInt()) { TapeShape.RECT }
                 val color = inp.readInt()

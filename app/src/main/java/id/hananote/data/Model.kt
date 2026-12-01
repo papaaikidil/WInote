@@ -930,6 +930,84 @@ class CoverItem(x: Float, y: Float, w: Float, h: Float, val color: Int) : PageIt
     override val carriesInk get() = false
 }
 
+/**
+ * Bentuk bingkai foto. Urutannya tersimpan di berkas, jadi bentuk baru selalu ditambahkan di akhir.
+ * [square]: bentuk ini dibuat persegi dan menjaga perbandingan sisinya. [decorated]: bingkai berhias (kartu
+ * polaroid, pita film) yang fotonya hanya mengisi bagian dalamnya, sehingga tepinya tidak bisa dipudarkan.
+ */
+enum class FrameShape(val label: String, val square: Boolean = false, val decorated: Boolean = false) {
+    RECT("Kotak"),
+    ROUNDED("Kotak tumpul"),
+    CIRCLE("Lingkaran", square = true),
+    OVAL("Oval"),
+    ARCH("Lengkung"),
+    LEAF("Daun"),
+    TRIANGLE("Segitiga"),
+    DIAMOND("Belah ketupat"),
+    PENTAGON("Segi lima"),
+    HEXAGON("Segi enam"),
+    STAR("Bintang", square = true),
+    HEART("Hati", square = true),
+    FLOWER("Bunga", square = true),
+    CLOUD("Awan"),
+    BLOB("Organik"),
+    SPEECH("Balon kata"),
+    POLAROID("Polaroid", decorated = true),
+    FILM("Film", decorated = true),
+}
+
+/**
+ * Bingkai foto seperti di Canva: bentuk yang diisi gambar. Gambar selalu menutupi seluruh bingkai (dipotong
+ * seperlunya); [zoom] memperbesarnya (1 = pas menutupi), [panX]/[panY] menggeser bagian yang tampil (-1..1,
+ * 0 di tengah). [feather] lebar tepi yang memudar sampai bening, dalam pecahan sisi terpendek (0 = tepi tegas),
+ * supaya foto tampak menyatu dengan latar. [file] kosong: bingkai belum diisi.
+ */
+class FrameItem(
+    x: Float,
+    y: Float,
+    w: Float,
+    h: Float,
+    val shape: FrameShape,
+    val file: String = "",
+    rotation: Float = 0f,
+    val zoom: Float = 1f,
+    val panX: Float = 0f,
+    val panY: Float = 0f,
+    val feather: Float = 0f,
+) : PageItem(x, y, w, h, rotation) {
+    override fun copyAt(x: Float, y: Float, w: Float, h: Float, rotation: Float) =
+        FrameItem(x, y, w, h, shape, file, rotation, zoom, panX, panY, feather)
+
+    val filled: Boolean get() = file.isNotEmpty()
+
+    /** Isi (atau ganti) gambarnya; letak gambar kembali ke tengah. */
+    fun withImage(f: String) = FrameItem(x, y, w, h, shape, f, rotation, 1f, 0f, 0f, feather).keepFrom(this)
+    fun emptied() = withImage("")
+    fun withFit(zoom: Float, panX: Float, panY: Float) =
+        FrameItem(x, y, w, h, shape, file, rotation, zoom.coerceIn(1f, MAX_ZOOM), panX.coerceIn(-1f, 1f), panY.coerceIn(-1f, 1f), feather).keepFrom(this)
+    fun withFeather(f: Float) = FrameItem(x, y, w, h, shape, file, rotation, zoom, panX, panY, if (shape.decorated) 0f else f.coerceIn(0f, 0.5f)).keepFrom(this)
+
+    /** Ganti bentuk. Bentuk persegi dan polaroid disesuaikan ukurannya dengan tengah yang tetap. */
+    fun withShape(s: FrameShape): FrameItem {
+        var nw = w
+        var nh = h
+        if (s.square) { nw = minOf(w, h); nh = nw }
+        if (s == FrameShape.POLAROID) nh = nw * POLAROID_RATIO
+        if (s == FrameShape.FILM && shape != FrameShape.FILM) nh = nw * 0.8f
+        return FrameItem(cx - nw / 2f, cy - nh / 2f, nw, nh, s, file, rotation, zoom, panX, panY, if (s.decorated) 0f else feather).keepFrom(this)
+    }
+
+    override val kindLabel get() = "Bingkai"
+    override val keepAspect get() = shape.square || shape == FrameShape.POLAROID
+    override val canRotate get() = true
+
+    companion object {
+        const val MAX_ZOOM = 5f
+        /** Tinggi kartu polaroid dibanding lebarnya. */
+        const val POLAROID_RATIO = 1.2f
+    }
+}
+
 /** Satu ide di mind map. [x], [y] pusatnya dalam satuan peta; [parent] -1 untuk ide utama. */
 class MindNode(val id: Int, val parent: Int, val x: Float, val y: Float, val text: String, val color: Int) {
     fun moved(x: Float, y: Float) = MindNode(id, parent, x, y, text, color)

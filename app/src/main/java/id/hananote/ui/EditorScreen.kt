@@ -236,6 +236,12 @@ import android.net.Uri
 import id.hananote.data.FontEntry
 import id.hananote.data.FontRegistry
 import id.hananote.data.ImageItem
+import id.hananote.data.FrameItem
+import id.hananote.data.FrameShape
+import id.hananote.ink.Frames
+import androidx.compose.material.icons.filled.FilterFrames
+import androidx.compose.material.icons.filled.ZoomIn
+import androidx.compose.material.icons.filled.ZoomOut
 import id.hananote.data.InputMode
 import id.hananote.data.InternalLink
 import id.hananote.data.LinkItem
@@ -793,6 +799,8 @@ class EditorController(private val repo: Repository, val noteId: String) {
             presentationFollow(changed = true)
         }
         v.onHistoryChanged = { u, r -> canUndo = u; canRedo = r }
+        v.onFrameFit = { on -> frameFitting = on; frameZoom = v.frameZoom() }
+        v.onFrameZoom = { z -> frameZoom = z }
         v.onStylusSeen = { onStylus() }
         v.onSelection = { info ->
             selection = info
@@ -1431,6 +1439,11 @@ class EditorController(private val repo: Repository, val noteId: String) {
     }
 
     fun insertImage(context: Context, uri: Uri) {
+        // Bingkai kosong sedang dipilih: gambarnya langsung mengisi bingkai itu.
+        if (selectedFrame()?.filled == false) {
+            fillFrame(context, uri)
+            return
+        }
         CrashLog.note("sisip gambar")
         main.launch {
             val res = withContext(Dispatchers.IO) {
@@ -1449,6 +1462,82 @@ class EditorController(private val repo: Repository, val noteId: String) {
             if (h > maxH) { w *= maxH / h; h = maxH }
             place({ x, y -> ImageItem(x, y, w, h, file) }, w, h)
         }
+    }
+
+    // ---------- bingkai foto ----------
+
+    /** Sedang mengatur letak foto di dalam bingkai, dan perbesarannya. */
+    var frameFitting by mutableStateOf(false)
+    var frameZoom by mutableFloatStateOf(1f)
+
+    fun selectedFrame(): FrameItem? = view?.selectedItem() as? FrameItem
+
+    /** Bingkai baru di tengah layar, langsung terpilih supaya bisa diisi atau digeser. */
+    fun insertFrame(shape: FrameShape, feather: Float) {
+        val v = view ?: return
+        CrashLog.note("sisip bingkai ${shape.name}")
+        val pg = page
+        val base = minOf(pg.width * 0.5f, v.visibleWidth() * 0.55f).coerceAtLeast(120f)
+        val a = Frames.aspect(shape)
+        val w = if (a <= 1f) base else base / a
+        val h = if (a <= 1f) base * a else base
+        place({ x, y -> FrameItem(x, y, w, h, shape, feather = feather) }, w, h)
+        notice = "Bingkai siap. Seret gambar ke dalamnya, atau ketuk “Isi gambar”."
+    }
+
+    /** Isi (atau ganti) foto bingkai terpilih dengan gambar dari galeri. */
+    fun fillFrame(context: Context, uri: Uri) {
+        val target = selectedFrame()
+        if (target == null) {
+            insertImage(context, uri)
+            return
+        }
+        CrashLog.note("isi bingkai")
+        main.launch {
+            val res = withContext(Dispatchers.IO) {
+                runCatching { repo.importImage(context.applicationContext, noteId, uri) }.getOrNull()
+            }
+            if (res == null) {
+                notice = "Gambar tidak bisa dibuka. Coba pilih gambar lain."
+                return@launch
+            }
+            val v = view ?: return@launch
+            if (!v.replaceItem(target, target.withImage(res.first))) notice = "Bingkainya sudah tidak ada di halaman ini."
+        }
+    }
+
+    fun setFrameShape(s: FrameShape) {
+        val f = selectedFrame() ?: return
+        if (f.shape == s) return
+        view?.replaceSelectedItem(f.withShape(s), moveInk = false)
+    }
+
+    fun setFrameFeather(x: Float) {
+        val f = selectedFrame() ?: return
+        if (f.feather == x) return
+        view?.replaceSelectedItem(f.withFeather(x), moveInk = false)
+    }
+
+    fun detachFrameImage() {
+        if (view?.detachFrameImage() == true) notice = "Gambar dikeluarkan dari bingkai."
+    }
+
+    fun startFrameFit() {
+        if (view?.startFrameFit() != true) notice = "Gambarnya belum bisa dibuka. Coba lagi sebentar."
+    }
+
+    fun endFrameFit() {
+        view?.endFrameFit()
+    }
+
+    fun setFrameZoom(z: Float) {
+        frameZoom = z
+        view?.setFrameZoom(z)
+    }
+
+    fun resetFrameFit() {
+        view?.resetFrameFit()
+        frameZoom = 1f
     }
 
     /** Stiker langsung siap ditulisi: alat kembali ke pena, stiker tidak dipilih. */
@@ -1701,6 +1790,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
                         val name = when (it) {
                             is ImageItem -> it.file
                             is AudioItem -> it.file
+                            is FrameItem -> it.file.takeIf { f -> f.isNotEmpty() }
                             else -> null
                         } ?: continue
                         val src = File(clip.sourceDir, name)
@@ -4659,6 +4749,8 @@ private sealed interface EditorDialog {
     data object InsertLink : EditorDialog
     data object InsertTable : EditorDialog
     data object InsertSticker : EditorDialog
+    data object InsertFrame : EditorDialog
+    data object FrameShapePick : EditorDialog
     data object EditLink : EditorDialog
     data object CropImage : EditorDialog
     data object ImageShadow : EditorDialog
@@ -4760,6 +4852,20 @@ fun EditorScreen(
     }
     val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) c.insertImage(context, uri)
+    }
+    val pickFrameImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) c.fillFrame(context, uri)
+    }
+    // Uji (APK debug): gambar dari folder data disisipkan seperti dipilih dari galeri.
+    LaunchedEffect(c) {
+        repo.testImages.collect { list ->
+            if (list == null) return@collect
+            repo.testImages.value = null
+            for (f in list) {
+                c.insertImage(context, Uri.fromFile(f))
+                kotlinx.coroutines.delay(2500)
+            }
+        }
     }
     val pickPdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) c.importPdfPages(context, uri)
@@ -4879,6 +4985,8 @@ fun EditorScreen(
     val scanDoc = rememberDocScanner(onPdf = { uri, _ -> c.importPdfPages(context, uri, scanned = true) }, onError = { c.notice = it })
     val insert = InsertActions(
         image = { pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+        frame = { dialog = EditorDialog.InsertFrame },
+        frameImage = { pickFrameImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
         link = { dialog = EditorDialog.InsertLink },
         sticker = { dialog = EditorDialog.InsertSticker },
         emoji = { dialog = EditorDialog.Emoji },
@@ -4956,6 +5064,21 @@ fun EditorScreen(
             initial = c.colorOf(c.styleTool),
             onDismiss = { dialog = null },
         ) { c.setColor(it); dialog = null }
+        EditorDialog.InsertFrame -> FramePickerDialog(onDismiss = { dialog = null }) { shape, f ->
+            dialog = null
+            c.insertFrame(shape, f)
+        }
+        EditorDialog.FrameShapePick -> {
+            val f = c.selectedFrame()
+            if (f == null) {
+                LaunchedEffect(Unit) { dialog = null }
+            } else {
+                FrameShapeDialog(f.shape, f.feather, onDismiss = { dialog = null }) { s ->
+                    dialog = null
+                    c.setFrameShape(s)
+                }
+            }
+        }
         EditorDialog.ClearPage -> ConfirmDialog(
             title = "Bersihkan halaman ini?",
             message = "Semua isi halaman ini dihapus. Kamu masih bisa mengurungkannya.",
@@ -5047,6 +5170,10 @@ fun EditorScreen(
 
 private class InsertActions(
     val image: () -> Unit,
+    /** Pemilih bingkai foto. */
+    val frame: () -> Unit,
+    /** Pilih gambar untuk mengisi bingkai terpilih. */
+    val frameImage: () -> Unit,
     val link: () -> Unit,
     val sticker: () -> Unit,
     val emoji: () -> Unit,
@@ -5327,6 +5454,7 @@ private fun FeatureGroupButtons(c: EditorController, group: String?, insert: Ins
             FeatureButton(Icons.Filled.TextFields, "Teks", onClick = insert.text)
             FeatureButton(Icons.Filled.CheckBox, "Centang", onClick = { c.newText(TextLists.BOX) })
             FeatureButton(Icons.Filled.Image, "Gambar", onClick = insert.image)
+            FeatureButton(Icons.Filled.FilterFrames, "Bingkai", onClick = insert.frame)
             FeatureButton(Icons.Filled.DocumentScanner, "Pindai", onClick = insert.scan)
             FeatureButton(Icons.Filled.EmojiEmotions, "Stiker", onClick = insert.sticker)
             FeatureButton(Icons.Filled.Mood, "Emoji", onClick = insert.emoji)
@@ -6851,12 +6979,46 @@ private fun SelectionBar(c: EditorController, onDialog: (EditorDialog) -> Unit, 
         }
         return
     }
+    if (c.frameFitting) {
+        FrameFitBar(c, modifier)
+        return
+    }
     Surface(modifier.padding(horizontal = 8.dp), shape = RoundedCornerShape(50), tonalElevation = 4.dp, shadowElevation = 6.dp) {
         Row(
             Modifier.horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(sel.kind, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            if (sel.frame) {
+                TextButton(onClick = insert.frameImage) { Text(if (sel.frameFilled) "Ganti gambar" else "Isi gambar") }
+                if (sel.frameFilled) {
+                    TextButton(onClick = { c.startFrameFit() }) { Text("Atur gambar") }
+                    TextButton(onClick = { c.detachFrameImage() }) { Text("Keluarkan") }
+                }
+                TextButton(onClick = { onDialog(EditorDialog.FrameShapePick) }) { Text("Bentuk") }
+                val fshape = sel.frameShape
+                if (fshape != null && !fshape.decorated) {
+                    Box {
+                        var fadeOpen by remember { mutableStateOf(false) }
+                        TextButton(onClick = { fadeOpen = true }) { Text("Tepi pudar") }
+                        DropdownMenu(expanded = fadeOpen, onDismissRequest = { fadeOpen = false }) {
+                            val now = featherLevelOf(sel.frameFeather)
+                            FEATHER_LEVELS.forEachIndexed { k, (label, v) ->
+                                DropdownMenuItem(
+                                    text = { Text(label) },
+                                    leadingIcon = {
+                                        Box(Modifier.size(width = 40.dp, height = 30.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFFFBF8F2))) {
+                                            FramePreview(fshape, v, Modifier.fillMaxSize())
+                                        }
+                                    },
+                                    trailingIcon = { if (k == now) Icon(Icons.Filled.Check, contentDescription = null) },
+                                    onClick = { fadeOpen = false; c.setFrameFeather(v) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
             Spacer(Modifier.width(6.dp))
             if (sel.url != null) {
                 TextButton(onClick = { c.followLink(sel.url) }) { Text("Buka") }
@@ -6967,6 +7129,37 @@ private fun SelectionBar(c: EditorController, onDialog: (EditorDialog) -> Unit, 
     }
 }
 
+/** Bilah saat mengatur foto di dalam bingkai: perbesaran, kembali ke tengah, dan selesai. */
+@Composable
+private fun FrameFitBar(c: EditorController, modifier: Modifier) {
+    Surface(modifier.padding(horizontal = 8.dp), shape = RoundedCornerShape(50), tonalElevation = 4.dp, shadowElevation = 6.dp) {
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Atur gambar", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(10.dp))
+            Text(
+                "Geser fotonya · cubit untuk memperbesar",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.width(10.dp))
+            Icon(Icons.Filled.ZoomOut, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Slider(
+                value = c.frameZoom,
+                onValueChange = { c.setFrameZoom(it) },
+                valueRange = 1f..FrameItem.MAX_ZOOM,
+                modifier = Modifier.width(150.dp).padding(horizontal = 4.dp),
+            )
+            Icon(Icons.Filled.ZoomIn, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            TextButton(onClick = { c.resetFrameFit() }) { Text("Tengah") }
+            Button(onClick = { c.endFrameFit() }) { Text("Selesai") }
+            Spacer(Modifier.width(4.dp))
+        }
+    }
+}
+
 @Composable
 private fun InsertMenu(insert: InsertActions, labeled: Boolean) {
     var open by remember { mutableStateOf(false) }
@@ -6990,6 +7183,11 @@ private fun InsertMenu(insert: InsertActions, labeled: Boolean) {
                 text = { Text("Gambar") },
                 leadingIcon = { Icon(Icons.Filled.Image, null) },
                 onClick = { open = false; insert.image() },
+            )
+            DropdownMenuItem(
+                text = { Text("Bingkai foto") },
+                leadingIcon = { Icon(Icons.Filled.FilterFrames, null) },
+                onClick = { open = false; insert.frame() },
             )
             DropdownMenuItem(
                 text = { Text("Link website") },

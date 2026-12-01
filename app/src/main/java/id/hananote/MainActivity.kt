@@ -136,8 +136,35 @@ class MainActivity : ComponentActivity() {
         Repository.get(app).appScope.launch { Backups.maybeAuto(app) }
     }
 
+    /**
+     * Uji (APK debug): "uji_gambar" = berkas gambar di folder data (dipisah koma) disisipkan ke catatan yang sedang
+     * terbuka, sama seperti memilih dari galeri. "uji_ekspor_pdf" = catatan itu diekspor ke files/ekspor.pdf.
+     */
+    private fun handleImageTest(intent: Intent?) {
+        if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0) return
+        intent?.getStringExtra("uji_gambar")?.let { names ->
+            intent.removeExtra("uji_gambar")
+            Repository.get(applicationContext).testImages.value = names.split(',').map { java.io.File(filesDir, it.trim()) }
+        }
+        val noteId = intent?.getStringExtra("uji_ekspor_pdf") ?: return
+        intent.removeExtra("uji_ekspor_pdf")
+        val repo = Repository.get(applicationContext)
+        Thread {
+            val out = java.io.File(filesDir, "ekspor.pdf")
+            val done = java.io.File(filesDir, "ekspor-selesai.txt")
+            out.delete()
+            done.delete()
+            val r = runCatching {
+                val parts = repo.loadPages(noteId).map { it to repo.loadContent(noteId, it.id) }
+                kotlinx.coroutines.runBlocking { id.hananote.ink.Exporter.writePdf(parts, repo.noteDir(noteId), out) {} }
+            }
+            done.writeText(r.exceptionOrNull()?.let { "GAGAL ${it.javaClass.simpleName}: ${it.message}" } ?: "OK")
+        }.start()
+    }
+
     /** Uji (APK debug): "uji_ekspor_word" = catatan itu diekspor ke Word "seperti halaman" (files/ekspor.docx). */
     private fun handleExportTest(intent: Intent?) {
+        handleImageTest(intent)
         val noteId = intent?.getStringExtra("uji_ekspor_word") ?: return
         if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0) return
         intent.removeExtra("uji_ekspor_word")

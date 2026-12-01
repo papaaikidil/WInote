@@ -25,6 +25,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import androidx.input.motionprediction.MotionEventPredictor
+import id.hananote.data.FrameItem
 import id.hananote.data.ImageItem
 import id.hananote.data.InputMode
 import id.hananote.data.LinkItem
@@ -91,6 +92,12 @@ class SelectionInfo(
     val ink: Boolean = false,
     /** Ukuran huruf teks atau isi stiker yang dipilih (poin), null bila tidak berlaku. */
     val textSize: Float? = null,
+    /** Satu bingkai foto dipilih; [frameFilled] bila sudah berisi gambar. */
+    val frame: Boolean = false,
+    val frameFilled: Boolean = false,
+    /** Bentuk dan lebar tepi pudar bingkai yang dipilih. */
+    val frameShape: id.hananote.data.FrameShape? = null,
+    val frameFeather: Float = 0f,
 )
 
 /**
@@ -316,7 +323,7 @@ class InkView(context: Context) : View(context) {
     private val afterBake = ArrayList<Runnable>()
 
     // ---- sentuhan ----
-    private enum class Mode { NONE, DRAW, ERASE, SHAPE, PAN, ZOOM, IGNORE, RULER, SELECT, TURN, TYPESEL, TYPEOUT, MAPNODE, MAPBLANK, CHECKTAP, TABLELINE, CELLRANGE, TAPE, TAPETAP, PDFSEL, PDFFIELD }
+    private enum class Mode { NONE, DRAW, ERASE, SHAPE, PAN, ZOOM, IGNORE, RULER, SELECT, TURN, TYPESEL, TYPEOUT, MAPNODE, MAPBLANK, CHECKTAP, TABLELINE, CELLRANGE, TAPE, TAPETAP, PDFSEL, PDFFIELD, FRAMEFIT }
     private var mode = Mode.NONE
     private var activePointer = -1
     private var activeIsFinger = false
@@ -581,9 +588,33 @@ class InkView(context: Context) : View(context) {
     )
     private var lifted: Lifted? = null
 
+    /** Bingkai di bawah jari saat satu gambar sedang diseret: gambar itu masuk ke bingkai ini bila dilepas. */
+    private var dropFrame: FrameItem? = null
+    private val framePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    /** Bingkai yang fotonya sedang diatur (digeser dan diperbesar di dalam bingkai); null bila tidak. */
+    private var fitFrame: FrameItem? = null
+    /** Bingkai sebelum diatur, untuk satu langkah urungkan. */
+    private var fitOrig: FrameItem? = null
+    private var fitW = 1
+    private var fitH = 1
+    private var fitStartX = 0f
+    private var fitStartY = 0f
+    private var fitPan0X = 0f
+    private var fitPan0Y = 0f
+    private var fitZoom0 = 1f
+    private var fitDist0 = 1f
+    private var fitPinch = false
+    /** Mulai atau selesai mengatur foto di dalam bingkai. */
+    var onFrameFit: ((Boolean) -> Unit)? = null
+    /** Perbesaran foto di dalam bingkai berubah (dicubit). */
+    var onFrameZoom: ((Float) -> Unit)? = null
+
     // ================= API untuk editor =================
 
     fun setPage(p: PageMeta, content: PageContent) {
+        if (fitFrame != null) endFrameFit()
+        dropFrame = null
         finishTextAnim()
         typeTarget?.end(commit = true)
         endMapSession()
@@ -1184,6 +1215,7 @@ class InkView(context: Context) : View(context) {
     }
 
     fun undo() {
+        if (fitFrame != null) endFrameFit()
         finishTextAnim()
         if (mode != Mode.NONE) return
         if (bakesPending > 0) { afterBake.add(Runnable { undo() }); return }
@@ -1206,6 +1238,7 @@ class InkView(context: Context) : View(context) {
     }
 
     fun redo() {
+        if (fitFrame != null) endFrameFit()
         finishTextAnim()
         if (mode != Mode.NONE) return
         if (bakesPending > 0) { afterBake.add(Runnable { redo() }); return }
@@ -1530,6 +1563,10 @@ class InkView(context: Context) : View(context) {
                 ink = ink,
                 textSize = (item as? StickyItem)?.textSize,
                 recolor = item is TapeItem,
+                frame = item is FrameItem,
+                frameFilled = (item as? FrameItem)?.filled == true,
+                frameShape = (item as? FrameItem)?.shape,
+                frameFeather = (item as? FrameItem)?.feather ?: 0f,
             )
             text != null -> SelectionInfo(
                 "Teks", null, text.text, align = text.align, grouped = grouped, arrangeable = true,
@@ -1852,7 +1889,8 @@ class InkView(context: Context) : View(context) {
         val b = RectF()
         var any = false
         for (it in items) {
-            if (it !is ImageItem || it.file != f.name) continue
+            val file = (it as? ImageItem)?.file ?: (it as? FrameItem)?.file ?: continue
+            if (file != f.name) continue
             objBounds(it, b)
             if (!any) { r.set(b); any = true } else r.union(b)
         }
@@ -2464,7 +2502,10 @@ class InkView(context: Context) : View(context) {
         val dir = imageDir ?: return
         runCatching {
             PaperBackgrounds.prefetch(meta, dir, scale)
-            for (item in content.items) if (item is ImageItem) ImageCache.prefetch(File(dir, item.file), InkRenderer.imageBucket(item, scale))
+            for (item in content.items) {
+                if (item is ImageItem) ImageCache.prefetch(File(dir, item.file), InkRenderer.imageBucket(item, scale))
+                if (item is FrameItem && item.filled) ImageCache.prefetch(File(dir, item.file), Frames.bucket(item, scale))
+            }
         }
         runCatching { prepareNeighbor(meta, content) }
     }
@@ -2536,7 +2577,9 @@ class InkView(context: Context) : View(context) {
             l.draw(canvas, 1f / scale)
             if (l.visible()) postInvalidateOnAnimation()
         }
+        fitFrame?.let { drawFitOverlay(canvas, it) }
         lifted?.let { l ->
+            dropFrame?.let { drawDropPreview(canvas, it, l) }
             val preview = widthPreview
             if (preview != null && (dragCorner == 5 || dragCorner == 6)) {
                 // Lebar kotak teks berubah: barisnya mengalir ulang, ukuran huruf tetap.
@@ -2557,7 +2600,10 @@ class InkView(context: Context) : View(context) {
                     )
                 } else {
                     canvas.concat(liftMatrix)
+                    // Di atas bingkai: gambar yang diseret dibuat tembus pandang supaya isi bingkainya terlihat.
+                    val ghost = if (dropFrame != null) canvas.saveLayerAlpha(null, 96) else -1
                     drawContent(canvas, l.strokes.map { it.second }, l.texts.map { it.second }, l.items.map { it.second }, null)
+                    if (ghost >= 0) canvas.restoreToCount(ghost)
                 }
             }
         }
@@ -2596,7 +2642,7 @@ class InkView(context: Context) : View(context) {
      * diputar, ke [corners]. Bila bisa diputar, titik tengah sisi atas dan pegangan putar ke [handlePos].
      */
     private fun selectionGeometry(): Boolean {
-        if (!hasSelection) return false
+        if (!hasSelection || fitFrame != null) return false
         val rect = if (lifted != null) dragTo else selRect
         val rot = if (lifted != null) dragRot1 else selRotation()
         val pad = 4f * density / scale
@@ -4823,6 +4869,13 @@ class InkView(context: Context) : View(context) {
             panTapAny = true
             return
         }
+        // Mengatur foto di dalam bingkai: geser di atas fotonya; sentuhan di luar mengakhirinya.
+        if (fitFrame != null) {
+            if (palmLike(e, 0)) { mode = Mode.IGNORE; return }
+            val pp = toPage(e.getX(0), e.getY(0))
+            if (fitHit(pp.x, pp.y)) { fitDown(e, 0); return }
+            endFrameFit()
+        }
         // Mode Teks PDF: pilih teks PDF (atau kolom formulir); jari di tempat kosong menggeser halaman.
         if (inputMode == InputMode.PDF) {
             if (palmLike(e, 0)) { mode = Mode.IGNORE; return }
@@ -4872,6 +4925,10 @@ class InkView(context: Context) : View(context) {
         disarmLongPress()
         val i = e.actionIndex
         val stylus = isStylus(e, i)
+        if (mode == Mode.FRAMEFIT) {
+            fitPinchStart(e)
+            return
+        }
         when (mode) {
             Mode.DRAW, Mode.ERASE, Mode.SHAPE, Mode.TAPE -> {
                 if (activeIsFinger) {
@@ -4954,6 +5011,7 @@ class InkView(context: Context) : View(context) {
             if (k < 0 || hypot(e.getX(k) - lpX, e.getY(k) - lpY) > touchSlop) disarmLongPress()
         }
         when (mode) {
+            Mode.FRAMEFIT -> { fitMove(e); return }
             Mode.PDFSEL -> { pdfMove(e); return }
             Mode.PDFFIELD -> {
                 val i = e.findPointerIndex(activePointer)
@@ -5111,6 +5169,7 @@ class InkView(context: Context) : View(context) {
             Mode.PDFSEL -> if (id == activePointer) { pdfUp(commit = true); mode = Mode.IGNORE }
             Mode.PDFFIELD -> if (id == activePointer) { pdfFieldUp(commit = true); mode = Mode.IGNORE }
             Mode.SELECT -> if (id == activePointer) { selectUp(commit = true); mode = Mode.IGNORE }
+            Mode.FRAMEFIT -> mode = Mode.IGNORE
             Mode.TURN -> if (id == activePointer) { releaseTurn(commit = true); mode = Mode.IGNORE }
             Mode.TYPESEL -> if (id == activePointer) { typeUp(); mode = Mode.IGNORE }
             Mode.CELLRANGE -> if (id == activePointer) { cellRangeUp(commit = true); mode = Mode.IGNORE }
@@ -6591,6 +6650,7 @@ class InkView(context: Context) : View(context) {
             else -> 0f
         }
         dragTo.offset(ox, oy)
+        updateDropFrame(pp.x, pp.y)
         invalidate()
     }
 
@@ -6602,6 +6662,242 @@ class InkView(context: Context) : View(context) {
         val target = r.first + n * r.gap
         if (abs(target - base) < 0.01f) return t
         return t.at(t.x, target - b0)
+    }
+
+    // ================= bingkai foto =================
+
+    /** Satu gambar (tanpa teks dan coretan lain) sedang digeser: gambar itu bisa dimasukkan ke bingkai. */
+    private fun draggedImage(): ImageItem? {
+        val l = lifted ?: return null
+        if (dragCorner >= 0 || l.items.size != 1 || l.texts.isNotEmpty() || l.strokes.isNotEmpty()) return null
+        return l.items[0].second as? ImageItem
+    }
+
+    private fun updateDropFrame(px: Float, py: Float) {
+        val target = if (draggedImage() == null) null else {
+            // Bingkai paling depan di bawah jari.
+            items.lastOrNull { it is FrameItem && it.containsPoint(px, py) } as? FrameItem
+        }
+        if (target !== dropFrame) {
+            dropFrame = target
+            if (target != null) performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+        }
+    }
+
+    /**
+     * Gambar yang diseret dilepas di atas bingkai: bingkai diisi gambar itu (menggantikan isi lamanya) dan
+     * gambar lepasnya hilang. Satu langkah urungkan mengembalikan keduanya.
+     */
+    private fun dropIntoFrame(imgIdx: Int, img: ImageItem, frame: FrameItem, fi: Int) {
+        val filled = frame.withImage(img.file)
+        items[fi] = filled
+        // Letak bingkai sebelum gambarnya diangkat dari halaman.
+        val frameAt = if (fi >= imgIdx) fi + 1 else fi
+        val removed = listOf<Pair<Int, PageItem>>(imgIdx to img, frameAt to frame).sortedByDescending { it.first }
+        pushUndo(Change(removedItems = removed, addedItems = listOf(filled), addedItemsAt = listOf(fi)))
+        contentChanged()
+        select(filled)
+        flash("Gambar masuk ke bingkai")
+    }
+
+    /** Pratinjau saat gambar berada di atas bingkai: bingkai tampil sudah berisi gambar itu, dengan garis sorot. */
+    private fun drawDropPreview(c: Canvas, f: FrameItem, l: Lifted) {
+        val img = l.items.singleOrNull()?.second as? ImageItem ?: return
+        val filled = f.withImage(img.file)
+        val bmp = imageDir?.let { ImageCache.get(File(it, img.file), Frames.bucket(filled, scale)) }
+        c.save()
+        if (f.rotation != 0f) c.rotate(f.rotation, f.cx, f.cy)
+        Frames.drawWith(c, filled, bmp, framePaint)
+        Frames.drawOutline(c, f, framePaint, accentColor, 2.5f * density / scale)
+        c.restore()
+    }
+
+    /** Sedang mengatur letak foto di dalam bingkai. */
+    val frameFitting: Boolean get() = fitFrame != null
+
+    /** Mulai mengatur foto di dalam bingkai terpilih: geser untuk memindah, cubit (atau [setFrameZoom]) untuk memperbesar. */
+    fun startFrameFit(): Boolean {
+        val f = selItem as? FrameItem ?: return false
+        if (!f.filled || readOnly) return false
+        val dir = imageDir ?: return false
+        val bmp = ImageCache.getNow(File(dir, f.file), 512) ?: return false
+        finishTextAnim()
+        fitW = bmp.width.coerceAtLeast(1)
+        fitH = bmp.height.coerceAtLeast(1)
+        fitFrame = f
+        fitOrig = f
+        onFrameFit?.invoke(true)
+        invalidate()
+        return true
+    }
+
+    /** Selesai mengatur foto di dalam bingkai; perubahannya jadi satu langkah urungkan. */
+    fun endFrameFit() {
+        val f = fitFrame ?: return
+        val orig = fitOrig
+        fitFrame = null
+        fitOrig = null
+        if (mode == Mode.FRAMEFIT) mode = Mode.IGNORE
+        val idx = items.indexOf(f)
+        if (orig != null && orig !== f && idx >= 0) {
+            pushUndo(Change(removedItems = listOf(idx to orig), addedItems = listOf(f), addedItemsAt = listOf(idx)))
+            contentChanged()
+        }
+        if (idx >= 0) select(f) else invalidate()
+        onFrameFit?.invoke(false)
+    }
+
+    /** Perbesaran foto di dalam bingkai yang sedang diatur (1 = pas menutupi bingkai). */
+    fun frameZoom(): Float = fitFrame?.zoom ?: 1f
+
+    fun setFrameZoom(z: Float) {
+        val f = fitFrame ?: return
+        applyFit(f.withFit(z, f.panX, f.panY))
+    }
+
+    /** Kembalikan foto ke tengah bingkai tanpa perbesaran. */
+    fun resetFrameFit() {
+        val f = fitFrame ?: return
+        applyFit(f.withFit(1f, 0f, 0f))
+    }
+
+    /**
+     * Keluarkan foto dari bingkai terpilih: bingkai jadi kosong lagi dan fotonya kembali menjadi gambar lepas
+     * sedikit bergeser dari bingkai. Satu langkah urungkan.
+     */
+    fun detachFrameImage(): Boolean {
+        val p = page ?: return false
+        val f = selItem as? FrameItem ?: return false
+        if (!f.filled) return false
+        val idx = items.indexOf(f)
+        if (idx < 0) return false
+        finishTextAnim()
+        val dir = imageDir
+        val bmp = dir?.let { ImageCache.getNow(File(it, f.file), 512) }
+        val ratio = if (bmp != null) bmp.height.toFloat() / bmp.width.coerceAtLeast(1) else f.h / f.w.coerceAtLeast(1f)
+        var w = f.w
+        var h = w * ratio
+        val maxH = p.height * 0.7f
+        if (h > maxH) { w *= maxH / h; h = maxH }
+        val off = 24f
+        val x = (f.cx - w / 2f + off).coerceIn(0f, max(0f, p.width - w))
+        val y = (f.cy - h / 2f + off).coerceIn(0f, max(0f, p.height - h))
+        val img = ImageItem(x, y, w, h, f.file)
+        img.z = nextZ()
+        val empty = f.emptied()
+        items[idx] = empty
+        items.add(img)
+        pushUndo(Change(removedItems = listOf(idx to f), addedItems = listOf(empty, img), addedItemsAt = listOf(idx, items.size - 1)))
+        contentChanged()
+        select(img)
+        return true
+    }
+
+    private fun applyFit(n: FrameItem) {
+        val old = fitFrame ?: return
+        val idx = items.indexOf(old)
+        if (idx < 0) return
+        if (n.zoom == old.zoom && n.panX == old.panX && n.panY == old.panY) return
+        items[idx] = n
+        fitFrame = n
+        if (n.zoom != old.zoom) onFrameZoom?.invoke(n.zoom)
+        if (selItems.size == 1 && selItems[0] === old) selItems = listOf(n)
+        val r = RectF()
+        objBounds(n, r)
+        refreshRegion(r)
+    }
+
+    /** Titik halaman ini di dalam bingkai atau foto utuhnya (yang sedang diatur). */
+    private fun fitHit(px: Float, py: Float): Boolean {
+        val f = fitFrame ?: return false
+        val pad = 12f * density / scale
+        if (f.containsPoint(px, py, pad)) return true
+        val img = fitImageRect(f)
+        toLocal(px, py, f.cx, f.cy, f.rotation)
+        val lx = local[0] + f.cx
+        val ly = local[1] + f.cy
+        return lx >= img.left - pad && lx <= img.right + pad && ly >= img.top - pad && ly <= img.bottom + pad
+    }
+
+    private fun fitImageRect(f: FrameItem): RectF =
+        Frames.imageRect(Frames.photoRect(f, RectF()), fitW, fitH, f.zoom, f.panX, f.panY, RectF())
+
+    private fun fitDown(e: MotionEvent, i: Int) {
+        val f = fitFrame ?: return
+        mode = Mode.FRAMEFIT
+        activePointer = e.getPointerId(i)
+        activeIsFinger = !isStylus(e, i)
+        val pp = toPage(e.getX(i), e.getY(i))
+        fitStartX = pp.x
+        fitStartY = pp.y
+        fitPan0X = f.panX
+        fitPan0Y = f.panY
+        fitZoom0 = f.zoom
+        fitPinch = false
+    }
+
+    private fun fitPinchStart(e: MotionEvent) {
+        val f = fitFrame ?: return
+        if (e.pointerCount < 2) return
+        fitPinch = true
+        fitDist0 = hypot(e.getX(0) - e.getX(1), e.getY(0) - e.getY(1)).coerceAtLeast(1f)
+        fitZoom0 = f.zoom
+    }
+
+    private fun fitMove(e: MotionEvent) {
+        val f = fitFrame ?: return
+        if (fitPinch) {
+            if (e.pointerCount < 2) return
+            val d = hypot(e.getX(0) - e.getX(1), e.getY(0) - e.getY(1))
+            applyFit(f.withFit(fitZoom0 * d / fitDist0, f.panX, f.panY))
+            return
+        }
+        val i = e.findPointerIndex(activePointer)
+        if (i < 0) return
+        val pp = toPage(e.getX(i), e.getY(i))
+        // Geseran jari di sumbu bingkai sendiri (bingkai bisa diputar).
+        toLocal(pp.x, pp.y, fitStartX, fitStartY, f.rotation)
+        val dx = local[0]
+        val dy = local[1]
+        val (ox, oy) = Frames.overflow(f, fitW, fitH)
+        val px = if (ox > 0.5f) fitPan0X + dx / ox else 0f
+        val py = if (oy > 0.5f) fitPan0Y + dy / oy else 0f
+        applyFit(f.withFit(f.zoom, px, py))
+    }
+
+    /** Saat mengatur: foto utuh tampil samar di luar bingkai, dengan garis putus-putus di tepinya. */
+    private fun drawFitOverlay(c: Canvas, f: FrameItem) {
+        val dir = imageDir ?: return
+        val img = fitImageRect(f)
+        val bmp = ImageCache.get(File(dir, f.file), Frames.bucket(f, scale))
+        c.save()
+        if (f.rotation != 0f) c.rotate(f.rotation, f.cx, f.cy)
+        if (bmp != null) {
+            c.save()
+            val hole = Frames.photoPath(f, Path())
+            c.clipOutPath(hole)
+            framePaint.reset()
+            framePaint.isFilterBitmap = true
+            framePaint.alpha = 92
+            c.drawBitmap(bmp, null, img, framePaint)
+            c.restore()
+        }
+        framePaint.reset()
+        framePaint.isAntiAlias = true
+        framePaint.style = Paint.Style.STROKE
+        framePaint.strokeWidth = 1.5f * density / scale
+        framePaint.color = accentColor
+        framePaint.pathEffect = android.graphics.DashPathEffect(floatArrayOf(6f * density / scale, 4f * density / scale), 0f)
+        c.drawRect(img, framePaint)
+        framePaint.pathEffect = null
+        Frames.drawOutline(c, f, framePaint, accentColor, 2f * density / scale)
+        // Pegangan di sudut foto, tanda bisa digeser.
+        framePaint.reset()
+        framePaint.isAntiAlias = true
+        framePaint.color = accentColor
+        val r = 5f * density / scale
+        for (x in floatArrayOf(img.left, img.right)) for (y in floatArrayOf(img.top, img.bottom)) c.drawCircle(x, y, r, framePaint)
+        c.restore()
     }
 
     /** Keluarkan yang dipilih (beserta tulisan di atas bendanya) dari halaman selama digeser. */
@@ -6629,6 +6925,16 @@ class InkView(context: Context) : View(context) {
         }
         lifted = null
         dragging = false
+        val target = dropFrame
+        dropFrame = null
+        if (commit && target != null && dragCorner < 0) {
+            val img = l.items.singleOrNull()?.second as? ImageItem
+            val fi = items.indexOf(target)
+            if (img != null && fi >= 0 && l.texts.isEmpty() && l.strokes.isEmpty()) {
+                dropIntoFrame(l.items[0].first, img, target, fi)
+                return
+            }
+        }
         val moved = abs(dragTo.left - dragFrom.left) + abs(dragTo.top - dragFrom.top) +
             abs(dragTo.width() - dragFrom.width()) + abs(dragTo.height() - dragFrom.height()) > 0.5f ||
             abs(dragRot1 - dragRot0) > 0.05f
