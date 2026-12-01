@@ -581,7 +581,7 @@ private class NoteFactory(private val context: Context, private val widgetId: In
     private fun cleanOtherNotes() {
         val root = java.io.File(context.cacheDir, "widget-lajur")
         val mgr = AppWidgetManager.getInstance(context)
-        val shown = mgr.getAppWidgetIds(ComponentName(context, NoteWidget::class.java)).mapNotNull { HanaWidgets.noteFor(context, it) }.toSet()
+        val shown = mgr.getAppWidgetIds(ComponentName(context, NoteWidget::class.java)).toList().mapNotNull { HanaWidgets.noteFor(context, it) }.toSet()
         root.listFiles()?.forEach { if (it.name !in shown) it.deleteRecursively() }
     }
 
