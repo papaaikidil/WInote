@@ -1,0 +1,94 @@
+=== perangkat A ===
+sinkron A (judul): 2 terkirim | ada 1, awan 1, belum 0
+karya: kmx4ixie0e6e2
+-- karya A (kmx4ixie0e6e2):
+ 24
+706 doc.json
+1699 thumb.png
+4096 timelapse
+   nama: Uji
+-- catatan A:
+   Catatan A | 7bb989db | hal 1
+   Uji | a38dee30 | hal 0
+-- sampah A:
+-- buku A:
+   Buku Pertama | 90d543b3
+   Gambar | dff0d30f
+sinkron A : 2 terkirim | ada 2, awan 2, belum 0
+-- awan:
+ 48
+253 b-90d543b3-2159-4abb-b105-f647fa090898.json
+247 b-dff0d30f-b1a1-49bf-9cf8-52238018817e.json
+3953 c-7bb989db-4de9-42cb-a53d-75540b5f763a.zip
+821 c-a38dee30-d1a5-4427-9287-fd8f5714a372.zip
+334 n-7bb989db-4de9-42cb-a53d-75540b5f763a.json
+350 n-a38dee30-d1a5-4427-9287-fd8f5714a372.json
+=== perangkat B ===
+sinkron B : 4 diterima | ada 2, awan 2, belum 0
+-- catatan B:
+   Catatan A | 7bb989db | hal 1
+   Uji | a38dee30 | hal 0
+-- sampah B:
+-- buku B:
+   Buku Pertama | 90d543b3
+   Gambar | dff0d30f
+-- karya B (kmx4ixie0e6e2):
+ 16
+706 doc.json
+1699 thumb.png
+   nama: Uji
+sinkron B (judul): 1 terkirim | ada 2, awan 2, belum 0
+=== perangkat A ===
+sinkron A : 1 diterima | ada 2, awan 2, belum 0
+-- catatan A:
+   Catatan A | 7bb989db | hal 1
+   Gambar dari B | a38dee30 | hal 0
+-- sampah A:
+-- buku A:
+   Buku Pertama | 90d543b3
+   Gambar | dff0d30f
+-- karya A (kmx4ixie0e6e2):
+ 16
+716 doc.json
+1699 thumb.png
+   nama: Gambar dari B
+X1 (gagal) 1f23a9e0-f7db-4fee-b690-6f90eb1e91c5, X2 ded04687-df30-47e6-a492-435e142902f5
+sinkron A : 1 belum berhasil (Catatan 1 Des: uji: unggahan c-1f23a9e0-f7db-4fee-b690-6f90eb1e91c5.zip gagal). Dicoba lagi otomatis. | 1 terkirim, 1 gagal | ada 4, awan 3, belum 1
+-- awan:
+ 64
+253 b-90d543b3-2159-4abb-b105-f647fa090898.json
+247 b-dff0d30f-b1a1-49bf-9cf8-52238018817e.json
+3953 c-7bb989db-4de9-42cb-a53d-75540b5f763a.zip
+829 c-a38dee30-d1a5-4427-9287-fd8f5714a372.zip
+3772 c-ded04687-df30-47e6-a492-435e142902f5.zip
+334 n-7bb989db-4de9-42cb-a53d-75540b5f763a.json
+360 n-a38dee30-d1a5-4427-9287-fd8f5714a372.json
+338 n-ded04687-df30-47e6-a492-435e142902f5.json
+sinkron A : 1 terkirim | ada 4, awan 4, belum 0
+-- awan:
+ 80
+253 b-90d543b3-2159-4abb-b105-f647fa090898.json
+247 b-dff0d30f-b1a1-49bf-9cf8-52238018817e.json
+3649 c-1f23a9e0-f7db-4fee-b690-6f90eb1e91c5.zip
+3953 c-7bb989db-4de9-42cb-a53d-75540b5f763a.zip
+829 c-a38dee30-d1a5-4427-9287-fd8f5714a372.zip
+3772 c-ded04687-df30-47e6-a492-435e142902f5.zip
+338 n-1f23a9e0-f7db-4fee-b690-6f90eb1e91c5.json
+334 n-7bb989db-4de9-42cb-a53d-75540b5f763a.json
+360 n-a38dee30-d1a5-4427-9287-fd8f5714a372.json
+338 n-ded04687-df30-47e6-a492-435e142902f5.json
+sinkron B (lambat): 2 diterima | ada 4, awan 4, belum 0
+-- layanan setelah selesai:
+0
+-- catatan B:
+   Catatan A | 7bb989db | hal 1
+   Gambar dari B | a38dee30 | hal 0
+   Catatan 1 Des | 1f23a9e0 | hal 1
+   Catatan 1 Des | ded04687 | hal 1
+-- sampah B:
+-- buku B:
+   Buku Pertama | 90d543b3
+   Gambar | dff0d30f
+sinkron B : Semua sudah sama | ada 4, awan 4, belum 0
+=== perangkat A ===
+sinkron A : Semua sudah sama | ada 4, awan 4, belum 0
