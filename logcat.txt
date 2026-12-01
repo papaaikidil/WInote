@@ -1,0 +1,60 @@
+12-01 13:28:57.675  8371  8371 D app_process: I18n APEX ICU file found: /apex/com.android.i18n/etc/icu/icudt70l.dat
+12-01 13:28:57.682  8371  8371 W app_process: Unexpected CPU variant for x86: x86_64.
+--
+12-01 13:28:57.748  8371  8371 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-01 13:28:57.763   515   515 D BatterySaverPolicy: accessibility changed to true, updating policy.
+12-01 13:28:57.764  1720  1736 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-01 13:28:57.765  1823  2402 I A       : NGA disabled due to not being eligible.
+--
+12-01 13:28:59.058  8371  8371 D AndroidRuntime: Shutting down VM
+12-01 13:28:59.058  1720  1965 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-01 13:28:59.058  1720  1965 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-01 13:28:59.058  1720  1965 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+--
+12-01 13:29:00.230  6935  7643 D WInoteWidget: lajur 34: 2 ms
+12-01 13:29:00.232  6935  7643 D WInoteWidget: lajur 35: 1 ms
+12-01 13:29:00.423  6424  6469 D EGL_emulation: app_time_stats: avg=74.69ms min=18.60ms max=126.77ms count=13
+12-01 13:29:00.426  6424  6424 D TaplEvents: Main / Touch event: MotionEvent { action=ACTION_UP, actionButton=0, id[0]=0, x[0]=568.0, y[0]=373.0, toolType[0]=TOOL_TYPE_FINGER, buttonState=0, classification=NONE, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=224358, downTime=224040, deviceId=-1, source=0x1002, displayId=0, eventId=-459845238 }
+12-01 13:29:00.427  6424  6424 D TaplEvents: TIS / TouchInteractionService.onInputEvent: MotionEvent { action=ACTION_UP, actionButton=0, id[0]=0, x[0]=568.0, y[0]=373.0, toolType[0]=TOOL_TYPE_FINGER, buttonState=0, classification=NONE, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=224358, downTime=224040, deviceId=-1, source=0x1002, displayId=0, eventId=-459845238 }
+--
+12-01 13:29:00.511  6935  7643 D WInoteWidget: lajur 36: 1 ms
+12-01 13:29:00.607  6424  6424 D MainContentCaptureSession: Flushing 1 event(s) for act:com.google.android.apps.nexuslauncher/.NexusLauncherActivity [state=2 (ACTIVE), disabled=false], reason=VIEW_TREE_APPEARING
+12-01 13:29:00.607  6424  6424 D MainContentCaptureSession: Flushing 7 event(s) for act:com.google.android.apps.nexuslauncher/.NexusLauncherActivity [state=2 (ACTIVE), disabled=false], reason=VIEW_TREE_APPEARED
+12-01 13:29:00.614  6935  7643 D WInoteWidget: lajur 37: 6 ms
+12-01 13:29:00.618  8396  8396 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-01 13:29:00.627  8396  8396 I AndroidRuntime: Using default boot image
+12-01 13:29:00.627  8396  8396 I AndroidRuntime: Leaving lock profiling enabled
+12-01 13:29:00.629  8396  8396 I app_process: Core platform API reporting enabled, enforcing=false
+12-01 13:29:00.632  8396  8396 I app_process: Using CollectorTypeCC GC.
+12-01 13:29:00.709  6424  6424 D MainContentCaptureSession: Flushing 1 event(s) for act:com.google.android.apps.nexuslauncher/.NexusLauncherActivity [state=2 (ACTIVE), disabled=false], reason=VIEW_TREE_APPEARING
+--
+12-01 13:29:00.797  8396  8396 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-01 13:29:00.808  1720  6414 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-01 13:29:00.808  1720  1965 I AiAiEcho: Predicting[0]: 
+12-01 13:29:00.809  1720  1965 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+--
+12-01 13:29:00.914  6935  7643 D WInoteWidget: lajur 38: 2 ms
+12-01 13:29:01.147  6424  6424 D MainContentCaptureSession: Flushing 1 event(s) for act:com.google.android.apps.nexuslauncher/.NexusLauncherActivity [state=2 (ACTIVE), disabled=false], reason=VIEW_TREE_APPEARING
+12-01 13:29:01.147  6424  6424 D MainContentCaptureSession: Flushing 4 event(s) for act:com.google.android.apps.nexuslauncher/.NexusLauncherActivity [state=2 (ACTIVE), disabled=false], reason=VIEW_TREE_APPEARED
+12-01 13:29:01.446  6424  6469 D EGL_emulation: app_time_stats: avg=95.17ms min=77.42ms max=136.57ms count=10
+--
+12-01 13:29:02.463  8396  8396 D AndroidRuntime: Shutting down VM
+12-01 13:29:02.464   515   515 D BatterySaverPolicy: accessibility changed to false, updating policy.
+12-01 13:29:02.464  1720  1965 I AiAiEcho: Predicting[0]: 
+12-01 13:29:02.464  1720  1965 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+--
+12-01 13:29:05.464  8420  8420 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-01 13:29:05.466  8420  8420 I AndroidRuntime: Using default boot image
+12-01 13:29:05.466  8420  8420 I AndroidRuntime: Leaving lock profiling enabled
+12-01 13:29:05.468  8420  8420 I app_process: Core platform API reporting enabled, enforcing=false
+12-01 13:29:05.468  8420  8420 I app_process: Using CollectorTypeCC GC.
+12-01 13:29:05.540  8420  8420 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+--
+12-01 13:29:05.557  8420  8420 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-01 13:29:05.564  8420  8436 V UiAutomation: Init UiAutomation@383e020[id=12, flags=0]
+12-01 13:29:05.566  1720  2682 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-01 13:29:05.569  1720  1965 I AiAiEcho: Predicting[0]: 
+--
+12-01 13:29:06.599  8420  8420 D AndroidRuntime: Shutting down VM
+12-01 13:29:07.014  6424  6469 D EGL_emulation: app_time_stats: avg=514.05ms min=44.30ms max=3661.41ms count=8
+12-01 13:29:07.686     0     0 I logd    : logdr: UID=2000 GID=2000 PID=8443 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns

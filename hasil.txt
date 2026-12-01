@@ -1,0 +1,25 @@
+-rw-r--r-- 1 runner runner 8680920 Dec  1 13:27 /tmp/panjang.pdf
+catatan PDF: bcaa815b-1615-4146-8f83-0f522b6ca91d
+widget: 3
+daftar widget: 333 289 804 850
+sesudah gulir: memuat=0 lajur=5 pengganti=0
+gulir ulang 1: memuat=0 lajur=6 pengganti=0
+gulir ulang 2: memuat=0 lajur=6 pengganti=0
+gulir ulang 3: memuat=0 lajur=7 pengganti=0
+gulir ulang 4: memuat=0 lajur=6 pengganti=0
+1ef857c2a86fd3e2963c
+2177c6cfe8789c888154
+4d2d1e00dcca4e55aa56
+4db8a5fa1894a5dc6efa
+6b713b2e080f5e2fdd5a
+6fee8554ea7ce58c9aef
+78bd72ccc9f16c453c03
+8357b926fc7276828594
+84eebe8d6125ec4a456f
+8b30466c0e469766c7ad
+ada2cdb3a6add6746d72
+b3cb30b42c6f2f6ea8ec
+b8af9def8073f6ae2525
+da9bd83335fea9e20874
+ec425fd4b2ad481d1fd8
+3.5M	cache/widget-lajur
