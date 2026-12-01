@@ -42,9 +42,8 @@ object Frames {
     private val tmpRect = ThreadLocal.withInitial { RectF() }
     private val tmpRect2 = ThreadLocal.withInitial { RectF() }
     private val tmpMatrix = ThreadLocal.withInitial { Matrix() }
-    private val dstIn = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-        xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
-    }
+    private val maskPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val srcIn = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
 
     /** Topeng tepi pudar yang sudah dibuat (ukurannya kecil; diperbesar halus saat digambar). */
     private val masks = object : LruCache<String, Bitmap>(12 * 1024 * 1024) {
@@ -319,8 +318,12 @@ object Frames {
     private fun drawFeathered(c: Canvas, f: FrameItem, bmp: Bitmap?, paint: Paint) {
         val box = RectF(f.x, f.y, f.x + f.w, f.y + f.h)
         val mask = featherMask(f.shape, f.w, f.h, f.feather)
+        // Topeng lebih dulu, lalu foto hanya di tempat yang tertutup topeng (SRC_IN). Kebalikannya (DST_IN) membuat
+        // piksel tepi kotak yang hanya sebagian tertutup topeng tetap memuat foto: garis tipis di sekeliling bingkai.
         val save = c.saveLayer(box, null)
+        c.drawBitmap(mask, null, box, maskPaint)
         paint.style = Paint.Style.FILL
+        paint.xfermode = srcIn
         if (bmp != null) {
             paint.shader = shaderFor(bmp, f, box)
             paint.color = Color.BLACK
@@ -330,7 +333,7 @@ object Frames {
             paint.color = EMPTY_FILL
             c.drawRect(box, paint)
         }
-        c.drawBitmap(mask, null, box, dstIn)
+        paint.xfermode = null
         c.restoreToCount(save)
     }
 
