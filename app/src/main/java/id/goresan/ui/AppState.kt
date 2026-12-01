@@ -1,5 +1,6 @@
 package id.goresan.ui
 
+import id.hananote.data.Sync as NoteSync
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -1292,12 +1293,12 @@ class AppState(val app: Context) : Engine.Listener {
         loading = true
         openDocId = id
         // Sinkron Google Drive tidak mengirim atau menimpa karya ini selama dibuka.
-        id.hananote.data.Sync.artOpened(id)
+        NoteSync.artOpened(id)
     }
 
     /** Karya ditutup (tersimpan): boleh disinkronkan lagi. */
     private fun artDone() {
-        openDocId?.let { id.hananote.data.Sync.artClosed(it) }
+        openDocId?.let { NoteSync.artClosed(it) }
     }
 
     /** Dipanggil saat CanvasView baru dibuat untuk dokumen terbuka. */
