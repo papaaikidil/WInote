@@ -549,6 +549,7 @@ class Repository private constructor(context: Context) {
             for (p in pages) PageIO.write(File(dir, "${p.meta.id}.bin"), p.content)
             synchronized(lock) { writePages(id, pages.map { it.meta }) }
             val src = displayName(context, uri)
+                ?: uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.')?.takeIf { it.isNotBlank() }
             // Batas kertas dan font asli, dipakai lagi saat disimpan kembali ke Word.
             writeAtomic(
                 File(dir, WORD_INFO),

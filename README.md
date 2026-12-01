@@ -1293,6 +1293,26 @@ chip Mode baca menandai halaman ini secara manual.
   Segitiga, Belah ketupat, Segi enam, Bintang, Hati) pindah ke tombol **Bentuk** tersendiri. Tombol yang sedang dipakai
   disorot.
 
+## Perubahan 0.1.149: Buka dan sunting dokumen Word
+
+- **Buka dokumen Word (.docx dan .doc lama)**: di rak, **Catatan baru → Buka dokumen Word…**, atau dari aplikasi lain
+  (WhatsApp, pengelola berkas) lewat **Buka dengan → WInote** / **Bagikan → WInote**. PDF juga bisa dibuka dengan
+  cara yang sama.
+- Dokumen menjadi catatan dengan kertas seukuran aslinya:
+  - Tulisan menjadi teks ketik yang bisa diedit: tebal, miring, garis bawah, coret, ukuran, warna, font (sans/serif/mono),
+    perataan, indentasi, jarak baris, daftar berpoin dan bernomor, tab.
+  - Paragraf berurutan dengan gaya sama disatukan dalam satu kotak teks, supaya enak disunting.
+  - Tabel menjadi tabel WInote: lebar kolom, sel gabungan (ke samping dan ke bawah), warna sel, garis.
+  - Gambar ikut; kotak teks Word ikut sebagai paragraf biasa.
+  - Isi yang tidak muat pindah ke halaman berikutnya, seperti di Word.
+- **Simpan kembali ke Word**: Ekspor → Word → **Seperti halaman** (bawaan untuk catatan dari Word). Teks, tabel, dan
+  gambar tetap bisa diedit di Word, di posisi yang sama; coretan pena, stiker, dan benda lain ikut sebagai gambar
+  tembus pandang di tempatnya.
+- Belum ikut: header/footer, catatan kaki, komentar, kolom koran. Warna/ukuran yang berbeda-beda di dalam satu paragraf
+  mengikuti yang paling banyak. Menambah banyak tulisan di tengah halaman tidak otomatis mendorong isi ke halaman
+  berikutnya.
+- Tab di teks ketik kini berhenti tiap 36 poin (setengah inci) seperti di Word.
+
 ## Perubahan 0.1.148: Sinkron lebih andal, gambar ikut
 
 - **Gambar dari ruang gambar ikut sinkron** (isi karyanya, judulnya, dan bukunya). Karya yang sedang dibuka di

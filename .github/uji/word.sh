@@ -84,8 +84,8 @@ taruh .github/uji/word/contoh.doc contoh.doc
 adb shell am start -W -n $PKG/id.hananote.MainActivity -a id.hananote.action.NEW_NOTE --es uji_word contoh.docx >/dev/null 2>&1
 sleep 10
 lihat docx-hal1
-geser_atas; lihat docx-geser1
-geser_atas; geser_atas; lihat docx-geser2
+tap_node "Halaman berikutnya" 4 && lihat docx-hal2
+tap_node "Halaman berikutnya" 4 && lihat docx-hal3
 DX=$(idbaru 0)
 echo "docx: $DX" | tee -a $OUT/hasil.txt
 catatan
@@ -96,13 +96,15 @@ balik 2
 adb shell am start -W -n $PKG/id.hananote.MainActivity -a id.hananote.action.OPEN_NOTE --es note_id "$DX" >/dev/null 2>&1; sleep 6
 find_node "Centang" | grep -q . && tap_node "Sisipkan" 1
 tap_node "Teks" 2 || echo "TEKS TIDAK ADA" | tee -a $OUT/hasil.txt
-# Paragraf "Paragraf biasa dengan ..." ada sedikit di bawah judul; ketuk di awal baris itu.
+# Ketuk paragraf "Paragraf biasa dengan ..." (baris kedua halaman), lalu ketik di awalnya.
 lihat sebelum-sunting
-adb shell input tap $((W*30/100)) $((H*25/100)); sleep 2
+adb shell input tap $((W*45/100)) $((H*43/100)); sleep 2
 adb shell input keyevent KEYCODE_MOVE_HOME; sleep 1
 adb shell input text "DISUNTING%s"; sleep 2
 lihat sesudah-sunting
-tap_node "Bagikan atau ekspor" 3 && lihat dialog-ekspor
+balik 2
+tap_node "Selesai" 2 || true
+tap_node "Alat" 2 && tap_node "Ekspor" 3 && lihat dialog-ekspor
 balik 2
 balik 2; balik 3
 # ---------- 4. Simpan kembali ke Word ----------
@@ -111,7 +113,6 @@ ekspor "$DX" hasil-docx
 adb shell am start -W -a android.intent.action.VIEW -d "file:///data/user/0/$PKG/files/contoh.doc" -t application/msword -n $PKG/id.hananote.MainActivity >/dev/null 2>&1
 sleep 10
 lihat doc-hal1
-geser_atas; geser_atas; lihat doc-geser
 DC=$(idbaru 0)
 echo "doc: $DC" | tee -a $OUT/hasil.txt
 catatan
