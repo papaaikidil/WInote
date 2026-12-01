@@ -54,7 +54,7 @@ object WordExport {
         val pw = first?.width ?: 595f
         val ph = first?.height ?: 842f
         val ml = margin(info, "ml", pages) { c -> c.minLeft() }
-        val mr = margin(info, "mr", pages) { c -> pw - c.maxRight(pw) }
+        val mr = margin(info, "mr", pages) { c -> c.maxRight(pw)?.let { pw - it } }
         val mt = margin(info, "mt", pages) { c -> c.minTop() }
         val mb = margin(info, "mb", pages) { _ -> 36f }
         val baseFont = info?.optString("font").orEmpty()
