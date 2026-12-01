@@ -2777,6 +2777,9 @@ class InkView(context: Context) : View(context) {
      * Tanda bahwa garis dalam tabel terpilih bisa digeser: pil kecil di atas tiap garis kolom dan di kiri tiap
      * garis baris; garis yang sedang digeser disorot penuh.
      */
+    /** Halaman ke layar untuk pegangan garis tabel; ikut pindahan/ubahan ukuran yang sedang diseret. */
+    private val lineHandleMatrix = Matrix()
+
     private fun drawTableLineHandles(canvas: Canvas, t: TableItem) {
         val q = FloatArray(4)
         val pw = 3f * density
@@ -2784,10 +2787,19 @@ class InkView(context: Context) : View(context) {
         handlePaint.style = Paint.Style.FILL
         handlePaint.color = accentColor
         val dragging = lineTable != null && lineTable?.id == t.id
+        // Tabel sedang dipindah atau diubah ukurannya: pegangan ikut posisi tabel yang sedang diseret,
+        // bukan tertinggal di tempat lama sampai jari diangkat.
+        if (lifted != null) {
+            dragMatrix(lineHandleMatrix)
+            lineHandleMatrix.postConcat(viewMatrix)
+        } else {
+            lineHandleMatrix.set(viewMatrix)
+        }
+        val m = lineHandleMatrix
         for (k in 1 until t.cols) {
             q[0] = t.x + t.colEdge(k); q[1] = t.y
             q[2] = q[0]; q[3] = t.y + t.h
-            viewMatrix.mapPoints(q)
+            m.mapPoints(q)
             if (dragging && lineIsCol && lineIndex == k) {
                 handlePaint.strokeWidth = 2.5f * density
                 handlePaint.style = Paint.Style.STROKE
@@ -2800,7 +2812,7 @@ class InkView(context: Context) : View(context) {
         for (k in 1 until t.rows) {
             q[0] = t.x; q[1] = t.y + t.rowEdge(k)
             q[2] = t.x + t.w; q[3] = q[1]
-            viewMatrix.mapPoints(q)
+            m.mapPoints(q)
             if (dragging && !lineIsCol && lineIndex == k) {
                 handlePaint.strokeWidth = 2.5f * density
                 handlePaint.style = Paint.Style.STROKE
