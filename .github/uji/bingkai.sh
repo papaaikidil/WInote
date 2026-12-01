@@ -102,10 +102,10 @@ kotak_kosong() {
 from PIL import Image
 im = Image.open('/tmp/k.png').convert('RGB'); W, H = im.size; px = im.load()
 xs, ys = [], []
-for y in range(int(H * 0.12), int(H * 0.97), 3):
-    for x in range(0, W, 3):
+for y in range(int(H * 0.25), int(H * 0.97), 3):
+    for x in range(int(W * 0.15), W, 3):
         r, g, b = px[x, y]
-        if abs(r - 227) < 5 and abs(g - 231) < 5 and abs(b - 239) < 5:
+        if abs(r - 227) <= 2 and abs(g - 231) <= 2 and abs(b - 239) <= 2:
             xs.append(x); ys.append(y)
 if len(xs) > 200:
     xs.sort(); ys.sort()
@@ -153,8 +153,8 @@ seret $MX $MY $(( MX - W * 15 / 100 )) $MY
 read A0 B0 A1 B1 NA < <(kotak_kosong)
 HX=$(( (A0 + A1) / 2 )); HY=$(( (B0 + B1) / 2 ))
 echo "hati digeser: $A0 $B0 $A1 $B1 → tengah $HX $HY" | tee -a $OUT/hasil.txt
-# Lepas pilihan: ketuk tempat kosong di kanan bawah.
-adb shell input tap $(( MX + W * 22 / 100 )) $(( MY + H * 28 / 100 )); sleep 2
+# Lepas pilihan lewat tombol centang di bilah pilihan.
+tap_node "Selesai" 2
 lihat hati-di-kiri
 # ---------- 3. Gambar lepas diseret masuk ke bingkai hati ----------
 sisip_gambar foto2.png 6
@@ -178,8 +178,14 @@ pilih_bingkai "Bunga"
 lihat jadi-bunga
 tap_node "Urungkan" 3
 lihat urungkan-bentuk
+# Bingkai yang diputar tetap bisa diatur.
+tap_node "Pilih" 2
+adb shell input tap $HX $HY; sleep 2
+tap_node "Putar" 2 && lihat hati-diputar
+tap_node "Atur gambar" 3 && seret $HX $HY $(( HX - $(dp 60) )) $HY diputar-sedang-diatur
+tap_node "Selesai" 2 || true
 # ---------- 6. Bingkai pudar oval diisi langsung (bingkai kosong terpilih) ----------
-adb shell input tap $(( MX + W * 22 / 100 )) $(( MY + H * 28 / 100 )); sleep 2
+tap_node "Selesai" 2
 buka_bingkai
 pilih_bingkai "Pudar oval"
 lihat oval-pudar-kosong
@@ -187,8 +193,8 @@ sisip_gambar foto1.png 6
 lihat oval-pudar-terisi
 read A0 B0 A1 B1 NC < <(kotak_kosong)
 OX=$MX; OY=$MY
-seret $OX $OY $(( OX + W * 16 / 100 )) $(( OY + H * 10 / 100 ))
-adb shell input tap $(( MX - W * 5 / 100 )) $(( MY + H * 33 / 100 )); sleep 2
+seret $OX $OY $(( OX + W * 14 / 100 )) $(( OY + H * 8 / 100 ))
+tap_node "Selesai" 2
 lihat oval-dipindah
 # ---------- 7. Polaroid, film, keluarkan gambar ----------
 buka_bingkai
@@ -198,7 +204,7 @@ lihat polaroid-terisi
 tap_node "Keluarkan" 3 && lihat gambar-dikeluarkan
 tap_node "Urungkan" 3
 lihat urungkan-keluarkan
-adb shell input tap $(( MX - W * 5 / 100 )) $(( MY + H * 33 / 100 )); sleep 2
+tap_node "Selesai" 2
 lihat semua-bingkai
 # ---------- 8. Ekspor PDF dan buka ulang ----------
 balik 3
