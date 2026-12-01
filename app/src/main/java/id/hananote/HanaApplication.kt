@@ -8,5 +8,6 @@ class HanaApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         CrashLog.install(this)
+        id.hananote.data.Repository.applyTestRoots(this)
     }
 }

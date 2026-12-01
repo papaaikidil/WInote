@@ -32,7 +32,10 @@ object Storage {
 
     data class ArtInfo(val id: String, val name: String, val w: Int, val h: Int, val modified: Long, val thumb: File)
 
-    fun root(ctx: Context): File = File(ctx.filesDir, "karya").apply { mkdirs() }
+    /** Nama folder karya di folder data aplikasi (uji di emulator: folder lain per "perangkat" tiruan). */
+    @Volatile var rootName = "karya"
+
+    fun root(ctx: Context): File = File(ctx.filesDir, rootName).apply { mkdirs() }
     fun dir(ctx: Context, id: String): File = File(root(ctx), id)
 
     fun list(ctx: Context): List<ArtInfo> {

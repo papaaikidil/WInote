@@ -4,6 +4,10 @@
     <!-- Untuk mengunduh kamus tulisan tangan dan komponen hapus latar. Catatan tidak pernah dikirim ke internet oleh aplikasi ini. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Sinkron Google Drive tetap jalan saat aplikasi ditinggalkan, dengan notifikasi kemajuannya. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Untuk rekam suara dan dikte. Hanya dipakai saat tombol suara diketuk. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Face Paint: kamera depan untuk menemukan wajah (diolah di perangkat). -->
@@ -77,6 +81,10 @@
             </intent-filter>
         </activity>
         <!-- Isi daftar widget yang bisa digulir. -->
+        <service
+            android:name=".data.SyncService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
         <service
             android:name=".widget.RecentNotesService"
             android:exported="false"

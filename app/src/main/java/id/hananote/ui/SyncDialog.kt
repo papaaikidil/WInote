@@ -24,11 +24,13 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,6 +72,18 @@ fun SyncDialog(onDismiss: () -> Unit) {
     val st by Sync.state.collectAsState()
     var confirmOff by remember { mutableStateOf(false) }
     var starting by remember { mutableStateOf(false) }
+    // Android 13 ke atas: izin notifikasi, supaya kemajuan sinkron di latar terlihat (ditanya sekali saja).
+    val notifAsk = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(st.on) {
+        if (!st.on || android.os.Build.VERSION.SDK_INT < 33) return@LaunchedEffect
+        val granted = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        val prefs = id.hananote.data.Repository.get(context).prefs
+        if (!granted && !prefs.getBoolean("sync_notif_asked", false)) {
+            prefs.edit().putBoolean("sync_notif_asked", true).apply()
+            notifAsk.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { res ->
         starting = false
         val token = if (res.resultCode == Activity.RESULT_OK) GoogleAuth.fromResult(context, res.data) else null
@@ -98,8 +112,7 @@ fun SyncDialog(onDismiss: () -> Unit) {
                 if (!st.on) {
                     Text(
                         "Catatan otomatis tersimpan di Google Drive dan muncul di HP atau tablet lain yang memakai " +
-                            "WInote dengan akun Google yang sama. Buku, sampul, dan font ikut; gambar dari ruang " +
-                            "gambar belum.",
+                            "WInote dengan akun Google yang sama. Buku, sampul, font, dan gambar dari ruang gambar ikut.",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Text(
@@ -116,26 +129,51 @@ fun SyncDialog(onDismiss: () -> Unit) {
                             modifier = Modifier.weight(1f),
                         )
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (st.busy) {
+                    if (st.busy) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                             Spacer(Modifier.width(10.dp))
-                            Text("Sedang sinkron…", style = MaterialTheme.typography.bodyMedium)
-                        } else {
                             Text(
-                                if (st.last > 0) "Terakhir: ${stampOf(st.last)} · ${st.summary}" else "Belum pernah sinkron",
+                                if (st.total > 0) "${minOf(st.done + 1, st.total)} dari ${st.total} · ${st.step}" else st.step.ifEmpty { "Sedang sinkron…" },
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
                             )
                         }
+                        if (st.total > 0) {
+                            LinearProgressIndicator(
+                                progress = { st.done.toFloat() / st.total },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    } else {
+                        Text(
+                            if (st.last > 0) "Terakhir: ${stampOf(st.last)} · ${st.summary}" else "Belum pernah sinkron",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (st.local >= 0 && st.remote >= 0) {
+                        Text(
+                            "Catatan dan gambar di perangkat ini: ${st.local} · di Google Drive: ${st.remote}" +
+                                if (st.pending > 0) "\nBelum sama: ${st.pending} (disamakan otomatis)" else "",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
                     }
                     Text(
                         "Sinkron jalan sendiri: saat aplikasi dibuka, beberapa detik setelah berhenti menulis, saat " +
-                            "catatan ditutup, dan saat aplikasi ditinggalkan. Bila satu catatan diubah di dua perangkat " +
-                            "sebelum sempat sinkron, keduanya disimpan.",
+                            "catatan ditutup, dan saat aplikasi ditinggalkan; kemajuannya tampil di notifikasi. Bila satu " +
+                            "catatan diubah di dua perangkat sebelum sempat sinkron, keduanya disimpan.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (st.project.isNotEmpty()) {
+                        Text(
+                            "Proyek Google Cloud: ${st.project}. Jumlah di Google Drive harus sama di semua perangkat; " +
+                                "bila berbeda, pastikan akun dan nomor proyek ini sama di perangkat lain.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
                 st.error?.let {
                     Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)

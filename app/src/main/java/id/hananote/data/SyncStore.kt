@@ -5,13 +5,19 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.RequestBody.Companion.asRequestBody
+import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import okio.BufferedSink
+import okio.buffer
+import okio.source
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.UnknownHostException
 import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -55,9 +61,15 @@ private fun md5Of(f: File): String {
  * Penyimpanan awan tiruan di folder lokal, untuk uji di emulator (tanpa akun Google): dua "perangkat" (folder data
  * yang berbeda) memakai folder yang sama sebagai awannya.
  */
-class FolderStore(private val dir: File) : RemoteStore {
+class FolderStore(private val dir: File, private val failOn: String = "", private val slowMs: Long = 0) : RemoteStore {
     init {
         dir.mkdirs()
+    }
+
+    /** Uji: unggahan berkas yang namanya memuat [failOn] selalu gagal (seperti sambungan putus). */
+    private fun check(name: String) {
+        if (slowMs > 0) Thread.sleep(slowMs)
+        if (failOn.isNotEmpty() && name.contains(failOn)) throw java.net.SocketTimeoutException("uji: unggahan $name gagal")
     }
 
     private fun info(f: File) = RemoteFile(f.name, f.name, md5Of(f), f.length(), f.lastModified())
@@ -66,6 +78,7 @@ class FolderStore(private val dir: File) : RemoteStore {
         dir.listFiles()?.filter { it.isFile && !it.name.endsWith(".tmp") }?.map { info(it) } ?: emptyList()
 
     override fun putFile(name: String, existing: String?, mime: String, src: File): RemoteFile {
+        check(name)
         val tmp = File(dir, "$name.tmp")
         src.copyTo(tmp, overwrite = true)
         val f = File(dir, name)
@@ -84,6 +97,7 @@ class FolderStore(private val dir: File) : RemoteStore {
     }
 
     override fun getFile(id: String, dst: File) {
+        if (slowMs > 0) Thread.sleep(slowMs)
         File(dir, id).copyTo(dst, overwrite = true)
     }
 
@@ -103,22 +117,50 @@ class DriveStore(token: String, private val refresh: (String) -> String) : Remot
     private var tok = token
     private val http = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)
-        .readTimeout(180, TimeUnit.SECONDS)
-        .writeTimeout(600, TimeUnit.SECONDS)
+        .readTimeout(120, TimeUnit.SECONDS)
+        .writeTimeout(120, TimeUnit.SECONDS)
         .build()
 
+    /**
+     * Kirim permintaan ke Drive. Token kedaluwarsa (401) diganti sekali; gangguan sesaat (sambungan putus, 429,
+     * 5xx, batas kecepatan Drive) dicoba lagi dengan jeda yang makin panjang.
+     */
     private fun call(build: (String) -> Request): Response {
-        var r = http.newCall(build(tok)).execute()
-        if (r.code == 401) {
+        var attempt = 0
+        var refreshed = false
+        while (true) {
+            val r = try {
+                http.newCall(build(tok)).execute()
+            } catch (e: IOException) {
+                if (offline(e) || ++attempt >= TRIES) throw e
+                backoff(attempt)
+                continue
+            }
+            if (r.code == 401 && !refreshed) {
+                r.close()
+                tok = refresh(tok)
+                refreshed = true
+                continue
+            }
+            // 308 = potongan unggahan diterima, lanjutkan (lihat [putFile]).
+            if (r.isSuccessful || r.code == 308) return r
+            val body = runCatching { r.body?.string().orEmpty() }.getOrDefault("")
+            val code = r.code
             r.close()
-            tok = refresh(tok)
-            r = http.newCall(build(tok)).execute()
+            if (transient(code, body) && ++attempt < TRIES) {
+                backoff(attempt)
+                continue
+            }
+            throw failure(code, body)
         }
-        if (r.isSuccessful) return r
-        val body = runCatching { r.body?.string().orEmpty() }.getOrDefault("")
-        val code = r.code
-        r.close()
-        throw when {
+    }
+
+    private fun transient(code: Int, body: String) = code == 429 || code in 500..599 ||
+        (code == 403 && (body.contains("rateLimitExceeded") || body.contains("userRateLimitExceeded") || body.contains("backendError")))
+
+    private fun failure(code: Int, body: String): Exception {
+        val msg = Regex("\"message\":\\s*\"([^\"]*)\"").find(body)?.groupValues?.get(1).orEmpty()
+        return when {
             code == 401 -> SyncAuthException("Izin Google Drive kedaluwarsa. Masuk lagi ke akun Google.")
             body.contains("accessNotConfigured") || body.contains("SERVICE_DISABLED") ->
                 SyncRemoteException("Google Drive API belum dinyalakan di Google Cloud (langkah 2 panduan).")
@@ -126,7 +168,7 @@ class DriveStore(token: String, private val refresh: (String) -> String) : Remot
                 SyncRemoteException("Ruang Google Drive penuh.")
             code == 403 && body.contains("insufficient", ignoreCase = true) ->
                 SyncAuthException("Izin Google Drive kurang. Masuk lagi dan centang izin untuk WInote.")
-            else -> SyncRemoteException("Google Drive menolak ($code). ${Regex("\"message\":\\s*\"([^\"]*)\"").find(body)?.groupValues?.get(1).orEmpty()}".trim())
+            else -> SyncRemoteException("Google Drive menolak ($code). $msg".trim())
         }
     }
 
@@ -173,20 +215,70 @@ class DriveStore(token: String, private val refresh: (String) -> String) : Remot
             .use { fileFrom(JSONObject(it.body!!.string())) }
     }
 
-    /** Unggah berkas besar dengan cara "resumable": tidak dibatasi 5 MB seperti unggah biasa. */
+    /**
+     * Unggah berkas dengan cara "resumable", sepotong-sepotong (8 MB): tidak dibatasi 5 MB seperti unggah biasa,
+     * dan bila sambungan putus di tengah jalan, unggahan dilanjutkan dari potongan terakhir yang sudah diterima
+     * Drive, bukan diulang dari awal.
+     */
     override fun putFile(name: String, existing: String?, mime: String, src: File): RemoteFile {
         val init = if (existing == null) "$UPLOAD/files?uploadType=resumable&fields=$FIELDS"
         else "$UPLOAD/files/$existing?uploadType=resumable&fields=$FIELDS"
+        val total = src.length()
         val metaBody = meta(name, existing).toString().toRequestBody("application/json; charset=UTF-8".toMediaType())
         val location = call { t ->
             auth(Request.Builder().url(init), t)
                 .header("X-Upload-Content-Type", mime)
-                .header("X-Upload-Content-Length", src.length().toString())
+                .header("X-Upload-Content-Length", total.toString())
                 .method(if (existing == null) "POST" else "PATCH", metaBody)
                 .build()
         }.use { it.header("Location") } ?: throw SyncRemoteException("Google Drive tidak memberi alamat unggah.")
-        return call { t -> auth(Request.Builder().url(location), t).put(src.asRequestBody(mime.toMediaType())).build() }
-            .use { fileFrom(JSONObject(it.body!!.string())) }
+        val type = mime.toMediaType()
+        var offset = 0L
+        var tries = 0
+        while (true) {
+            val end = minOf(offset + CHUNK, total)
+            val range = if (total == 0L) "bytes */0" else "bytes $offset-${end - 1}/$total"
+            val part = slice(src, offset, end - offset, type)
+            val r = try {
+                call { t -> auth(Request.Builder().url(location), t).header("Content-Range", range).put(part).build() }
+            } catch (e: IOException) {
+                if (offline(e) || ++tries >= TRIES) throw e
+                backoff(tries)
+                // Tanya Drive sudah sampai mana, lalu lanjutkan dari situ.
+                when (val at = uploadedUpTo(location, total)) {
+                    is RemoteFile -> return at
+                    is Long -> offset = at
+                }
+                continue
+            }
+            r.use {
+                if (it.code != 308) return fileFrom(JSONObject(it.body!!.string()))
+                offset = rangeEnd(it.header("Range"))
+                tries = 0
+            }
+        }
+    }
+
+    /** Status unggahan yang terputus: berkas jadi (sudah lengkap), atau jumlah byte yang sudah diterima Drive. */
+    private fun uploadedUpTo(location: String, total: Long): Any {
+        val empty = ByteArray(0).toRequestBody(null)
+        return call { t -> auth(Request.Builder().url(location), t).header("Content-Range", "bytes */$total").put(empty).build() }
+            .use { if (it.code == 308) rangeEnd(it.header("Range")) else fileFrom(JSONObject(it.body!!.string())) }
+    }
+
+    /** "bytes=0-1234" -> 1235 (byte berikutnya yang harus dikirim); tanpa Range -> 0. */
+    private fun rangeEnd(h: String?): Long = h?.substringAfterLast('-')?.trim()?.toLongOrNull()?.plus(1) ?: 0L
+
+    private fun slice(src: File, offset: Long, len: Long, type: okhttp3.MediaType) = object : RequestBody() {
+        override fun contentType() = type
+        override fun contentLength() = len
+        override fun writeTo(sink: BufferedSink) {
+            if (len == 0L) return
+            src.source().buffer().use { s ->
+                s.skip(offset)
+                sink.write(s, len)
+            }
+        }
     }
 
     override fun getFile(id: String, dst: File) {
@@ -211,10 +303,34 @@ class DriveStore(token: String, private val refresh: (String) -> String) : Remot
             .use { JSONObject(it.body!!.string()).optJSONObject("user")?.optString("emailAddress")?.ifBlank { null } }
     }.getOrNull()
 
+    /**
+     * Nomor proyek Google Cloud tempat WInote terdaftar (dibaca dari token). Folder data aplikasi di Drive terpisah
+     * per proyek, jadi dua perangkat hanya saling melihat bila nomornya sama.
+     */
+    fun projectNumber(): String? = runCatching {
+        val url = HttpUrl.Builder().scheme("https").host("oauth2.googleapis.com").addPathSegment("tokeninfo")
+            .addQueryParameter("access_token", tok).build()
+        http.newCall(Request.Builder().url(url).build()).execute().use { r ->
+            if (!r.isSuccessful) return@use null
+            val o = JSONObject(r.body!!.string())
+            o.optString("azp").ifBlank { o.optString("aud") }.substringBefore('-').substringBefore('.')
+                .takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
+        }
+    }.getOrNull()
+
     companion object {
         private const val API = "https://www.googleapis.com/drive/v3"
         private const val UPLOAD = "https://www.googleapis.com/upload/drive/v3"
         private const val FIELDS = "id,name,md5Checksum,size,modifiedTime"
+        private const val CHUNK = 8L * 1024 * 1024
+        private const val TRIES = 5
+
+        /** Tidak ada internet sama sekali: tidak ada gunanya mencoba lagi sekarang. */
+        fun offline(e: Throwable) = e is UnknownHostException || e is ConnectException || e is NoRouteToHostException
+
+        private fun backoff(attempt: Int) {
+            Thread.sleep(minOf(30_000L, 1000L shl attempt) + (0..1000).random())
+        }
 
         private fun parseTime(s: String): Long = runCatching {
             val f = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }

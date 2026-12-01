@@ -164,6 +164,12 @@ class DrawActivity : ComponentActivity() {
         Diag.flush()
     }
 
+    override fun onDestroy() {
+        super.onDestroy()
+        // Ruang gambar ditutup: karya yang tadi dibuka boleh disinkronkan lagi.
+        if (isFinishing) id.hananote.data.Sync.artClosed(null)
+    }
+
     companion object {
         /** Buka karya ini langsung. */
         const val EXTRA_OPEN = "open_art"

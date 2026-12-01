@@ -1291,6 +1291,13 @@ class AppState(val app: Context) : Engine.Listener {
         docH = 0
         loading = true
         openDocId = id
+        // Sinkron Google Drive tidak mengirim atau menimpa karya ini selama dibuka.
+        id.hananote.data.Sync.artOpened(id)
+    }
+
+    /** Karya ditutup (tersimpan): boleh disinkronkan lagi. */
+    private fun artDone() {
+        openDocId?.let { id.hananote.data.Sync.artClosed(it) }
     }
 
     /** Dipanggil saat CanvasView baru dibuat untuk dokumen terbuka. */
@@ -1307,6 +1314,7 @@ class AppState(val app: Context) : Engine.Listener {
         layerSelection.clear()
         val v = canvasView
         if (v == null) {
+            artDone()
             if (exitOnClose) onExit?.invoke() else openDocId = null
             onWideColor?.invoke(false)
             return
@@ -1318,6 +1326,7 @@ class AppState(val app: Context) : Engine.Listener {
                 busy = null
                 galleryVersion++
                 onWideColor?.invoke(false)
+                artDone()
                 if (exitOnClose) onExit?.invoke() else openDocId = null
             }
         }
@@ -1673,6 +1682,7 @@ class AppState(val app: Context) : Engine.Listener {
     override fun onDocFailed(msg: String) {
         loading = false
         showFlash(msg)
+        artDone()
         openDocId = null
     }
 

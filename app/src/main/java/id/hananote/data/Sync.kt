@@ -15,7 +15,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
@@ -26,7 +25,8 @@ import java.util.UUID
 /**
  * Sinkronisasi catatan lewat Google Drive: setiap perubahan diunggah beberapa detik setelah berhenti menulis
  * (dan saat catatan ditutup atau aplikasi ditinggalkan); saat aplikasi dibuka, perubahan dari perangkat lain
- * diunduh. Buku, sampul, dan font ikut; gambar dari ruang gambar belum.
+ * diunduh. Buku, sampul, font, dan gambar dari ruang gambar ikut. Selama sinkron berjalan, [SyncService] menjaga
+ * aplikasi tetap hidup walau ditinggalkan, dengan notifikasi kemajuannya.
  */
 object Sync {
     data class State(
@@ -37,6 +37,16 @@ object Sync {
         val summary: String = "",
         val error: String? = null,
         val needsSignIn: Boolean = false,
+        /** Yang sedang dikerjakan, misalnya "Mengirim: Fisika". */
+        val step: String = "",
+        val done: Int = 0,
+        val total: Int = 0,
+        /** Setelah sinkron terakhir: catatan dan gambar di perangkat ini, di Google Drive, dan yang belum sama (-1 = belum tahu). */
+        val local: Int = -1,
+        val remote: Int = -1,
+        val pending: Int = 0,
+        /** Nomor proyek Google Cloud (folder Drive WInote terpisah per proyek). */
+        val project: String = "",
     )
 
     private val _state = MutableStateFlow(State())
@@ -45,10 +55,14 @@ object Sync {
     private val mutex = Mutex()
     private var waitJob: Job? = null
     private var tickJob: Job? = null
+    private var retryJob: Job? = null
     @Volatile private var again = false
     @Volatile private var started = false
+    @Volatile private var visible = false
+    @Volatile private var projectChecked = false
     private lateinit var app: Context
     private val openNotes: MutableSet<String> = Collections.synchronizedSet(HashSet())
+    private val openArts: MutableSet<String> = Collections.synchronizedSet(HashSet())
 
     private fun repo() = Repository.get(app)
 
@@ -69,6 +83,10 @@ object Sync {
             account = if (test) "awan uji" else p.getString("sync_account", "").orEmpty(),
             last = p.getLong("sync_last", 0L),
             summary = p.getString("sync_summary", "").orEmpty(),
+            local = p.getInt("sync_local", -1),
+            remote = p.getInt("sync_remote", -1),
+            pending = p.getInt("sync_pending", 0),
+            project = p.getString("sync_project", "").orEmpty(),
         )
         // Ada perubahan di pustaka: sinkron sebentar lagi (perubahan dari sinkron sendiri tidak dihitung).
         repo().appScope.launch {
@@ -88,9 +106,20 @@ object Sync {
         request(3_000)
     }
 
+    /** Karya sedang dibuka di ruang gambar: tidak dikirim atau ditimpa sampai ditutup (setengah tersimpan). */
+    fun artOpened(artId: String) {
+        openArts.add(artId)
+    }
+
+    fun artClosed(artId: String? = null) {
+        if (artId == null) openArts.clear() else openArts.remove(artId)
+        request(3_000)
+    }
+
     /** Aplikasi tampil (ambil perubahan sekarang lalu tiap beberapa menit) atau ditinggalkan (kirim perubahan). */
     fun foreground(on: Boolean) {
         if (!started) return
+        visible = on
         tickJob?.cancel()
         request(0)
         if (on) tickJob = repo().appScope.launch {
@@ -122,41 +151,67 @@ object Sync {
     /** Uji: sinkron sekarang juga (menunggu sampai selesai). */
     fun runNowBlocking(): String {
         runBlocking { runOnce() }
-        return _state.value.let { it.error ?: it.summary }
+        return _state.value.let { listOfNotNull(it.error, it.summary).joinToString(" | ") + " | ada ${it.local}, awan ${it.remote}, belum ${it.pending}" }
     }
 
     private suspend fun runOnce() = mutex.withLock {
-        _state.update { it.copy(busy = true, error = null) }
+        _state.update { it.copy(busy = true, error = null, step = "Memeriksa Google Drive…", done = 0, total = 0) }
+        SyncService.start(app)
+        var retry = false
         try {
             val store = store()
             if (store == null) {
                 _state.update { it.copy(needsSignIn = true, error = "Perlu masuk lagi ke akun Google.") }
                 return@withLock
             }
-            val s = SyncEngine(app, repo(), store, openNotes.toSet()).run()
+            if (store is DriveStore && !projectChecked) {
+                store.projectNumber()?.let { p ->
+                    projectChecked = true
+                    repo().prefs.edit().putString("sync_project", p).apply()
+                    _state.update { it.copy(project = p) }
+                }
+            }
+            val s = SyncEngine(app, repo(), store, openNotes.toSet(), openArts.toSet()) { step, done, total ->
+                _state.update { it.copy(step = step, done = done, total = total) }
+            }.run()
             val now = System.currentTimeMillis()
             val text = s.text()
-            repo().prefs.edit().putLong("sync_last", now).putString("sync_summary", text).apply()
-            _state.update { it.copy(last = now, summary = text, needsSignIn = false, error = null) }
-            Log.i("WInoteSync", "selesai: $text")
+            val err = if (s.failed > 0) "${s.failed} belum berhasil (${s.firstError}). Dicoba lagi otomatis." else null
+            repo().prefs.edit().putLong("sync_last", now).putString("sync_summary", text)
+                .putInt("sync_local", s.local).putInt("sync_remote", s.remote).putInt("sync_pending", s.pending).apply()
+            _state.update {
+                it.copy(last = now, summary = text, needsSignIn = false, error = err, local = s.local, remote = s.remote, pending = s.pending)
+            }
+            retry = s.failed > 0
+            Log.i("WInoteSync", "selesai: $text, ada ${s.local}, awan ${s.remote}, belum ${s.pending}")
         } catch (e: SyncAuthException) {
             _state.update { it.copy(needsSignIn = true, error = e.message) }
             Log.w("WInoteSync", "izin: ${e.message}")
         } catch (e: IOException) {
             val msg = if (e is SyncRemoteException) e.message else "Tidak bisa terhubung ke Google Drive. Periksa internet."
             _state.update { it.copy(error = msg) }
+            retry = true
             Log.w("WInoteSync", "gagal: ${e.message}")
         } catch (e: Exception) {
             _state.update { it.copy(error = "Sinkron gagal: ${e.message ?: e.javaClass.simpleName}") }
             Log.e("WInoteSync", "galat", e)
             CrashLog.note("sinkron gagal: ${e.javaClass.simpleName}: ${e.message}")
         } finally {
-            _state.update { it.copy(busy = false) }
+            _state.update { it.copy(busy = false, step = "") }
+        }
+        // Ada yang gagal: coba lagi sebentar lagi selama aplikasi masih dipakai.
+        retryJob?.cancel()
+        if (retry && visible && !manualOnly()) retryJob = repo().appScope.launch {
+            delay(60_000L)
+            request(0)
         }
     }
 
     private fun store(): RemoteStore? {
-        testDir()?.let { return FolderStore(it) }
+        testDir()?.let { dir ->
+            val cfg = Repository.testConfig(app)
+            return FolderStore(dir, cfg?.optString("gagal").orEmpty(), cfg?.optLong("lambat", 0L) ?: 0L)
+        }
         val token = GoogleAuth.silentToken(app) ?: return null
         return DriveStore(token) { old -> GoogleAuth.refresh(app, old) }
     }
@@ -164,9 +219,12 @@ object Sync {
     /** Selesai masuk lewat layar Google: nyalakan sinkron dan langsung sinkron. */
     fun signedIn(token: String) {
         repo().appScope.launch {
-            val email = DriveStore(token) { old -> GoogleAuth.refresh(app, old) }.accountEmail().orEmpty()
-            repo().prefs.edit().putBoolean("sync_on", true).putString("sync_account", email).apply()
-            _state.update { it.copy(on = true, account = email, needsSignIn = false, error = null) }
+            val drive = DriveStore(token) { old -> GoogleAuth.refresh(app, old) }
+            val email = drive.accountEmail().orEmpty()
+            val project = drive.projectNumber().orEmpty()
+            projectChecked = project.isNotEmpty()
+            repo().prefs.edit().putBoolean("sync_on", true).putString("sync_account", email).putString("sync_project", project).apply()
+            _state.update { it.copy(on = true, account = email, project = project, needsSignIn = false, error = null) }
             request(0, force = true)
         }
     }
@@ -180,8 +238,10 @@ object Sync {
      * dibuang, jadi bila dinyalakan lagi semuanya dicocokkan ulang dari awal (tanpa membuat salinan ganda).
      */
     fun turnOff() {
-        repo().prefs.edit().putBoolean("sync_on", false).apply()
-        _state.update { it.copy(on = false, error = null, needsSignIn = false) }
+        repo().prefs.edit().putBoolean("sync_on", false).remove("sync_local").remove("sync_remote").remove("sync_pending")
+            .remove("sync_project").apply()
+        retryJob?.cancel()
+        _state.update { it.copy(on = false, error = null, needsSignIn = false, local = -1, remote = -1, pending = 0, project = "") }
         repo().appScope.launch { mutex.withLock { File(repo().dataRoot, SyncEngine.STATE_FILE).delete() } }
     }
 
@@ -190,31 +250,48 @@ object Sync {
     }
 }
 
-/** Ringkasan satu kali sinkron. */
-class SyncSummary(val up: Int, val down: Int, val conflicts: Int) {
-    fun text(): String = when {
-        up == 0 && down == 0 -> "Semua sudah sama"
-        else -> listOfNotNull(
+/** Ringkasan satu kali sinkron, dan hitungan sesudahnya. */
+class SyncSummary(
+    val up: Int,
+    val down: Int,
+    val conflicts: Int,
+    val failed: Int,
+    val firstError: String?,
+    val local: Int,
+    val remote: Int,
+    val pending: Int,
+) {
+    fun text(): String {
+        val parts = listOfNotNull(
             if (up > 0) "$up terkirim" else null,
             if (down > 0) "$down diterima" else null,
             if (conflicts > 0) "$conflicts salinan bentrok" else null,
-        ).joinToString(", ")
+            if (failed > 0) "$failed gagal" else null,
+        )
+        return when {
+            parts.isNotEmpty() -> parts.joinToString(", ")
+            pending > 0 -> "$pending menunggu"
+            else -> "Semua sudah sama"
+        }
     }
 }
 
 /**
  * Satu kali sinkron. Di awan, tiap buku = "b-<id>.json", tiap catatan = data "n-<id>.json" (judul, buku, urutan,
- * dihapus atau tidak, versi isinya) + isi "c-<id>.zip" (halaman, gambar, PDF, rekaman). Sampul "s-<nama>", font
- * "f-<nama>". Untuk tiap buku/catatan dibandingkan keadaannya saat sinkron terakhir:
+ * dihapus atau tidak, versi isinya) + isi "c-<id>.zip" (halaman, gambar, PDF, rekaman; untuk entri gambar: isi
+ * karyanya). Sampul "s-<nama>", font "f-<nama>". Untuk tiap buku/catatan dibandingkan keadaannya saat sinkron terakhir:
  * - hanya berubah di sini: dikirim; hanya berubah di awan: diterima;
  * - dihapus di satu sisi, diubah di sisi lain: yang diubah menang (tidak ada tulisan yang hilang);
  * - isi diubah di dua perangkat: versi perangkat lain disimpan sebagai catatan terpisah "(dari …)".
+ * Catatan yang paling baru diubah dikerjakan lebih dulu, dan satu catatan yang gagal tidak menghentikan yang lain.
  */
 private class SyncEngine(
     private val app: Context,
     private val repo: Repository,
     private val store: RemoteStore,
-    private val open: Set<String>,
+    private val openNotes: Set<String>,
+    private val openArts: Set<String>,
+    private val report: (String, Int, Int) -> Unit,
 ) {
     /** Keadaan satu buku/catatan saat terakhir sama dengan awan. */
     class Rec(
@@ -239,6 +316,9 @@ private class SyncEngine(
     private var up = 0
     private var down = 0
     private var conflicts = 0
+    private var failed = 0
+    private var streak = 0
+    private var firstError: String? = null
     private lateinit var byName: MutableMap<String, RemoteFile>
 
     private fun load() {
@@ -284,6 +364,7 @@ private class SyncEngine(
         tmp.deleteRecursively()
         tmp.mkdirs()
         try {
+            report("Memeriksa Google Drive…", 0, 0)
             // Nama kembar (dua perangkat membuat berkas yang sama bersamaan): yang terbaru dipakai, sisanya dibuang.
             byName = HashMap()
             for (f in store.list().sortedByDescending { it.modified }) {
@@ -299,7 +380,36 @@ private class SyncEngine(
             save()
             tmp.deleteRecursively()
         }
-        return SyncSummary(up, down, conflicts)
+        val local = repo.syncLocal().notes.count { repo.hasSyncContent(it) }
+        val remote = idsWith("n-", ".json").count { notes[it]?.d != true }
+        return SyncSummary(up, down, conflicts, failed, firstError, local, remote, plan(false).size)
+    }
+
+    /**
+     * Kerjakan satu bagian; bila gagal, catat lalu lanjut ke bagian berikutnya. Tanpa internet, izin bermasalah,
+     * atau tiga kegagalan berturut-turut: berhenti (dicoba lagi nanti).
+     */
+    private fun guard(what: String, block: () -> Unit) {
+        try {
+            block()
+            streak = 0
+        } catch (e: SyncAuthException) {
+            throw e
+        } catch (e: IOException) {
+            if (DriveStore.offline(e)) throw e
+            fail(what, e)
+            if (++streak >= 3) throw e
+        } catch (e: InterruptedException) {
+            throw e
+        } catch (e: Exception) {
+            fail(what, e)
+        }
+    }
+
+    private fun fail(what: String, e: Exception) {
+        failed++
+        if (firstError == null) firstError = "$what: ${e.message ?: e.javaClass.simpleName}"
+        Log.w("WInoteSync", "gagal $what", e)
     }
 
     private fun sha1(s: String): String =
@@ -317,6 +427,9 @@ private class SyncEngine(
         byName.keys.filter { it.startsWith(prefix) && it.endsWith(suffix) }.map { it.removePrefix(prefix).removeSuffix(suffix) }
 
     private fun <T> onWriter(block: () -> T): T = runBlocking(repo.writeDispatcher) { block() }
+
+    /** Catatan sedang dibuka di layar, atau karyanya sedang dibuka di ruang gambar. */
+    private fun isOpen(id: String, n: Note?) = id in openNotes || (n != null && n.art.isNotEmpty() && n.art in openArts)
 
     // ---------------- buku ----------------
 
@@ -353,44 +466,47 @@ private class SyncEngine(
         val ids = LinkedHashSet<String>().apply { addAll(remoteIds); addAll(active.keys); addAll(trashed.keys); addAll(books.keys) }
         for (id in ids) {
             if (!safe(id)) continue
-            val st = books[id]
-            val rf = byName["b-$id.json"]
             val loc = active[id] ?: trashed[id]
-            val locDel = id !in active
-            val lf = loc?.let { bookFp(it, locDel) }
-            val localChanged = st == null || (loc != null && lf != st.lf) || (loc == null && !st.d)
-            val remoteChanged = rf != null && (st == null || rf.md5 != st.rm)
-            when {
-                rf == null -> if (loc != null && !locDel) pushBook(id, loc, false) else books.remove(id)
-                !localChanged && !remoteChanged -> Unit
-                !remoteChanged -> {
-                    if (loc != null) pushBook(id, loc, locDel)
-                    else readBook(rf).book?.let { pushBook(id, it, true) }
-                }
-                else -> {
-                    val r = readBook(rf)
-                    val rb = r.book ?: continue
-                    when {
-                        r.deleted && (loc == null || locDel) -> recordBook(id, rf)
-                        // Dihapus di sana tapi diubah di sini: tetap ada.
-                        r.deleted && localChanged && st != null -> pushBook(id, loc!!, false)
-                        r.deleted -> {
-                            repo.deleteBook(id)
-                            recordBook(id, rf)
-                            down++
-                        }
-                        // Diubah di dua perangkat: versi sini yang dipakai.
-                        localChanged && st != null && loc != null && !locDel -> pushBook(id, loc, false)
-                        else -> {
-                            repo.installSyncedBook(rb)
-                            recordBook(id, rf)
-                            down++
-                        }
+            guard("buku ${loc?.title.orEmpty()}".trim()) { syncBook(id, loc, id !in active) }
+        }
+        repo.fixSyncedShelf()
+    }
+
+    private fun syncBook(id: String, loc: Book?, locDel: Boolean) {
+        val st = books[id]
+        val rf = byName["b-$id.json"]
+        val lf = loc?.let { bookFp(it, locDel) }
+        val localChanged = st == null || (loc != null && lf != st.lf) || (loc == null && !st.d)
+        val remoteChanged = rf != null && (st == null || rf.md5 != st.rm)
+        when {
+            rf == null -> if (loc != null && !locDel) pushBook(id, loc, false) else books.remove(id)
+            !localChanged && !remoteChanged -> Unit
+            !remoteChanged -> {
+                if (loc != null) pushBook(id, loc, locDel)
+                else readBook(rf).book?.let { pushBook(id, it, true) }
+            }
+            else -> {
+                val r = readBook(rf)
+                val rb = r.book ?: return
+                when {
+                    r.deleted && (loc == null || locDel) -> recordBook(id, rf)
+                    // Dihapus di sana tapi diubah di sini: tetap ada.
+                    r.deleted && localChanged && st != null -> pushBook(id, loc!!, false)
+                    r.deleted -> {
+                        repo.deleteBook(id)
+                        recordBook(id, rf)
+                        down++
+                    }
+                    // Diubah di dua perangkat: versi sini yang dipakai.
+                    localChanged && st != null && loc != null && !locDel -> pushBook(id, loc, false)
+                    else -> {
+                        repo.installSyncedBook(rb)
+                        recordBook(id, rf)
+                        down++
                     }
                 }
             }
         }
-        repo.fixSyncedShelf()
     }
 
     private fun syncCovers() {
@@ -400,10 +516,12 @@ private class SyncEngine(
             val f = File(repo.coversFolder, cover)
             val name = "s-$cover"
             val rf = byName[name]
-            if (rf == null && f.exists()) {
-                byName[name] = store.putFile(name, null, "application/octet-stream", f)
-            } else if (rf != null && !f.exists()) {
-                store.getFile(rf.id, f)
+            guard("sampul ${b.title}") {
+                if (rf == null && f.exists()) {
+                    byName[name] = store.putFile(name, null, "application/octet-stream", f)
+                } else if (rf != null && !f.exists()) {
+                    store.getFile(rf.id, f)
+                }
             }
         }
     }
@@ -414,12 +532,14 @@ private class SyncEngine(
         val local = repo.fontsFolder.listFiles { f -> f.isFile && !f.name.endsWith(".tmp") }?.associateBy { it.name } ?: emptyMap()
         for ((n, f) in local) {
             if (!pattern.matches(n) || f.length() > 30L * 1024 * 1024) continue
-            if (byName["f-$n"] == null) byName["f-$n"] = store.putFile("f-$n", null, "application/octet-stream", f)
+            if (byName["f-$n"] == null) guard("font $n") { byName["f-$n"] = store.putFile("f-$n", null, "application/octet-stream", f) }
         }
         for (n in idsWith("f-", "")) {
             if (!pattern.matches(n) || local.containsKey(n)) continue
-            store.getFile(byName.getValue("f-$n").id, File(repo.fontsFolder, n))
-            got = true
+            guard("font $n") {
+                store.getFile(byName.getValue("f-$n").id, File(repo.fontsFolder, n))
+                got = true
+            }
         }
         if (got) repo.refreshFonts()
     }
@@ -427,6 +547,78 @@ private class SyncEngine(
     // ---------------- catatan ----------------
 
     private class RemoteNote(val note: Note?, val deleted: Boolean, val content: String, val device: String)
+
+    /** Perbandingan satu catatan dengan keadaannya saat sinkron terakhir. */
+    private class Status(
+        val rf: RemoteFile?,
+        val lf: String?,
+        val cf: String,
+        val contentChanged: Boolean,
+        val localChanged: Boolean,
+        val remoteChanged: Boolean,
+    )
+
+    private fun status(id: String, loc: Note?, locDel: Boolean): Status {
+        val st = notes[id]
+        val rf = byName["n-$id.json"]
+        val lf = loc?.let { noteFp(it, locDel) }
+        val cf = if (loc != null && !locDel) repo.noteContentPrint(id) else st?.cf.orEmpty()
+        val contentChanged = loc != null && !locDel && (st == null || cf != st.cf)
+        val localChanged = st == null || (loc != null && (lf != st.lf || contentChanged)) || (loc == null && !st.d)
+        val remoteChanged = rf != null && (st == null || rf.md5 != st.rm)
+        return Status(rf, lf, cf, contentChanged, localChanged, remoteChanged)
+    }
+
+    private class Work(val id: String, val loc: Note?, val locDel: Boolean, val key: Long, val pull: Boolean)
+
+    /**
+     * Catatan yang belum sama dengan awan, yang paling baru diubah lebih dulu. [tidy]: catatan yang sudah tidak ada
+     * di mana pun dibuang dari catatan keadaan.
+     */
+    private fun plan(tidy: Boolean): List<Work> {
+        val local = repo.syncLocal()
+        val active = local.notes.associateBy { it.id }
+        val trashed = local.trashNotes.associate { it.note.id to it.note }
+        val ids = LinkedHashSet<String>().apply {
+            addAll(active.keys); addAll(trashed.keys); addAll(idsWith("n-", ".json")); addAll(notes.keys)
+        }
+        val out = ArrayList<Work>()
+        for (id in ids) {
+            if (!safe(id)) continue
+            val loc = active[id] ?: trashed[id]
+            val locDel = id !in active
+            val rf = byName["n-$id.json"]
+            // Tanpa isi di sini (misalnya karya gambarnya hilang) dan tidak ada di awan: tidak ada yang bisa dikirim.
+            if (loc != null && !locDel && rf == null && !repo.hasSyncContent(loc)) continue
+            val s = status(id, loc, locDel)
+            if (rf == null && (loc == null || locDel)) {
+                if (tidy) notes.remove(id)
+                continue
+            }
+            if (rf != null && !s.localChanged && !s.remoteChanged) continue
+            out.add(Work(id, loc, locDel, loc?.updated ?: rf?.modified ?: 0L, rf != null && s.remoteChanged && !s.localChanged))
+        }
+        out.sortByDescending { it.key }
+        return out
+    }
+
+    private fun syncNotes() {
+        val work = plan(true)
+        work.forEachIndexed { i, w ->
+            val name = w.loc?.title?.ifBlank { null }
+            report(
+                when {
+                    w.pull && name != null -> "Menerima: $name"
+                    w.pull -> "Menerima catatan baru"
+                    else -> "Mengirim: ${name ?: "catatan"}"
+                },
+                i, work.size,
+            )
+            guard(name ?: "catatan") { syncNote(w.id, w.loc, w.locDel) }
+            save()
+        }
+        report("Menyelesaikan…", work.size, work.size)
+    }
 
     private fun readNote(f: RemoteFile): RemoteNote = runCatching {
         val o = JSONObject(store.getText(f.id))
@@ -440,6 +632,8 @@ private class SyncEngine(
 
     /** Kirim catatan: isinya bila berubah (atau belum pernah dikirim), lalu datanya. */
     private fun pushNote(id: String, n: Note, deleted: Boolean, cf: String, sendContent: Boolean, prevContent: String) {
+        // Karya yang sedang dibuka di ruang gambar dikirim setelah ditutup (bisa sedang setengah tersimpan).
+        if (!deleted && isOpen(id, n) && n.art.isNotEmpty()) return
         var contentHash = prevContent
         var cid = byName["c-$id.zip"]?.id
         if (!deleted && (sendContent || cid == null || contentHash.isEmpty())) {
@@ -460,21 +654,26 @@ private class SyncEngine(
     }
 
     /** Unduh dan bongkar isi catatan [id] dari awan ke folder sementara. Null bila tidak ada atau rusak. */
-    private fun fetchContent(id: String, into: String = id): File? {
+    private fun fetchContent(id: String, art: Boolean, into: String = id): File? {
         val cf = byName["c-$id.zip"] ?: return null
         val z = File(tmp, "$into.zip")
         store.getFile(cf.id, z)
         val dir = File(tmp, into)
-        val ok = repo.unpackNoteZip(z, dir)
+        val ok = repo.unpackNoteZip(z, dir, art)
         z.delete()
         return if (ok) dir else null
     }
 
     /** Terima catatan dari awan (isi diunduh hanya bila versinya berbeda). [meta] = data yang dipakai (bawaan: dari awan). */
     private fun applyNote(id: String, rf: RemoteFile, r: RemoteNote, st: Rec?, meta: Note = r.note!!): Boolean {
-        val hasDir = File(repo.noteDir(id), "pages.json").exists()
+        if (isOpen(id, meta)) return false
+        // Bukunya belum sampai di sini (gagal diterima tadi): tunggu, supaya catatan tidak pindah buku.
+        if (books[meta.bookId] == null && byName["b-${meta.bookId}.json"] != null &&
+            repo.syncLocal().books.none { it.id == meta.bookId }
+        ) return false
+        val hasDir = repo.hasSyncContent(meta)
         val needContent = st == null || r.content != st.rc || !hasDir
-        val dir = if (needContent) fetchContent(id) ?: (if (hasDir) null else return false) else null
+        val dir = if (needContent) fetchContent(id, meta.art.isNotEmpty()) ?: (if (hasDir) null else return false) else null
         val n = onWriter { repo.installSyncedNote(meta, dir) } ?: return false
         notes[id] = Rec(
             m = rf.id, c = byName["c-$id.zip"]?.id.orEmpty(), rm = rf.md5, lf = noteFp(n, false),
@@ -495,56 +694,29 @@ private class SyncEngine(
         )
     }
 
-    private fun syncNotes() {
-        val local = repo.syncLocal()
-        val active = local.notes.associateBy { it.id }
-        val trashed = local.trashNotes.associate { it.note.id to it.note }
-        val ids = LinkedHashSet<String>().apply {
-            addAll(active.keys); addAll(trashed.keys); addAll(idsWith("n-", ".json")); addAll(notes.keys)
-        }
-        for (id in ids) {
-            if (!safe(id)) continue
-            val loc = active[id] ?: trashed[id]
-            // Gambar dari ruang gambar belum ikut sinkron.
-            if (loc != null && loc.art.isNotEmpty()) continue
-            try {
-                syncNote(id, loc, id !in active)
-            } catch (e: IOException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e("WInoteSync", "catatan $id", e)
-            }
-            save()
-        }
-    }
-
     private fun syncNote(id: String, loc: Note?, locDel: Boolean) {
         val st = notes[id]
-        val rf = byName["n-$id.json"]
-        val lf = loc?.let { noteFp(it, locDel) }
-        val cf = if (loc != null && !locDel) repo.noteContentPrint(id) else st?.cf.orEmpty()
-        val contentChanged = loc != null && !locDel && (st == null || cf != st.cf)
-        val localChanged = st == null || (loc != null && (lf != st.lf || contentChanged)) || (loc == null && !st.d)
-        val remoteChanged = rf != null && (st == null || rf.md5 != st.rm)
+        val s = status(id, loc, locDel)
+        val rf = s.rf
+        val cf = s.cf
         when {
             rf == null -> {
                 if (loc != null && !locDel) pushNote(id, loc, false, cf, true, "") else notes.remove(id)
             }
-            !localChanged && !remoteChanged -> Unit
-            !remoteChanged -> {
-                if (loc != null) pushNote(id, loc, locDel, cf, contentChanged, st?.rc.orEmpty())
+            !s.localChanged && !s.remoteChanged -> Unit
+            !s.remoteChanged -> {
+                if (loc != null) pushNote(id, loc, locDel, cf, s.contentChanged, st?.rc.orEmpty())
                 else readNote(rf).note?.let { pushNote(id, it, true, cf, false, st?.rc.orEmpty()) }
             }
             else -> {
                 val r = readNote(rf)
-                val rn = r.note ?: return
-                if (rn.art.isNotEmpty()) return
+                val rn = r.note ?: throw IOException("data catatan di Drive tidak terbaca")
                 when {
                     r.deleted && (loc == null || locDel) -> recordNote(id, rf, r)
                     // Dihapus di sana tapi diubah di sini: tetap ada (dikirim lagi).
-                    r.deleted && localChanged && st != null -> pushNote(id, loc!!, false, cf, true, st.rc)
+                    r.deleted && s.localChanged && st != null -> pushNote(id, loc!!, false, cf, true, st.rc)
                     r.deleted -> {
-                        if (id in open) return
+                        if (isOpen(id, loc)) return
                         repo.deleteNote(id)
                         recordNote(id, rf, r)
                         down++
@@ -552,11 +724,11 @@ private class SyncEngine(
                     // Belum pernah dicocokkan (misalnya kedua perangkat dipulihkan dari cadangan yang sama).
                     st == null && loc != null && !locDel -> when {
                         rn.updated == loc.updated -> recordNote(id, rf, r)
-                        rn.updated > loc.updated -> if (id !in open) applyNote(id, rf, r, null)
+                        rn.updated > loc.updated -> applyNote(id, rf, r, null)
                         else -> pushNote(id, loc, false, cf, true, "")
                     }
-                    !localChanged || loc == null || locDel -> if (id !in open) applyNote(id, rf, r, st)
-                    else -> conflict(id, loc, rf, r, st!!, cf, contentChanged)
+                    !s.localChanged || loc == null || locDel -> applyNote(id, rf, r, st)
+                    else -> conflict(id, loc, rf, r, st!!, cf, s.contentChanged)
                 }
             }
         }
@@ -569,7 +741,7 @@ private class SyncEngine(
         if (!contentChanged || !remoteContentChanged) {
             // Isinya hanya berubah di satu sisi: isi dari sisi itu, data (judul, buku, urutan) versi sini.
             if (remoteContentChanged) {
-                if (id in open) return
+                if (isOpen(id, loc)) return
                 val merged = loc.copy(updated = maxOf(loc.updated, remote.updated), pageCount = remote.pageCount)
                 if (!applyNote(id, rf, r, st, merged)) return
                 down--
@@ -580,15 +752,19 @@ private class SyncEngine(
             }
             return
         }
+        if (isOpen(id, loc) && loc.art.isNotEmpty()) return
         // Isinya diubah di dua perangkat: versi perangkat lain disimpan sebagai catatan terpisah, versi sini tetap.
+        // Untuk gambar, salinannya juga karya terpisah di ruang gambar.
+        val art = remote.art.isNotEmpty()
         val copyId = UUID.randomUUID().toString()
-        val dir = fetchContent(id, copyId)
+        val dir = fetchContent(id, art, copyId)
         if (dir != null) {
             val copy = remote.copy(
                 id = copyId,
                 bookId = loc.bookId,
                 title = "${remote.title} (dari ${r.device})",
                 pinned = false,
+                art = if (art) "k" + System.currentTimeMillis().toString(36) + UUID.randomUUID().toString().take(4) else "",
             )
             onWriter { repo.installSyncedNote(copy, dir) }?.let { c ->
                 conflicts++

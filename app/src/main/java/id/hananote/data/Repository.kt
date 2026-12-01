@@ -54,6 +54,10 @@ class Repository private constructor(context: Context) {
      * emulator bisa berpura-pura menjadi dua perangkat saat menguji sinkronisasi.
      */
     private val root = File(context.filesDir, testRootName(context)).apply { mkdirs() }
+
+    init {
+        applyTestRoots(context)
+    }
     private val notesRoot = File(root, "notes").apply { mkdirs() }
     private val booksFile = File(root, "books.json")
     private val notesFile = File(root, "notes.json")
@@ -1219,15 +1223,33 @@ class Repository private constructor(context: Context) {
     fun bookToJson(b: Book): JSONObject = bookJson(b)
     fun bookFromJson(o: JSONObject): Book? = bookFrom(o)
 
+    /** Entri gambar: id karyanya di ruang gambar (kosong untuk catatan berhalaman). */
+    private fun artOf(noteId: String): String = synchronized(lock) {
+        (_notes.value.firstOrNull { it.id == noteId } ?: _trashNotes.value.firstOrNull { it.note.id == noteId }?.note)?.art.orEmpty()
+    }
+
+    /** Folder isi yang ikut sinkron: folder catatan, atau folder karya untuk entri gambar. */
+    private fun contentDir(noteId: String, art: String = artOf(noteId)): File? = when {
+        art.isEmpty() -> File(notesRoot, noteId)
+        SAFE_NAME.matches(art) -> ArtStorage.dir(appContext, art)
+        else -> null
+    }
+
     /**
      * Berkas isi catatan yang ikut sinkron. Untuk sidik ([forPrint]), gambar kecil dan indeks cari tidak dihitung:
      * keduanya bisa dibuat ulang tanpa catatannya berubah.
      */
     private fun syncFiles(noteId: String, forPrint: Boolean): List<File> =
-        File(notesRoot, noteId).listFiles { f ->
+        contentDir(noteId)?.listFiles { f ->
             f.isFile && SAFE_NAME.matches(f.name) && !f.name.endsWith(".tmp") &&
                 (!forPrint || (f.name != "thumb.png" && !f.name.endsWith(".idx") && !f.name.endsWith(".lin")))
         }?.sortedBy { it.name } ?: emptyList()
+
+    /** Penanda isi yang utuh: daftar halaman untuk catatan, data karya untuk gambar. */
+    private fun markerOf(art: String) = if (art.isEmpty()) "pages.json" else "doc.json"
+
+    /** Isi catatan (atau karya gambarnya) ada di perangkat ini, jadi bisa dikirim. */
+    fun hasSyncContent(n: Note): Boolean = contentDir(n.id, n.art)?.let { File(it, markerOf(n.art)).exists() } == true
 
     /** Sidik isi catatan: berubah bila ada berkas isi yang ditambah, dihapus, atau ditulis ulang. */
     fun noteContentPrint(noteId: String): String {
@@ -1236,10 +1258,19 @@ class Repository private constructor(context: Context) {
         return md.digest().joinToString("") { "%02x".format(it) }
     }
 
-    /** Tulis isi catatan sebagai zip ke [out]. Panggil lewat [writeDispatcher]. Hasil false bila catatan tidak punya isi. */
+    /**
+     * Tulis isi catatan sebagai zip ke [out]. Panggil lewat [writeDispatcher]. Hasil false bila catatan tidak punya isi.
+     * Karya gambar dizip di antrean tulis ruang gambar, supaya tidak terbaca setengah tersimpan.
+     */
     fun writeNoteZip(noteId: String, out: File): Boolean {
+        val art = artOf(noteId)
+        if (art.isNotEmpty()) return ArtStorage.io.submit(java.util.concurrent.Callable { zipContent(noteId, art, out) }).get()
+        return zipContent(noteId, art, out)
+    }
+
+    private fun zipContent(noteId: String, art: String, out: File): Boolean {
         val files = syncFiles(noteId, false)
-        if (files.none { it.name == "pages.json" }) return false
+        if (files.none { it.name == markerOf(art) }) return false
         java.util.zip.ZipOutputStream(BufferedOutputStream(FileOutputStream(out), 64 * 1024)).use { zip ->
             zip.setLevel(java.util.zip.Deflater.BEST_SPEED)
             for (f in files) {
@@ -1252,7 +1283,7 @@ class Repository private constructor(context: Context) {
     }
 
     /** Bongkar zip isi catatan ke folder [dir] (hanya nama berkas yang aman). Hasil false bila zipnya rusak. */
-    fun unpackNoteZip(zipFile: File, dir: File): Boolean = runCatching {
+    fun unpackNoteZip(zipFile: File, dir: File, art: Boolean = false): Boolean = runCatching {
         dir.deleteRecursively()
         dir.mkdirs()
         java.util.zip.ZipInputStream(BufferedInputStream(FileInputStream(zipFile), 64 * 1024)).use { zin ->
@@ -1262,7 +1293,7 @@ class Repository private constructor(context: Context) {
                 FileOutputStream(File(dir, e.name)).use { zin.copyTo(it, 64 * 1024) }
             }
         }
-        File(dir, "pages.json").exists()
+        File(dir, if (art) "doc.json" else "pages.json").exists()
     }.getOrDefault(false)
 
     /**
@@ -1272,9 +1303,10 @@ class Repository private constructor(context: Context) {
      */
     fun installSyncedNote(note: Note, content: File?): Note? = synchronized(lock) {
         if (!SAFE_NAME.matches(note.id)) return@synchronized null
+        val target = contentDir(note.id, note.art) ?: return@synchronized null
         if (content != null) {
-            val target = File(notesRoot, note.id)
-            val old = File(notesRoot, note.id + ".lama")
+            // Isi lama disingkirkan dulu ke luar folder karya/catatan, supaya tidak pernah terbaca sebagai entri.
+            val old = File(root, ".sinkron-lama-" + target.name)
             old.deleteRecursively()
             if (target.exists() && !target.renameTo(old)) target.deleteRecursively()
             if (!content.renameTo(target)) {
@@ -1287,6 +1319,10 @@ class Repository private constructor(context: Context) {
             ?: shelfOrder(_books.value).firstOrNull()?.id
             ?: createBook("Catatan", BookColors[0]).id
         val n = note.copy(bookId = book)
+        // Gambar: nama karya disamakan dengan judulnya (misalnya salinan bentrok "… (dari …)").
+        if (n.art.isNotEmpty()) runCatching {
+            if (ArtStorage.readMeta(target)?.optString("name") != n.title) ArtStorage.rename(appContext, n.art, n.title)
+        }
         _trashNotes.value = _trashNotes.value.filter { it.note.id != n.id }
         _notes.value = _notes.value.filter { it.id != n.id } + n
         saveNotes()
@@ -1420,6 +1456,12 @@ class Repository private constructor(context: Context) {
             if (!debug) return null
             val f = File(context.filesDir, "uji.json")
             return if (f.exists()) runCatching { JSONObject(f.readText()) }.getOrNull() else null
+        }
+
+        /** Uji: tiap "perangkat" tiruan (hana-B, …) punya folder karya gambarnya sendiri (karya-B, …). */
+        fun applyTestRoots(context: Context) {
+            val r = testRootName(context)
+            if (r != "hana") ArtStorage.rootName = "karya" + r.removePrefix("hana")
         }
 
         private fun testRootName(context: Context): String =
