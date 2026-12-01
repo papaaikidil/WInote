@@ -1,0 +1,60 @@
+12-01 13:29:13.981  8176  8176 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-01 13:29:13.989  1769  2380 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-01 13:29:13.990   510   510 D BatterySaverPolicy: accessibility changed to true, updating policy.
+12-01 13:29:13.990  1769  2091 I AiAiEcho: Predicting[0]: 
+--
+12-01 13:29:15.016  8176  8176 D AndroidRuntime: Shutting down VM
+12-01 13:29:15.016   510   510 D BatterySaverPolicy: accessibility changed to false, updating policy.
+12-01 13:29:15.017  1905  2352 I A       : NGA disabled due to not being eligible.
+12-01 13:29:15.018  1769  1851 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+--
+12-01 13:29:16.546  8203  8203 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-01 13:29:16.562  8203  8203 I AndroidRuntime: Using default boot image
+12-01 13:29:16.562  8203  8203 I AndroidRuntime: Leaving lock profiling enabled
+12-01 13:29:16.564  8203  8203 I app_process: Core platform API reporting enabled, enforcing=false
+12-01 13:29:16.564  8203  8203 I app_process: Using CollectorTypeCC GC.
+12-01 13:29:16.740  8203  8203 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+--
+12-01 13:29:16.780  8203  8203 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-01 13:29:16.796   510   510 D BatterySaverPolicy: accessibility changed to true, updating policy.
+12-01 13:29:16.796  1769  2380 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-01 13:29:16.796  1769  2091 I AiAiEcho: Predicting[0]: 
+--
+12-01 13:29:18.072  8203  8203 D AndroidRuntime: Shutting down VM
+12-01 13:29:18.072  1769  2091 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-01 13:29:18.072  1769  2091 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-01 13:29:18.072  1769  2091 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+--
+12-01 13:29:19.502  8227  8227 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-01 13:29:19.506  8227  8227 I AndroidRuntime: Using default boot image
+12-01 13:29:19.506  8227  8227 I AndroidRuntime: Leaving lock profiling enabled
+12-01 13:29:19.508  8227  8227 I app_process: Core platform API reporting enabled, enforcing=false
+12-01 13:29:19.508  8227  8227 I app_process: Using CollectorTypeCC GC.
+12-01 13:29:19.580  8227  8227 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+--
+12-01 13:29:19.603  8227  8227 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-01 13:29:19.629   510   510 D BatterySaverPolicy: accessibility changed to true, updating policy.
+12-01 13:29:19.631  1769  1851 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-01 13:29:19.632  8227  8243 V UiAutomation: Init UiAutomation@86851de[id=11, flags=0]
+--
+12-01 13:29:20.755  8227  8227 D AndroidRuntime: Shutting down VM
+12-01 13:29:20.755  1769  2091 I AiAiEcho: Predicting[0]: 
+12-01 13:29:20.755  1769  2091 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-01 13:29:20.755  1769  2091 I AiAiEcho: Predicting[0]: 
+--
+12-01 13:29:23.568  8251  8251 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-01 13:29:23.571  8251  8251 I AndroidRuntime: Using default boot image
+12-01 13:29:23.571  8251  8251 I AndroidRuntime: Leaving lock profiling enabled
+12-01 13:29:23.573  8251  8251 I app_process: Core platform API reporting enabled, enforcing=false
+12-01 13:29:23.573  8251  8251 I app_process: Using CollectorTypeCC GC.
+12-01 13:29:23.639  8251  8251 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+--
+12-01 13:29:23.656  8251  8251 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-01 13:29:23.668  1769  1851 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-01 13:29:23.670  1769  2091 I AiAiEcho: Predicting[0]: 
+12-01 13:29:23.670  1769  2091 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+--
+12-01 13:29:24.699  8251  8251 D AndroidRuntime: Shutting down VM
+12-01 13:29:24.699  1769  2091 I AiAiEcho: Predicting[0]: 
+12-01 13:29:24.700  1769  2091 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-01 13:29:24.700  1769  2091 I AiAiEcho: Predicting[0]: 
