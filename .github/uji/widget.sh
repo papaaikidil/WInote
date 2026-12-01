@@ -92,7 +92,31 @@ PY
 }
 
 adb shell am start -W -n $PKG/id.hananote.MainActivity >/dev/null 2>&1; sleep 10
-adb push .github/uji/widget/panjang.pdf /data/local/tmp/panjang.pdf >/dev/null
+# PDF hasil pindaian (tiap halaman gambar besar), seperti buku yang dipindai: berat digambar.
+python3 -m pip install --quiet --break-system-packages pillow >/dev/null 2>&1 || true
+python3 - <<'PY'
+from PIL import Image, ImageDraw, ImageFilter
+import random
+random.seed(3)
+pages = []
+for k in range(15):
+    im = Image.new("L", (1650, 2340), 238)
+    d = ImageDraw.Draw(im)
+    for y in range(160, 2200, 46):
+        x = 140
+        while x < 1500:
+            w = random.randint(30, 140)
+            d.rectangle((x, y, x + w, y + 22), fill=random.randint(20, 70))
+            x += w + random.randint(14, 30)
+    d.text((780, 2260), f"- {k + 1} -", fill=0)
+    im = im.filter(ImageFilter.GaussianBlur(0.6))
+    noise = Image.effect_noise((1650, 2340), 18)
+    im = Image.blend(im, noise, 0.12).convert("RGB")
+    pages.append(im)
+pages[0].save("/tmp/panjang.pdf", save_all=True, append_images=pages[1:], quality=88, resolution=200)
+PY
+ls -la /tmp/panjang.pdf | tee -a $OUT/hasil.txt
+adb push /tmp/panjang.pdf /data/local/tmp/panjang.pdf >/dev/null
 adb shell "cat /data/local/tmp/panjang.pdf | run-as $PKG sh -c 'cat > files/panjang.pdf'"
 adb shell am start -W -n $PKG/id.hananote.MainActivity -a id.hananote.action.NEW_NOTE --es uji_pdf panjang.pdf >/dev/null 2>&1
 sleep 10
@@ -120,10 +144,14 @@ echo "daftar widget: $B" | tee -a $OUT/hasil.txt
 if [ -n "$B" ]; then
   set -- $B
   X=$(( ($1 + $3) / 2 )); Y1=$(( $2 + ($4 - $2) * 85 / 100 )); Y2=$(( $2 + ($4 - $2) * 15 / 100 ))
-  for k in 1 2 3 4 5 6 7 8; do
-    adb shell input swipe $X $Y1 $X $Y2 120
-    echo "gulir $k: $(hitung_memuat)" | tee -a $OUT/hasil.txt
-  done
+  # Rekam layar selama digulir cepat (untuk melihat butir "Loading…"/tersentak).
+  adb shell "screenrecord --time-limit 12 --size 1280x900 /sdcard/gulir.mp4" >/dev/null 2>&1 &
+  REC=$!
+  sleep 1
+  for k in 1 2 3 4 5 6 7 8 9 10; do adb shell input swipe $X $Y1 $X $Y2 150; sleep 0.4; done
+  wait $REC
+  adb pull /sdcard/gulir.mp4 $OUT/gulir.mp4 >/dev/null 2>&1
+  echo "sesudah gulir: $(hitung_memuat)" | tee -a $OUT/hasil.txt
   lihat widget-sesudah-gulir
   # Gulir balik ke atas, lalu sekali lagi ke bawah (dari cache).
   for k in 1 2 3 4 5 6 7 8; do adb shell input swipe $X $Y2 $X $Y1 120; done
@@ -137,4 +165,5 @@ fi
 adb shell "run-as $PKG ls cache/widget-lajur/$NID" < /dev/null | head -30 | tee -a $OUT/hasil.txt
 adb shell "run-as $PKG du -sh cache/widget-lajur" < /dev/null | tee -a $OUT/hasil.txt
 adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime|Widget|widget" -A3 | tail -60 > $OUT/logcat.txt
+adb logcat -d -s WInoteWidget:D > $OUT/waktu.txt
 echo selesai

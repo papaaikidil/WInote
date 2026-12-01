@@ -558,7 +558,9 @@ private class NoteFactory(private val context: Context, private val widgetId: In
         if (done.exists()) return true
         dir.deleteRecursively()
         dir.mkdirs()
+        val t0 = android.os.SystemClock.uptimeMillis()
         val full = runCatching { InkRenderer.renderThumbnail(p, content, width, repo.noteDir(noteId)) }.getOrNull() ?: return false
+        android.util.Log.d("WInoteWidget", "siapkan halaman ${p.id.take(6)}: ${android.os.SystemClock.uptimeMillis() - t0} ms")
         return try {
             for ((a, b) in ranges) {
                 if (a >= full.height) break
@@ -681,7 +683,9 @@ private class NoteFactory(private val context: Context, private val widgetId: In
             is Strip -> {
                 val rv = RemoteViews(pkg, R.layout.widget_note_strip)
                 // Biasanya sudah siap di cache: cukup dibaca (cepat), tidak perlu menggambar halaman.
+                val t0 = android.os.SystemClock.uptimeMillis()
                 val cached = r.file?.takeIf { it.exists() }?.let { runCatching { BitmapFactory.decodeFile(it.path) }.getOrNull() }
+                android.util.Log.d("WInoteWidget", "lajur ${position}: ${android.os.SystemClock.uptimeMillis() - t0} ms${if (cached == null) " (digambar)" else ""}")
                 if (cached != null) {
                     rv.setImageViewBitmap(R.id.strip_image, cached)
                 } else {
