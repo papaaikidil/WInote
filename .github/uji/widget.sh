@@ -107,8 +107,15 @@ sleep 4
 echo "widget: $(baca widget-ok.txt)" | tee -a $OUT/hasil.txt
 adb shell input keyevent KEYCODE_HOME; sleep 4
 adb shell input keyevent KEYCODE_HOME; sleep 25
-lihat widget-awal
 B=$(daftar_widget)
+# Peluncur bisa menaruh widget di halaman layar utama berikutnya: geser ke kiri sampai ketemu.
+for k in 1 2 3; do
+  [ -n "$B" ] && break
+  adb shell input swipe $((W*85/100)) $((H/2)) $((W*15/100)) $((H/2)) 300; sleep 4
+  B=$(daftar_widget)
+done
+sleep 3
+lihat widget-awal
 echo "daftar widget: $B" | tee -a $OUT/hasil.txt
 if [ -n "$B" ]; then
   set -- $B
