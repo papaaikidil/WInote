@@ -143,7 +143,11 @@ perangkat B
 sinkron B
 daftar B
 karya B "$ART"
-rak B-diterima
+adb shell am start -W -n $PKG/id.hananote.MainActivity >/dev/null 2>&1; sleep 5
+lihat B-rak-diterima
+tap_node "Gambar" 4
+lihat B-buku-gambar
+balik 2
 # ---------- 3. B mengganti judul gambar; A menerimanya (isi karya ikut berubah) ----------
 GB=$(baca hana-B/notes.json | python3 -c "import json,sys; a=json.load(sys.stdin); print(next(n['id'] for n in a if n.get('art')))")
 sinkron B judul "$GB|Gambar dari B"

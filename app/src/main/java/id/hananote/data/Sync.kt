@@ -596,7 +596,8 @@ private class SyncEngine(
                 continue
             }
             if (rf != null && !s.localChanged && !s.remoteChanged) continue
-            out.add(Work(id, loc, locDel, loc?.updated ?: rf?.modified ?: 0L, rf != null && s.remoteChanged && !s.localChanged))
+            val pull = rf != null && (loc == null || (s.remoteChanged && !s.localChanged))
+            out.add(Work(id, loc, locDel, loc?.updated ?: rf?.modified ?: 0L, pull))
         }
         out.sortByDescending { it.key }
         return out

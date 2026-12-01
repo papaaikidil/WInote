@@ -131,8 +131,10 @@ fun SyncDialog(onDismiss: () -> Unit) {
                     }
                     if (st.busy) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                            Spacer(Modifier.width(10.dp))
+                            if (st.total == 0) {
+                                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                                Spacer(Modifier.width(10.dp))
+                            }
                             Text(
                                 if (st.total > 0) "${minOf(st.done + 1, st.total)} dari ${st.total} · ${st.step}" else st.step.ifEmpty { "Sedang sinkron…" },
                                 style = MaterialTheme.typography.bodyMedium,

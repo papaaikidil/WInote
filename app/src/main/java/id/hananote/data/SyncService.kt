@@ -69,14 +69,11 @@ class SyncService : Service() {
             this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val text = when {
-            st.total > 0 -> "${minOf(st.done + 1, st.total)} dari ${st.total} · ${st.step}"
-            st.step.isNotEmpty() -> st.step
-            else -> "Menyamakan catatan dengan Google Drive…"
-        }
+        val title = if (st.total > 0) "Sinkron WInote: ${minOf(st.done + 1, st.total)} dari ${st.total}" else "Sinkron WInote"
+        val text = st.step.ifEmpty { "Menyamakan catatan dengan Google Drive…" }
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_notify_sync)
-            .setContentTitle("Sinkron WInote")
+            .setContentTitle(title)
             .setContentText(text)
             .setProgress(st.total, st.done, st.total == 0)
             .setOngoing(true)
