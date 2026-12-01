@@ -1,0 +1,6 @@
+sebelum 1279 972 1715
+sesudah-geser 1279 603 686
+dipilih 1279 603 686
+dipilih-sesudah-geser 1279 603 686
+sesudah-cubit 1123 672 335
+pena-sesudah-geser 1123 672 335
