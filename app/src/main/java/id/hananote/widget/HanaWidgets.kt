@@ -464,6 +464,12 @@ private class NoteFactory(private val context: Context, private val widgetId: In
     private var pages: List<PageMeta> = emptyList()
     private var rows: List<Row> = emptyList()
     private var width = 720
+    /**
+     * Lebar gambar halaman (piksel). Peluncur hanya menyimpan sekitar 2 MB gambar butir widget; lebih dari itu, butir
+     * yang baru lewat dibuang dan harus dimuat ulang saat digulir (tampil kosong/"Memuat…" sebentar). Karena itu
+     * gambar dibatasi lebarnya dan disimpan 16-bit (RGB 565): satu layar widget jauh di bawah 2 MB.
+     */
+    private var renderW = 600
     /** Bagian halaman yang berisi (satuan halaman), per halaman. */
     private val crops = HashMap<String, RectF>()
     /** Gambar halaman utuh selebar widget, paling banyak dua yang disimpan. */
@@ -499,11 +505,12 @@ private class NoteFactory(private val context: Context, private val widgetId: In
                 return
             }
             width = HanaWidgets.widgetWidthPx(context, widgetId)
+            renderW = min(width, MAX_RENDER_W)
             pages = repo.loadPages(note.id)
             val base = java.io.File(context.cacheDir, "widget-lajur/${note.id}")
             val checks = ArrayList<Check>()
             val pageRows = ArrayList<Row>()
-            val step = stripHeight(width)
+            val step = stripHeight(renderW)
             for ((i, p) in pages.withIndex()) {
                 if (i >= MAX_PAGES) break
                 val content = runCatching { repo.loadContent(note.id, p.id) }.getOrNull() ?: continue
@@ -511,7 +518,7 @@ private class NoteFactory(private val context: Context, private val widgetId: In
                 if (pages.size > 1) pageRows.add(Label("Halaman ${i + 1}", i))
                 val crop = contentBounds(p, content)
                 crops[p.id] = crop
-                val k = width / p.width
+                val k = renderW / p.width
                 val top = (crop.top * k).toInt().coerceAtLeast(0)
                 val bottom = ceil(crop.bottom * k).toInt().coerceAtMost(ceil(p.height * k).toInt())
                 val ranges = ArrayList<Pair<Int, Int>>()
@@ -546,7 +553,7 @@ private class NoteFactory(private val context: Context, private val widgetId: In
     /** Ciri halaman: berubah bila isi, kertas, latar, lebar widget, atau bagian yang ditampilkan berubah. */
     private fun pageSignature(repo: Repository, noteId: String, p: PageMeta, top: Int, bottom: Int): String {
         val bin = java.io.File(repo.noteDir(noteId), "${p.id}.bin")
-        val raw = "v1|${p.id}|${p.width}x${p.height}|${p.template}|${p.paperColor}|${p.background}|$width|$top|$bottom|" +
+        val raw = "v2|${p.id}|${p.width}x${p.height}|${p.template}|${p.paperColor}|${p.background}|$renderW|$top|$bottom|" +
             "${bin.length()}|${bin.lastModified()}"
         val md = java.security.MessageDigest.getInstance("SHA-1").digest(raw.toByteArray())
         return md.joinToString("") { "%02x".format(it) }.take(20)
@@ -559,7 +566,7 @@ private class NoteFactory(private val context: Context, private val widgetId: In
         dir.deleteRecursively()
         dir.mkdirs()
         val t0 = android.os.SystemClock.uptimeMillis()
-        val full = runCatching { InkRenderer.renderThumbnail(p, content, width, repo.noteDir(noteId)) }.getOrNull() ?: return false
+        val full = runCatching { InkRenderer.renderThumbnail(p, content, renderW, repo.noteDir(noteId)) }.getOrNull() ?: return false
         android.util.Log.d("WInoteWidget", "siapkan halaman ${p.id.take(6)}: ${android.os.SystemClock.uptimeMillis() - t0} ms")
         return try {
             for ((a, b) in ranges) {
@@ -587,8 +594,8 @@ private class NoteFactory(private val context: Context, private val widgetId: In
         root.listFiles()?.forEach { if (it.name !in shown) it.deleteRecursively() }
     }
 
-    /** Tinggi lajur supaya satu gambar lajur tetap sekitar 450 KB. */
-    private fun stripHeight(w: Int) = (450_000 / (w * 4)).coerceIn(60, 400)
+    /** Tinggi lajur supaya satu gambar lajur (16-bit) sekitar 120 KB: banyak butir muat di simpanan peluncur. */
+    private fun stripHeight(w: Int) = (120_000 / (w * 2)).coerceIn(40, 300)
 
     /** Butir daftar centang dari teks ketik dan stiker, urut dari atas ke bawah. */
     private fun collectChecks(noteId: String, p: PageMeta, content: PageContent, out: ArrayList<Check>) {
@@ -651,7 +658,7 @@ private class NoteFactory(private val context: Context, private val widgetId: In
         }
         val repo = Repository.get(context)
         val content = runCatching { repo.loadContent(id, p.id) }.getOrNull() ?: return null
-        val bmp = runCatching { InkRenderer.renderThumbnail(p, content, width, repo.noteDir(id)) }.getOrNull() ?: return null
+        val bmp = runCatching { InkRenderer.renderThumbnail(p, content, renderW, repo.noteDir(id)) }.getOrNull() ?: return null
         synchronized(rendered) { rendered[p.id] = bmp }
         return bmp
     }
@@ -684,7 +691,9 @@ private class NoteFactory(private val context: Context, private val widgetId: In
                 val rv = RemoteViews(pkg, R.layout.widget_note_strip)
                 // Biasanya sudah siap di cache: cukup dibaca (cepat), tidak perlu menggambar halaman.
                 val t0 = android.os.SystemClock.uptimeMillis()
-                val cached = r.file?.takeIf { it.exists() }?.let { runCatching { BitmapFactory.decodeFile(it.path) }.getOrNull() }
+                val cached = r.file?.takeIf { it.exists() }?.let { f ->
+                    runCatching { BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.RGB_565 }) }.getOrNull()
+                }
                 android.util.Log.d("WInoteWidget", "lajur ${position}: ${android.os.SystemClock.uptimeMillis() - t0} ms${if (cached == null) " (digambar)" else ""}")
                 if (cached != null) {
                     rv.setImageViewBitmap(R.id.strip_image, cached)
@@ -692,7 +701,7 @@ private class NoteFactory(private val context: Context, private val widgetId: In
                     val full = pageBitmap(r.page)
                     if (full != null && r.y0 < full.height) {
                         val h = (min(r.y1, full.height) - r.y0).coerceAtLeast(1)
-                        val part = runCatching { Bitmap.createBitmap(full, 0, r.y0, full.width, h) }.getOrNull()
+                        val part = runCatching { Bitmap.createBitmap(full, 0, r.y0, full.width, h).let { b -> b.copy(Bitmap.Config.RGB_565, false).also { b.recycle() } } }.getOrNull()
                         if (part != null) rv.setImageViewBitmap(R.id.strip_image, part)
                     }
                 }
@@ -707,7 +716,9 @@ private class NoteFactory(private val context: Context, private val widgetId: In
     override fun getLoadingView(): RemoteViews {
         val rv = RemoteViews(context.packageName, R.layout.widget_note_strip_loading)
         if (Build.VERSION.SDK_INT >= 31) {
-            runCatching { rv.setViewLayoutHeight(R.id.strip_loading, stripHeight(width).toFloat(), android.util.TypedValue.COMPLEX_UNIT_PX) }
+            // Setinggi lajur seperti tampil di widget (gambar lajur direntangkan selebar widget).
+            val shown = stripHeight(renderW).toFloat() * width / renderW.coerceAtLeast(1)
+            runCatching { rv.setViewLayoutHeight(R.id.strip_loading, shown, android.util.TypedValue.COMPLEX_UNIT_PX) }
         }
         return rv
     }
@@ -737,5 +748,7 @@ private class NoteFactory(private val context: Context, private val widgetId: In
     companion object {
         const val MAX_PAGES = 30
         const val MAX_CHECKS = 80
+        /** Lebar gambar halaman paling besar (piksel); lebih lebar direntangkan widget. */
+        const val MAX_RENDER_W = 600
     }
 }
