@@ -201,7 +201,9 @@ tap_node "Tabel" 3 || echo "TABEL TIDAK ADA"
 tap_node "Sisipkan" 3 || echo "SISIPKAN TABEL TIDAK ADA"
 sleep 1
 find_node "Tabel" | grep -q . && tap_node "Sisipkan" 2
-tap_node "Pilih" 2 || echo "PILIH TIDAK ADA"
+# Tabel baru biasanya langsung terpilih di mode Pilih; tombol Pilih hanya diketuk bila belum di mode itu.
+find_node "Ketuk untuk memilih. Lingkari dengan laso untuk memilih banyak." | grep -q . || tap_node "Pilih" 2
+shot mode-pilih
 kotak_tabel
 CX=$(( (TX0 + TX1) / 2 )); CY=$(( (TY0 + TY1) / 2 ))
 adb shell input tap $CX $CY; sleep 2
