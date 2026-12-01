@@ -1,0 +1,45 @@
+name: Uji Google Drive tiruan (JVM)
+
+# Menguji DriveStore (unggah/unduh ke Google Drive) tanpa akun Google: server Drive tiruan di runner, dengan
+# gangguan seperti sambungan putus, 401, 429, dan 503.
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main, "uji-*"]
+    paths:
+      - "app/src/main/java/id/hananote/data/SyncStore.kt"
+      - ".github/uji/drive/**"
+      - ".github/workflows/uji-drive.yml"
+
+jobs:
+  uji:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Alat
+        run: |
+          if ! command -v kotlinc >/dev/null; then
+            curl -sSL -o k.zip https://github.com/JetBrains/kotlin/releases/download/v2.0.21/kotlin-compiler-2.0.21.zip
+            unzip -q k.zip -d $HOME && echo "$HOME/kotlinc/bin" >> $GITHUB_PATH
+          fi
+          mkdir -p lib && cd lib
+          for u in com/squareup/okhttp3/okhttp/4.12.0/okhttp-4.12.0.jar com/squareup/okio/okio-jvm/3.6.0/okio-jvm-3.6.0.jar org/json/json/20240303/json-20240303.jar; do
+            curl -sSfL -O https://repo1.maven.org/maven2/$u
+          done
+          ls -la
+      - name: Rakit dan uji
+        run: |
+          set -o pipefail
+          CP=lib/okhttp-4.12.0.jar:lib/okio-jvm-3.6.0.jar:lib/json-20240303.jar
+          kotlinc -cp $CP app/src/main/java/id/hananote/data/SyncStore.kt .github/uji/drive/DriveTest.kt -include-runtime -d d.jar 2>&1 | grep -v "^warning" || true
+          python3 .github/uji/drive/palsu.py 8765 palsu.log &
+          sleep 2
+          java -cp d.jar:$CP id.hananote.data.DriveTestKt http://127.0.0.1:8765 /tmp/uji-drive 2>&1 | tee hasil.txt
+          sleep 1.5
+          echo "--- log server ---"; cat palsu.log
+          grep -q "^LULUS" hasil.txt

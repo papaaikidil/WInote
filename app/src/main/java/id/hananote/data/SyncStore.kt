@@ -1,6 +1,6 @@
 package id.hananote.data
 
-import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
@@ -113,8 +113,16 @@ class FolderStore(private val dir: File, private val failOn: String = "", privat
  * tampil di Drive dan tidak bisa menyentuh berkas lain milik pemilik akun. [token] memberi token akses;
  * [refresh] membuang token lama yang ditolak lalu memberi yang baru.
  */
-class DriveStore(token: String, private val refresh: (String) -> String) : RemoteStore {
+class DriveStore(
+    token: String,
+    private val refresh: (String) -> String,
+    /** Alamat server (uji: server Drive tiruan di komputer sendiri). */
+    private val base: String = "https://www.googleapis.com",
+    private val tokenInfo: String = "https://oauth2.googleapis.com/tokeninfo",
+) : RemoteStore {
     private var tok = token
+    private val api = "$base/drive/v3"
+    private val upload = "$base/upload/drive/v3"
     private val http = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(120, TimeUnit.SECONDS)
@@ -123,16 +131,17 @@ class DriveStore(token: String, private val refresh: (String) -> String) : Remot
 
     /**
      * Kirim permintaan ke Drive. Token kedaluwarsa (401) diganti sekali; gangguan sesaat (sambungan putus, 429,
-     * 5xx, batas kecepatan Drive) dicoba lagi dengan jeda yang makin panjang.
+     * 5xx, batas kecepatan Drive) dicoba lagi dengan jeda yang makin panjang. [retry] = false: gangguan sesaat
+     * langsung dilempar sebagai [IOException] biasa (potongan unggahan: dilanjutkan oleh pemanggil).
      */
-    private fun call(build: (String) -> Request): Response {
+    private fun call(retry: Boolean = true, build: (String) -> Request): Response {
         var attempt = 0
         var refreshed = false
         while (true) {
             val r = try {
                 http.newCall(build(tok)).execute()
             } catch (e: IOException) {
-                if (offline(e) || ++attempt >= TRIES) throw e
+                if (!retry || offline(e) || ++attempt >= TRIES) throw e
                 backoff(attempt)
                 continue
             }
@@ -147,9 +156,12 @@ class DriveStore(token: String, private val refresh: (String) -> String) : Remot
             val body = runCatching { r.body?.string().orEmpty() }.getOrDefault("")
             val code = r.code
             r.close()
-            if (transient(code, body) && ++attempt < TRIES) {
-                backoff(attempt)
-                continue
+            if (transient(code, body)) {
+                if (!retry) throw IOException("Google Drive sibuk ($code)")
+                if (++attempt < TRIES) {
+                    backoff(attempt)
+                    continue
+                }
             }
             throw failure(code, body)
         }
@@ -186,7 +198,7 @@ class DriveStore(token: String, private val refresh: (String) -> String) : Remot
         val out = ArrayList<RemoteFile>()
         var page: String? = null
         do {
-            val url = HttpUrl.Builder().scheme("https").host("www.googleapis.com").addPathSegments("drive/v3/files")
+            val url = "$api/files".toHttpUrl().newBuilder()
                 .addQueryParameter("spaces", "appDataFolder")
                 .addQueryParameter("pageSize", "1000")
                 .addQueryParameter("fields", "nextPageToken,files($FIELDS)")
@@ -209,8 +221,8 @@ class DriveStore(token: String, private val refresh: (String) -> String) : Remot
             .addPart(meta(name, existing).toString().toRequestBody(json))
             .addPart(text.toRequestBody(json))
             .build()
-        val url = if (existing == null) "$UPLOAD/files?uploadType=multipart&fields=$FIELDS"
-        else "$UPLOAD/files/$existing?uploadType=multipart&fields=$FIELDS"
+        val url = if (existing == null) "$upload/files?uploadType=multipart&fields=$FIELDS"
+        else "$upload/files/$existing?uploadType=multipart&fields=$FIELDS"
         return call { t -> auth(Request.Builder().url(url), t).method(if (existing == null) "POST" else "PATCH", body).build() }
             .use { fileFrom(JSONObject(it.body!!.string())) }
     }
@@ -221,8 +233,8 @@ class DriveStore(token: String, private val refresh: (String) -> String) : Remot
      * Drive, bukan diulang dari awal.
      */
     override fun putFile(name: String, existing: String?, mime: String, src: File): RemoteFile {
-        val init = if (existing == null) "$UPLOAD/files?uploadType=resumable&fields=$FIELDS"
-        else "$UPLOAD/files/$existing?uploadType=resumable&fields=$FIELDS"
+        val init = if (existing == null) "$upload/files?uploadType=resumable&fields=$FIELDS"
+        else "$upload/files/$existing?uploadType=resumable&fields=$FIELDS"
         val total = src.length()
         val metaBody = meta(name, existing).toString().toRequestBody("application/json; charset=UTF-8".toMediaType())
         val location = call { t ->
@@ -240,7 +252,9 @@ class DriveStore(token: String, private val refresh: (String) -> String) : Remot
             val range = if (total == 0L) "bytes */0" else "bytes $offset-${end - 1}/$total"
             val part = slice(src, offset, end - offset, type)
             val r = try {
-                call { t -> auth(Request.Builder().url(location), t).header("Content-Range", range).put(part).build() }
+                call(retry = false) { t -> auth(Request.Builder().url(location), t).header("Content-Range", range).put(part).build() }
+            } catch (e: SyncRemoteException) {
+                throw e
             } catch (e: IOException) {
                 if (offline(e) || ++tries >= TRIES) throw e
                 backoff(tries)
@@ -281,25 +295,47 @@ class DriveStore(token: String, private val refresh: (String) -> String) : Remot
         }
     }
 
+    /** Unduh berkas; bila sambungan putus di tengah jalan, dilanjutkan dari byte terakhir yang sudah diterima. */
     override fun getFile(id: String, dst: File) {
-        call { t -> auth(Request.Builder().url("$API/files/$id?alt=media"), t).build() }.use { r ->
-            val tmp = File(dst.parentFile, dst.name + ".tmp")
-            r.body!!.byteStream().use { input -> tmp.outputStream().use { input.copyTo(it, 64 * 1024) } }
-            dst.delete()
-            tmp.renameTo(dst)
+        val tmp = File(dst.parentFile, dst.name + ".tmp")
+        tmp.delete()
+        var tries = 0
+        while (true) {
+            val have = tmp.length()
+            try {
+                call { t ->
+                    auth(Request.Builder().url("$api/files/$id?alt=media"), t)
+                        .apply { if (have > 0) header("Range", "bytes=$have-") }
+                        .build()
+                }.use { r ->
+                    // Server tidak mendukung Range (200, bukan 206): mulai lagi dari awal.
+                    val append = have > 0 && r.code == 206
+                    r.body!!.byteStream().use { input ->
+                        java.io.FileOutputStream(tmp, append).use { input.copyTo(it, 64 * 1024) }
+                    }
+                }
+                break
+            } catch (e: SyncRemoteException) {
+                throw e
+            } catch (e: IOException) {
+                if (offline(e) || ++tries >= TRIES) throw e
+                backoff(tries)
+            }
         }
+        dst.delete()
+        if (!tmp.renameTo(dst)) throw IOException("berkas unduhan tidak bisa disimpan")
     }
 
     override fun getText(id: String): String =
-        call { t -> auth(Request.Builder().url("$API/files/$id?alt=media"), t).build() }.use { it.body!!.string() }
+        call { t -> auth(Request.Builder().url("$api/files/$id?alt=media"), t).build() }.use { it.body!!.string() }
 
     override fun delete(id: String) {
-        runCatching { call { t -> auth(Request.Builder().url("$API/files/$id"), t).delete().build() }.close() }
+        runCatching { call { t -> auth(Request.Builder().url("$api/files/$id"), t).delete().build() }.close() }
     }
 
     /** Alamat email akun Google yang dipakai, atau null. */
     fun accountEmail(): String? = runCatching {
-        call { t -> auth(Request.Builder().url("$API/about?fields=user(emailAddress,displayName)"), t).build() }
+        call { t -> auth(Request.Builder().url("$api/about?fields=user(emailAddress,displayName)"), t).build() }
             .use { JSONObject(it.body!!.string()).optJSONObject("user")?.optString("emailAddress")?.ifBlank { null } }
     }.getOrNull()
 
@@ -308,8 +344,7 @@ class DriveStore(token: String, private val refresh: (String) -> String) : Remot
      * per proyek, jadi dua perangkat hanya saling melihat bila nomornya sama.
      */
     fun projectNumber(): String? = runCatching {
-        val url = HttpUrl.Builder().scheme("https").host("oauth2.googleapis.com").addPathSegment("tokeninfo")
-            .addQueryParameter("access_token", tok).build()
+        val url = tokenInfo.toHttpUrl().newBuilder().addQueryParameter("access_token", tok).build()
         http.newCall(Request.Builder().url(url).build()).execute().use { r ->
             if (!r.isSuccessful) return@use null
             val o = JSONObject(r.body!!.string())
@@ -319,8 +354,6 @@ class DriveStore(token: String, private val refresh: (String) -> String) : Remot
     }.getOrNull()
 
     companion object {
-        private const val API = "https://www.googleapis.com/drive/v3"
-        private const val UPLOAD = "https://www.googleapis.com/upload/drive/v3"
         private const val FIELDS = "id,name,md5Checksum,size,modifiedTime"
         private const val CHUNK = 8L * 1024 * 1024
         private const val TRIES = 5
