@@ -1293,6 +1293,16 @@ chip Mode baca menandai halaman ini secara manual.
   Segitiga, Belah ketupat, Segi enam, Bintang, Hati) pindah ke tombol **Bentuk** tersendiri. Tombol yang sedang dipakai
   disorot.
 
+## Perubahan 0.1.145: Dua jari menggeser halaman di mode apa pun
+
+- Di mode **Pilih**, dua jari sekarang menggeser dan memperbesar/memperkecil halaman seperti di mode lain.
+  Sebelumnya, bila jari pertama mendarat di atas tulisan atau objek, sentuhan itu terkunci untuk memilih/memindah
+  sehingga jari kedua diabaikan.
+  - Begitu jari kedua mendarat, laso atau pindahan yang baru dimulai dibatalkan dan pilihan kembali seperti semula,
+    lalu halaman digeser/diperbesar.
+  - Pena yang sedang memilih tidak terganggu sentuhan jari (telapak tangan tetap diabaikan).
+- Hal yang sama saat menggeser garis tabel dengan jari: jari kedua mengembalikan garisnya, lalu halaman digeser.
+
 ## Perubahan 0.1.144: Lebih nyaman di layar HP
 
 Dicek di layar seukuran HP (1080 × 2400, 420 dpi), lalu yang kurang diperbaiki:
