@@ -1530,7 +1530,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
         view?.endFrameFit()
     }
 
-    fun setFrameZoom(z: Float) {
+    fun zoomFrame(z: Float) {
         frameZoom = z
         view?.setFrameZoom(z)
     }
@@ -7148,7 +7148,7 @@ private fun FrameFitBar(c: EditorController, modifier: Modifier) {
             Icon(Icons.Filled.ZoomOut, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Slider(
                 value = c.frameZoom,
-                onValueChange = { c.setFrameZoom(it) },
+                onValueChange = { c.zoomFrame(it) },
                 valueRange = 1f..FrameItem.MAX_ZOOM,
                 modifier = Modifier.width(150.dp).padding(horizontal = 4.dp),
             )
