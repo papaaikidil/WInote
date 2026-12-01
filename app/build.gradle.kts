@@ -108,6 +108,9 @@ dependencies {
     // Hapus latar gambar: objek utama dikenali otomatis (komponen diunduh lewat Layanan Google Play).
     implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
     implementation("com.google.android.gms:play-services-base:18.5.0")
+    // Sinkronisasi Google Drive: izin lewat Google Play Services, unggah/unduh lewat REST.
+    implementation("com.google.android.gms:play-services-auth:21.2.0")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // Edit PDF di catatan: membaca teks PDF beserta posisinya (pilih, stabilo, ubah teks) dan kolom formulir.
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     // Pindai dokumen dengan kamera (pemindai ML Kit lewat Layanan Google Play): hasilnya PDF jadi halaman catatan.

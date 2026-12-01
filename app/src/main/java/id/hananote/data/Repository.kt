@@ -49,7 +49,11 @@ class Repository private constructor(context: Context) {
         runCatching { id.hananote.widget.HanaWidgets.refreshSoon(appContext) }
     }
 
-    private val root = File(context.filesDir, "hana").apply { mkdirs() }
+    /**
+     * Folder data. Uji (hanya APK debug): berkas files/uji.json {"root":"hana-B"} memakai folder lain, supaya satu
+     * emulator bisa berpura-pura menjadi dua perangkat saat menguji sinkronisasi.
+     */
+    private val root = File(context.filesDir, testRootName(context)).apply { mkdirs() }
     private val notesRoot = File(root, "notes").apply { mkdirs() }
     private val booksFile = File(root, "books.json")
     private val notesFile = File(root, "notes.json")
@@ -1193,6 +1197,147 @@ class Repository private constructor(context: Context) {
         }
     }
 
+    // ---------- sinkronisasi ----------
+
+    /** Isi pustaka saat ini (buku, catatan, dan isi Sampah) untuk sinkronisasi. */
+    class SyncLocal(
+        val books: List<Book>,
+        val notes: List<Note>,
+        val trashBooks: List<TrashedBook>,
+        val trashNotes: List<TrashedNote>,
+    )
+
+    fun syncLocal(): SyncLocal = synchronized(lock) { SyncLocal(_books.value, _notes.value, _trashBooks.value, _trashNotes.value) }
+
+    /** Folder data (tempat berkas keadaan sinkron). */
+    val dataRoot: File get() = root
+    val coversFolder: File get() = coversDir
+    val fontsFolder: File get() = fontsDir
+
+    fun noteToJson(n: Note): JSONObject = noteJson(n)
+    fun noteFromJson(o: JSONObject): Note? = noteFrom(o)
+    fun bookToJson(b: Book): JSONObject = bookJson(b)
+    fun bookFromJson(o: JSONObject): Book? = bookFrom(o)
+
+    /**
+     * Berkas isi catatan yang ikut sinkron. Untuk sidik ([forPrint]), gambar kecil dan indeks cari tidak dihitung:
+     * keduanya bisa dibuat ulang tanpa catatannya berubah.
+     */
+    private fun syncFiles(noteId: String, forPrint: Boolean): List<File> =
+        File(notesRoot, noteId).listFiles { f ->
+            f.isFile && SAFE_NAME.matches(f.name) && !f.name.endsWith(".tmp") &&
+                (!forPrint || (f.name != "thumb.png" && !f.name.endsWith(".idx") && !f.name.endsWith(".lin")))
+        }?.sortedBy { it.name } ?: emptyList()
+
+    /** Sidik isi catatan: berubah bila ada berkas isi yang ditambah, dihapus, atau ditulis ulang. */
+    fun noteContentPrint(noteId: String): String {
+        val md = java.security.MessageDigest.getInstance("SHA-1")
+        for (f in syncFiles(noteId, true)) md.update("${f.name}|${f.length()}|${f.lastModified()}\n".toByteArray())
+        return md.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    /** Tulis isi catatan sebagai zip ke [out]. Panggil lewat [writeDispatcher]. Hasil false bila catatan tidak punya isi. */
+    fun writeNoteZip(noteId: String, out: File): Boolean {
+        val files = syncFiles(noteId, false)
+        if (files.none { it.name == "pages.json" }) return false
+        java.util.zip.ZipOutputStream(BufferedOutputStream(FileOutputStream(out), 64 * 1024)).use { zip ->
+            zip.setLevel(java.util.zip.Deflater.BEST_SPEED)
+            for (f in files) {
+                zip.putNextEntry(java.util.zip.ZipEntry(f.name))
+                f.inputStream().use { it.copyTo(zip, 64 * 1024) }
+                zip.closeEntry()
+            }
+        }
+        return true
+    }
+
+    /** Bongkar zip isi catatan ke folder [dir] (hanya nama berkas yang aman). Hasil false bila zipnya rusak. */
+    fun unpackNoteZip(zipFile: File, dir: File): Boolean = runCatching {
+        dir.deleteRecursively()
+        dir.mkdirs()
+        java.util.zip.ZipInputStream(BufferedInputStream(FileInputStream(zipFile), 64 * 1024)).use { zin ->
+            while (true) {
+                val e = zin.nextEntry ?: break
+                if (e.isDirectory || !SAFE_NAME.matches(e.name)) continue
+                FileOutputStream(File(dir, e.name)).use { zin.copyTo(it, 64 * 1024) }
+            }
+        }
+        File(dir, "pages.json").exists()
+    }.getOrDefault(false)
+
+    /**
+     * Pasang catatan dari perangkat lain: isi lama diganti folder [content] (bila tidak null), datanya diganti
+     * [note], dan catatan keluar dari Sampah bila tadinya di sana. Bila bukunya tidak ada di sini, catatan masuk
+     * ke buku pertama di rak. Hasil: catatan seperti yang terpasang.
+     */
+    fun installSyncedNote(note: Note, content: File?): Note? = synchronized(lock) {
+        if (!SAFE_NAME.matches(note.id)) return@synchronized null
+        if (content != null) {
+            val target = File(notesRoot, note.id)
+            val old = File(notesRoot, note.id + ".lama")
+            old.deleteRecursively()
+            if (target.exists() && !target.renameTo(old)) target.deleteRecursively()
+            if (!content.renameTo(target)) {
+                content.copyRecursively(target, overwrite = true)
+                content.deleteRecursively()
+            }
+            old.deleteRecursively()
+        }
+        val book = _books.value.firstOrNull { it.id == note.bookId }?.id
+            ?: shelfOrder(_books.value).firstOrNull()?.id
+            ?: createBook("Catatan", BookColors[0]).id
+        val n = note.copy(bookId = book)
+        _trashNotes.value = _trashNotes.value.filter { it.note.id != n.id }
+        _notes.value = _notes.value.filter { it.id != n.id } + n
+        saveNotes()
+        saveTrash()
+        _thumbsVersion.value = _thumbsVersion.value + 1
+        widgetsChanged()
+        n
+    }
+
+    /** Buku dari perangkat lain: ditambah atau diganti, dan keluar dari Sampah bila tadinya di sana. */
+    fun installSyncedBook(b: Book) = synchronized(lock) {
+        if (!SAFE_NAME.matches(b.id)) return@synchronized
+        _trashBooks.value = _trashBooks.value.filter { it.book.id != b.id }
+        _books.value = _books.value.filter { it.id != b.id } + b
+        saveBooks()
+        saveTrash()
+        widgetsChanged()
+    }
+
+    /**
+     * Pertama kali sinkron di perangkat yang baru dipasang: buku kosong bawaan ("Buku Pertama" tanpa catatan dan
+     * sub-buku) dibuang bila tidak ada di awan, supaya rak tidak berisi dua "Buku Pertama". Hasil: id yang dibuang.
+     */
+    fun dropPristineBooks(keep: Set<String>): List<String> = synchronized(lock) {
+        val used = (_notes.value.map { it.bookId } + _trashNotes.value.map { it.note.bookId }).toSet()
+        val gone = _books.value.filter { b ->
+            b.title == "Buku Pertama" && b.id !in keep && b.id !in used && b.cover.isBlank() &&
+                _books.value.none { it.parent == b.id }
+        }.map { it.id }.toSet()
+        if (gone.isEmpty()) return@synchronized emptyList()
+        _books.value = _books.value.filter { it.id !in gone }
+        saveBooks()
+        widgetsChanged()
+        gone.toList()
+    }
+
+    /** Buku yang induknya tidak ada lagi dipindah langsung ke rak; bila rak kosong, dibuatkan buku pertama. */
+    fun fixSyncedShelf() = synchronized(lock) {
+        val ids = _books.value.mapTo(HashSet()) { it.id }
+        if (_books.value.any { it.parent.isNotEmpty() && it.parent !in ids }) {
+            _books.value = _books.value.map { if (it.parent.isNotEmpty() && it.parent !in ids) it.copy(parent = "") else it }
+            saveBooks()
+        }
+        if (_books.value.isEmpty()) createBook("Buku Pertama", BookColors[0])
+    }
+
+    /** Font yang baru masuk dari perangkat lain ikut terdaftar. */
+    fun refreshFonts() {
+        _fonts.value = scanFonts()
+    }
+
     // ---------- berkas ----------
 
     private fun bookFrom(o: JSONObject): Book? = runCatching {
@@ -1269,6 +1414,17 @@ class Repository private constructor(context: Context) {
     }
 
     companion object {
+        /** Pengaturan uji (hanya APK debug): isi files/uji.json, atau null. */
+        fun testConfig(context: Context): JSONObject? {
+            val debug = (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+            if (!debug) return null
+            val f = File(context.filesDir, "uji.json")
+            return if (f.exists()) runCatching { JSONObject(f.readText()) }.getOrNull() else null
+        }
+
+        private fun testRootName(context: Context): String =
+            testConfig(context)?.optString("root", "")?.takeIf { it.matches(Regex("hana(-[A-Za-z0-9]{1,16})?")) } ?: "hana"
+
         /** Nama berkas yang boleh ada di dalam folder catatan. */
         private val SAFE_NAME = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,120}")
         /** Jalur yang boleh ada di dalam zip cadangan (mencegah berkas tertulis di luar folder pulihan). */

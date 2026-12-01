@@ -16,6 +16,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import id.hananote.data.Backups
 import id.hananote.data.Repository
+import id.hananote.data.Sync
 import kotlinx.coroutines.launch
 import id.hananote.ink.Handwriting
 import id.hananote.ink.InkLanguage
@@ -31,6 +32,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        handleTestIntent(intent)
         handleWidgetIntent(intent)
     }
 
@@ -69,11 +71,36 @@ class MainActivity : ComponentActivity() {
         setIntent(Intent(this, MainActivity::class.java))
     }
 
+    override fun onStart() {
+        super.onStart()
+        // Aplikasi tampil: ambil perubahan dari perangkat lain sekarang, lalu tiap beberapa menit.
+        Sync.foreground(true)
+    }
+
     override fun onStop() {
         super.onStop()
-        // Aplikasi ditinggalkan: buat cadangan otomatis bila sudah waktunya dan ada perubahan.
+        // Aplikasi ditinggalkan: kirim perubahan, dan buat cadangan otomatis bila sudah waktunya.
+        Sync.foreground(false)
         val app = applicationContext
         Repository.get(app).appScope.launch { Backups.maybeAuto(app) }
+    }
+
+    /** Uji (APK debug): "uji_sinkron" = sinkron sekarang, hasilnya ditulis ke sinkron-hasil.txt di folder data. */
+    private fun handleTestIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra("uji_sinkron", false) != true) return
+        if (Repository.testConfig(applicationContext) == null) return
+        intent.removeExtra("uji_sinkron")
+        val repo0 = Repository.get(applicationContext)
+        // Uji: ganti judul ("id|judul") atau hapus catatan sebelum sinkron.
+        intent.getStringExtra("uji_judul")?.split("|", limit = 2)?.takeIf { it.size == 2 }?.let { repo0.renameNote(it[0], it[1]) }
+        intent.getStringExtra("uji_hapus")?.let { repo0.deleteNote(it) }
+        val repo = Repository.get(applicationContext)
+        Thread {
+            val out = java.io.File(repo.dataRoot, "sinkron-hasil.txt")
+            out.delete()
+            val r = Sync.runNowBlocking()
+            out.writeText(r)
+        }.start()
     }
 
     /**
@@ -127,7 +154,11 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         preferHighRefreshRate()
         val repo = Repository.get(applicationContext)
-        if (savedInstanceState == null) handleWidgetIntent(intent)
+        Sync.init(applicationContext)
+        if (savedInstanceState == null) {
+            handleTestIntent(intent)
+            handleWidgetIntent(intent)
+        }
         Handwriting.language = runCatching {
             InkLanguage.valueOf(repo.prefs.getString("hw_lang", InkLanguage.AUTO.name) ?: InkLanguage.AUTO.name)
         }.getOrDefault(InkLanguage.AUTO)

@@ -4688,9 +4688,12 @@ fun EditorScreen(
             if (e == Lifecycle.Event.ON_STOP) { c.flush(); c.makeThumb(); c.reindexChanged() }
         }
         owner.lifecycle.addObserver(obs)
+        // Selama dibuka, perubahan catatan ini dari perangkat lain menunggu sampai ditutup.
+        id.hananote.data.Sync.noteOpened(noteId)
         onDispose {
             owner.lifecycle.removeObserver(obs)
             c.close()
+            id.hananote.data.Sync.noteClosed(noteId)
         }
     }
     BackHandler(onBack = onBack)

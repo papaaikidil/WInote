@@ -166,6 +166,7 @@ import java.util.Locale
 private sealed interface LibDialog {
     data object Theme : LibDialog
     data object Backup : LibDialog
+    data object Sync : LibDialog
     data class Crash(val fresh: Boolean) : LibDialog
     /** Buku baru; [parent] tidak kosong = sub-buku di dalam buku itu. */
     data class NewBook(val parent: String = "") : LibDialog
@@ -401,6 +402,7 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
                 title = { Text("WInote", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) },
                 actions = {
                     IconButton(onClick = actions.search) { Icon(Icons.Filled.Search, contentDescription = "Cari catatan") }
+                    SyncButton { actions.show(LibDialog.Sync) }
                     IconButton(onClick = { actions.show(LibDialog.Backup) }) { Icon(Icons.Filled.Backup, contentDescription = "Cadangan") }
                     TrashButton(repo) { actions.show(LibDialog.Trash) }
                     IconButton(onClick = { actions.show(LibDialog.Theme) }) { Icon(Icons.Filled.Palette, contentDescription = "Tampilan aplikasi") }
@@ -1096,6 +1098,7 @@ private fun LibraryDialogs(
         null -> Unit
         LibDialog.Theme -> ThemeDialog(repo, onDismiss)
         LibDialog.Backup -> BackupDialog(repo, onDismiss)
+        LibDialog.Sync -> SyncDialog(onDismiss)
         is LibDialog.Crash -> CrashDialog(dialog.fresh, onDismiss)
         is LibDialog.NewBook -> BookDialog(
             repo = repo,
