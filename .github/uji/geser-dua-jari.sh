@@ -16,6 +16,9 @@ adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 0
 sleep 5
 adb logcat -c
+SIZE=$(adb shell wm size | tail -1 | sed 's/.*: //' | tr -d '\r')
+W=${SIZE%x*}; H=${SIZE#*x}
+DEN=$(adb shell wm density | tail -1 | sed 's/.*: //' | tr -d '\r')
 W=${SIZE%x*}; H=${SIZE#*x}
 echo "layar $W x $H, density $DEN" | tee $OUT/layar.txt
 dp() { echo $(( $1 * DEN / 160 )); }
@@ -98,7 +101,7 @@ import sys
 from PIL import Image
 im = Image.open('/tmp/s.png').convert('RGB'); W, H = im.size; px = im.load()
 xs = ys = n = 0
-for y in range(int(H * 0.18), int(H * 0.92), 3):
+for y in range(int(H * 0.30), int(H * 0.85), 3):
     for x in range(int(W * 0.12), W, 3):
         r, g, b = px[x, y]
         if r < 60 and g < 60 and b < 60:
