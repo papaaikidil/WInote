@@ -1,0 +1,6 @@
+sebelum 845 464 572
+sesudah-geser 845 464 572
+dipilih 845 464 572
+dipilih-sesudah-geser 845 464 572
+sesudah-cubit 845 464 572
+pena-sesudah-geser 859 788 1207
