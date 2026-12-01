@@ -11,6 +11,7 @@ Pemakaian: gerak.py <perangkat> <maxX> <maxY> <W> <H> <dens> <perintah> [argumen
   cubit x1 y1 x2 y2 sisa    — dua jari (piksel) saling mendekat sampai jaraknya tinggal sisa %
   ketuk2xy x y              — ketukan dua jari di (x, y) piksel
   geser2xy x y dx           — dua jari di (x, y) piksel bergeser ke kanan sejauh dx piksel
+  geser2v x y dy            — dua jari di (x, y) piksel bergeser tegak sejauh dy piksel
   gosok3                    — tiga jari menggosok kiri-kanan (bersihkan layer)
 Hasilnya: folder g/ berisi bingkai biner struct input_event (satu berkas per bingkai, ditulis sekaligus dengan cat
 supaya jari-jari mendarat hampir bersamaan) dan run.sh untuk dijalankan di perangkat.
@@ -223,6 +224,27 @@ elif cmd == "geser2xy":
     for i in range(1, steps + 1):
         move(0, x - gap + dxx * i / steps, y)
         move(1, x + gap + dxx * i / steps, y)
+        syn()
+        out.append("usleep 12000")
+    up(0)
+    syn()
+    up(1)
+    ev(1, 330, 0)
+    syn()
+elif cmd == "geser2v":
+    # Dua jari di sekitar (x, y) piksel bergeser tegak sejauh dy piksel (negatif = ke atas).
+    x, y, dyy = map(float, a[:3])
+    gap = 30 * dp
+    down(0, 850, x - gap, y)
+    ev(1, 330, 1)
+    syn()
+    down(1, 851, x + gap, y)
+    syn()
+    out.append("usleep 40000")
+    steps = 24
+    for i in range(1, steps + 1):
+        move(0, x - gap, y + dyy * i / steps)
+        move(1, x + gap, y + dyy * i / steps)
         syn()
         out.append("usleep 12000")
     up(0)

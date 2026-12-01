@@ -4883,7 +4883,13 @@ class InkView(context: Context) : View(context) {
                     startRulerRotate(e)
                 }
             }
-            Mode.SELECT, Mode.TURN -> Unit
+            Mode.SELECT -> if (activeIsFinger && !stylus) {
+                // Jari kedua saat memilih/memindah dengan jari: batalkan (pilihan kembali seperti semula), lalu
+                // geser atau perbesar halaman, sama seperti di mode lain. Pena yang sedang memilih tidak terganggu.
+                cancelSelectForZoom()
+                startZoom(e, skip = -1)
+            }
+            Mode.TURN -> Unit
             Mode.CHECKTAP -> if (!stylus) startZoom(e, skip = -1)
             Mode.TAPETAP -> if (!stylus) { tapeHit = null; startZoom(e, skip = -1) }
             Mode.PDFSEL, Mode.PDFFIELD -> if (!stylus) {
@@ -4891,7 +4897,11 @@ class InkView(context: Context) : View(context) {
                 pdfCancelDrag()
                 startZoom(e, skip = -1)
             }
-            Mode.TABLELINE -> Unit
+            Mode.TABLELINE -> if (activeIsFinger && !stylus) {
+                // Jari kedua saat menggeser garis tabel dengan jari: garis kembali, halaman digeser/diperbesar.
+                tableLineUp(commit = false)
+                startZoom(e, skip = -1)
+            }
             Mode.CELLRANGE -> if (!stylus) {
                 // Jari kedua: batalkan seretan pilihan sel, perbesar atau geser halaman.
                 cellRangeUp(commit = false)
@@ -6374,11 +6384,29 @@ class InkView(context: Context) : View(context) {
         return -1
     }
 
+    /** Pilihan sebelum sentuhan pertama di mode Pilih, untuk dikembalikan bila ternyata itu geser dua jari. */
+    private var selBeforeItems: List<PageItem> = emptyList()
+    private var selBeforeTexts: List<TextItem> = emptyList()
+    private var selBeforeStrokes: List<Stroke> = emptyList()
+
+    /** Sentuhan pilih dengan jari batal karena jari kedua mendarat: laso/pindahan dibatalkan, pilihan dikembalikan. */
+    private fun cancelSelectForZoom() {
+        selectUp(commit = false)
+        val its = selBeforeItems.filter { it in items }
+        val ts = selBeforeTexts.filter { it in texts }
+        val ss = selBeforeStrokes.filter { it in strokes }
+        if (its == selItems && ts == selTexts && ss == selStrokes) return
+        if (its.isEmpty() && ts.isEmpty() && ss.isEmpty()) clearSelection() else selectObjects(its, ts, ss, expand = false)
+    }
+
     private fun selectDown(e: MotionEvent, i: Int, finger: Boolean) {
         val vx = e.getX(i)
         val vy = e.getY(i)
         activePointer = e.getPointerId(i)
         activeIsFinger = finger
+        selBeforeItems = selItems
+        selBeforeTexts = selTexts
+        selBeforeStrokes = selStrokes
         val pp = toPage(vx, vy)
         val corner = cornerAt(vx, vy)
         if (corner < 0 && checkboxAt(pp.x, pp.y) != null) {
