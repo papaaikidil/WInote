@@ -1293,6 +1293,11 @@ chip Mode baca menandai halaman ini secara manual.
   Segitiga, Belah ketupat, Segi enam, Bintang, Hati) pindah ke tombol **Bentuk** tersendiri. Tombol yang sedang dipakai
   disorot.
 
+## Perubahan 0.1.146: Pegangan garis tabel ikut saat tabel digeser
+
+- Tabel yang dipilih lalu dipindah atau diubah ukurannya: pegangan garis kecil di atas kolom dan di kiri baris kini
+  langsung ikut bergerak bersama tabel, tidak tertinggal di tempat lama sampai jari diangkat.
+
 ## Perubahan 0.1.145: Dua jari menggeser halaman di mode apa pun
 
 - Di mode **Pilih**, dua jari sekarang menggeser dan memperbesar/memperkecil halaman seperti di mode lain.
