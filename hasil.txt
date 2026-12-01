@@ -1,0 +1,5 @@
+awal (aplikasi dibuka): b-2d9c05d7-f34d-46fb-90be-c04596e43a0c.json 
+selagi catatan terbuka: b-2d9c05d7-f34d-46fb-90be-c04596e43a0c.json c-021e25d2-7754-43b5-9b6d-1f8ea692a969.zip n-021e25d2-7754-43b5-9b6d-1f8ea692a969.json 
+8 detik setelah catatan ditutup: b-2d9c05d7-f34d-46fb-90be-c04596e43a0c.json c-021e25d2-7754-43b5-9b6d-1f8ea692a969.zip n-021e25d2-7754-43b5-9b6d-1f8ea692a969.json 
+28 detik setelah catatan ditutup: b-2d9c05d7-f34d-46fb-90be-c04596e43a0c.json c-021e25d2-7754-43b5-9b6d-1f8ea692a969.zip n-021e25d2-7754-43b5-9b6d-1f8ea692a969.json 
+[{"id":"021e25d2-7754-43b5-9b6d-1f8ea692a969","bookId":"2d9c05d7-f34d-46fb-90be-c04596e43a0c","title":"Catatan 1 Des","created":1796111874964,"updated":1796111897188,"pages":1,"order":-1,"pinned":false}]

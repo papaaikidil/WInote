@@ -1,0 +1,14 @@
+12-01 07:57:44.086  7013  7042 I WInoteSync: selesai: 1 terkirim
+12-01 07:57:44.174  7013  7013 W id.hananote.app: Method boolean androidx.compose.runtime.snapshots.SnapshotStateList.conditionalUpdate(boolean, kotlin.jvm.functions.Function1) failed lock verification and will run slower.
+12-01 07:57:44.174  7013  7013 W id.hananote.app: Common causes for lock verification issues are non-optimized dex code
+12-01 07:57:44.174  7013  7013 W id.hananote.app: and incorrect proguard optimizations.
+--
+12-01 07:58:09.997  7013  7040 I WInoteSync: selesai: 1 terkirim
+12-01 07:58:10.074   511  2813 D OomAdjuster: Not killing cached processes
+12-01 07:58:10.082   310  7225 I resolv  : GetAddrInfoHandler::run: {100 100 100 983140 10126 0}
+12-01 07:58:10.090   310  7226 I resolv  : res_nmkquery: (QUERY, IN, AAAA)
+--
+12-01 07:58:20.806  7013  7040 I WInoteSync: selesai: 1 terkirim
+12-01 07:58:20.903  6176  6472 D TrafficStats: tagSocket(79) with statsTag=0x1065fff, statsUid=10144
+12-01 07:58:20.926  1029  1029 V MediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-01 07:58:20.926  1029  1029 D MediaPlayerList: Name of package changed: com.google.android.gms
