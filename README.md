@@ -1293,12 +1293,30 @@ chip Mode baca menandai halaman ini secara manual.
   Segitiga, Belah ketupat, Segi enam, Bintang, Hati) pindah ke tombol **Bentuk** tersendiri. Tombol yang sedang dipakai
   disorot.
 
+## Perubahan 0.1.148: Sinkron lebih andal, gambar ikut
+
+- **Gambar dari ruang gambar ikut sinkron** (isi karyanya, judulnya, dan bukunya). Karya yang sedang dibuka di
+  ruang gambar tidak dikirim atau ditimpa sampai ditutup; bila diubah di dua perangkat, versi perangkat lain menjadi
+  karya terpisah "… (dari <nama perangkat>)".
+- **Sinkron tetap jalan saat aplikasi ditinggalkan**, dengan notifikasi "Sinkron WInote: 12 dari 85". Sebelumnya
+  HyperOS membekukan WInote begitu ditinggal, sehingga unggahan pertama yang besar berhenti di tengah jalan.
+- **Satu catatan yang gagal tidak menghentikan yang lain.** Sebelumnya, bila satu catatan (misalnya PDF besar)
+  gagal terkirim, sinkron berhenti di situ dan catatan sesudahnya tidak pernah terkirim. Sekarang kegagalannya
+  dicatat, catatan lain jalan terus, dan yang gagal dicoba lagi semenit kemudian.
+- Catatan yang paling baru diubah dikirim/diterima lebih dulu.
+- Google Drive: gangguan sesaat (sambungan putus, Drive sibuk, batas kecepatan) dicoba lagi otomatis; berkas besar
+  diunggah per 8 MB dan dilanjutkan dari potongan terakhir bila sambungan putus; unduhan juga dilanjutkan.
+- Dialog awan menampilkan kemajuan, **jumlah catatan dan gambar di perangkat ini dan di Google Drive**, yang belum
+  sama, serta nomor proyek Google Cloud. Jumlah di Google Drive harus sama di semua perangkat; bila berbeda,
+  periksa akun Google dan nomor proyeknya.
+- Android 13 ke atas: setelah masuk, WInote meminta izin notifikasi (sekali) supaya kemajuan sinkron terlihat.
+
 ## Perubahan 0.1.147: Sinkron Google Drive (tahap 1: catatan)
 
 - **Catatan otomatis tersimpan di Google Drive dan muncul di HP/tablet lain** yang memakai WInote dengan akun Google
   yang sama. Nyalakan lewat ikon awan di rak → **Masuk dengan Google**.
 - Yang ikut: catatan (halaman, tulisan, gambar sisipan, PDF, rekaman), buku dan sub-buku, sampul, font. Gambar dari
-  ruang gambar **belum** ikut.
+  ruang gambar ikut sejak 0.1.148.
 - Kapan sinkron: saat aplikasi dibuka (lalu tiap 4 menit selama dipakai), 15 detik setelah berhenti menulis, saat
   catatan ditutup, dan saat aplikasi ditinggalkan. Bisa juga **Sinkronkan sekarang**.
 - Aman dari kehilangan tulisan:

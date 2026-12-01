@@ -213,13 +213,13 @@ object Sync {
             return FolderStore(dir, cfg?.optString("gagal").orEmpty(), cfg?.optLong("lambat", 0L) ?: 0L)
         }
         val token = GoogleAuth.silentToken(app) ?: return null
-        return DriveStore(token) { old -> GoogleAuth.refresh(app, old) }
+        return DriveStore(token, refresh = { old -> GoogleAuth.refresh(app, old) })
     }
 
     /** Selesai masuk lewat layar Google: nyalakan sinkron dan langsung sinkron. */
     fun signedIn(token: String) {
         repo().appScope.launch {
-            val drive = DriveStore(token) { old -> GoogleAuth.refresh(app, old) }
+            val drive = DriveStore(token, refresh = { old -> GoogleAuth.refresh(app, old) })
             val email = drive.accountEmail().orEmpty()
             val project = drive.projectNumber().orEmpty()
             projectChecked = project.isNotEmpty()
