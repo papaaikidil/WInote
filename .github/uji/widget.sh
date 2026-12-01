@@ -148,16 +148,16 @@ if [ -n "$B" ]; then
   adb shell "screenrecord --time-limit 12 --size 1280x900 /sdcard/gulir.mp4" >/dev/null 2>&1 &
   REC=$!
   sleep 1
-  for k in 1 2 3 4 5 6 7 8 9 10; do adb shell input swipe $X $Y1 $X $Y2 150; sleep 0.4; done
+  for k in 1 2 3 4 5 6 7 8 9 10; do adb shell input swipe $X $Y1 $X $Y2 260; sleep 0.5; done
   wait $REC
   adb pull /sdcard/gulir.mp4 $OUT/gulir.mp4 >/dev/null 2>&1
   echo "sesudah gulir: $(hitung_memuat)" | tee -a $OUT/hasil.txt
   lihat widget-sesudah-gulir
   # Gulir balik ke atas, lalu sekali lagi ke bawah (dari cache).
-  for k in 1 2 3 4 5 6 7 8; do adb shell input swipe $X $Y2 $X $Y1 120; done
+  for k in 1 2 3 4 5 6 7 8; do adb shell input swipe $X $Y2 $X $Y1 260; done
   sleep 2
   for k in 1 2 3 4; do
-    adb shell input swipe $X $Y1 $X $Y2 120
+    adb shell input swipe $X $Y1 $X $Y2 260
     echo "gulir ulang $k: $(hitung_memuat)" | tee -a $OUT/hasil.txt
   done
   lihat widget-gulir-ulang
