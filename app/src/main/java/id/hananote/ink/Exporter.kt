@@ -31,8 +31,13 @@ enum class ExportFormat(val label: String, val ext: String, val mime: String) {
     DOCX("Word (.docx)", "docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
 }
 
-/** Isi berkas Word: teks yang bisa disunting, gambar halaman persis seperti di layar, atau keduanya. */
-enum class DocContent(val label: String) { BOTH("Teks + gambar"), PAGES("Gambar saja"), TEXT("Teks saja") }
+/**
+ * Isi berkas Word: seperti halaman (teks ketik, tabel, dan gambar tetap bisa diedit; coretan ikut sebagai gambar di
+ * tempatnya), teks yang bisa disunting, gambar halaman persis seperti di layar, atau keduanya.
+ */
+enum class DocContent(val label: String) {
+    LAYOUT("Seperti halaman"), BOTH("Teks + gambar"), PAGES("Gambar saja"), TEXT("Teks saja"),
+}
 
 /** Satu halaman catatan di dokumen Word: teksnya (null bila tidak disertakan) dan gambarnya (JPEG). */
 class DocPage(val meta: PageMeta, val paragraphs: List<String>?, val jpeg: ByteArray?)

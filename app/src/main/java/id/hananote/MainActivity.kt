@@ -1,6 +1,14 @@
 package id.hananote
 
 import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.lifecycle.lifecycleScope
+import id.hananote.data.CrashLog
+import id.hananote.word.WordException
+import id.hananote.ink.WordExport
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -33,7 +41,44 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleTestIntent(intent)
-        handleWidgetIntent(intent)
+        if (!handleFileIntent(intent)) handleWidgetIntent(intent)
+    }
+
+    /**
+     * Dokumen dari aplikasi lain ("Buka dengan WInote" atau "Bagikan" dari WhatsApp, pengelola berkas, …): dokumen
+     * Word atau PDF menjadi catatan baru di buku yang terakhir dipakai, lalu langsung dibuka.
+     */
+    private fun handleFileIntent(intent: Intent?): Boolean {
+        if (intent == null) return false
+        val uri: Uri = when (intent.action) {
+            Intent.ACTION_VIEW -> intent.data
+            Intent.ACTION_SEND -> androidx.core.content.IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+            else -> null
+        } ?: return false
+        val app = applicationContext
+        val repo = Repository.get(app)
+        val type = intent.type ?: runCatching { contentResolver.getType(uri) }.getOrNull().orEmpty()
+        val name = repo.displayName(app, uri).orEmpty()
+        val pdf = type == "application/pdf" || uri.toString().endsWith(".pdf", ignoreCase = true)
+        Toast.makeText(this, if (pdf) "Membuka PDF…" else "Membuka dokumen Word…", Toast.LENGTH_SHORT).show()
+        lifecycleScope.launch {
+            val res = withContext(Dispatchers.IO) {
+                runCatching {
+                    val book = repo.importBook()
+                    if (pdf) repo.createNoteFromPdf(app, book, uri) ?: throw WordException("PDF ini tidak bisa dibuka (rusak atau berkata sandi).")
+                    else repo.createNoteFromWord(app, book, uri)
+                }
+            }
+            res.onSuccess { openRequest.value = it.id }
+                .onFailure { e ->
+                    CrashLog.note("buka berkas gagal: ${e.javaClass.simpleName}: ${e.message}")
+                    val msg = (e as? WordException)?.message ?: "Dokumen ${name.ifEmpty { "ini" }} tidak bisa dibuka."
+                    Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
+                }
+        }
+        // Sudah ditangani: jangan diulang bila layar dibuat ulang.
+        setIntent(Intent(this, MainActivity::class.java))
+        return true
     }
 
     /** Dari widget: buka catatan tertentu, atau buat catatan baru lalu buka. */
@@ -53,7 +98,13 @@ class MainActivity : ComponentActivity() {
                 val repo = Repository.get(applicationContext)
                 // Uji: catatan baru dari berkas PDF di folder data aplikasi (seperti "Buka PDF untuk ditulisi…").
                 val pdf = intent.getStringExtra("uji_pdf")
-                val n = if (pdf != null) {
+                // Uji: catatan baru dari dokumen Word di folder data aplikasi (seperti "Buka dokumen Word…").
+                val word = intent.getStringExtra("uji_word")
+                val n = if (word != null) {
+                    runCatching {
+                        repo.createNoteFromWord(applicationContext, repo.importBook(), android.net.Uri.fromFile(java.io.File(filesDir, word)))
+                    }.onFailure { CrashLog.note("uji word: ${it.javaClass.simpleName}: ${it.message}") }.getOrNull()
+                } else if (pdf != null) {
                     runCatching {
                         val quick = repo.createQuickNote()
                         repo.deleteNote(quick.id)
@@ -85,8 +136,29 @@ class MainActivity : ComponentActivity() {
         Repository.get(app).appScope.launch { Backups.maybeAuto(app) }
     }
 
+    /** Uji (APK debug): "uji_ekspor_word" = catatan itu diekspor ke Word "seperti halaman" (files/ekspor.docx). */
+    private fun handleExportTest(intent: Intent?) {
+        val noteId = intent?.getStringExtra("uji_ekspor_word") ?: return
+        if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0) return
+        intent.removeExtra("uji_ekspor_word")
+        val repo = Repository.get(applicationContext)
+        Thread {
+            val out = java.io.File(filesDir, "ekspor.docx")
+            val done = java.io.File(filesDir, "ekspor-selesai.txt")
+            out.delete()
+            done.delete()
+            val r = runCatching {
+                val note = repo.notes.value.first { it.id == noteId }
+                val parts = repo.loadPages(noteId).map { it to repo.loadContent(noteId, it.id) }
+                WordExport.write(note.title, parts, repo.noteDir(noteId), repo.wordInfo(noteId), out) {}
+            }
+            done.writeText(r.exceptionOrNull()?.let { "GAGAL ${it.javaClass.simpleName}: ${it.message}" } ?: "OK")
+        }.start()
+    }
+
     /** Uji (APK debug): "uji_sinkron" = sinkron sekarang, hasilnya ditulis ke sinkron-hasil.txt di folder data. */
     private fun handleTestIntent(intent: Intent?) {
+        handleExportTest(intent)
         if (intent?.getBooleanExtra("uji_sinkron", false) != true) return
         if (Repository.testConfig(applicationContext) == null) return
         intent.removeExtra("uji_sinkron")
@@ -157,7 +229,7 @@ class MainActivity : ComponentActivity() {
         Sync.init(applicationContext)
         if (savedInstanceState == null) {
             handleTestIntent(intent)
-            handleWidgetIntent(intent)
+            if (!handleFileIntent(intent)) handleWidgetIntent(intent)
         }
         Handwriting.language = runCatching {
             InkLanguage.valueOf(repo.prefs.getString("hw_lang", InkLanguage.AUTO.name) ?: InkLanguage.AUTO.name)

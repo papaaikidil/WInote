@@ -549,6 +549,9 @@ object InkRenderer {
 
     // ---------- teks ketik ----------
 
+    /** Jarak tab bawaan (poin), sama dengan Word. */
+    private const val TAB_STOP = 36
+
     fun layoutFor(t: TextItem): StaticLayout {
         t.layout?.let { return it }
         // Setiap teks punya cat sendiri supaya aman digambar dari dua jalur sekaligus.
@@ -563,6 +566,16 @@ object InkRenderer {
         // (kursor di baris baru langsung duduk di garis, tidak meloncat saat huruf pertama diketik).
         val source = if (pitch > 0f && (t.text.isEmpty() || t.text.endsWith('\n'))) t.text + "\u200B" else t.text
         var body = styled(listText(source, p), t.runs)
+        // Tab seperti di Word: berhenti tiap setengah inci (36 poin), bukan tiap 20 satuan bawaan Android.
+        if (source.indexOf('\t') >= 0) {
+            val s = body as? SpannableString ?: SpannableString(body)
+            var k = 1
+            while (k * TAB_STOP < w && k < 200) {
+                s.setSpan(android.text.style.TabStopSpan.Standard(k * TAB_STOP), 0, s.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
+                k++
+            }
+            body = s
+        }
         if (pitch > 0f) {
             val s = body as? SpannableString ?: SpannableString(body)
             s.setSpan(LinePitchSpan(pitch), 0, s.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)

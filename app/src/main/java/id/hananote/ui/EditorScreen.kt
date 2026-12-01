@@ -273,6 +273,7 @@ import id.hananote.ink.DocContent
 import id.hananote.ink.DocPage
 import id.hananote.ink.ExportFormat
 import id.hananote.ink.Exporter
+import id.hananote.ink.WordExport
 import id.hananote.ink.InkLanguage
 import id.hananote.ink.PageIndexer
 import id.hananote.data.CalendarItem
@@ -421,6 +422,9 @@ fun parseSize(text: String): Float? = text.replace(',', '.').toFloatOrNull()?.ta
 private const val PAGE_CACHE = 14
 
 class EditorController(private val repo: Repository, val noteId: String) {
+    /** Catatan ini dibuka dari dokumen Word: ekspor Word bawaannya "Seperti halaman" (tetap bisa diedit). */
+    val fromWord: Boolean by lazy { repo.wordInfo(noteId) != null }
+
     private val prefs = repo.prefs
 
     var title by mutableStateOf(repo.note(noteId)?.title ?: "Catatan")
@@ -2479,6 +2483,17 @@ class EditorController(private val repo: Repository, val noteId: String) {
                             }
                             files.add(f)
                         }
+                    }
+                    doc == DocContent.LAYOUT -> {
+                        // Word yang bisa diedit, disusun seperti halaman catatan.
+                        val parts = ArrayList<Pair<PageMeta, PageContent>>()
+                        for (meta in targets) parts.add(meta to contentOf(meta))
+                        val info = withContext(Dispatchers.IO) { repo.wordInfo(noteId) }
+                        val f = File(dir, "$base.docx")
+                        withContext(Dispatchers.Default) {
+                            WordExport.write(title, parts, imageDir, info, f) { i -> exportBusy = "Menyusun dokumen Word: halaman ${i + 1} dari ${targets.size}…" }
+                        }
+                        files.add(f)
                     }
                     else -> {
                         val wantText = doc != DocContent.PAGES
@@ -7566,9 +7581,10 @@ private fun MiniCalendar(month: YearMonth, picked: LocalDate, today: LocalDate, 
 @Composable
 private fun ExportDialog(c: EditorController, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    var format by rememberSaveable { mutableStateOf(ExportFormat.PNG) }
-    var all by rememberSaveable { mutableStateOf(false) }
-    var doc by rememberSaveable { mutableStateOf(DocContent.BOTH) }
+    // Catatan dari dokumen Word: bawaannya kembali ke Word, semua halaman, seperti halaman.
+    var format by rememberSaveable { mutableStateOf(if (c.fromWord) ExportFormat.DOCX else ExportFormat.PNG) }
+    var all by rememberSaveable { mutableStateOf(c.fromWord) }
+    var doc by rememberSaveable { mutableStateOf(if (c.fromWord) DocContent.LAYOUT else DocContent.BOTH) }
     // Pilih halaman tertentu (mis. "1-3, 5"): mengambil sebagian halaman jadi berkas baru.
     var picking by rememberSaveable { mutableStateOf(false) }
     var pickText by rememberSaveable { mutableStateOf("") }
@@ -7623,6 +7639,7 @@ private fun ExportDialog(c: EditorController, onDismiss: () -> Unit) {
                         }
                         Text(
                             when (doc) {
+                                DocContent.LAYOUT -> "Teks ketik, tabel, dan gambar tetap bisa diedit di Word, di posisi yang sama seperti di halaman. Coretan pena dan stiker ikut sebagai gambar di tempatnya."
                                 DocContent.BOTH -> "Tiap halaman: teks ketik dan tulisan tangan yang terbaca jadi teks yang bisa diedit, lalu gambar halamannya persis seperti di layar."
                                 DocContent.PAGES -> "Tiap halaman jadi gambar utuh di dokumen Word, persis seperti di layar."
                                 DocContent.TEXT -> "Teks ketik dan tulisan tangan dibaca jadi teks biasa yang bisa diedit. Gambar dan coretan tidak ikut."

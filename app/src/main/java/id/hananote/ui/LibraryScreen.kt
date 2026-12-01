@@ -2,6 +2,7 @@
 
 package id.hananote.ui
 
+import id.hananote.word.WordException
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
@@ -181,12 +182,20 @@ private sealed interface LibDialog {
 }
 
 /** Aksi yang dipakai kartu buku dan kartu catatan. */
+/** Jenis berkas Word yang bisa dibuka (.docx, .doc, .docm). */
+private val WORD_TYPES = arrayOf(
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/msword",
+    "application/vnd.ms-word.document.macroEnabled.12",
+)
+
 private class LibActions(
     val selectBook: (String?) -> Unit,
     val openNote: (Note) -> Unit,
     val search: () -> Unit,
     val show: (LibDialog?) -> Unit,
     val importPdf: (bookId: String) -> Unit,
+    val importWord: (bookId: String) -> Unit,
     val scanDoc: (bookId: String) -> Unit,
     val pinBook: (Book, Boolean) -> Unit,
     val pinNote: (Note, Boolean) -> Unit,
@@ -273,6 +282,24 @@ fun LibraryScreen(
             }
         }
     }
+    // Dokumen Word: jadi catatan baru yang teks dan tabelnya bisa diedit.
+    var wordBusy by remember { mutableStateOf(false) }
+    var wordError by remember { mutableStateOf<String?>(null) }
+    val pickWord = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val book = pdfBook
+        if (uri != null && book != null) {
+            wordBusy = true
+            scope.launch {
+                val res = withContext(Dispatchers.IO) { runCatching { repo.createNoteFromWord(context.applicationContext, book, uri) } }
+                wordBusy = false
+                res.onSuccess { onOpenNote(it) }.onFailure { e ->
+                    CrashLog.note("buka Word gagal: ${e.javaClass.simpleName}: ${e.message}")
+                    wordError = (e as? WordException)?.message
+                        ?: if (e is OutOfMemoryError) "Dokumen terlalu besar untuk dibuka." else "Dokumen ini tidak bisa dibuka."
+                }
+            }
+        }
+    }
     // Pindai dokumen: hasil PDF-nya langsung jadi catatan baru di buku yang dipilih.
     var scanError by remember { mutableStateOf<String?>(null) }
     val scanner = rememberDocScanner(
@@ -307,6 +334,10 @@ fun LibraryScreen(
                 pdfBook = book
                 runCatching { pickPdf.launch(arrayOf("application/pdf")) }
             },
+            importWord = { book ->
+                pdfBook = book
+                runCatching { pickWord.launch(WORD_TYPES) }
+            },
             scanDoc = { book ->
                 pdfBook = book
                 scanner()
@@ -330,6 +361,28 @@ fun LibraryScreen(
                 }
             },
             confirmButton = {},
+        )
+    }
+    if (wordBusy) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("Membuka dokumen Word") },
+            text = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
+                    Spacer(Modifier.width(14.dp))
+                    Text("Menyusun halaman…")
+                }
+            },
+            confirmButton = {},
+        )
+    }
+    wordError?.let { msg ->
+        AlertDialog(
+            onDismissRequest = { wordError = null },
+            title = { Text("Dokumen Word tidak bisa dibuka") },
+            text = { Text(msg) },
+            confirmButton = { TextButton(onClick = { wordError = null }) { Text("OK") } },
         )
     }
     if (pdfError) {
@@ -1166,6 +1219,7 @@ private fun LibraryDialogs(
         is LibDialog.NewNote -> NewNoteDialog(
             repo.prefs, onDismiss,
             onPdf = { actions.importPdf(dialog.bookId); onDismiss() },
+            onWord = { actions.importWord(dialog.bookId); onDismiss() },
             onScan = { actions.scanDoc(dialog.bookId); onDismiss() },
         ) { title, w, h, template, color ->
             val n = repo.createNote(dialog.bookId, title, w, h, template, color)
@@ -1515,6 +1569,7 @@ private fun NewNoteDialog(
     prefs: SharedPreferences,
     onDismiss: () -> Unit,
     onPdf: () -> Unit,
+    onWord: () -> Unit,
     onScan: () -> Unit,
     onCreate: (String, Float, Float, PaperTemplate, Int) -> Unit,
 ) {
@@ -1552,6 +1607,11 @@ private fun NewNoteDialog(
                     Icon(Icons.Filled.PictureAsPdf, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
                     Text("Buka PDF untuk ditulisi…")
+                }
+                OutlinedButton(onClick = onWord, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Filled.Description, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Buka dokumen Word…")
                 }
                 OutlinedButton(onClick = onScan, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Filled.DocumentScanner, contentDescription = null)

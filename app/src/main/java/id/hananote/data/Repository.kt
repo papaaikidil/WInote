@@ -20,6 +20,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
+import id.hananote.word.WImage
+import id.hananote.word.WordException
+import id.hananote.word.WordFiles
+import id.hananote.word.WordLayout
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.DataInputStream
@@ -511,6 +515,76 @@ class Repository private constructor(context: Context) {
             note
         }
     }
+
+    /** Buku untuk catatan yang dibuka dari aplikasi lain: buku yang terakhir dipakai, atau buku pertama di rak. */
+    fun importBook(): String = synchronized(lock) {
+        _notes.value.maxByOrNull { it.updated }?.bookId?.takeIf { id -> _books.value.any { it.id == id } }
+            ?: shelfOrder(_books.value).firstOrNull()?.id
+            ?: createBook("Catatan", BookColors[0]).id
+    }
+
+    /**
+     * Catatan baru dari dokumen Word (.docx atau .doc): tiap halaman seukuran kertas Word, teksnya teks ketik yang
+     * bisa diedit, tabelnya tabel WInote, gambarnya ikut. Gagal: [WordException] berisi alasannya.
+     */
+    fun createNoteFromWord(context: Context, bookId: String, uri: Uri, title: String = ""): Note {
+        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+            val bos = java.io.ByteArrayOutputStream()
+            val buf = ByteArray(64 * 1024)
+            var total = 0L
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                total += n
+                if (total > 150L * 1024 * 1024) throw WordException("Dokumen Word terlalu besar (lebih dari 150 MB).")
+                bos.write(buf, 0, n)
+            }
+            bos.toByteArray()
+        } ?: throw WordException("Berkas tidak bisa dibuka.")
+        val doc = WordFiles.read(bytes)
+        val id = UUID.randomUUID().toString()
+        val dir = File(notesRoot, id).apply { mkdirs() }
+        try {
+            val pages = WordLayout.layout(doc) { im -> saveWordImage(dir, im) }
+            for (p in pages) PageIO.write(File(dir, "${p.meta.id}.bin"), p.content)
+            synchronized(lock) { writePages(id, pages.map { it.meta }) }
+            val src = displayName(context, uri)
+            // Batas kertas dan font asli, dipakai lagi saat disimpan kembali ke Word.
+            writeAtomic(
+                File(dir, WORD_INFO),
+                JSONObject().put("source", src.orEmpty()).put("ml", doc.marginL.toDouble()).put("mt", doc.marginT.toDouble())
+                    .put("mr", doc.marginR.toDouble()).put("mb", doc.marginB.toDouble()).put("font", doc.font)
+                    .put("size", doc.size.toDouble()).toString(),
+            )
+            return synchronized(lock) {
+                val now = System.currentTimeMillis()
+                val note = Note(id, bookId, title.ifBlank { src ?: "Dokumen Word" }, now, now, pages.size, order = topNoteOrder(bookId))
+                _notes.value = _notes.value + note
+                saveNotes()
+                touchBook(bookId, now)
+                widgetsChanged()
+                note
+            }
+        } catch (e: Throwable) {
+            dir.deleteRecursively()
+            throw e
+        }
+    }
+
+    /** Gambar dari dokumen Word disimpan di folder catatan; null bila bukan gambar yang bisa ditampilkan. */
+    private fun saveWordImage(dir: File, im: WImage): WordLayout.Saved? {
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(im.bytes, 0, im.bytes.size, o)
+        if (o.outWidth <= 0 || o.outHeight <= 0) return null
+        val ext = if (im.ext == "jpeg") "jpg" else im.ext
+        val name = "img_" + UUID.randomUUID().toString() + "." + ext
+        File(dir, name).writeBytes(im.bytes)
+        return WordLayout.Saved(name, o.outWidth, o.outHeight)
+    }
+
+    /** Catatan ini dibuka dari dokumen Word: batas kertas dan font aslinya (null bila bukan). */
+    fun wordInfo(noteId: String): JSONObject? =
+        File(File(notesRoot, noteId), WORD_INFO).takeIf { it.exists() }?.let { runCatching { JSONObject(it.readText()) }.getOrNull() }
 
     /** Simpan pengaturan nomor halaman catatan [id] (kosong = tanpa nomor). */
     fun setPageNumbers(id: String, spec: String) = synchronized(lock) {
@@ -1466,6 +1540,9 @@ class Repository private constructor(context: Context) {
 
         private fun testRootName(context: Context): String =
             testConfig(context)?.optString("root", "")?.takeIf { it.matches(Regex("hana(-[A-Za-z0-9]{1,16})?")) } ?: "hana"
+
+        /** Keterangan dokumen Word asal (batas kertas, font) di folder catatan yang dibuka dari Word. */
+        const val WORD_INFO = "word.json"
 
         /** Nama berkas yang boleh ada di dalam folder catatan. */
         private val SAFE_NAME = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,120}")
