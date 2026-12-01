@@ -590,7 +590,7 @@ class InkView(context: Context) : View(context) {
 
     /** Bingkai di bawah jari saat satu gambar sedang diseret: gambar itu masuk ke bingkai ini bila dilepas. */
     private var dropFrame: FrameItem? = null
-    private val framePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val fitPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     /** Bingkai yang fotonya sedang diatur (digeser dan diperbesar di dalam bingkai); null bila tidak. */
     private var fitFrame: FrameItem? = null
@@ -4958,7 +4958,7 @@ class InkView(context: Context) : View(context) {
                 cancelSelectForZoom()
                 startZoom(e, skip = -1)
             }
-            Mode.TURN -> Unit
+            Mode.TURN, Mode.FRAMEFIT -> Unit
             Mode.CHECKTAP -> if (!stylus) startZoom(e, skip = -1)
             Mode.TAPETAP -> if (!stylus) { tapeHit = null; startZoom(e, skip = -1) }
             Mode.PDFSEL, Mode.PDFFIELD -> if (!stylus) {
@@ -6707,8 +6707,8 @@ class InkView(context: Context) : View(context) {
         val bmp = imageDir?.let { ImageCache.get(File(it, img.file), Frames.bucket(filled, scale)) }
         c.save()
         if (f.rotation != 0f) c.rotate(f.rotation, f.cx, f.cy)
-        Frames.drawWith(c, filled, bmp, framePaint)
-        Frames.drawOutline(c, f, framePaint, accentColor, 2.5f * density / scale)
+        Frames.drawWith(c, filled, bmp, fitPaint)
+        Frames.drawOutline(c, f, fitPaint, accentColor, 2.5f * density / scale)
         c.restore()
     }
 
@@ -6876,27 +6876,27 @@ class InkView(context: Context) : View(context) {
             c.save()
             val hole = Frames.photoPath(f, Path())
             c.clipOutPath(hole)
-            framePaint.reset()
-            framePaint.isFilterBitmap = true
-            framePaint.alpha = 92
-            c.drawBitmap(bmp, null, img, framePaint)
+            fitPaint.reset()
+            fitPaint.isFilterBitmap = true
+            fitPaint.alpha = 92
+            c.drawBitmap(bmp, null, img, fitPaint)
             c.restore()
         }
-        framePaint.reset()
-        framePaint.isAntiAlias = true
-        framePaint.style = Paint.Style.STROKE
-        framePaint.strokeWidth = 1.5f * density / scale
-        framePaint.color = accentColor
-        framePaint.pathEffect = android.graphics.DashPathEffect(floatArrayOf(6f * density / scale, 4f * density / scale), 0f)
-        c.drawRect(img, framePaint)
-        framePaint.pathEffect = null
-        Frames.drawOutline(c, f, framePaint, accentColor, 2f * density / scale)
+        fitPaint.reset()
+        fitPaint.isAntiAlias = true
+        fitPaint.style = Paint.Style.STROKE
+        fitPaint.strokeWidth = 1.5f * density / scale
+        fitPaint.color = accentColor
+        fitPaint.pathEffect = android.graphics.DashPathEffect(floatArrayOf(6f * density / scale, 4f * density / scale), 0f)
+        c.drawRect(img, fitPaint)
+        fitPaint.pathEffect = null
+        Frames.drawOutline(c, f, fitPaint, accentColor, 2f * density / scale)
         // Pegangan di sudut foto, tanda bisa digeser.
-        framePaint.reset()
-        framePaint.isAntiAlias = true
-        framePaint.color = accentColor
+        fitPaint.reset()
+        fitPaint.isAntiAlias = true
+        fitPaint.color = accentColor
         val r = 5f * density / scale
-        for (x in floatArrayOf(img.left, img.right)) for (y in floatArrayOf(img.top, img.bottom)) c.drawCircle(x, y, r, framePaint)
+        for (x in floatArrayOf(img.left, img.right)) for (y in floatArrayOf(img.top, img.bottom)) c.drawCircle(x, y, r, fitPaint)
         c.restore()
     }
 

@@ -1293,6 +1293,24 @@ chip Mode baca menandai halaman ini secara manual.
   Segitiga, Belah ketupat, Segi enam, Bintang, Hati) pindah ke tombol **Bentuk** tersendiri. Tombol yang sedang dipakai
   disorot.
 
+## Perubahan 0.1.151: Bingkai foto seperti di Canva
+
+- **Sisipkan → Bingkai** (di HP: menu **Sisipkan → Bingkai foto**) membuka pemilih bingkai dengan 18 bentuk: kotak,
+  kotak tumpul, lingkaran, oval, lengkung, daun, segitiga, belah ketupat, segi lima, segi enam, bintang, hati,
+  bunga, awan, organik, balon kata, serta bingkai berhias **Polaroid** dan **Film**.
+- **Bingkai bertepi pudar**: pilihan "Pudar kotak", "Pudar oval", "Pudar lingkaran", "Pudar hati", "Pudar awan", dan
+  "Pudar organik" memudarkan tepi foto sampai bening, sehingga foto tampak menyatu dengan kertas atau latar di
+  bawahnya. Bingkai bentuk apa pun bisa dipudarkan lewat tombol **Tepi pudar** (Tegas, Sedikit, Sedang, Banyak).
+- **Seret gambar ke dalam bingkai**: di mode Pilih, geser gambar ke atas bingkai. Selama gambar berada di atas
+  bingkai, bingkai langsung menampilkan hasilnya dan diberi garis sorot; lepaskan jari, gambar otomatis masuk dan
+  memenuhi bingkai (dipotong seperlunya). Gambar yang diseret ke bingkai yang sudah berisi menggantikan isinya.
+- Bingkai kosong yang sedang dipilih juga bisa diisi dengan **Isi gambar**, atau dengan menyisipkan gambar biasa.
+- **Atur gambar**: geser foto di dalam bingkai untuk memilih bagian yang tampil, cubit atau geser penggeser untuk
+  memperbesar; bagian foto di luar bingkai tampil samar selama diatur. **Tengah** mengembalikan letaknya.
+- Bilah bingkai juga punya **Ganti gambar**, **Keluarkan** (foto keluar lagi jadi gambar lepas), dan **Bentuk**
+  untuk mengganti bentuk tanpa kehilangan fotonya. Semua langkah bisa diurungkan.
+- Bingkai ikut tersimpan, tersinkron, diekspor ke PDF/gambar/Word, dan disalin-tempel antarcatatan.
+
 ## Perubahan 0.1.150: Widget "Satu catatan" tidak tersentak saat digulir
 
 - Sebelumnya gambar tiap halaman (terutama PDF/hasil pindaian) baru digambar saat widget digulir. Selama itu butir
