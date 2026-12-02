@@ -156,10 +156,14 @@ lihat transisi-diatur
 tap_node "Halaman sebelumnya" 3 || adb shell input keyevent KEYCODE_PAGE_UP
 sleep 2
 lihat halaman-1
-tap_node "Putar dari sini" 5 || { alat; tap_node "Putar slide" 5; }
-lihat slide-awal
-sleep 3
+tap_node "Putar dari sini" 1 || { alat; tap_node "Putar slide" 1; }
+sleep 1
+shot slide-awal-menu
+sleep 4
 lihat slide-tanpa-petunjuk
+adb shell input tap $((W / 2)) $((H * 4 / 100)); sleep 2
+lihat menu-dibuka
+adb shell input tap $((W / 2)) $((H * 4 / 100)); sleep 2
 X=$((W * 80 / 100)); Y=$((H * 55 / 100))
 cepat "input tap $X $Y" 0.35 langkah1-tertulis-tengah
 sleep 6

@@ -1722,9 +1722,13 @@ class InkView(context: Context) : View(context) {
         if (boxes.isEmpty()) return
         val rad = 11f * density / scale
         badgeText.textSize = 13f * density / scale
+        val placed = ArrayList<Pair<Float, Float>>()
         for ((order, b) in boxes) {
-            val cx = b.left - rad * 0.4f
+            var cx = b.left - rad * 0.4f
             val cy = b.top - rad * 0.4f
+            // Objek yang bertumpuk di tempat sama: nomornya dijajarkan, tidak saling menutupi.
+            while (placed.any { (x, y) -> kotlin.math.abs(x - cx) < rad * 2f && kotlin.math.abs(y - cy) < rad * 2f }) cx += rad * 2.3f
+            placed.add(cx to cy)
             badgePaint.style = Paint.Style.FILL
             badgePaint.color = accentColor
             c.drawCircle(cx, cy, rad, badgePaint)
