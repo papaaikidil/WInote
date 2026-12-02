@@ -1293,6 +1293,36 @@ chip Mode baca menandai halaman ini secara manual.
   Segitiga, Belah ketupat, Segi enam, Bintang, Hati) pindah ke tombol **Bentuk** tersendiri. Tombol yang sedang dipakai
   disorot.
 
+## Perubahan 0.1.154: Rumus di tabel dan dua catatan berdampingan
+
+- **Rumus di sel tabel**, seperti di Word/Excel: isi sel yang diawali **=** dihitung dan hasilnya yang tampil. Ketuk dua
+  kali sel, lalu **Rumus** di bilah sel: pilih cepat (Jumlah di atas, Jumlah di kiri, Rata-rata, Terbesar, Terkecil,
+  Banyak angka, Kalikan sel di kiri) atau tulis sendiri, dengan hasilnya langsung terlihat. Ketuk sel di peta kecil
+  tabel untuk memasukkan namanya.
+  - Nama sel: huruf kolom + nomor baris (A1, B5), rentang **B2:B6**. **ATAS, BAWAH, KIRI, KANAN** = semua angka di arah
+    itu. Fungsi: SUM/JUMLAH, AVERAGE/RATA-RATA, MIN, MAX, COUNT, PRODUCT, ROUND, ABS. Hitungan + − × ÷ ^ dan %
+    (boleh `x` untuk kali dan `:` untuk bagi). Isi fungsi dipisah titik koma: `=ROUND(B2/3;0)`.
+  - Angka ditulis cara Indonesia (150.000; 2,5). "Rp", "$", satuan (50 kg), dan persen (10%) dikenali; jumlah harga
+    ber-Rp tampil ber-Rp, dan 50 kg × Rp3.000 = Rp150.000.
+  - Angka diubah, hasilnya ikut berubah (bahkan selagi mengetik). Selama sel berumus diketik, rumusnya yang tampil.
+  - Kesalahan tampil jelas: #BAGI 0, #SEL? (sel di luar tabel), #MELINGKAR (rumus saling menunjuk). Rumus yang
+    tidak terbaca tetap tampil apa adanya (teks biasa yang kebetulan diawali "=" tidak berubah), dan jendela Rumus
+    menjelaskan apa yang salah.
+  - Baris/kolom ditambah atau dihapus: nama sel di rumus ikut bergeser; baris yang disisipkan tepat di atas baris
+    jumlah ikut terjumlah.
+  - **Jumlahkan**: pilih beberapa sel (seret, atau pegangan kolom), ketuk Jumlahkan; rumus jumlahnya ditaruh di sel
+    tepat di bawahnya (baris baru bila sudah terisi). Satu baris dipilih: di sel kanannya.
+  - Hasil rumus ikut di pencarian, ekspor PDF/gambar, dan Word (Word menerima hasilnya, bukan rumusnya).
+- **Dua catatan berdampingan** (Alat → **Berdampingan**; di HP menu ⋮ → Catatan berdampingan): pilih catatan lain,
+  misalnya PDF kontrak, untuk tampil di samping catatan yang sedang ditulis. Layar mendatar: kiri-kanan; tegak:
+  atas-bawah.
+  - Catatan di samping bisa ditulisi pena (alat, warna, dan tebal sama dengan catatan utama), digeser/diperbesar
+    dengan jari, dan dibalik halamannya; link dan rekaman bisa dibuka. Mengetik dan memilih tetap di catatan utama.
+  - Bilah atasnya: ganti catatan (ketuk judul), ◀ halaman ▶, urungkan, **kunci** (hanya baca, supaya tidak tercoret),
+    **tukar** (yang di samping jadi catatan utama), tutup.
+  - Garis pembatas bisa diseret (ketuk dua kali: kembali setengah-setengah). Pasangan catatannya diingat, jadi saat
+    catatan dibuka lagi yang di samping ikut terbuka.
+
 ## Perubahan 0.1.153: Presentasi mind map ala Prezi
 
 - **Presentasikan mind map**: pilih mind map lalu ketuk **Presentasikan** (atau tombol yang sama di bilah mind map

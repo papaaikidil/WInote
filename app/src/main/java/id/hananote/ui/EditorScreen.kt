@@ -3317,7 +3317,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
             notice = "Rumus di ${p.name} dihapus."
             return
         }
-        val shown = t2.shownCell(p.r, p.c)
+        val shown = t2.previewFormula(p.r, p.c, f)
         notice = if (shown.startsWith("#")) {
             "Rumus di ${p.name} belum benar ($shown). Ketuk dua kali selnya lalu Rumus untuk memperbaiki."
         } else if (!prefs.getBoolean("hint_formula", false)) {

@@ -180,13 +180,20 @@ object TableFormulas {
      * Isi tampil semua sel tabel [rows] × [cols] dengan isi asli [cells]: sel berumus diganti hasilnya, sel lain
      * tetap. [span] (baris, kolom) → [r, c, rs, cs] sel (gabungan) yang tampil di sana.
      */
-    fun evaluate(rows: Int, cols: Int, cells: List<String>, span: (Int, Int) -> IntArray): List<String> {
+    fun evaluate(rows: Int, cols: Int, cells: List<String>, span: (Int, Int) -> IntArray): List<String> =
+        evaluate(rows, cols, cells, span, rawOnSyntax = true)
+
+    /**
+     * [rawOnSyntax]: sel yang isinya tidak bisa dibaca sebagai rumus (misalnya teks biasa yang kebetulan diawali "=")
+     * tetap menampilkan isinya sendiri, bukan "#RUMUS?".
+     */
+    private fun evaluate(rows: Int, cols: Int, cells: List<String>, span: (Int, Int) -> IntArray, rawOnSyntax: Boolean): List<String> {
         if (cells.none { isFormula(it) }) return cells
         val e = Engine(rows, cols, cells, span)
         return List(rows * cols) { k ->
             if (!isFormula(cells[k])) cells[k] else when (val v = e.valueAt(k)) {
                 is N -> format(v.n)
-                is E -> v.code
+                is E -> if (rawOnSyntax && v.code == ERR_SYNTAX) cells[k] else v.code
                 else -> ""
             }
         }
@@ -198,7 +205,7 @@ object TableFormulas {
         if (k !in cells.indices) return ""
         val next = cells.toMutableList()
         next[k] = formula
-        return evaluate(rows, cols, next, span)[k]
+        return evaluate(rows, cols, next, span, rawOnSyntax = false)[k]
     }
 
     private class Engine(val rows: Int, val cols: Int, val cells: List<String>, val span: (Int, Int) -> IntArray) {
