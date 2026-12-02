@@ -4350,9 +4350,9 @@ class EditorController(private val repo: Repository, val noteId: String) {
     var animSteps by mutableIntStateOf(0)
         private set
 
-    fun toggleAnimView() = setAnimView(!animView)
+    fun toggleAnimView() = showAnimView(!animView)
 
-    fun setAnimView(on: Boolean) {
+    fun showAnimView(on: Boolean) {
         animView = on
         view?.showAnimBadges = on
         if (on) refreshAnimInfo()
@@ -4368,7 +4368,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
     fun setSelectionAnim(a: SlideAnim?) {
         CrashLog.note("animasi: ${a?.effect?.name ?: "hapus"}")
         view?.setSelectionAnim(a)
-        if (!animView) setAnimView(true) else refreshAnimInfo()
+        if (!animView) showAnimView(true) else refreshAnimInfo()
     }
 
     /** Transisi halaman ini (atau semua halaman) saat diputar sebagai slide. */
@@ -7013,7 +7013,7 @@ private fun AnimBar(c: EditorController, onTransition: () -> Unit, modifier: Mod
             Spacer(Modifier.width(4.dp))
             TextButton(onClick = onTransition) { Text("Transisi: ${c.page.slideTransition.label}") }
             TextButton(onClick = { c.startSlideShow(ctx) }) { Text("Putar dari sini") }
-            TextButton(onClick = { c.setAnimView(false) }) { Text("Selesai") }
+            TextButton(onClick = { c.showAnimView(false) }) { Text("Selesai") }
         }
     }
 }
