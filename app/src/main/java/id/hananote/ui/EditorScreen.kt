@@ -2315,6 +2315,52 @@ class EditorController(private val repo: Repository, val noteId: String) {
         view?.mapSetNote(note, image)
     }
 
+    /**
+     * Uji (APK debug): "mindmap" menyisipkan mind map contoh berpenjelasan (gambar dari files/foto1.png);
+     * "penjelasan:<nomor>" membuka kartu penjelasan ide itu pada mind map di halaman ini.
+     */
+    fun runTestCommand(cmd: String) {
+        val v = view ?: return
+        when {
+            cmd == "mindmap" -> {
+                val img = File(v.context.filesDir, "foto1.png")
+                val name = "uji-foto1.png"
+                runCatching { img.copyTo(File(repo.noteDir(noteId), name), overwrite = true) }
+                val color = repo.theme.value.accent.light.toInt()
+                var nodes = listOf(MindNode(0, -1, 0f, 0f, "Rencana Usaha", color, "Gambaran rencana usaha tahun ini: tiga bagian utama yang saling terkait."))
+                fun add(parent: Int, text: String, note: String = "", image: String = ""): Int {
+                    val (next, id) = MindMaps.addChild(nodes, parent, MindMapRenderer.sizeOf)
+                    nodes = next.map { if (it.id == id) MindNode(it.id, it.parent, it.x, it.y, text, it.color, note, image) else it }
+                    return id
+                }
+                add(0, "Produk", "Minyak atsiri jeruk purut kualitas ekspor, dikemas 10 ml dan 1 liter.", name)
+                add(0, "Pemasaran")
+                val keu = add(0, "Keuangan")
+                add(keu, "Modal awal")
+                add(keu, "Laba", "Laba bersih = omzet dikurangi bahan, gaji, dan biaya produksi.")
+                nodes = MindMaps.arrange(nodes, MindMapRenderer.sizeOf)
+                val probe = MindMapRenderer.toItem(nodes, 0f, 0f, 1f, true)
+                val maxW = minOf(page.width * 0.92f, v.visibleWidth() * 0.9f)
+                val sc = minOf(1.4f, maxW / probe.mapW, page.height * 0.6f / probe.mapH)
+                place({ x, y -> MindMapRenderer.toItem(nodes, x, y, sc, true) }, probe.mapW * sc, probe.mapH * sc)
+            }
+            cmd == "pilih-mindmap" -> {
+                if (v.inMapSession) endMindMap()
+                val m = v.contentSnapshot().items.lastOrNull { it is MindMapItem } ?: return
+                mode = InputMode.SELECT
+                autoSelect = true
+                v.inputMode = InputMode.SELECT
+                v.selectItem(m)
+            }
+            cmd.startsWith("penjelasan:") -> {
+                val id = cmd.substringAfter(':').toIntOrNull() ?: return
+                val m = (v.selectedItem() as? MindMapItem) ?: return
+                v.beginMapSession(m, id)
+                mapNoteOpen = true
+            }
+        }
+    }
+
     /** Presentasikan mind map yang dipilih (atau yang sedang disunting) ala Prezi. */
     fun startMindShow(context: Context) {
         val v = view ?: return
@@ -4951,6 +4997,14 @@ fun EditorScreen(
     }
     val pickFrameImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) c.fillFrame(context, uri)
+    }
+    // Uji (APK debug): perintah dari pengujian otomatis.
+    LaunchedEffect(c) {
+        repo.testCommand.collect { cmd ->
+            if (cmd == null) return@collect
+            repo.testCommand.value = null
+            c.runTestCommand(cmd)
+        }
     }
     // Uji (APK debug): gambar dari folder data disisipkan seperti dipilih dari galeri.
     LaunchedEffect(c) {

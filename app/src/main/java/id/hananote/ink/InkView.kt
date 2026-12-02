@@ -1437,6 +1437,13 @@ class InkView(context: Context) : View(context) {
 
     fun selectedItem(): PageItem? = selItem
 
+    /** Pilih benda ini (dipakai pengujian dan perintah dari luar kanvas). */
+    fun selectItem(item: PageItem) {
+        val cur = items.firstOrNull { it.id == item.id } ?: return
+        if (mapId != 0L) endMapSession()
+        select(cur)
+    }
+
     /**
      * Putar pilihan (tulisan tangan dan benda) [deg] derajat searah jarum jam pada titik tengahnya, bisa
      * diurungkan. Teks ketik di dalamnya tetap tegak. False bila pilihan tidak bisa diputar.

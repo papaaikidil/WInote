@@ -1293,6 +1293,23 @@ chip Mode baca menandai halaman ini secara manual.
   Segitiga, Belah ketupat, Segi enam, Bintang, Hati) pindah ke tombol **Bentuk** tersendiri. Tombol yang sedang dipakai
   disorot.
 
+## Perubahan 0.1.153: Presentasi mind map ala Prezi
+
+- **Presentasikan mind map**: pilih mind map lalu ketuk **Presentasikan** (atau tombol yang sama di bilah mind map
+  saat menyunting). Layar penuh dengan kamera yang terbang dan zoom: dimulai dari ide utama, lalu cabang-cabangnya
+  tumbuh satu per satu (garis memanjang, kotak ide muncul melenting), kamera masuk ke tiap ide dan mundur lagi saat
+  pindah ke cabang lain, dan diakhiri dengan seluruh peta.
+- **Kartu penjelasan per ide**: saat menyunting mind map, pilih ide lalu ketuk **Penjelasan** untuk mengisi teks dan
+  gambar. Ide yang berpenjelasan diberi tanda kecil. Saat dipresentasikan, kamera mendekat, peta di belakangnya
+  meredup, dan kartunya muncul di samping ide itu.
+- **Urutan otomatis**: mengikuti mind map, cabang ide utama searah jarum jam (kanan atas ke bawah, lalu kiri). Ketuk
+  ide mana saja untuk langsung loncat ke sana. Ketuk kanan/kiri, geser, →/←, Page Up/Down, atau klik presenter untuk
+  maju/mundur; pena jadi laser; ikut tampil di proyektor bila tersambung.
+- **"Presentasi" diganti nama jadi "Papan tulis"** (Alat → Papan tulis): halaman tetap bisa ditulisi sambil tampil di
+  proyektor, berbeda dengan Putar slide yang memutar animasi.
+- **Transisi** kini juga ada di grup **Halaman** (di HP: menu ⋮ → Transisi halaman).
+- Slide yang belum dibuka gambarnya kini menunggu gambarnya terbuka, jadi tidak ada slide yang tampil tanpa gambar.
+
 ## Perubahan 0.1.152: Putar slide dengan animasi dan transisi
 
 - **Putar slide** (Alat → Putar slide, atau "Putar dari sini" di bilah Animasi; di HP lewat menu ⋮): catatan diputar

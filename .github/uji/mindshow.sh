@@ -66,6 +66,17 @@ taruh() { adb push "$1" /data/local/tmp/$2 >/dev/null; adb shell "run-as $PKG cp
 idbaru() { baca hana/notes.json | python3 -c "import json,sys; a=sorted(json.load(sys.stdin), key=lambda n: -n['created']); print(a[$1]['id'])"; }
 sisip_gambar() { adb shell "am start -n $PKG/id.hananote.MainActivity --es uji_gambar $1" >/dev/null 2>&1; sleep ${2:-5}; }
 
+python3 - <<'PY'
+from PIL import Image, ImageDraw
+w, h = 1200, 800
+im = Image.new('RGB', (w, h)); d = ImageDraw.Draw(im)
+for y in range(h):
+    t = y / h
+    d.line([(0, y), (w, y)], fill=(int(70 + 180 * t), int(140 + 70 * t), int(230 - 80 * t)))
+d.ellipse([800, 130, 980, 310], fill=(255, 214, 102))
+d.polygon([(0, 560), (300, 340), (600, 550), (880, 380), (1200, 580), (1200, 800), (0, 800)], fill=(70, 150, 90))
+im.save('/tmp/foto1.png')
+PY
 adb shell am start -W -n $PKG/id.hananote.MainActivity >/dev/null 2>&1; sleep 8
 cepat() { # perintah lalu langsung potret: perintah, jeda, nama
   n=$((n+1)); local nm="$OUT/$(printf %02d $n)-$3.png"
@@ -86,28 +97,20 @@ grup "Halaman" "Transisi"
 lihat grup-halaman
 tap_node "Transisi" 3 && lihat dialog-transisi
 tap_node "Batal" 2
-grup "Sisipkan" "Mind map"
-tap_node "Mind map" 4
-lihat mindmap-baru
-tap_node "+ Cabang" 2; ketik "Produk"
-tap_node "+ Sejajar" 2; ketik "Pemasaran"
-tap_node "+ Sejajar" 2; ketik "Keuangan"
-tap_node "+ Cabang" 2; ketik "Modal%sawal"
-tap_node "+ Sejajar" 2; ketik "Laba"
-tap_node "Selesai mengetik" 2
-lihat cabang-jadi
-tap_node "Penjelasan" 3
+perintah() { adb shell "am start -n $PKG/id.hananote.MainActivity --es uji_perintah $1" >/dev/null 2>&1; sleep ${2:-4}; }
+taruh /tmp/foto1.png foto1.png
+perintah mindmap 5
+lihat mindmap-contoh
+# Kartu penjelasan lewat jendelanya: ide "Modal awal" (nomor 4) diberi penjelasan.
+perintah penjelasan:4 4
 lihat dialog-penjelasan
 tap_node "Penjelasan" 2
-ketik "Laba%sbersih%s=%somzet%sdikurangi%sbahan,%sgaji,%sdan%sbiaya%sproduksi.%sTarget%s15%spersen%sper%sbulan."
+ketik "Modal%sawal%sRp15%sjuta:%salat%ssuling,%sbahan%sbaku%s2%sbulan,%sdan%skemasan."
 lihat penjelasan-diisi
 tap_node "Simpan" 3
 lihat tanda-penjelasan
-tap_node "Selesai" 3
-lihat mindmap-selesai
+perintah pilih-mindmap 3
 # ---------- 2. Pilih mind map lalu Presentasikan ----------
-tap_node "Pilih" 2
-adb shell input tap $((W / 2)) $((H * 55 / 100)); sleep 2
 lihat mindmap-terpilih
 tap_node "Presentasikan" 1
 sleep 1
@@ -134,8 +137,7 @@ lihat keluar
 # ---------- 3. Buka ulang: penjelasan tersimpan ----------
 adb shell am force-stop $PKG; sleep 2
 adb shell am start -W -n $PKG/id.hananote.MainActivity -a id.hananote.action.OPEN_NOTE --es note_id "$NID" >/dev/null 2>&1; sleep 8
-tap_node "Pilih" 2
-adb shell input tap $((W / 2)) $((H * 55 / 100)); sleep 2
+perintah pilih-mindmap 3
 tap_node "Presentasikan" 4
 for k in 1 2 3 4 5 6; do adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 1.6; done
 sleep 2

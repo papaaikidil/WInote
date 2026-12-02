@@ -1042,6 +1042,8 @@ class Repository private constructor(context: Context) {
     val pageJump = MutableStateFlow<Pair<String, Int>?>(null)
     /** Uji (APK debug): gambar yang disisipkan ke catatan yang sedang terbuka. */
     val testImages = MutableStateFlow<List<File>?>(null)
+    /** Uji (APK debug): perintah untuk catatan yang sedang terbuka ("mindmap", "penjelasan:<nomor ide>"). */
+    val testCommand = MutableStateFlow<String?>(null)
 
     /**
      * Centang atau batalkan kotak centang langsung di berkas halaman (dari widget). Teks atau stikernya dicari

@@ -142,6 +142,10 @@ class MainActivity : ComponentActivity() {
      */
     private fun handleImageTest(intent: Intent?) {
         if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0) return
+        intent?.getStringExtra("uji_perintah")?.let { cmd ->
+            intent.removeExtra("uji_perintah")
+            Repository.get(applicationContext).testCommand.value = cmd
+        }
         intent?.getStringExtra("uji_gambar")?.let { names ->
             intent.removeExtra("uji_gambar")
             Repository.get(applicationContext).testImages.value = names.split(',').map { java.io.File(filesDir, it.trim()) }
