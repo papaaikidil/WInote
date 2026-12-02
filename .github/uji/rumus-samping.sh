@@ -131,10 +131,21 @@ lihat jumlahkan-hasil
 # Rumus salah: pesan jelas.
 perintah sel:4:0 3
 perintah rumus 3
+tap_node "Kolom rumus" 2
 adb shell input keyevent KEYCODE_MOVE_END; sleep 1
 adb shell "input text 'B2/0'"; sleep 2
 lihat rumus-bagi-nol
+balik 2
 tap_node "Batal" 2
+# Rumus diketik di jendela Rumus lalu dipasang dengan tombol selesai di keyboard.
+perintah sel:4:0 3
+perintah rumus 3
+tap_node "Kolom rumus" 2
+adb shell input keyevent KEYCODE_MOVE_END; sleep 1
+adb shell "input text 'AVERAGE(C2:C4)'"; sleep 2
+lihat rumus-rata-diketik
+adb shell input keyevent KEYCODE_ENTER; sleep 3
+lihat rumus-rata-terpasang
 # Buka ulang: rumus dan hasilnya tersimpan.
 adb shell am force-stop $PKG; sleep 2
 adb shell am start -W -n $PKG/id.hananote.MainActivity -a id.hananote.action.OPEN_NOTE --es note_id "$A" >/dev/null 2>&1; sleep 8
