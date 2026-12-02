@@ -1293,6 +1293,21 @@ chip Mode baca menandai halaman ini secara manual.
   Segitiga, Belah ketupat, Segi enam, Bintang, Hati) pindah ke tombol **Bentuk** tersendiri. Tombol yang sedang dipakai
   disorot.
 
+## Perubahan 0.1.152: Putar slide dengan animasi dan transisi
+
+- **Putar slide** (Alat → Putar slide, atau "Putar dari sini" di bilah Animasi; di HP lewat menu ⋮): catatan diputar
+  layar penuh sebagai slide, satu halaman satu slide. Ketuk sisi kanan, geser ke kiri, atau tekan →/Page Down/Spasi
+  untuk lanjut; ketuk sisi kiri, geser ke kanan, atau tekan ←/Page Up untuk kembali. Klik presenter Bluetooth yang
+  mengirim Page Up/Down juga bisa. Ketuk bagian atas layar untuk menu (Keluar, nomor slide, Laser jari, ◀ ▶).
+  Pena menjadi laser. Bila proyektor atau monitor tersambung, slide dan animasinya ikut tampil di sana.
+- **Animasi masuk per objek** (Alat → Animasi): pilih tulisan, teks, gambar, bingkai, stiker, tabel, atau objek apa pun,
+  lalu ketuk **+ Animasi**. Efek: Muncul, Memudar, Membesar, Melenting, Dari kiri/kanan/bawah/atas, Mengusap,
+  Berputar, dan **Tertulis** (tulisan tangan muncul seperti sedang ditulis). Tiap efek punya pratinjau bergerak.
+- **Langkah**: tiap ketukan memunculkan satu langkah; objek dengan nomor langkah yang sama muncul bersamaan. Nomor
+  langkah tampil di dekat objeknya selama mode Animasi menyala.
+- **Transisi halaman**: Tanpa, Pudar, Geser, Menutup, Zoom, Balik; bisa untuk satu halaman atau semua halaman.
+- Animasi dan transisi ikut tersimpan dan tersinkron; versi lama tetap bisa membuka catatannya (animasinya diabaikan).
+
 ## Perubahan 0.1.151: Bingkai foto seperti di Canva
 
 - **Sisipkan → Bingkai** (di HP: menu **Sisipkan → Bingkai foto**) membuka pemilih bingkai dengan 18 bentuk: kotak,
