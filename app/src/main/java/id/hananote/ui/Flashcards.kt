@@ -204,7 +204,7 @@ private fun CardList(
             } else if (c.cards.isEmpty()) {
                 item {
                     Text(
-                        "Belum ada kartu. Tempel selotip hafalan di atas jawaban (Sisipkan → Selotip): tiap selotip " +
+                        "Belum ada kartu. Tempel selotip hafalan di atas jawaban (ketuk alat tulis sekali lagi → Selotip): tiap selotip " +
                             "otomatis jadi kartu. Atau tulis kartu tanya-jawab sendiri dengan \"+ Kartu\".",
                         style = MaterialTheme.typography.bodyMedium,
                         color = scheme.onSurfaceVariant,
