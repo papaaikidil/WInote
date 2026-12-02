@@ -78,6 +78,7 @@ import androidx.compose.material.icons.filled.TableRows
 import androidx.compose.material.icons.filled.CallMerge
 import androidx.compose.material.icons.filled.BorderAll
 import androidx.compose.material.icons.filled.FormatColorFill
+import androidx.compose.material.icons.filled.Functions
 import androidx.compose.material.icons.filled.Adjust
 import androidx.compose.material.icons.filled.Slideshow
 import androidx.compose.material.icons.filled.CastForEducation
@@ -257,6 +258,7 @@ import id.hananote.data.TapeShape
 import id.hananote.data.StickyItem
 import id.hananote.data.CellSpan
 import id.hananote.data.TableItem
+import id.hananote.data.TableFormulas
 import id.hananote.data.TableFillColors
 import id.hananote.data.TableFillNames
 import id.hananote.data.TableStyle
@@ -1040,8 +1042,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
 
     fun close() {
         stopPresentation()
-        InkRenderer.PageNumbers.spec = null
-        InkRenderer.PageNumbers.labels = emptyMap()
+        InkRenderer.PageNumbers.clear(this)
         PdfText.release()
         finishEditing(commit = true)
         stopPlayback()
@@ -1051,6 +1052,62 @@ class EditorController(private val repo: Repository, val noteId: String) {
         reindexChanged()
         main.cancel()
         view = null
+    }
+
+    // ---------- catatan lain di samping ----------
+
+    private fun validSide(id: String?): Boolean = id != null && id != noteId && repo.note(id)?.art?.isEmpty() == true
+
+    /** Catatan lain yang dibuka berdampingan dengan catatan ini (null = tidak ada). Diingat per catatan. */
+    var sideNote by mutableStateOf(prefs.getString("side_$noteId", null)?.takeIf { validSide(it) })
+        private set
+
+    /** Bagian layar untuk catatan ini saat berdampingan (0,25..0,75); sisanya untuk catatan di samping. */
+    var sideFraction by mutableFloatStateOf(prefs.getFloat("side_fraction", 0.5f).coerceIn(0.25f, 0.75f))
+
+    fun saveSideFraction() = prefs.edit().putFloat("side_fraction", sideFraction).apply()
+
+    /** Buka catatan [id] di samping catatan ini. */
+    fun openSide(id: String) {
+        if (!validSide(id)) {
+            notice = if (id == noteId) "Catatan ini sudah terbuka. Pilih catatan lain untuk di samping." else "Catatan itu tidak bisa dibuka di samping."
+            return
+        }
+        CrashLog.note("buka catatan berdampingan")
+        sideNote = id
+        prefs.edit().putString("side_$noteId", id).apply()
+        if (!prefs.getBoolean("hint_side_note", false)) {
+            prefs.edit().putBoolean("hint_side_note", true).apply()
+            notice = "Catatan di samping: tulis dengan pena, geser dan perbesar dengan jari. Ketuk ⇄ untuk menukar, " +
+                "seret garis pembatas untuk mengatur lebarnya."
+        }
+    }
+
+    fun closeSide() {
+        if (sideNote == null) return
+        CrashLog.note("tutup catatan berdampingan")
+        sideNote = null
+        prefs.edit().remove("side_$noteId").apply()
+    }
+
+    /**
+     * Pasang kanvas sebagai catatan pendamping di samping catatan lain: pena menulis, jari menggeser dan
+     * memperbesar, link dan rekaman bisa dibuka; mengetik, memilih, dan menyunting benda tidak di sini.
+     */
+    fun attachSide(v: InkView) {
+        attach(v)
+        v.referenceMode = true
+        v.onTextTapped = null
+        v.onTextPicked = null
+        v.onCellTapped = null
+        v.onCellRange = null
+        v.onStickyTapped = null
+        v.onMindMapTapped = null
+        v.onMapTypeRequest = null
+        v.onTypeHere = null
+        v.onContextMenu = null
+        v.onPdfSelection = null
+        v.onPdfFieldTapped = null
     }
 
     // ---------- ubah tulisan tangan jadi teks ----------
@@ -2352,6 +2409,31 @@ class EditorController(private val repo: Repository, val noteId: String) {
                 v.inputMode = InputMode.SELECT
                 v.selectItem(m)
             }
+            // Tabel contoh: daftar belanja (Barang | Jumlah | Harga | Total), baris terakhir untuk jumlah.
+            cmd == "tabel-rumus" -> {
+                val cells = listOf(
+                    "Barang", "Jumlah", "Harga", "Total",
+                    "Daun jeruk", "50 kg", "Rp3.000", "=B2*C2",
+                    "Kayu bakar", "10", "Rp8.000", "=B3xC3",
+                    "Ongkos angkut", "1", "Rp40.000", "=B4*C4",
+                    "Jumlah", "", "", "",
+                )
+                val w = minOf(page.width * 0.8f, v.visibleWidth() * 0.9f)
+                place({ x, y -> InkRenderer.fitTable(TableItem(x, y, w, 5 * 30f, 5, 4, 0xFF5A6070.toInt(), cells = cells)) }, w, 5 * 30f)
+            }
+            // Buka catatan lain di samping.
+            cmd.startsWith("samping:") -> openSide(cmd.removePrefix("samping:"))
+            // Ketik di sel baris:kolom tabel terakhir.
+            cmd.startsWith("sel:") -> {
+                val (r, c) = cmd.removePrefix("sel:").split(':').map { it.toInt() }
+                val t = v.contentSnapshot().items.lastOrNull { it is TableItem } as? TableItem ?: return
+                editCell(t, r, c)
+            }
+            // Pilih sel r0:c0:r1:c1 tabel yang selnya sedang diketik.
+            cmd.startsWith("pilih-sel:") -> {
+                val n = cmd.removePrefix("pilih-sel:").split(':').map { it.toInt() }
+                v.selectCellRange(CellSpan(n[0], n[1], n[2] - n[0] + 1, n[3] - n[1] + 1))
+            }
             cmd.startsWith("penjelasan:") -> {
                 val id = cmd.substringAfter(':').toIntOrNull() ?: return
                 val m = (v.selectedItem() as? MindMapItem) ?: return
@@ -3197,6 +3279,107 @@ class EditorController(private val repo: Repository, val noteId: String) {
         editCell(t2, p.span.r, p.span.c)
     }
 
+    // ---------- rumus di sel tabel ----------
+
+    /** Sel yang sedang diberi rumus lewat jendela Rumus. */
+    var formulaPick by mutableStateOf<FormulaPick?>(null)
+
+    /** Buka jendela Rumus untuk sel yang sedang diketik (ketikannya diselesaikan dulu). */
+    fun pickFormula() {
+        val v = view ?: return
+        val (t, r, c) = v.typingCell() ?: return
+        val s = t.spanAt(r, c)
+        finishEditing(commit = true)
+        val t2 = v.tableById(t.id) ?: t
+        CrashLog.note("jendela rumus")
+        formulaPick = FormulaPick(t.id, s.r, s.c, t2.cell(s.r, s.c), TableFormulas.cellName(s.r, s.c), t2.rows, t2.cols, t2.shown)
+    }
+
+    /** Hasil rumus [text] di sel jendela Rumus (pratinjau). */
+    fun previewFormula(text: String): String {
+        val p = formulaPick ?: return ""
+        val t = view?.tableById(p.tableId) ?: return ""
+        val f = text.trim().let { if (it.startsWith("=")) it else "=$it" }
+        return t.previewFormula(p.r, p.c, f)
+    }
+
+    /** Pasang rumus [text] di sel jendela Rumus (kosong = hapus rumusnya). Bisa diurungkan. */
+    fun applyFormula(text: String) {
+        val p = formulaPick ?: return
+        formulaPick = null
+        val v = view ?: return
+        if (v.typingCell()?.first?.id == p.tableId) finishEditing(commit = true)
+        val f = text.trim().let { if (it.isEmpty() || it.startsWith("=")) it else "=$it" }
+        CrashLog.note(if (f.isEmpty()) "hapus rumus sel" else "pasang rumus sel")
+        if (!v.restyleTable(p.tableId) { it.withCell(p.r, p.c, f) }) return
+        val t2 = v.tableById(p.tableId) ?: return
+        if (f.isEmpty()) {
+            notice = "Rumus di ${p.name} dihapus."
+            return
+        }
+        val shown = t2.shownCell(p.r, p.c)
+        notice = if (shown.startsWith("#")) {
+            "Rumus di ${p.name} belum benar ($shown). Ketuk dua kali selnya lalu Rumus untuk memperbaiki."
+        } else if (!prefs.getBoolean("hint_formula", false)) {
+            prefs.edit().putBoolean("hint_formula", true).apply()
+            "Hasil ${p.name}: $shown. Bila angka di tabel diubah, hasilnya ikut berubah."
+        } else {
+            "Hasil ${p.name}: $shown"
+        }
+    }
+
+    /**
+     * Jumlahkan angka di sel-sel yang dipilih, seperti AutoSum di Excel: rumus jumlahnya ditaruh di sel tepat di
+     * bawah tiap kolom (bila selnya terisi atau tidak ada, baris baru ditambahkan). Satu baris yang dipilih:
+     * jumlahnya di sel kanannya. Bisa diurungkan.
+     */
+    fun rangeSum() {
+        val v = view ?: return
+        val (t, b) = v.cellRange() ?: return
+        val rowWise = b.rs == 1 && b.cs > 1
+        fun free(r: Int, c: Int): Boolean {
+            if (r !in 0 until t.rows || c !in 0 until t.cols) return false
+            val s = t.spanAt(r, c)
+            val raw = t.cell(s.r, s.c)
+            return raw.isBlank() || TableFormulas.isFormula(raw)
+        }
+        if (rowWise) {
+            val tc = b.lastCol + 1
+            if (!free(b.r, tc)) {
+                notice = if (tc >= t.cols) "Tidak ada kolom di kanannya. Tambah kolom lewat Tata letak tabel, lalu coba lagi."
+                else "Sel di kanannya sudah terisi. Kosongkan dulu, lalu coba lagi."
+                return
+            }
+            val f = "=SUM(${TableFormulas.cellName(b.r, b.c)}:${TableFormulas.cellName(b.r, b.lastCol)})"
+            CrashLog.note("jumlah sebaris")
+            finishEditing(commit = true)
+            if (!v.restyleTable(t.id) { it.withCell(b.r, tc, f) }) return
+            notice = "Jumlah ditaruh di ${TableFormulas.cellName(b.r, tc)}: ${v.tableById(t.id)?.shownCell(b.r, tc) ?: ""}"
+            return
+        }
+        val below = b.lastRow + 1
+        val needRow = below >= t.rows || (b.c..b.lastCol).any { c ->
+            val s = t.spanAt(below, c)
+            s.merged || !free(below, c)
+        }
+        CrashLog.note("jumlah sekolom ${b.cs}")
+        finishEditing(commit = true)
+        val ok = v.restyleTable(t.id) { cur ->
+            var next = if (needRow) cur.withRowAdded(b.lastRow) else cur
+            for (c in b.c..b.lastCol) {
+                if (next.spanAt(below, c).let { it.r != below || it.c != c }) continue
+                next = next.withCell(below, c, "=SUM(${TableFormulas.cellName(b.r, c)}:${TableFormulas.cellName(b.lastRow, c)})")
+            }
+            next
+        }
+        if (!ok) return
+        val t2 = v.tableById(t.id) ?: return
+        val first = TableFormulas.cellName(below, b.c)
+        notice = if (b.cs == 1) "Jumlah ditaruh di $first: ${t2.shownCell(below, b.c)}" +
+            (if (needRow) " (baris baru)." else ".")
+        else "Jumlah tiap kolom ditaruh di baris ${below + 1}" + (if (needRow) " (baris baru)." else ".")
+    }
+
     private fun applyTypeValue(value: TextFieldValue) {
         typeValue = value
         view?.setTypeSelection(value.selection.start, value.selection.end, value.composition?.start ?: -1, value.composition?.end ?: -1)
@@ -3973,14 +4156,13 @@ class EditorController(private val repo: Repository, val noteId: String) {
     /** Teks nomor tiap halaman untuk penggambar kertas. */
     private fun refreshPageLabels() {
         val spec = pageNumberSpec
-        val old = InkRenderer.PageNumbers.labels
-        InkRenderer.PageNumbers.spec = spec
+        val old = InkRenderer.PageNumbers.labelsOf(this)
         val now: Map<String, String> = if (spec == null) emptyMap() else {
             val m = HashMap<String, String>()
             pages.forEachIndexed { i, p -> spec.label(i, pages.size)?.let { m[p.id] = it } }
             m
         }
-        InkRenderer.PageNumbers.labels = now
+        InkRenderer.PageNumbers.set(this, spec, now)
         // Nomor berubah (halaman ditambah, dipindah, dihapus): gambar ulang halaman dan gambar kecil yang terkena.
         if (old != now) {
             view?.invalidateCache()
@@ -4892,6 +5074,7 @@ private sealed interface EditorDialog {
     data object InsertFrame : EditorDialog
     data object Anim : EditorDialog
     data object Transition : EditorDialog
+    data object SideNote : EditorDialog
     data object FrameShapePick : EditorDialog
     data object EditLink : EditorDialog
     data object CropImage : EditorDialog
@@ -5155,10 +5338,30 @@ fun EditorScreen(
         transcribe = { withMic { c.transcribeSelectedAudio(context) } },
     )
 
+    // Catatan lain di samping (berdampingan).
+    val sideSlot: @Composable (Boolean) -> Unit = { wide ->
+        val sid = c.sideNote
+        if (sid != null) {
+            SideNotePane(
+                repo, sid, c, wide, desk, accent,
+                onPick = { dialog = EditorDialog.SideNote },
+                onSwap = { sc ->
+                    // Tukar: catatan di samping jadi catatan utama, catatan ini pindah ke samping.
+                    c.finishEditing(commit = true)
+                    c.flush()
+                    sc.flush()
+                    repo.prefs.edit().putString("side_${sc.noteId}", noteId).apply()
+                    CrashLog.note("tukar catatan berdampingan")
+                    onOpenNote(sc.noteId, -1)
+                },
+            )
+        }
+    }
+    val side = if (c.sideNote != null) sideSlot else null
     if (isTablet) {
-        TabletEditor(c, canvas, snackbar, onBack, insert, onDialog = { dialog = it }, typeRibbon = { TypeRibbon(c, fonts, addFont) })
+        TabletEditor(c, canvas, side, snackbar, onBack, insert, onDialog = { dialog = it }, typeRibbon = { TypeRibbon(c, fonts, addFont) })
     } else {
-        PhoneEditor(c, canvas, snackbar, onBack, insert, onDialog = { dialog = it }, onSheet = { sheet = it })
+        PhoneEditor(c, canvas, side, snackbar, onBack, insert, onDialog = { dialog = it }, onSheet = { sheet = it })
     }
 
     when (sheet) {
@@ -5180,6 +5383,9 @@ fun EditorScreen(
     }
     c.cellFillPick?.let {
         ColorPickerDialog(0xFFDEEAF6.toInt(), onDismiss = { c.cellFillPick = null }) { col -> c.applyCellFillPick(col) }
+    }
+    c.formulaPick?.let { pick ->
+        FormulaDialog(pick, preview = { c.previewFormula(it) }, onDismiss = { c.formulaPick = null }) { c.applyFormula(it) }
     }
     c.tableLook?.let { t ->
         TableStyleDialog(t, onDismiss = { c.tableLook = null }) { style, color, header, clear ->
@@ -5234,6 +5440,7 @@ fun EditorScreen(
             dialog = null
             c.setTransition(t, all)
         }
+        EditorDialog.SideNote -> SideNoteDialog(c, onDismiss = { dialog = null })
         EditorDialog.InsertFrame -> FramePickerDialog(onDismiss = { dialog = null }) { shape, f ->
             dialog = null
             c.insertFrame(shape, f)
@@ -5364,6 +5571,7 @@ private class InsertActions(
 private fun TabletEditor(
     c: EditorController,
     canvas: @Composable (Modifier) -> Unit,
+    side: (@Composable (Boolean) -> Unit)?,
     snackbar: SnackbarHostState,
     onBack: () -> Unit,
     insert: InsertActions,
@@ -5526,13 +5734,15 @@ private fun TabletEditor(
                     VerticalDivider()
                 }
                 val editing = c.editingText != null
-                Box(Modifier.weight(1f).fillMaxHeight().then(if (editing) Modifier.imePadding() else Modifier)) {
+                SideSplit(c, side, Modifier.weight(1f).fillMaxHeight().then(if (editing) Modifier.imePadding() else Modifier)) {
+                Box(Modifier.fillMaxSize()) {
                     canvas(Modifier.fillMaxSize())
                     if (focus && !editing && !c.readMode) FocusToolbar(c, onDialog, Modifier.align(Alignment.TopCenter).padding(top = 10.dp))
                     SelectionBar(c, onDialog, insert, Modifier.align(Alignment.TopCenter).padding(top = if (focus) 80.dp else 12.dp))
                     if (!editing && c.mapState == null) {
                         PagePill(c, Modifier.align(Alignment.BottomEnd).padding(16.dp), onPages = null)
                     }
+                }
                 }
             }
         }
@@ -5652,6 +5862,7 @@ private fun FeatureGroupButtons(c: EditorController, group: String?, insert: Ins
             FeatureButton(Icons.Filled.PlayCircle, "Putar slide", onClick = { c.startSlideShow(ctx) })
             FeatureButton(Icons.Filled.Animation, "Animasi", active = c.animView, onClick = { c.toggleAnimView() })
             FeatureButton(Icons.Filled.CastForEducation, "Papan tulis", active = c.presenting, onClick = { if (c.presenting) c.stopPresentation() else c.startPresentation(ctx) })
+            FeatureButton(Icons.Filled.VerticalSplit, "Berdampingan", active = c.sideNote != null, onClick = { if (c.sideNote != null) c.closeSide() else onDialog(EditorDialog.SideNote) })
             FeatureButton(Icons.Filled.Adjust, "Laser", active = c.laserOn, onClick = { c.toggleLaser() })
             FeatureButton(Icons.Filled.TouchApp, "Jari", active = c.fingerDraws, onClick = { c.toggleFinger() })
             FeatureButton(Icons.Filled.Tune, "Kertas", onClick = { onDialog(EditorDialog.Paper) })
@@ -6075,6 +6286,7 @@ private fun PageThumb(
 private fun PhoneEditor(
     c: EditorController,
     canvas: @Composable (Modifier) -> Unit,
+    side: (@Composable (Boolean) -> Unit)?,
     snackbar: SnackbarHostState,
     onBack: () -> Unit,
     insert: InsertActions,
@@ -6128,7 +6340,8 @@ private fun PhoneEditor(
         containerColor = MaterialTheme.colorScheme.surface,
     ) { pad ->
         val editing = c.editingText != null
-        Box(Modifier.padding(pad).fillMaxSize().then(if (editing) Modifier.imePadding() else Modifier)) {
+        SideSplit(c, side, Modifier.padding(pad).fillMaxSize().then(if (editing) Modifier.imePadding() else Modifier)) {
+        Box(Modifier.fillMaxSize()) {
             canvas(Modifier.fillMaxSize())
             SelectionBar(c, onDialog, insert, Modifier.align(Alignment.TopCenter).padding(top = 10.dp))
             if (editing) {
@@ -6151,6 +6364,7 @@ private fun PhoneEditor(
                 }
                 PagePill(c, Modifier, onPages = { onSheet(EditorSheet.Pages) })
             }
+        }
         }
     }
 }
@@ -7506,6 +7720,11 @@ private fun MoreMenu(
                 text = { Text(if (c.presenting) "Selesai papan tulis" else "Papan tulis") },
                 leadingIcon = { Icon(Icons.Filled.CastForEducation, null) },
                 onClick = { open = false; if (c.presenting) c.stopPresentation() else c.startPresentation(ctx) },
+            )
+            DropdownMenuItem(
+                text = { Text(if (c.sideNote != null) "Tutup catatan di samping" else "Catatan berdampingan") },
+                leadingIcon = { Icon(Icons.Filled.VerticalSplit, null) },
+                onClick = { open = false; if (c.sideNote != null) c.closeSide() else onDialog(EditorDialog.SideNote) },
             )
             DropdownMenuItem(
                 text = { Text("Laser") },
@@ -8893,6 +9112,11 @@ private fun CellRangeBar(c: EditorController, range: CellRangePick, onFill: () -
         Spacer(Modifier.width(4.dp))
         Text("Gabung sel")
     }
+    TextButton(onClick = { c.rangeSum() }) {
+        Icon(Icons.Filled.Functions, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(4.dp))
+        Text("Jumlahkan")
+    }
     TextButton(onClick = onFill) {
         Icon(Icons.Filled.FormatColorFill, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(4.dp))
@@ -9029,6 +9253,11 @@ private fun TextTypeBar(c: EditorController, value: TextFieldValue, fonts: List<
             Icon(Icons.Filled.BorderAll, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(4.dp))
             Text("Garis & warna")
+        }
+        TextButton(onClick = { c.pickFormula() }) {
+            Icon(Icons.Filled.Functions, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(4.dp))
+            Text("Rumus")
         }
         BarDivider()
     }

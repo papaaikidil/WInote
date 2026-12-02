@@ -464,6 +464,24 @@ class TableItem(
 
     fun cell(r: Int, c: Int): String = cells.getOrNull(r * cols + c) ?: ""
 
+    /** Ada sel berumus (diawali "="). */
+    val hasFormulas: Boolean by lazy { cells.any { TableFormulas.isFormula(it) } }
+
+    /** Isi sel yang tampil: hasil rumus untuk sel berumus, isi sel itu sendiri untuk yang lain. */
+    val shown: List<String> by lazy {
+        if (!hasFormulas) cells else TableFormulas.evaluate(rows, cols, cells) { r, c ->
+            val s = spanAt(r, c)
+            intArrayOf(s.r, s.c, s.rs, s.cs)
+        }
+    }
+
+    /** Isi sel ([r], [c]) yang tampil (lihat [shown]). */
+    fun shownCell(r: Int, c: Int): String = shown.getOrNull(r * cols + c) ?: ""
+
+    /** Hasil rumus [formula] bila ditaruh di sel ([r], [c]), untuk pratinjau. */
+    fun previewFormula(r: Int, c: Int, formula: String): String =
+        TableFormulas.preview(rows, cols, cells, { rr, cc -> spanAt(rr, cc).let { intArrayOf(it.r, it.c, it.rs, it.cs) } }, r, c, formula)
+
     fun cellFill(r: Int, c: Int): Int = cellFills.getOrNull(r * cols + c) ?: 0
 
     /** Salinan dengan bagian yang diganti; nomor, kelompok, dan lapisannya tetap. */
@@ -606,8 +624,10 @@ class TableItem(
                 nextFills.add(srcFills[i * cols + c])
             }
         }
+        val keptRows = (0 until rows).filter { it !in a..b }
+        val shifted = TableFormulas.shift(nextCells, rowsAxis = true, at = a, delta = -gone) { k -> keptRows[k / cols] }
         return rebuilt(
-            h = heights.sum(), rows = rows - gone, rowSizes = heights.toFloatArray(), cells = nextCells,
+            h = heights.sum(), rows = rows - gone, rowSizes = heights.toFloatArray(), cells = shifted,
             fills = nextFills, merges = nextMerges.filter { it.merged },
         )
     }
@@ -645,8 +665,11 @@ class TableItem(
             nextCells.add(src[r * cols + j])
             nextFills.add(srcFills[r * cols + j])
         }
+        val keptCols = (0 until cols).filter { it !in a..b }
+        val newCols = cols - gone
+        val shifted = TableFormulas.shift(nextCells, rowsAxis = false, at = a, delta = -gone) { k -> keptCols[k % newCols] }
         return rebuilt(
-            w = widths.sum(), cols = cols - gone, colSizes = widths.toFloatArray(), cells = nextCells,
+            w = widths.sum(), cols = newCols, colSizes = widths.toFloatArray(), cells = shifted,
             fills = nextFills, merges = nextMerges.filter { it.merged },
         )
     }
@@ -752,8 +775,12 @@ class TableItem(
             }
         }
         for (rr in 0 until rows) if (!widened[rr]) nextMerges.add(CellSpan(rr, c, 1, k))
+        val shifted = TableFormulas.shift(nextCells, rowsAxis = false, at = c + 1, delta = k - 1) { q ->
+            val j = q % newCols
+            if (j <= c) j else if (j < c + k) -1 else j - k + 1
+        }
         return TableItem(
-            x, y, w, h, rows, newCols, color, widths.toFloatArray(), rowFrac, header, nextCells, textSize, font, align,
+            x, y, w, h, rows, newCols, color, widths.toFloatArray(), rowFrac, header, shifted, textSize, font, align,
             style, nextFills, nextMerges,
         ).keepFrom(this)
     }
@@ -794,8 +821,12 @@ class TableItem(
             }
         }
         for (cc in 0 until cols) if (!widened[cc]) nextMerges.add(CellSpan(r, cc, k, 1))
+        val shifted = TableFormulas.shift(nextCells, rowsAxis = true, at = r + 1, delta = k - 1) { q ->
+            val i = q / cols
+            if (i <= r) i else if (i < r + k) -1 else i - k + 1
+        }
         return TableItem(
-            x, y, w, h + heights[r] * (k - 1), newRows, cols, color, colFrac, heights.toFloatArray(), header, nextCells,
+            x, y, w, h + heights[r] * (k - 1), newRows, cols, color, colFrac, heights.toFloatArray(), header, shifted,
             textSize, font, align, style, nextFills, nextMerges,
         ).keepFrom(this)
     }
@@ -842,7 +873,11 @@ class TableItem(
                 else -> m
             }
         }
-        return rebuilt(h = h + newH, rows = rows + 1, rowSizes = heights.toFloatArray(), cells = next, fills = fills, merges = nextMerges)
+        val shifted = TableFormulas.shift(next, rowsAxis = true, at = at, delta = 1) { k ->
+            val i = k / cols
+            if (i < at) i else if (i == at) -1 else i - 1
+        }
+        return rebuilt(h = h + newH, rows = rows + 1, rowSizes = heights.toFloatArray(), cells = shifted, fills = fills, merges = nextMerges)
     }
 
     /** Jarak tepi kiri kolom [i] (0..cols) dari tepi kiri tabel. */

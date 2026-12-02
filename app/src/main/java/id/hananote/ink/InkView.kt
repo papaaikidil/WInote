@@ -46,6 +46,7 @@ import id.hananote.data.TextLists
 import id.hananote.data.EraserMode
 import id.hananote.data.TableBorders
 import id.hananote.data.TableItem
+import id.hananote.data.TableFormulas
 import id.hananote.data.CellSpan
 import id.hananote.data.TapeItem
 import id.hananote.data.TapeShape
@@ -425,8 +426,15 @@ class InkView(context: Context) : View(context) {
         removeCallbacks(longPress)
     }
 
+    /**
+     * Kanvas pendamping (catatan di samping catatan lain): pena menulis, jari menggeser/memperbesar, link dan
+     * rekaman bisa dibuka, tetapi benda tidak bisa dipilih, diketik, atau disunting di sini.
+     */
+    var referenceMode = false
+
     /** Masih ditahan di tempat yang sama: batalkan laso atau geser, lalu tawarkan pilihan salin/tempel. */
     private fun fireLongPress() {
+        if (referenceMode) { lpPointer = -1; return }
         if (lpPointer < 0 || page == null) return
         lpPointer = -1
         when (mode) {
@@ -2548,11 +2556,17 @@ class InkView(context: Context) : View(context) {
 
     /** Urutan lapisan: benda tempelan, stabilo, teks ketik, lalu tulisan tangan paling atas. */
     private fun drawContent(c: Canvas, ss: List<Stroke>, ts: List<TextItem>, its: List<PageItem>, vis: RectF?) {
-        InkRenderer.drawLayers(
-            c, ss, ts, its, imageDir, scale, vis, itemPaint, renderPaint, renderPath,
-            animSkip.takeIf { it.isNotEmpty() }, imageMasks.takeIf { it.isNotEmpty() },
-        )
+        rawCellScope {
+            InkRenderer.drawLayers(
+                c, ss, ts, its, imageDir, scale, vis, itemPaint, renderPaint, renderPath,
+                animSkip.takeIf { it.isNotEmpty() }, imageMasks.takeIf { it.isNotEmpty() },
+            )
+        }
     }
+
+    /** Selama sel tabel diketik, sel itu menampilkan rumusnya (bukan hasilnya) saat digambar dan diukur. */
+    private inline fun <T> rawCellScope(crossinline block: () -> T): T =
+        if (cellTableId == 0L) block() else InkRenderer.withRawCell(cellTableId, cellR, cellC) { block() }
 
     private fun drawIntoCache(s: Stroke) {
         pendingChange = null
@@ -3069,7 +3083,7 @@ class InkView(context: Context) : View(context) {
 
     private inner class CellTarget : TypeTarget() {
         override val text: String get() = cellTable()?.cell(cellR, cellC) ?: ""
-        override fun layout(): StaticLayout = cellTable()?.let { InkRenderer.cellLayout(it, cellR, cellC) } ?: emptyLayout
+        override fun layout(): StaticLayout = cellTable()?.let { InkRenderer.cellLayout(it, cellR, cellC, raw = true) } ?: emptyLayout
         override fun toPage(out: Matrix) {
             val t = cellTable() ?: run { out.reset(); return }
             out.setTranslate(InkRenderer.cellTextLeft(t, cellC), InkRenderer.cellTextTop(t, cellR, cellC, layout()))
@@ -3088,7 +3102,7 @@ class InkView(context: Context) : View(context) {
             val t = cellTable() ?: return
             // Mengetik saat beberapa sel dipilih: pilihannya selesai, ketikan masuk ke sel yang sedang diketik.
             if (cellRange != null && value != text) clearCellRange()
-            setTableLive(InkRenderer.fitTable(t.withCell(cellR, cellC, value)))
+            setTableLive(rawCellScope { InkRenderer.fitTable(t.withCell(cellR, cellC, value)) })
         }
         override fun end(commit: Boolean) = endCellEdit(commit)
     }
@@ -3507,6 +3521,7 @@ class InkView(context: Context) : View(context) {
         // Mode baca: rekaman bisa diputar dan link bisa dibuka, selebihnya tidak bisa diubah.
         if (readOnly) { openLinkAt(vx, vy); return }
         if (toggleCheckboxAt(px, py)) return
+        if (referenceMode) { openLinkAt(vx, vy); return }
         if (inputMode == InputMode.TYPE) {
             // Mode teks: ketuk teks untuk menaruh kursor di sana, ketuk tempat kosong untuk mulai mengetik.
             textBoxAt(px, py)?.let { onTextTapped?.invoke(it, textOffsetAt(it, px, py)); return }
@@ -3814,10 +3829,17 @@ class InkView(context: Context) : View(context) {
         clearSelection()
         clearCellRange()
         val sp = cur.spanAt(r, c)
+        val formulaShown = cur.hasFormulas && (sameTable || TableFormulas.isFormula(cur.cell(sp.r, sp.c)))
         cellTableId = cur.id
         cellR = sp.r
         cellC = sp.c
         cellBefore = cur
+        // Sel berumus: rumusnya tampil selama diketik (sel yang ditinggalkan kembali menampilkan hasilnya).
+        if (formulaShown) {
+            val b = RectF()
+            objBounds(cur, b)
+            refreshRegion(b)
+        }
         startTyping(CellTarget())
         bringTypingIntoView()
         return true
@@ -3845,7 +3867,7 @@ class InkView(context: Context) : View(context) {
     /** Ganti huruf, ukuran, atau perataan teks tabel yang selnya sedang diketik (berlaku untuk semua sel). */
     fun styleCellEdit(font: String? = null, size: Float? = null, align: Align? = null) {
         val t = cellTable() ?: return
-        setTableLive(InkRenderer.fitTable(t.withTextStyle(font ?: t.font, size ?: t.textSize, align ?: t.align)))
+        setTableLive(rawCellScope { InkRenderer.fitTable(t.withTextStyle(font ?: t.font, size ?: t.textSize, align ?: t.align)) })
         bringTypingIntoView()
     }
 

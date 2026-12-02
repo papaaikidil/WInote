@@ -342,7 +342,7 @@ object WordExport {
                     ?: if (st.banded && sp.r > 0 && sp.r % 2 == 0) blend(t.color, 0.05f) else null
                 if (fill != null) sb.append("<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"${hex(fill)}\"/>")
                 sb.append("<w:vAlign w:val=\"center\"/></w:tcPr>")
-                val text = if (continuing) "" else t.cells.getOrElse(sp.r * t.cols + sp.c) { "" }
+                val text = if (continuing) "" else t.shown.getOrElse(sp.r * t.cols + sp.c) { "" }
                 val bold = if (t.header && sp.r == 0) TextRuns.BOLD else 0
                 for (line in text.split('\n')) {
                     sb.append("<w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\"/><w:jc w:val=\"${jc(t.align)}\"/></w:pPr>")

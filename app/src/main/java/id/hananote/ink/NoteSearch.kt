@@ -52,7 +52,7 @@ object NoteSearch {
                 is CalendarItem -> IndoDate.months[(item.month - 1).coerceIn(0, 11)] + " " + item.year
                 is MindMapItem -> item.outline().joinToString("\n")
                 is TableItem -> if (item.hasText) {
-                    (0 until item.rows).joinToString("\n") { r -> (0 until item.cols).joinToString(" | ") { c -> item.cell(r, c) } }
+                    (0 until item.rows).joinToString("\n") { r -> (0 until item.cols).joinToString(" | ") { c -> item.shownCell(r, c) } }
                 } else ""
                 else -> ""
             }

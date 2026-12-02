@@ -1,0 +1,111 @@
+import id.hananote.data.TableFormulas as F
+
+var fails = 0
+fun check(name: String, got: Any?, want: Any?) {
+    if (got != want) { fails++; println("GAGAL $name: dapat <$got> mau <$want>") } else println("ok   $name: $got")
+}
+
+fun table(rows: Int, cols: Int, vararg cells: String, merges: List<IntArray> = emptyList()): List<String> {
+    val span = { r: Int, c: Int ->
+        merges.firstOrNull { m -> r in m[0] until m[0] + m[2] && c in m[1] until m[1] + m[3] } ?: intArrayOf(r, c, 1, 1)
+    }
+    return F.evaluate(rows, cols, cells.toList(), span)
+}
+
+fun main() {
+    check("parse 150.000", F.parseNumber("150.000")?.v, 150000.0)
+    check("parse Rp150.000", F.parseNumber("Rp150.000")?.let { it.v to it.pre }, 150000.0 to "Rp")
+    check("parse Rp 1.500.000,-", F.parseNumber("Rp 1.500.000,-")?.let { it.v to it.pre }, 1500000.0 to "Rp ")
+    check("parse 2,5", F.parseNumber("2,5")?.v, 2.5)
+    check("parse 2.5", F.parseNumber("2.5")?.v, 2.5)
+    check("parse 1.500,75", F.parseNumber("1.500,75")?.v, 1500.75)
+    check("parse 1,234.5", F.parseNumber("1,234.5")?.v, 1234.5)
+    check("parse 50 kg", F.parseNumber("50 kg")?.let { it.v to it.suf }, 50.0 to " kg")
+    check("parse 10%", F.parseNumber("10%")?.v, 0.1)
+    check("parse -25.000", F.parseNumber("-25.000")?.v, -25000.0)
+    check("parse teks", F.parseNumber("Tahap 2"), null)
+    check("parse tanggal", F.parseNumber("02/12/2026"), null)
+    check("parse 0812-345", F.parseNumber("0812-345"), null)
+    check("format 270000", F.formatPlain(270000.0), "270.000")
+    check("format 1/3", F.formatPlain(1.0 / 3), "0,33")
+    check("format 0.001", F.formatPlain(0.001), "0,001")
+    check("format -1234567.891", F.formatPlain(-1234567.891), "-1.234.567,89")
+    check("format 1.005", F.formatPlain(1.005), "1,01")
+
+    // Contoh daftar belanja: Barang | Harga, jumlah di bawah.
+    var t = table(5, 2, "Barang", "Harga", "Daun jeruk 50 kg", "150.000", "Kayu bakar", "80.000", "Ongkos angkut", "40.000", "Jumlah", "=SUM(ATAS)")
+    check("SUM(ATAS)", t[9], "270.000")
+    t = table(5, 2, "Barang", "Harga", "Daun", "Rp150.000", "Kayu", "80.000", "Angkut", "Rp40.000", "Jumlah", "=JUMLAH(ABOVE)")
+    check("SUM ber-Rp", t[9], "Rp270.000")
+    t = table(4, 4, "Barang", "Jumlah", "Harga", "Total",
+        "Daun", "50 kg", "Rp3.000", "=B2*C2",
+        "Kayu", "10", "Rp8.000", "=B3 x C3",
+        "", "", "Total", "=SUM(D2:D3)")
+    check("kg x Rp", t[7], "Rp150.000")
+    check("10 x Rp (x)", t[11], "Rp80.000")
+    check("SUM rentang", t[15], "Rp230.000")
+    t = table(2, 3, "Rp150.000", "10%", "=A1*B1", "", "", "=A1-C1")
+    check("diskon persen", t[2], "Rp15.000")
+    check("kurang", t[5], "Rp135.000")
+    t = table(1, 4, "10", "20", "30", "=RATA-RATA(KIRI)")
+    check("rata-rata kiri", t[3], "20")
+    t = table(1, 4, "10", "20", "x", "=AVERAGE(LEFT)")
+    check("rata abaikan teks", t[3], "15")
+    t = table(1, 5, "10", "20", "30", "=MAX(A1:C1)", "=MIN(A1;B1;C1)")
+    check("max", t[3], "30")
+    check("min ;", t[4], "10")
+    t = table(1, 3, "7", "2", "=A1/B1")
+    check("bagi", t[2], "3,5")
+    t = table(1, 3, "7", "0", "=A1/B1")
+    check("bagi nol", t[2], F.ERR_DIV0)
+    t = table(1, 3, "7", "2", "=A1:B1")
+    check("titik dua bagi", t[2], "3,5")
+    t = table(1, 3, "1,5", "2", "=ROUND(A1*B1+0,456;1)")
+    check("round", t[2], "3,5")
+    t = table(1, 2, "=B1+1", "=A1+1")
+    check("melingkar", t[0], F.ERR_CYCLE)
+    t = table(1, 2, "5", "=A1+")
+    check("rumus salah", t[1], F.ERR_SYNTAX)
+    t = table(1, 2, "5", "=Z9")
+    check("sel di luar", t[1], F.ERR_REF)
+    t = table(1, 2, "5", "=FOO(A1)")
+    check("fungsi tak dikenal", t[1], F.ERR_SYNTAX)
+    t = table(1, 3, "4", "3", "=A1^2+B1*2")
+    check("pangkat", t[2], "22")
+    t = table(1, 2, "200", "=a1*10%")
+    check("huruf kecil + persen", t[1], "20")
+    t = table(1, 3, "5", "6", "=A1xB1")
+    check("A1xB1", t[2], "30")
+    t = table(1, 2, "5", "=A1x2")
+    check("A1x2", t[1], "10")
+    t = table(3, 1, "10%", "20%", "=SUM(ABOVE)")
+    check("persen dijumlah", t[2], "30%")
+    t = table(3, 1, "Rp10.000", "\$5", "=SUM(ABOVE)")
+    check("mata uang campur", t[2], "10.005")
+    t = table(4, 1, "1", "2", "=SUM(ATAS)", "=SUM(ATAS)")
+    check("jumlah berlapis", t[3], "6")
+    t = table(3, 2, "5", "", "6", "", "=SUM(ATAS)", "=COUNT(A1:A2)")
+    check("count", t[5], "2")
+    // Sel gabungan: B1:B2 digabung (isi di B1).
+    t = table(3, 2, "a", "100", "b", "", "c", "=SUM(ATAS)", merges = listOf(intArrayOf(0, 1, 2, 1)))
+    check("gabungan", t[5], "100")
+    t = table(1, 2, "5", "=  sum( a1 ; 3 )")
+    check("spasi", t[1], "8")
+    check("preview", F.preview(2, 1, listOf("12", ""), { r, c -> intArrayOf(r, c, 1, 1) }, 1, 0, "=A1*2"), "24")
+
+    // Geser alamat.
+    check("sisip baris", F.shiftFormula("=SUM(B2:B4)+B5", true, 4, 1, 5), "=SUM(B2:B5)+B6")
+    check("sisip di atas", F.shiftFormula("=B2*C2", true, 0, 1, 1), "=B3*C3")
+    check("sisip bawah rumus", F.shiftFormula("=SUM(B2:B4)", true, 6, 1, 4), "=SUM(B2:B4)")
+    check("hapus baris tengah", F.shiftFormula("=SUM(B2:B5)", true, 2, -1, 6), "=SUM(B2:B4)")
+    check("hapus sel tunggal", F.shiftFormula("=B3*2", true, 2, -1, 6), "=#SEL*2")
+    check("hapus semua rentang", F.shiftFormula("=SUM(B3:B4)", true, 2, -2, 6), "=SUM(#SEL)")
+    check("sisip kolom", F.shiftFormula("=B2*C2", false, 2, 1, 3), "=B2*D2")
+    check("hapus kolom", F.shiftFormula("=SUM(A1:D1)", false, 1, -1, 5), "=SUM(A1:C1)")
+    check("nama fungsi utuh", F.shiftFormula("=JUMLAH(ATAS)+ROUND(B2;1)", true, 0, 1, 3), "=JUMLAH(ATAS)+ROUND(B3;1)")
+    check("A1xB1 geser", F.shiftFormula("=A1xB1", true, 0, 1, 2), "=A2xB2")
+    check("dolar", F.shiftFormula("=\$B\$2*2", true, 0, 1, 3), "=\$B\$3*2")
+    check("kolom huruf kecil", F.shiftFormula("=b1+c1", false, 1, 1, 0), "=c1+d1")
+    check("kolom Z ke AA", F.colName(26), "AA")
+    println(if (fails == 0) "SEMUA LULUS" else "$fails GAGAL")
+}

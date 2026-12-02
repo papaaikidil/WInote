@@ -97,12 +97,26 @@ object Sync {
     }
 
     /** Catatan sedang dibuka di layar: perubahan dari perangkat lain menunggu sampai catatan ditutup. */
+    /** Berapa kali tiap catatan sedang dibuka (catatan bisa terbuka di penyunting dan di samping sekaligus). */
+    private val openCounts = HashMap<String, Int>()
+
     fun noteOpened(id: String) {
-        openNotes.add(id)
+        synchronized(openCounts) {
+            openCounts[id] = (openCounts[id] ?: 0) + 1
+            openNotes.add(id)
+        }
     }
 
     fun noteClosed(id: String) {
-        openNotes.remove(id)
+        synchronized(openCounts) {
+            val left = (openCounts[id] ?: 1) - 1
+            if (left > 0) {
+                openCounts[id] = left
+                return
+            }
+            openCounts.remove(id)
+            openNotes.remove(id)
+        }
         request(3_000)
     }
 

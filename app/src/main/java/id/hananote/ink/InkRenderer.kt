@@ -457,15 +457,38 @@ object InkRenderer {
      * lalu ikut tergambar di kertas (layar, gambar kecil, dan ekspor).
      */
     object PageNumbers {
-        @Volatile var labels: Map<String, String> = emptyMap()
-        @Volatile var spec: id.hananote.data.PageNumberSpec? = null
+        private class Entry(val spec: id.hananote.data.PageNumberSpec, val labels: Map<String, String>)
+
+        /** Per penyunting yang terbuka (catatan utama dan catatan di samping bisa terbuka bersamaan). */
+        private val owners = java.util.IdentityHashMap<Any, Entry>()
+        @Volatile private var byPage: Map<String, Pair<id.hananote.data.PageNumberSpec, String>> = emptyMap()
+
+        /** Nomor halaman catatan yang dibuka [owner]; [spec] null = tanpa nomor. */
+        fun set(owner: Any, spec: id.hananote.data.PageNumberSpec?, labels: Map<String, String>) = synchronized(owners) {
+            if (spec == null || labels.isEmpty()) owners.remove(owner) else owners[owner] = Entry(spec, labels)
+            rebuild()
+        }
+
+        fun labelsOf(owner: Any): Map<String, String> = synchronized(owners) { owners[owner]?.labels ?: emptyMap() }
+
+        fun clear(owner: Any) = synchronized(owners) {
+            owners.remove(owner)
+            rebuild()
+        }
+
+        fun at(pageId: String): Pair<id.hananote.data.PageNumberSpec, String>? = byPage[pageId]
+
+        private fun rebuild() {
+            val m = HashMap<String, Pair<id.hananote.data.PageNumberSpec, String>>()
+            for (e in owners.values) for ((page, label) in e.labels) m[page] = e.spec to label
+            byPage = m
+        }
     }
 
     private val numberPaint = ThreadLocal.withInitial { TextPaint(Paint.ANTI_ALIAS_FLAG) }
 
     private fun drawPageNumber(c: Canvas, page: PageMeta, paint: Paint, dark: Boolean) {
-        val spec = PageNumbers.spec ?: return
-        val label = PageNumbers.labels[page.id] ?: return
+        val (spec, label) = PageNumbers.at(page.id) ?: return
         val tp = numberPaint.get()!!
         tp.reset()
         tp.isAntiAlias = true
@@ -746,8 +769,33 @@ object InkRenderer {
     /** Jarak teks dari garis sel. */
     fun cellPad(t: TableItem) = max(2.5f, t.textSize * 0.4f)
 
+    /** Sel berumus yang sedang diketik: rumusnya yang tampil (bukan hasilnya), supaya kursornya pas. */
+    private class RawCell(val id: Long, val r: Int, val c: Int)
+
+    private val rawCell = ThreadLocal<RawCell?>()
+
+    /** Jalankan [block] (menggambar/mengukur) dengan sel ([r], [c]) tabel [id] menampilkan isi aslinya. */
+    fun <T> withRawCell(id: Long, r: Int, c: Int, block: () -> T): T {
+        val before = rawCell.get()
+        rawCell.set(RawCell(id, r, c))
+        try {
+            return block()
+        } finally {
+            rawCell.set(before)
+        }
+    }
+
+    private fun isRawCell(t: TableItem, r: Int, c: Int): Boolean {
+        val raw = rawCell.get() ?: return false
+        return raw.id == t.id && raw.r == r && raw.c == c
+    }
+
+    /** Teks yang tampil di sel: hasil rumus, atau isi aslinya bila [raw]. */
+    fun cellText(t: TableItem, r: Int, c: Int, raw: Boolean = isRawCell(t, r, c)): String =
+        if (raw || !t.hasFormulas) t.cell(r, c) else t.shownCell(r, c)
+
     /** Tata letak teks satu sel: mengalir sesuai lebar kolomnya; baris judul ditebalkan. */
-    fun cellLayout(t: TableItem, r: Int, c: Int): StaticLayout {
+    fun cellLayout(t: TableItem, r: Int, c: Int, raw: Boolean = isRawCell(t, r, c)): StaticLayout {
         val pad = cellPad(t)
         val bold = t.header && r == 0
         val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -759,7 +807,7 @@ object InkRenderer {
         // Sel gabungan: teks mengalir selebar semua kolom yang digabung.
         val sp = t.spanAt(r, c)
         val w = (t.colEdge(sp.c + sp.cs) - t.colEdge(sp.c) - pad * 2).toInt().coerceAtLeast(4)
-        val body = listText(t.cell(r, c), tp)
+        val body = listText(cellText(t, r, c, raw), tp)
         return aligned(StaticLayout.Builder.obtain(body, 0, body.length, tp, w), t.align)
             .setLineSpacing(0f, 1.1f)
             .setIncludePad(false)

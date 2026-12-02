@@ -35,7 +35,7 @@ object PageText {
                 // Isi tabel: tiap baris jadi satu baris teks, sel dipisah " | ".
                 is TableItem -> if (item.hasText) parts.add(
                     item.y to (0 until item.rows).mapNotNull { r ->
-                        val row = (0 until item.cols).map { c -> item.cell(r, c).replace('\n', ' ').trim() }
+                        val row = (0 until item.cols).map { c -> item.shownCell(r, c).replace('\n', ' ').trim() }
                         if (row.all { it.isEmpty() }) null else row.joinToString(" | ")
                     }.joinToString("\n")
                 )

@@ -13,6 +13,8 @@ on:
       - "app/src/main/java/id/goresan/engine/Palettes.kt"
       - "app/src/main/java/id/goresan/engine/Apng.kt"
       - "app/src/main/java/id/goresan/engine/FontFiles.kt"
+      - "app/src/main/java/id/hananote/data/TableFormulas.kt"
+      - ".github/uji/rumus/**"
       - ".github/uji/font/**"
       - ".github/uji/impor/**"
       - ".github/workflows/uji-jvm.yml"
@@ -56,6 +58,12 @@ jobs:
           kotlinc app/src/main/java/id/goresan/engine/FontFiles.kt .github/uji/font/FontTest.kt -include-runtime -d f.jar 2>&1 | grep -v "^warning" || true
           java -jar f.jar uji-hasil/font uji-hasil/font-keluar | tee uji-hasil/font.txt
           python3 .github/uji/font/periksa.py uji-hasil/font.txt uji-hasil/font-keluar uji-hasil/font | tee -a uji-hasil/font.txt
+      - name: Uji rumus tabel
+        run: |
+          set -o pipefail
+          kotlinc app/src/main/java/id/hananote/data/TableFormulas.kt .github/uji/rumus/RumusTest.kt -include-runtime -d rumus.jar 2>&1 | grep -v "^warning" || true
+          java -jar rumus.jar | tee uji-hasil/rumus.txt
+          grep -q "SEMUA LULUS" uji-hasil/rumus.txt
       - name: Simpan hasil
         if: always()
         run: |
