@@ -2421,6 +2421,9 @@ class EditorController(private val repo: Repository, val noteId: String) {
                 val w = minOf(page.width * 0.8f, v.visibleWidth() * 0.9f)
                 place({ x, y -> InkRenderer.fitTable(TableItem(x, y, w, 5 * 30f, 5, 4, 0xFF5A6070.toInt(), cells = cells)) }, w, 5 * 30f)
             }
+            // Jendela Rumus untuk sel yang sedang diketik; Jumlahkan sel-sel yang dipilih.
+            cmd == "rumus" -> pickFormula()
+            cmd == "jumlahkan" -> rangeSum()
             // Buka catatan lain di samping.
             cmd.startsWith("samping:") -> openSide(cmd.removePrefix("samping:"))
             // Ketik di sel baris:kolom tabel terakhir.

@@ -107,7 +107,8 @@ perintah tabel-rumus 5
 lihat tabel-contoh
 perintah sel:4:3 3
 lihat sel-jumlah-diketik
-tap_node "Rumus" 3 && lihat jendela-rumus
+perintah rumus 3
+lihat jendela-rumus
 tap_node "Jumlah di atas" 2 && lihat rumus-jumlah-atas
 tap_node "Pasang" 3 && lihat jumlah-terpasang
 # Angka diubah: total baris dan jumlah ikut berubah (selagi mengetik pun).
@@ -125,10 +126,11 @@ lihat rumus-max-hasil
 perintah sel:1:1 3
 perintah pilih-sel:1:1:3:1 3
 lihat sel-dipilih
-tap_node "Jumlahkan" 3 && lihat jumlahkan-hasil
+perintah jumlahkan 3
+lihat jumlahkan-hasil
 # Rumus salah: pesan jelas.
 perintah sel:4:0 3
-tap_node "Rumus" 3
+perintah rumus 3
 adb shell input keyevent KEYCODE_MOVE_END; sleep 1
 adb shell "input text 'B2/0'"; sleep 2
 lihat rumus-bagi-nol
