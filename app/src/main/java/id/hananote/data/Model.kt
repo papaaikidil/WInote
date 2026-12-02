@@ -465,11 +465,11 @@ class TableItem(
     fun cell(r: Int, c: Int): String = cells.getOrNull(r * cols + c) ?: ""
 
     /** Ada sel berumus (diawali "="). */
-    val hasFormulas: Boolean by lazy { cells.any { TableFormulas.isFormula(it) } }
+    val hasFormulas: Boolean by lazy { this.cells.any { TableFormulas.isFormula(it) } }
 
     /** Isi sel yang tampil: hasil rumus untuk sel berumus, isi sel itu sendiri untuk yang lain. */
     val shown: List<String> by lazy {
-        if (!hasFormulas) cells else TableFormulas.evaluate(rows, cols, cells) { r, c ->
+        if (!hasFormulas) this.cells else TableFormulas.evaluate(rows, cols, this.cells) { r, c ->
             val s = spanAt(r, c)
             intArrayOf(s.r, s.c, s.rs, s.cs)
         }
