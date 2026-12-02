@@ -71,6 +71,7 @@ import id.hananote.data.Repository
 import id.hananote.data.SlideTransition
 import id.hananote.data.Stroke
 import id.hananote.data.TextItem
+import id.hananote.ink.ImageCache
 import id.hananote.ink.InkRenderer
 import id.hananote.ink.LaserTrail
 import id.hananote.ink.SlideMotion
@@ -418,9 +419,21 @@ class SlideView(
     private fun frameKey(p: Int, k: Int) = "$p:$k"
     private fun layerKey(p: Int, k: Int) = "$p:L$k"
 
+    /** Di utas utama gambar sisipan dibuka saat itu juga, supaya tidak ada slide yang tersimpan tanpa gambarnya. */
+    private inline fun <T> blocking(block: () -> T): T {
+        val main = Looper.myLooper() == Looper.getMainLooper()
+        val was = ImageCache.blockingOnMain
+        if (main) ImageCache.blockingOnMain = true
+        try {
+            return block()
+        } finally {
+            if (main) ImageCache.blockingOnMain = was
+        }
+    }
+
     private fun renderFrame(p: Int, k: Int, w: Int): Bitmap? {
         val c = ctl.visibleContent(p, k) ?: return null
-        return runCatching { InkRenderer.renderThumbnail(ctl.pages[p], c, w.coerceAtLeast(1), ctl.dir) }.getOrNull()
+        return blocking { runCatching { InkRenderer.renderThumbnail(ctl.pages[p], c, w.coerceAtLeast(1), ctl.dir) }.getOrNull() }
     }
 
     private fun bounds(o: Any, out: RectF) {
@@ -462,7 +475,7 @@ class SlideView(
                 val c = Canvas(b)
                 c.scale(bw / box.width(), bh / box.height())
                 c.translate(-box.left, -box.top)
-                InkRenderer.drawLayers(c, ss, ts, its, ctl.dir, s, null, Paint(), Paint(), Path(), null)
+                blocking { InkRenderer.drawLayers(c, ss, ts, its, ctl.dir, s, null, Paint(), Paint(), Path(), null) }
                 b
             }.getOrNull()
             out.add(Layer(e, bmp, box, ink, ink.sumOf { it.size }))

@@ -4,6 +4,7 @@ import android.graphics.Canvas
 import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PathMeasure
 import android.graphics.Typeface
 import android.text.Layout
 import android.text.StaticLayout
@@ -115,9 +116,17 @@ object MindMapRenderer {
 
     /**
      * Gambar mind map. [selected] diberi bingkai putus-putus berwarna [accent];
-     * [editing] menampilkan "…" pada ide yang belum diisi.
+     * [editing] menampilkan "…" pada ide yang belum diisi. [grow]: kemajuan muncul tiap ide (0 = belum tampil,
+     * 1 = utuh) untuk presentasi: garis cabangnya memanjang lebih dulu, lalu kotak idenya muncul melenting.
      */
-    fun draw(c: Canvas, nodes: List<MindNode>, selected: Int = -1, accent: Int = 0, editing: Boolean = false) {
+    fun draw(
+        c: Canvas,
+        nodes: List<MindNode>,
+        selected: Int = -1,
+        accent: Int = 0,
+        editing: Boolean = false,
+        grow: ((Int) -> Float)? = null,
+    ) {
         if (nodes.isEmpty()) return
         val depths = MindMaps.depths(nodes)
         val byId = nodes.associateBy { it.id }
@@ -129,8 +138,12 @@ object MindMapRenderer {
             strokeCap = Paint.Cap.ROUND
         }
         val path = Path()
+        val part = Path()
+        val measure = PathMeasure()
         for (n in nodes) {
             val p = byId[n.parent] ?: continue
+            val g = grow?.invoke(n.id) ?: 1f
+            if (g <= 0f || (grow?.invoke(p.id) ?: 1f) <= 0f) continue
             val d = depths[n.id] ?: 1
             val pd = depths[p.id] ?: 0
             val ps = sizes[p.id]!!
@@ -146,13 +159,32 @@ object MindMapRenderer {
             path.cubicTo(sx + dx, sy, ex - dx, ey, ex, ey)
             line.color = InkRenderer.withAlpha(n.color, 0.9f)
             line.strokeWidth = when (d) { 1 -> 3.4f; 2 -> 2.2f; else -> 1.6f }
-            c.drawPath(path, line)
+            val lineT = (g / 0.6f).coerceAtMost(1f)
+            if (lineT < 1f) {
+                measure.setPath(path, false)
+                part.rewind()
+                measure.getSegment(0f, measure.length * SlideMotion.easeOut(lineT), part, true)
+                c.drawPath(part, line)
+            } else {
+                c.drawPath(path, line)
+            }
         }
 
         val fill = Paint(Paint.ANTI_ALIAS_FLAG)
         for (n in nodes) {
+            val g = grow?.invoke(n.id) ?: 1f
+            val np = if (grow == null) 1f else ((g - 0.4f) / 0.6f).coerceIn(0f, 1f)
+            if (np <= 0f) continue
             val d = depths[n.id] ?: 0
             val s = sizes[n.id]!!
+            val restore = if (np < 1f) {
+                val k = c.save()
+                val sc = SlideMotion.easeOutBack(np).coerceAtLeast(0.01f)
+                c.scale(sc, sc, n.x, n.y)
+                val a = (min(1f, np * 2.5f) * 255f).toInt()
+                if (a < 255) c.saveLayerAlpha(n.x - s[0], n.y - s[1], n.x + s[0], n.y + s[1], a)
+                k
+            } else -1
             val l = n.x - s[0] / 2f
             val t = n.y - s[1] / 2f
             val r = n.x + s[0] / 2f
@@ -200,7 +232,29 @@ object MindMapRenderer {
                 c.drawRoundRect(l - 5f, t - 5f, r + 5f, b + 5f, 12f, 12f, fill)
                 fill.pathEffect = null
             }
+            if (restore >= 0) c.restoreToCount(restore)
         }
+    }
+
+    /** Kotak ide [n] (satuan peta). */
+    fun box(n: MindNode, depth: Int, out: android.graphics.RectF): android.graphics.RectF {
+        val s = size(n, depth)
+        out.set(n.x - s[0] / 2f, n.y - s[1] / 2f, n.x + s[0] / 2f, n.y + s[1] / 2f)
+        return out
+    }
+
+    /** Tanda kecil di pojok kanan atas ide yang punya kartu penjelasan (saat mind map disunting). */
+    fun drawNoteMark(c: Canvas, n: MindNode, depth: Int, accent: Int) {
+        val s = size(n, depth)
+        val cx = n.x + s[0] / 2f
+        val cy = n.y - s[1] / 2f
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.color = accent
+        c.drawCircle(cx, cy, 7f, p)
+        p.color = 0xFFFFFFFF.toInt()
+        p.strokeWidth = 1.4f
+        p.strokeCap = Paint.Cap.ROUND
+        for (k in -1..1) c.drawLine(cx - 3.2f, cy + k * 2.6f, cx + 3.2f, cy + k * 2.6f, p)
     }
 
     /** Gambar mind map di halaman, memenuhi kotak bendanya. */

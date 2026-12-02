@@ -129,6 +129,13 @@
         <!-- Ruang gambar (mesin Goresan): kanvas berlapis, kuas, Alpha Lock, ColorDrop. -->
         <!-- Tugas sendiri: kembali ke WInote lewat ikon aplikasi tidak menutup kanvas yang sedang dikerjakan. -->
         <activity
+            android:name=".ui.MindShowActivity"
+            android:exported="false"
+            android:label="Presentasi mind map"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|density|uiMode|navigation"
+            android:theme="@style/Theme.HanaNote" />
+
+        <activity
             android:name=".ui.SlideShowActivity"
             android:exported="false"
             android:label="Putar slide"

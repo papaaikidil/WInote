@@ -4499,6 +4499,25 @@ class InkView(context: Context) : View(context) {
         mapRecord(before)
     }
 
+    /** Mind map yang sedang disunting di halaman, atau null. */
+    fun mapSessionItem(): MindMapItem? = mapItem()
+
+    /** Kartu penjelasan ide terpilih (teks, berkas gambar), atau null bila tidak ada ide terpilih. */
+    fun mapSelectedNote(): Pair<String, String>? {
+        val n = mapItem()?.nodes?.firstOrNull { it.id == mapSel } ?: return null
+        return n.note to n.image
+    }
+
+    /** Simpan kartu penjelasan ide terpilih. Satu langkah urungkan. */
+    fun mapSetNote(note: String, image: String) {
+        val m = mapItem() ?: return
+        val sel = m.nodes.firstOrNull { it.id == mapSel } ?: return
+        if (sel.note == note && sel.image == image) return
+        mapApply(m.nodes.map { if (it.id == sel.id) it.withNote(note, image) else it }, m.tidy)
+        notifyMap()
+        invalidate()
+    }
+
     fun mapSelectNode(id: Int) {
         mapSel = id
         notifyMap()
@@ -4732,6 +4751,7 @@ class InkView(context: Context) : View(context) {
         val depths = MindMaps.depths(m.nodes)
         for (n in m.nodes) {
             if (n.text.isBlank() && n.id != mapTyping) MindMapRenderer.drawPlaceholder(canvas, n, depths[n.id] ?: 0)
+            if (n.hasNote) MindMapRenderer.drawNoteMark(canvas, n, depths[n.id] ?: 0, accentColor)
         }
         val sel = m.nodes.firstOrNull { it.id == mapSel }
         if (sel != null) {

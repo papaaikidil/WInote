@@ -80,6 +80,7 @@ import androidx.compose.material.icons.filled.BorderAll
 import androidx.compose.material.icons.filled.FormatColorFill
 import androidx.compose.material.icons.filled.Adjust
 import androidx.compose.material.icons.filled.Slideshow
+import androidx.compose.material.icons.filled.CastForEducation
 import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.Straighten
@@ -1793,15 +1794,19 @@ class EditorController(private val repo: Repository, val noteId: String) {
             if (clip.sourceDir != targetDir) {
                 withContext(Dispatchers.IO) {
                     for (it in clip.content.items) {
-                        val name = when (it) {
-                            is ImageItem -> it.file
-                            is AudioItem -> it.file
-                            is FrameItem -> it.file.takeIf { f -> f.isNotEmpty() }
-                            else -> null
-                        } ?: continue
-                        val src = File(clip.sourceDir, name)
-                        val dst = File(targetDir, name)
-                        if (src.exists() && !dst.exists()) runCatching { src.copyTo(dst) }
+                        val names = when (it) {
+                            is ImageItem -> listOf(it.file)
+                            is AudioItem -> listOf(it.file)
+                            is FrameItem -> listOf(it.file)
+                            is MindMapItem -> it.nodes.map { n -> n.image }
+                            else -> emptyList()
+                        }
+                        for (name in names) {
+                            if (name.isEmpty()) continue
+                            val src = File(clip.sourceDir, name)
+                            val dst = File(targetDir, name)
+                            if (src.exists() && !dst.exists()) runCatching { src.copyTo(dst) }
+                        }
                     }
                 }
             }
@@ -2290,6 +2295,40 @@ class EditorController(private val repo: Repository, val noteId: String) {
 
     /** Selesai menyunting mind map. */
     fun endMindMap() = endInline()
+
+    // ---------- presentasi mind map ----------
+
+    /** Jendela kartu penjelasan ide terpilih sedang terbuka. */
+    var mapNoteOpen by mutableStateOf(false)
+        private set
+
+    fun openMapNote() {
+        finishEditing(commit = true)
+        if (view?.mapSelectedNote() != null) mapNoteOpen = true
+    }
+
+    fun closeMapNote() { mapNoteOpen = false }
+
+    fun mapNote(): Pair<String, String>? = view?.mapSelectedNote()
+
+    fun setMapNote(note: String, image: String) {
+        view?.mapSetNote(note, image)
+    }
+
+    /** Presentasikan mind map yang dipilih (atau yang sedang disunting) ala Prezi. */
+    fun startMindShow(context: Context) {
+        val v = view ?: return
+        val item = (v.selectedItem() as? MindMapItem) ?: v.mapSessionItem()
+        if (item == null) {
+            notice = "Pilih mind map yang mau dipresentasikan."
+            return
+        }
+        if (v.inMapSession) endMindMap()
+        finishEditing(commit = true)
+        if (presenting) stopPresentation()
+        flush()
+        MindShow.start(context, noteId, page.id, item.id)
+    }
 
     // ---------- hapus latar gambar ----------
 
@@ -4287,7 +4326,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
         presentScreen = d.name?.takeIf { it.isNotBlank() } ?: "layar lain"
         // Ada layar lain: tablet kembali ke tampilan biasa supaya tombol dan halaman lain tetap terjangkau.
         if (focusMode && !focusBeforePresent) toggleFocus()
-        notice = "Presentasi tampil di $presentScreen. Yang tampil di sana hanya halaman dan laser; tombol tetap di perangkat ini."
+        notice = "Papan tulis tampil di $presentScreen. Yang tampil di sana hanya halaman dan laser; tombol tetap di perangkat ini."
         refreshPresentation()
         return true
     }
@@ -5018,6 +5057,7 @@ fun EditorScreen(
             }
             PresentationChip(c, Modifier.align(Alignment.TopCenter).padding(top = top))
         }
+        if (c.mapNoteOpen) MapNoteDialog(c)
         if (c.animView && !c.presenting && c.selection == null) {
             AnimBar(c, onTransition = { dialog = EditorDialog.Transition }, Modifier.align(Alignment.TopCenter).padding(top = if (c.focusMode && isTablet) 80.dp else 10.dp))
         }
@@ -5557,7 +5597,7 @@ private fun FeatureGroupButtons(c: EditorController, group: String?, insert: Ins
             val ctx = LocalContext.current
             FeatureButton(Icons.Filled.PlayCircle, "Putar slide", onClick = { c.startSlideShow(ctx) })
             FeatureButton(Icons.Filled.Animation, "Animasi", active = c.animView, onClick = { c.toggleAnimView() })
-            FeatureButton(Icons.Filled.Slideshow, "Presentasi", active = c.presenting, onClick = { if (c.presenting) c.stopPresentation() else c.startPresentation(ctx) })
+            FeatureButton(Icons.Filled.CastForEducation, "Papan tulis", active = c.presenting, onClick = { if (c.presenting) c.stopPresentation() else c.startPresentation(ctx) })
             FeatureButton(Icons.Filled.Adjust, "Laser", active = c.laserOn, onClick = { c.toggleLaser() })
             FeatureButton(Icons.Filled.TouchApp, "Jari", active = c.fingerDraws, onClick = { c.toggleFinger() })
             FeatureButton(Icons.Filled.Tune, "Kertas", onClick = { onDialog(EditorDialog.Paper) })
@@ -5568,6 +5608,7 @@ private fun FeatureGroupButtons(c: EditorController, group: String?, insert: Ins
             FeatureButton(Icons.Filled.ContentCopy, "Duplikat", onClick = { c.duplicatePage() })
             FeatureButton(Icons.Filled.PictureAsPdf, "Impor PDF", onClick = insert.pdf)
             FeatureButton(Icons.Filled.FormatListNumbered, "Nomor hal.", active = c.pageNumberSpec != null, onClick = { onDialog(EditorDialog.PageNumbers) })
+            FeatureButton(Icons.Filled.Animation, "Transisi", onClick = { onDialog(EditorDialog.Transition) })
             FeatureButton(
                 if (c.isLandscape()) Icons.Filled.StayCurrentLandscape else Icons.Filled.StayCurrentPortrait,
                 "Orientasi",
@@ -6983,7 +7024,7 @@ private fun ReadModeChip(c: EditorController, modifier: Modifier) {
             IconButton(onClick = { c.markReadHere() }) { Icon(Icons.Filled.BookmarkAdd, contentDescription = "Tandai bacaan terakhir di sini") }
             val ctx = LocalContext.current
             if (!c.presenting) {
-                IconButton(onClick = { c.startPresentation(ctx) }) { Icon(Icons.Filled.Slideshow, contentDescription = "Presentasi") }
+                IconButton(onClick = { c.startPresentation(ctx) }) { Icon(Icons.Filled.CastForEducation, contentDescription = "Papan tulis") }
             }
             TextButton(onClick = { c.applyReadMode(false) }) {
                 Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -7026,10 +7067,10 @@ private fun PresentationChip(c: EditorController, modifier: Modifier) {
             Modifier.horizontalScroll(rememberScrollState()).padding(start = 14.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Filled.Slideshow, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+            Icon(Icons.Filled.CastForEducation, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(
-                if (c.presentScreen.isNotEmpty()) "Presentasi di ${c.presentScreen}" else "Presentasi di perangkat ini",
+                if (c.presentScreen.isNotEmpty()) "Papan tulis di ${c.presentScreen}" else "Papan tulis di perangkat ini",
                 style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -7091,6 +7132,10 @@ private fun SelectionBar(c: EditorController, onDialog: (EditorDialog) -> Unit, 
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(sel.kind, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            if (sel.mindMap) {
+                val ctx = LocalContext.current
+                TextButton(onClick = { c.startMindShow(ctx) }) { Text("Presentasikan") }
+            }
             if (c.animView || sel.hasAnim) {
                 TextButton(onClick = { onDialog(EditorDialog.Anim) }) {
                     Text(sel.anim?.let { "Animasi ${it.order}" } ?: if (sel.hasAnim) "Animasi" else "+ Animasi")
@@ -7404,8 +7449,8 @@ private fun MoreMenu(
                 onClick = { open = false; c.toggleAnimView() },
             )
             DropdownMenuItem(
-                text = { Text(if (c.presenting) "Selesai presentasi" else "Presentasi") },
-                leadingIcon = { Icon(Icons.Filled.Slideshow, null) },
+                text = { Text(if (c.presenting) "Selesai papan tulis" else "Papan tulis") },
+                leadingIcon = { Icon(Icons.Filled.CastForEducation, null) },
                 onClick = { open = false; if (c.presenting) c.stopPresentation() else c.startPresentation(ctx) },
             )
             DropdownMenuItem(
@@ -7429,6 +7474,11 @@ private fun MoreMenu(
                 text = { Text("Tambah halaman") },
                 leadingIcon = { Icon(Icons.Filled.Add, null) },
                 onClick = { open = false; c.addPage() },
+            )
+            DropdownMenuItem(
+                text = { Text("Transisi halaman") },
+                leadingIcon = { Icon(Icons.Filled.Animation, null) },
+                onClick = { open = false; onDialog(EditorDialog.Transition) },
             )
             DropdownMenuItem(
                 text = { Text("Duplikat halaman") },
@@ -9161,6 +9211,8 @@ private fun MindMapBar(c: EditorController, st: InkView.MapState) {
             modifier = Modifier.padding(horizontal = 10.dp),
         )
         if (!st.tidy) TextButton(onClick = { c.mapTidy() }) { Text("Rapikan") }
+        val ctx = LocalContext.current
+        TextButton(onClick = { c.startMindShow(ctx) }) { Text("Presentasikan") }
         Button(onClick = { c.endMindMap() }, modifier = Modifier.padding(end = 2.dp)) { Text("Selesai") }
         return
     }
@@ -9172,6 +9224,7 @@ private fun MindMapBar(c: EditorController, st: InkView.MapState) {
         return
     }
     TextButton(onClick = { picking = true }) { Text("Warna") }
+    TextButton(onClick = { c.openMapNote() }) { Text("Penjelasan") }
     TextButton(onClick = { c.mapDelete() }) {
         Text(if (st.isRoot) "Hapus mind map" else "Hapus", color = MaterialTheme.colorScheme.error)
     }

@@ -1012,10 +1012,27 @@ class FrameItem(
 }
 
 /** Satu ide di mind map. [x], [y] pusatnya dalam satuan peta; [parent] -1 untuk ide utama. */
-class MindNode(val id: Int, val parent: Int, val x: Float, val y: Float, val text: String, val color: Int) {
-    fun moved(x: Float, y: Float) = MindNode(id, parent, x, y, text, color)
-    fun withText(text: String) = MindNode(id, parent, x, y, text, color)
-    fun withColor(color: Int) = MindNode(id, parent, x, y, text, color)
+/**
+ * Satu ide mind map. [note] dan [image]: kartu penjelasan yang muncul saat mind map dipresentasikan
+ * (teks penjelasan dan berkas gambar di folder catatan; kosong bila tidak ada).
+ */
+class MindNode(
+    val id: Int,
+    val parent: Int,
+    val x: Float,
+    val y: Float,
+    val text: String,
+    val color: Int,
+    val note: String = "",
+    val image: String = "",
+) {
+    fun moved(x: Float, y: Float) = MindNode(id, parent, x, y, text, color, note, image)
+    fun withText(text: String) = MindNode(id, parent, x, y, text, color, note, image)
+    fun withColor(color: Int) = MindNode(id, parent, x, y, text, color, note, image)
+    fun withNote(note: String, image: String) = MindNode(id, parent, x, y, text, color, note, image)
+
+    /** Punya kartu penjelasan. */
+    val hasNote: Boolean get() = note.isNotBlank() || image.isNotEmpty()
 }
 
 /**
@@ -1037,6 +1054,10 @@ class MindMapItem(
 ) : PageItem(x, y, w, h, 0f) {
     override fun copyAt(x: Float, y: Float, w: Float, h: Float, rotation: Float) =
         MindMapItem(x, y, w, h, nodes, mapL, mapT, mapW, mapH, tidy)
+
+    /** Salinan dengan daftar ide lain di kotak yang sama (nomor, kelompok, dan lapisannya tetap). */
+    fun withNodes(ns: List<MindNode>) = MindMapItem(x, y, w, h, ns, mapL, mapT, mapW, mapH, tidy).keepFrom(this)
+
     override val kindLabel get() = "Mind map"
     override val keepAspect get() = true
 

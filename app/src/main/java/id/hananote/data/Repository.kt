@@ -1737,6 +1737,36 @@ object PageIO {
         writeMasks(out, it.masks)
         // Tambahan di ujung data benda: versi lama yang tidak mengenalnya cukup melewatinya.
         if (it is TableItem) writeTableLook(out, it)
+        if (it is MindMapItem) writeMindNotes(out, it)
+    }
+
+    /** Penanda kartu penjelasan ide mind map ("MMN1"). */
+    private const val MIND_NOTES = 0x4D4D4E31
+
+    private fun writeMindNotes(out: DataOutputStream, m: MindMapItem) {
+        val ns = m.nodes.filter { it.hasNote }
+        if (ns.isEmpty()) return
+        out.writeInt(MIND_NOTES)
+        out.writeInt(ns.size)
+        for (n in ns) {
+            out.writeInt(n.id)
+            out.writeStr(n.note)
+            out.writeStr(n.image)
+        }
+    }
+
+    private fun readMindNotes(d: DataInputStream, m: MindMapItem): MindMapItem {
+        val marker = try { d.readInt() } catch (_: java.io.EOFException) { return m }
+        if (marker != MIND_NOTES) return m
+        val n = d.readInt()
+        if (n < 0 || n > 10_000) return m
+        val notes = HashMap<Int, Pair<String, String>>()
+        repeat(n) {
+            val id = d.readInt()
+            val note = d.readStr()
+            notes[id] = note to d.readStr()
+        }
+        return m.withNodes(m.nodes.map { node -> notes[node.id]?.let { (t, img) -> node.withNote(t, img) } ?: node })
     }
 
     /** Penanda tambahan garis dan warna tabel ("TBL1"). */
@@ -1957,7 +1987,11 @@ object PageIO {
                                         }
                                         if (version >= 9) item.z = d.readLong()
                                         if (version >= 11) item.masks = readMasks(d)
-                                        if (item is TableItem && version >= 11) runCatching { readTableLook(d, item) }.getOrDefault(item) else item
+                                        when {
+                                            item is TableItem && version >= 11 -> runCatching { readTableLook(d, item) }.getOrDefault(item)
+                                            item is MindMapItem && version >= 11 -> runCatching { readMindNotes(d, item) }.getOrDefault(item)
+                                            else -> item
+                                        }
                                     }
                                 }
                             }.getOrNull()
