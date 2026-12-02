@@ -1303,7 +1303,8 @@ chip Mode baca menandai halaman ini secara manual.
   gambar. Ide yang berpenjelasan diberi tanda kecil. Saat dipresentasikan, kamera mendekat, peta di belakangnya
   meredup, dan kartunya muncul di samping ide itu.
 - **Urutan otomatis**: mengikuti mind map, cabang ide utama searah jarum jam (kanan atas ke bawah, lalu kiri). Ketuk
-  dua kali ide mana saja untuk langsung loncat ke sana (ketuk sekali tetap lanjut, jadi tidak melompat tanpa sengaja). Ketuk kanan/kiri, geser, →/←, Page Up/Down, atau klik presenter untuk
+  dua kali ide mana saja untuk langsung loncat ke sana (ketuk sekali tetap lanjut, jadi tidak melompat tanpa sengaja).
+  Ketuk kanan/kiri, geser, →/←, Page Up/Down, atau klik presenter untuk
   maju/mundur; pena jadi laser; ikut tampil di proyektor bila tersambung.
 - **"Presentasi" diganti nama jadi "Papan tulis"** (Alat → Papan tulis): halaman tetap bisa ditulisi sambil tampil di
   proyektor, berbeda dengan Putar slide yang memutar animasi.
