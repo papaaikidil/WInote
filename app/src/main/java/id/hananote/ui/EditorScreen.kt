@@ -241,6 +241,10 @@ import id.hananote.data.FrameShape
 import id.hananote.ink.Frames
 import androidx.compose.material.icons.filled.FilterFrames
 import androidx.compose.material.icons.filled.ZoomIn
+import androidx.compose.material.icons.filled.Animation
+import androidx.compose.material.icons.filled.PlayCircle
+import id.hananote.data.SlideAnim
+import id.hananote.data.SlideTransition
 import androidx.compose.material.icons.filled.ZoomOut
 import id.hananote.data.InputMode
 import id.hananote.data.InternalLink
@@ -797,9 +801,11 @@ class EditorController(private val repo: Repository, val noteId: String) {
             v.page?.let { dirtyPages.add(it.id); indexDirty.add(it.id); scheduleThumb(it.id) }
             scheduleSave()
             presentationFollow(changed = true)
+            if (animView) refreshAnimInfo()
         }
         v.onHistoryChanged = { u, r -> canUndo = u; canRedo = r }
         v.onFrameFit = { on -> frameFitting = on; frameZoom = v.frameZoom() }
+        v.showAnimBadges = animView
         v.onFrameZoom = { z -> frameZoom = z }
         v.onStylusSeen = { onStylus() }
         v.onSelection = { info ->
@@ -3509,6 +3515,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
         pdfSel = null
         markSearchPage()
         presentationFollow(changed = false)
+        if (animView) refreshAnimInfo()
         if (mode == InputMode.PDF) {
             loadPdfLayer(announce = false)
             if (pdfForm) loadPdfFields(announce = false) else v.pdfFields = emptyList()
@@ -3819,6 +3826,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
             return Stroke(s.tool, s.color, s.width, xs, ys, s.ps).also { n ->
                 n.group = s.group
                 n.z = s.z
+                n.anim = s.anim
                 n.times = s.times
                 n.masks = s.masks?.map { turnStroke(it) }
             }
@@ -3835,7 +3843,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
             val ncx = oldH - it.cy
             val ncy = it.cx
             when {
-                it is CoverItem -> CoverItem(ncx - it.h / 2f, ncy - it.w / 2f, it.h, it.w, it.color).also { n -> n.id = it.id; n.group = it.group; n.z = it.z }
+                it is CoverItem -> CoverItem(ncx - it.h / 2f, ncy - it.w / 2f, it.h, it.w, it.color).also { n -> n.id = it.id; n.group = it.group; n.z = it.z; n.anim = it.anim }
                 it.canRotate -> it.placed(ncx - it.w / 2f, ncy - it.h / 2f, it.w, it.h, PageItem.normalizeDeg(it.rotation + 90f))
                 else -> it.placed(ncx - it.w / 2f, ncy - it.h / 2f, it.w, it.h)
             }
@@ -4333,6 +4341,53 @@ class EditorController(private val repo: Repository, val noteId: String) {
         if (presentation != null) refreshPresentation(if (changed) 160L else 0L)
     }
 
+    // ---------- slide: animasi dan transisi ----------
+
+    /** Tampilkan nomor langkah animasi di halaman dan bilah Animasi & transisi. */
+    var animView by mutableStateOf(false)
+        private set
+    /** Jumlah langkah animasi halaman yang sedang dibuka. */
+    var animSteps by mutableIntStateOf(0)
+        private set
+
+    fun toggleAnimView() = setAnimView(!animView)
+
+    fun setAnimView(on: Boolean) {
+        animView = on
+        view?.showAnimBadges = on
+        if (on) refreshAnimInfo()
+    }
+
+    fun refreshAnimInfo() {
+        animSteps = view?.animOrders()?.size ?: 0
+    }
+
+    /** Langkah animasi yang sudah dipakai di halaman ini. */
+    fun animOrders(): List<Int> = view?.animOrders() ?: emptyList()
+
+    fun setSelectionAnim(a: SlideAnim?) {
+        CrashLog.note("animasi: ${a?.effect?.name ?: "hapus"}")
+        view?.setSelectionAnim(a)
+        if (!animView) setAnimView(true) else refreshAnimInfo()
+    }
+
+    /** Transisi halaman ini (atau semua halaman) saat diputar sebagai slide. */
+    fun setTransition(t: SlideTransition, all: Boolean) {
+        val name = if (t == SlideTransition.NONE) "" else t.name
+        for (k in pages.indices) if (all || k == index) pages[k] = pages[k].copy(transition = name)
+        repo.savePages(noteId, pages.toList())
+        view?.updatePageMeta(page)
+        notice = if (all) "Transisi ${t.label} dipakai di semua halaman." else "Transisi halaman ${index + 1}: ${t.label}."
+    }
+
+    /** Putar catatan sebagai slide mulai dari halaman ini. */
+    fun startSlideShow(context: Context) {
+        finishEditing(commit = true)
+        if (presenting) stopPresentation()
+        flush()
+        SlideShow.start(context, noteId, index)
+    }
+
     // ---------- kartu hafalan ----------
 
     /** Semua kartu hafalan catatan ini: kartu tanya-jawab ditambah satu kartu untuk tiap selotip. */
@@ -4750,6 +4805,8 @@ private sealed interface EditorDialog {
     data object InsertTable : EditorDialog
     data object InsertSticker : EditorDialog
     data object InsertFrame : EditorDialog
+    data object Anim : EditorDialog
+    data object Transition : EditorDialog
     data object FrameShapePick : EditorDialog
     data object EditLink : EditorDialog
     data object CropImage : EditorDialog
@@ -4961,6 +5018,9 @@ fun EditorScreen(
             }
             PresentationChip(c, Modifier.align(Alignment.TopCenter).padding(top = top))
         }
+        if (c.animView && !c.presenting && c.selection == null) {
+            AnimBar(c, onTransition = { dialog = EditorDialog.Transition }, Modifier.align(Alignment.TopCenter).padding(top = if (c.focusMode && isTablet) 80.dp else 10.dp))
+        }
         if (!c.readMode && c.mode == InputMode.PDF && c.pdfSel != null) PdfActionBar(c, Modifier.align(Alignment.TopCenter).padding(top = 10.dp))
         (c.convert as? ConvertState.Working)?.let { ConvertProgress(c, it.message, Modifier.align(Alignment.TopCenter).padding(top = 72.dp)) }
         InlineEditing(c, fonts, addedFont, addFont, ribbon = isTablet && !c.focusMode && c.mode == InputMode.TYPE)
@@ -5064,6 +5124,22 @@ fun EditorScreen(
             initial = c.colorOf(c.styleTool),
             onDismiss = { dialog = null },
         ) { c.setColor(it); dialog = null }
+        EditorDialog.Anim -> {
+            val sel = c.selection
+            AnimDialog(
+                current = sel?.anim,
+                hasAnim = sel?.hasAnim == true,
+                used = c.animOrders(),
+                accent = MaterialTheme.colorScheme.primary,
+                onDismiss = { dialog = null },
+                onApply = { a -> dialog = null; c.setSelectionAnim(a) },
+                onRemove = { dialog = null; c.setSelectionAnim(null) },
+            )
+        }
+        EditorDialog.Transition -> TransitionDialog(c.page.slideTransition, onDismiss = { dialog = null }) { t, all ->
+            dialog = null
+            c.setTransition(t, all)
+        }
         EditorDialog.InsertFrame -> FramePickerDialog(onDismiss = { dialog = null }) { shape, f ->
             dialog = null
             c.insertFrame(shape, f)
@@ -5479,6 +5555,8 @@ private fun FeatureGroupButtons(c: EditorController, group: String?, insert: Ins
             FeatureButton(Icons.Filled.Category, "Bentuk otomatis", active = c.autoShape, onClick = { c.toggleAutoShape() })
             FeatureButton(Icons.Filled.Style, "Kartu hafalan", onClick = { onDialog(EditorDialog.Flashcards) })
             val ctx = LocalContext.current
+            FeatureButton(Icons.Filled.PlayCircle, "Putar slide", onClick = { c.startSlideShow(ctx) })
+            FeatureButton(Icons.Filled.Animation, "Animasi", active = c.animView, onClick = { c.toggleAnimView() })
             FeatureButton(Icons.Filled.Slideshow, "Presentasi", active = c.presenting, onClick = { if (c.presenting) c.stopPresentation() else c.startPresentation(ctx) })
             FeatureButton(Icons.Filled.Adjust, "Laser", active = c.laserOn, onClick = { c.toggleLaser() })
             FeatureButton(Icons.Filled.TouchApp, "Jari", active = c.fingerDraws, onClick = { c.toggleFinger() })
@@ -6916,6 +6994,30 @@ private fun ReadModeChip(c: EditorController, modifier: Modifier) {
     }
 }
 
+/** Bilah Animasi & transisi: jumlah langkah animasi halaman ini, transisinya, dan putar slide. */
+@Composable
+private fun AnimBar(c: EditorController, onTransition: () -> Unit, modifier: Modifier) {
+    val ctx = LocalContext.current
+    Surface(modifier.padding(horizontal = 8.dp), shape = RoundedCornerShape(50), tonalElevation = 4.dp, shadowElevation = 8.dp) {
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()).padding(start = 14.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Filled.Animation, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                if (c.animSteps == 0) "Pilih objek lalu ketuk “+ Animasi”" else "Halaman ${c.index + 1}: ${c.animSteps} langkah animasi",
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+            )
+            Spacer(Modifier.width(4.dp))
+            TextButton(onClick = onTransition) { Text("Transisi: ${c.page.slideTransition.label}") }
+            TextButton(onClick = { c.startSlideShow(ctx) }) { Text("Putar dari sini") }
+            TextButton(onClick = { c.setAnimView(false) }) { Text("Selesai") }
+        }
+    }
+}
+
 /** Kendali presentasi di tablet: pindah halaman, laser, dan selesai. */
 @Composable
 private fun PresentationChip(c: EditorController, modifier: Modifier) {
@@ -6989,6 +7091,11 @@ private fun SelectionBar(c: EditorController, onDialog: (EditorDialog) -> Unit, 
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(sel.kind, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            if (c.animView || sel.hasAnim) {
+                TextButton(onClick = { onDialog(EditorDialog.Anim) }) {
+                    Text(sel.anim?.let { "Animasi ${it.order}" } ?: if (sel.hasAnim) "Animasi" else "+ Animasi")
+                }
+            }
             if (sel.frame) {
                 TextButton(onClick = insert.frameImage) { Text(if (sel.frameFilled) "Ganti gambar" else "Isi gambar") }
                 if (sel.frameFilled) {
@@ -7286,6 +7393,16 @@ private fun MoreMenu(
                 onClick = { open = false; onDialog(EditorDialog.Flashcards) },
             )
             val ctx = LocalContext.current
+            DropdownMenuItem(
+                text = { Text("Putar slide") },
+                leadingIcon = { Icon(Icons.Filled.PlayCircle, null) },
+                onClick = { open = false; c.startSlideShow(ctx) },
+            )
+            DropdownMenuItem(
+                text = { Text(if (c.animView) "Tutup animasi & transisi" else "Animasi & transisi") },
+                leadingIcon = { Icon(Icons.Filled.Animation, null) },
+                onClick = { open = false; c.toggleAnimView() },
+            )
             DropdownMenuItem(
                 text = { Text(if (c.presenting) "Selesai presentasi" else "Presentasi") },
                 leadingIcon = { Icon(Icons.Filled.Slideshow, null) },

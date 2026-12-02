@@ -724,6 +724,7 @@ class Repository private constructor(context: Context) {
                     template = runCatching { PaperTemplate.valueOf(o.optString("t", "BLANK")) }.getOrDefault(PaperTemplate.BLANK),
                     paperColor = o.optInt("c", PaperColors[0].second),
                     background = o.optString("bg", PageBackground.PLAIN),
+                    transition = o.optString("tr", ""),
                 )
             }.getOrNull()
         }
@@ -745,6 +746,7 @@ class Repository private constructor(context: Context) {
                     .put("t", p.template.name)
                     .put("c", p.paperColor)
                     .apply { if (p.background.isNotEmpty()) put("bg", p.background) }
+                    .apply { if (p.transition.isNotEmpty()) put("tr", p.transition) }
             )
         }
         val dir = File(notesRoot, noteId).apply { mkdirs() }
@@ -1683,8 +1685,48 @@ object PageIO {
                 out.writeInt(buf.size())
                 buf.writeTo(out)
             }
+            writeAnims(out, content)
         }
         if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
+    }
+
+    /** Penanda bagian animasi slide ("ANI1") di ujung berkas; versi lama berhenti membaca sebelum bagian ini. */
+    private const val ANIMS = 0x414E4931
+
+    /**
+     * Animasi slide: coretan dan teks ditunjuk lewat urutannya di berkas, benda lewat nomornya (benda yang jenisnya
+     * tidak dikenal bisa terlewat saat dibaca, jadi urutannya tidak bisa dipakai).
+     */
+    private fun writeAnims(out: DataOutputStream, content: PageContent) {
+        val n = content.strokes.count { it.anim != null } + content.texts.count { it.anim != null } + content.items.count { it.anim != null }
+        if (n == 0) return
+        out.writeInt(ANIMS)
+        out.writeInt(n)
+        content.strokes.forEachIndexed { i, s -> s.anim?.let { a -> out.writeByte(0); out.writeLong(i.toLong()); out.writeInt(a.order); out.writeByte(a.effect.ordinal) } }
+        content.texts.forEachIndexed { i, t -> t.anim?.let { a -> out.writeByte(1); out.writeLong(i.toLong()); out.writeInt(a.order); out.writeByte(a.effect.ordinal) } }
+        content.items.forEach { it.anim?.let { a -> out.writeByte(2); out.writeLong(it.id); out.writeInt(a.order); out.writeByte(a.effect.ordinal) } }
+    }
+
+    private fun readAnims(inp: DataInputStream, strokes: List<Stroke>, texts: List<TextItem>, items: List<PageItem>) {
+        val marker = try { inp.readInt() } catch (_: java.io.EOFException) { return }
+        if (marker != ANIMS) return
+        val n = inp.readInt()
+        if (n < 0 || n > 10_000_000) return
+        val byId = HashMap<Long, PageItem>()
+        for (it in items) byId[it.id] = it
+        repeat(n) {
+            val kind = inp.readByte().toInt()
+            val key = inp.readLong()
+            val order = inp.readInt()
+            val effect = AnimEffect.entries.getOrElse(inp.readByte().toInt()) { AnimEffect.FADE }
+            if (order < 1) return@repeat
+            val a = SlideAnim(order, effect)
+            when (kind) {
+                0 -> strokes.getOrNull(key.toInt())?.anim = a
+                1 -> texts.getOrNull(key.toInt())?.anim = a
+                2 -> byId[key]?.anim = a
+            }
+        }
     }
 
     private fun writeItem(out: DataOutputStream, it: PageItem) {
@@ -1927,6 +1969,7 @@ object PageIO {
                         }
                     }
                 }
+                if (version >= 14) runCatching { readAnims(inp, strokes, texts, items) }
                 finish(strokes, texts, items, version, owners)
             }
         } catch (e: Exception) {

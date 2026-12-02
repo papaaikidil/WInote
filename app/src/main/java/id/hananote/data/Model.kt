@@ -140,6 +140,8 @@ sealed class PageItem(val x: Float, val y: Float, val w: Float, val h: Float, va
     var masks: List<Stroke>? = null
     /** Bekas penghapus dalam koordinat halaman (dihitung sekali, tidak disimpan). */
     @Volatile var pageMasks: List<Stroke>? = null
+    /** Animasi masuk saat halaman diputar sebagai slide; null: langsung tampil. */
+    var anim: SlideAnim? = null
 
     /** Salinan dengan satu bekas penghapus lembut tambahan ([m] dalam koordinat isi benda). */
     fun withMask(m: Stroke): PageItem = placed(x, y, w, h).also { it.masks = masks.orEmpty() + m }
@@ -156,6 +158,7 @@ sealed class PageItem(val x: Float, val y: Float, val w: Float, val h: Float, va
         group = src.group
         z = src.z
         masks = src.masks
+        anim = src.anim
         return this
     }
 
@@ -1367,7 +1370,46 @@ data class PageMeta(
     val paperColor: Int,
     /** Latar: "" polos, "tex:…" tekstur kertas, "img:…" gambar dari perangkat (lihat [PageBackground]). */
     val background: String = PageBackground.PLAIN,
-)
+    /** Transisi saat slide ini masuk ketika catatan diputar sebagai presentasi (nama [SlideTransition]; "" = tanpa). */
+    val transition: String = "",
+) {
+    val slideTransition: SlideTransition get() = SlideTransition.of(transition)
+}
+
+/** Cara halaman berikutnya masuk saat catatan diputar sebagai slide. */
+enum class SlideTransition(val label: String, val durationMs: Long) {
+    NONE("Tanpa", 0),
+    FADE("Pudar", 550),
+    PUSH("Geser", 600),
+    COVER("Menutup", 600),
+    ZOOM("Zoom", 650),
+    FLIP("Balik", 750);
+
+    companion object {
+        fun of(name: String): SlideTransition = entries.firstOrNull { it.name == name } ?: NONE
+    }
+}
+
+/**
+ * Animasi masuk benda, teks, atau tulisan tangan saat halaman diputar sebagai slide. Urutannya tersimpan di berkas,
+ * jadi efek baru selalu ditambahkan di akhir. [durationMs] 0 untuk "Tertulis": lamanya mengikuti panjang tulisan.
+ */
+enum class AnimEffect(val label: String, val durationMs: Long) {
+    APPEAR("Muncul", 0),
+    FADE("Memudar", 500),
+    ZOOM("Membesar", 550),
+    POP("Melenting", 650),
+    FLY_LEFT("Dari kiri", 650),
+    FLY_RIGHT("Dari kanan", 650),
+    FLY_BOTTOM("Dari bawah", 650),
+    FLY_TOP("Dari atas", 650),
+    WIPE("Mengusap", 750),
+    SPIN("Berputar", 800),
+    WRITE("Tertulis", 0),
+}
+
+/** Animasi satu objek: muncul pada langkah ke-[order] (1, 2, ...); objek dengan langkah sama muncul bersamaan. */
+data class SlideAnim(val order: Int, val effect: AnimEffect)
 
 /** Lapisan benda, teks, atau coretan (untuk mengurutkan gambarnya). */
 fun layerZ(o: Any): Long = when (o) {
@@ -1399,13 +1441,16 @@ class Stroke(
 
     /** Bekas kuas penghapus lembut yang menempel pada goresan ini (koordinat halaman). */
     var masks: List<Stroke>? = null
+    /** Animasi masuk saat halaman diputar sebagai slide; null: langsung tampil. */
+    var anim: SlideAnim? = null
 
-    /** Salinan dengan titik yang sama, lengkap dengan kelompok, lapisan, dan bekas penghapusnya. */
+    /** Salinan dengan titik yang sama, lengkap dengan kelompok, lapisan, bekas penghapus, dan animasinya. */
     fun copyAll(): Stroke = Stroke(tool, color, width, xs, ys, ps).also {
         it.group = group
         it.z = z
         it.times = times
         it.masks = masks
+        it.anim = anim
     }
 
     /** Salinan dengan satu bekas penghapus lembut tambahan. */
@@ -1454,11 +1499,14 @@ class TextItem(
     var masks: List<Stroke>? = null
     /** Bekas penghapus dalam koordinat halaman (dihitung sekali, tidak disimpan). */
     @Volatile var pageMasks: List<Stroke>? = null
+    /** Animasi masuk saat halaman diputar sebagai slide; null: langsung tampil. */
+    var anim: SlideAnim? = null
 
     private fun keep(t: TextItem): TextItem {
         t.group = group
         t.z = z
         t.masks = masks
+        t.anim = anim
         return t
     }
 

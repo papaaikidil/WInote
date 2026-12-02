@@ -129,6 +129,13 @@
         <!-- Ruang gambar (mesin Goresan): kanvas berlapis, kuas, Alpha Lock, ColorDrop. -->
         <!-- Tugas sendiri: kembali ke WInote lewat ikon aplikasi tidak menutup kanvas yang sedang dikerjakan. -->
         <activity
+            android:name=".ui.SlideShowActivity"
+            android:exported="false"
+            android:label="Putar slide"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|density|uiMode|navigation"
+            android:theme="@style/Theme.HanaNote" />
+
+        <activity
             android:name="id.goresan.DrawActivity"
             android:label="WInote Gambar"
             android:taskAffinity="id.hananote.gambar"

@@ -54,6 +54,7 @@ import id.hananote.data.MindMapItem
 import id.hananote.data.MindMaps
 import id.hananote.data.MindNode
 import id.hananote.data.layerZ
+import id.hananote.data.SlideAnim
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -65,7 +66,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** Ringkasan benda yang sedang dipilih, untuk bilah aksi di atas kanvas. */
-class SelectionInfo(
+data class SelectionInfo(
     val kind: String,
     val url: String?,
     val text: String?,
@@ -92,6 +93,9 @@ class SelectionInfo(
     val ink: Boolean = false,
     /** Ukuran huruf teks atau isi stiker yang dipilih (poin), null bila tidak berlaku. */
     val textSize: Float? = null,
+    /** Animasi slide yang dipilih (sama untuk semuanya; null bila berbeda atau belum ada), [hasAnim] bila ada. */
+    val anim: id.hananote.data.SlideAnim? = null,
+    val hasAnim: Boolean = false,
     /** Satu bingkai foto dipilih; [frameFilled] bila sudah berisi gambar. */
     val frame: Boolean = false,
     val frameFilled: Boolean = false,
@@ -312,9 +316,12 @@ class InkView(context: Context) : View(context) {
         val zChange: List<Triple<Any, Long, Long>>? = null,
         /** Perubahan kelompok: objek, kelompok sebelum, kelompok sesudah. */
         val regroup: List<Triple<Any, Long, Long>>? = null,
+        /** Perubahan animasi slide: objek, animasi sebelum, animasi sesudah. */
+        val reanim: List<Triple<Any, SlideAnim?, SlideAnim?>>? = null,
     ) {
         val isEmpty: Boolean get() = removedStrokes.isEmpty() && addedStrokes.isEmpty() && removedTexts.isEmpty() &&
-            addedTexts.isEmpty() && removedItems.isEmpty() && addedItems.isEmpty() && zChange == null && regroup == null
+            addedTexts.isEmpty() && removedItems.isEmpty() && addedItems.isEmpty() && zChange == null && regroup == null &&
+            reanim == null
     }
     private val undoStack = ArrayList<Change>()
     private val redoStack = ArrayList<Change>()
@@ -887,6 +894,8 @@ class InkView(context: Context) : View(context) {
         }
         next.group = cur.group
         next.z = cur.z
+
+        next.anim = cur.anim
         next.masks = cur.masks
         texts[idx] = next
         editCurrent = next
@@ -1222,6 +1231,7 @@ class InkView(context: Context) : View(context) {
         val a = undoStack.removeLastOrNull() ?: return
         clearSelection()
         a.regroup?.forEach { (o, before, _) -> setGroup(o, before) }
+        a.reanim?.forEach { (o, before, _) -> setAnim(o, before) }
         a.zChange?.forEach { (o, before, _) -> setZ(o, before) }
         for (s in a.addedStrokes) strokes.remove(s)
         for (t in a.addedTexts) texts.remove(t)
@@ -1252,6 +1262,7 @@ class InkView(context: Context) : View(context) {
         insertAt(items, a.addedItems, a.addedItemsAt)
         a.zChange?.forEach { (o, _, after) -> setZ(o, after) }
         a.regroup?.forEach { (o, _, after) -> setGroup(o, after) }
+        a.reanim?.forEach { (o, _, after) -> setAnim(o, after) }
         sortLayers()
         undoStack.add(a)
         notifyHistory()
@@ -1404,6 +1415,8 @@ class InkView(context: Context) : View(context) {
             newItem.id = item.id
             newItem.group = item.group
             newItem.z = item.z
+
+            newItem.anim = item.anim
             items[idx] = newItem
             pushUndo(Change(removedItems = listOf(idx to item), addedItems = listOf(newItem), addedItemsAt = listOf(idx)))
             contentChanged()
@@ -1413,6 +1426,8 @@ class InkView(context: Context) : View(context) {
             if (idx < 0) return
             newText.group = text.group
             newText.z = text.z
+
+            newText.anim = text.anim
             texts[idx] = newText
             pushUndo(Change(removedTexts = listOf(idx to text), addedTexts = listOf(newText), addedTextsAt = listOf(idx)))
             contentChanged()
@@ -1455,6 +1470,8 @@ class InkView(context: Context) : View(context) {
         newItem.id = old.id
         newItem.group = old.group
         newItem.z = old.z
+
+        newItem.anim = old.anim
         items[idx] = newItem
         pushUndo(Change(removedItems = listOf(idx to old), addedItems = listOf(newItem), addedItemsAt = listOf(idx)))
         contentChanged()
@@ -1469,6 +1486,8 @@ class InkView(context: Context) : View(context) {
         newItem.id = old.id
         newItem.group = old.group
         newItem.z = old.z
+
+        newItem.anim = old.anim
         items[idx] = newItem
         pushUndo(Change(removedItems = listOf(idx to old), addedItems = listOf(newItem), addedItemsAt = listOf(idx)))
         contentChanged()
@@ -1546,6 +1565,11 @@ class InkView(context: Context) : View(context) {
         val item = selItem
         val text = selText
         val ink = selStrokes.any { it.tool.isWriting && it.size > 0 }
+        val (an, hasAn) = selectionAnim()
+        return selectionInfoBase(item, text, grouped, arrangeable, ink).copy(anim = an, hasAnim = hasAn)
+    }
+
+    private fun selectionInfoBase(item: PageItem?, text: TextItem?, grouped: Boolean, arrangeable: Boolean, ink: Boolean): SelectionInfo {
         return when {
             item is LinkItem -> SelectionInfo("Link", item.url, null, grouped = grouped, arrangeable = true, ink = ink)
             item != null -> SelectionInfo(
@@ -1611,6 +1635,105 @@ class InkView(context: Context) : View(context) {
         contentChanged()
         onSelection?.invoke(selectionInfo())
         invalidate()
+    }
+
+    // ================= animasi slide =================
+
+    private fun setAnim(o: Any, a: SlideAnim?) {
+        when (o) {
+            is Stroke -> o.anim = a
+            is TextItem -> o.anim = a
+            is PageItem -> o.anim = a
+        }
+    }
+
+    private fun animOf(o: Any): SlideAnim? = when (o) {
+        is Stroke -> o.anim
+        is TextItem -> o.anim
+        is PageItem -> o.anim
+        else -> null
+    }
+
+    /** Langkah animasi yang sudah dipakai di halaman ini, urut. */
+    fun animOrders(): List<Int> {
+        val set = java.util.TreeSet<Int>()
+        for (s in strokes) s.anim?.let { set.add(it.order) }
+        for (t in texts) t.anim?.let { set.add(it.order) }
+        for (i in items) i.anim?.let { set.add(it.order) }
+        return set.toList()
+    }
+
+    /** Tampilkan nomor langkah animasi di dekat objek yang beranimasi. */
+    var showAnimBadges = false
+        set(v) { field = v; invalidate() }
+
+    /**
+     * Beri (atau hapus, bila [a] null) animasi slide untuk semua yang dipilih. Satu langkah urungkan.
+     * Langkah sesudahnya tidak digeser; nomor yang kosong dilewati saat diputar.
+     */
+    fun setSelectionAnim(a: SlideAnim?) {
+        if (!hasSelection) return
+        finishTextAnim()
+        val changes = ArrayList<Triple<Any, SlideAnim?, SlideAnim?>>()
+        for (it in selItems) if (it.anim != a) { changes.add(Triple(it, it.anim, a)); it.anim = a }
+        for (t in selTexts) if (t.anim != a) { changes.add(Triple(t, t.anim, a)); t.anim = a }
+        for (st in selStrokes) if (st.anim != a) { changes.add(Triple(st, st.anim, a)); st.anim = a }
+        if (changes.isEmpty()) return
+        pushUndo(Change(reanim = changes))
+        contentChanged()
+        onSelection?.invoke(selectionInfo())
+        invalidate()
+    }
+
+    /** Animasi yang dipilih: sama untuk semuanya, atau null bila berbeda-beda / tidak ada. [first] bila ada salah satu. */
+    private fun selectionAnim(): Pair<SlideAnim?, Boolean> {
+        var common: SlideAnim? = null
+        var any = false
+        var mixed = false
+        var first = true
+        for (o in selItems.asSequence<Any>() + selTexts.asSequence() + selStrokes.asSequence()) {
+            val a = animOf(o)
+            if (a != null) any = true
+            if (first) { common = a; first = false } else if (a != common) mixed = true
+        }
+        return (if (mixed) null else common) to any
+    }
+
+    private val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val badgeText = android.text.TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        textAlign = Paint.Align.CENTER
+        typeface = android.graphics.Typeface.DEFAULT_BOLD
+    }
+
+    /** Lingkaran bernomor di pojok kiri atas gabungan objek tiap langkah animasi (dalam koordinat halaman). */
+    private fun drawAnimBadges(c: Canvas) {
+        val boxes = java.util.TreeMap<Int, RectF>()
+        val r = RectF()
+        fun add(o: Any, a: SlideAnim?) {
+            a ?: return
+            objBounds(o, r)
+            val b = boxes.getOrPut(a.order) { RectF(r) }
+            b.union(r)
+        }
+        for (s in strokes) add(s, s.anim)
+        for (t in texts) add(t, t.anim)
+        for (i in items) add(i, i.anim)
+        if (boxes.isEmpty()) return
+        val rad = 11f * density / scale
+        badgeText.textSize = 13f * density / scale
+        for ((order, b) in boxes) {
+            val cx = b.left - rad * 0.4f
+            val cy = b.top - rad * 0.4f
+            badgePaint.style = Paint.Style.FILL
+            badgePaint.color = accentColor
+            c.drawCircle(cx, cy, rad, badgePaint)
+            badgePaint.style = Paint.Style.STROKE
+            badgePaint.strokeWidth = 1.5f * density / scale
+            badgePaint.color = Color.WHITE
+            c.drawCircle(cx, cy, rad, badgePaint)
+            c.drawText(order.toString(), cx, cy - (badgeText.descent() + badgeText.ascent()) / 2f, badgeText)
+        }
     }
 
     enum class Arrange { FRONT, FORWARD, BACKWARD, BACK }
@@ -1746,7 +1869,7 @@ class InkView(context: Context) : View(context) {
         val a = pendingChange
         pendingChange = null
         val r = a?.let { changeBounds(it) }
-        if (a != null && r == null && a.regroup != null) invalidate() else refreshRegion(r)
+        if (a != null && r == null && (a.regroup != null || a.reanim != null)) invalidate() else refreshRegion(r)
         onStrokesChanged?.invoke()
     }
 
@@ -2577,6 +2700,7 @@ class InkView(context: Context) : View(context) {
             l.draw(canvas, 1f / scale)
             if (l.visible()) postInvalidateOnAnimation()
         }
+        if (showAnimBadges) drawAnimBadges(canvas)
         fitFrame?.let { drawFitOverlay(canvas, it) }
         lifted?.let { l ->
             dropFrame?.let { drawDropPreview(canvas, it, l) }
@@ -4334,6 +4458,8 @@ class InkView(context: Context) : View(context) {
         next.id = old.id
         next.group = old.group
         next.z = old.z
+
+        next.anim = old.anim
         items[idx] = next
         val r = RectF()
         val b = RectF()
@@ -6227,7 +6353,7 @@ class InkView(context: Context) : View(context) {
             // Potongan dari sapuan ini yang terpotong lagi cukup dibuang; goresan asli dicatat untuk urungkan.
             if (erasePieceSet.remove(s)) erasePieces.remove(s) else erased.add(idx to s)
             val made = pieces.map { p ->
-                Stroke(s.tool, s.color, s.width, p.xs, p.ys, p.ps).also { it.group = s.group; it.z = s.z; it.masks = s.masks }
+                Stroke(s.tool, s.color, s.width, p.xs, p.ys, p.ps).also { it.group = s.group; it.z = s.z; it.masks = s.masks; it.anim = s.anim }
             }
             if (made.isNotEmpty()) strokes.addAll(idx, made)
             erasePieces.addAll(made)
@@ -7119,7 +7245,7 @@ class InkView(context: Context) : View(context) {
         for (i in strokes.indices.reversed()) {
             val s = strokes[i]
             if (s !in sSet || s.color == color || s.tool == Tool.ERASER) continue
-            val n = Stroke(s.tool, color, s.width, s.xs, s.ys, s.ps).also { it.group = s.group; it.z = s.z; it.masks = s.masks }
+            val n = Stroke(s.tool, color, s.width, s.xs, s.ys, s.ps).also { it.group = s.group; it.z = s.z; it.masks = s.masks; it.anim = s.anim }
             strokes[i] = n
             rs.add(i to s); ns.add(n); nsAt.add(i)
         }
@@ -7173,6 +7299,8 @@ class InkView(context: Context) : View(context) {
         return Stroke(s.tool, s.color, s.width * widthScale, xs, ys, s.ps.copyOf()).also {
             it.group = s.group
             it.z = s.z
+
+            it.anim = s.anim
             // Bekas penghapus ikut berpindah, membesar, dan berputar bersama goresannya.
             it.masks = s.masks?.map { k -> transformMask(k, m, widthScale) }
         }
