@@ -1,0 +1,80 @@
+12-02 12:03:12.357  1745  2157 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-02 12:03:12.357  1745  2157 I AiAiEcho: Predicting[0]: 
+12-02 12:03:12.357  1745  2157 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-02 12:03:12.357  1745  2157 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+--
+12-02 12:03:13.443  8820  8820 D AndroidRuntime: Shutting down VM
+12-02 12:03:13.444   512   512 D BatterySaverPolicy: accessibility changed to false, updating policy.
+12-02 12:03:13.473   375   400 W TransactionTracing: Could not find layer handle 0x7b7705656b10
+12-02 12:03:14.302  1109  1109 D TaplEvents: TIS / TouchInteractionService.onInputEvent: MotionEvent { action=ACTION_DOWN, actionButton=0, id[0]=0, x[0]=1100.0, y[0]=586.0, toolType[0]=TOOL_TYPE_FINGER, buttonState=0, classification=NONE, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=287869, downTime=287869, deviceId=-1, source=0x1002, displayId=0, eventId=-500039268 }
+12-02 12:03:14.312  1109  1109 D TaplEvents: TIS / TouchInteractionService.onInputEvent: MotionEvent { action=ACTION_UP, actionButton=0, id[0]=0, x[0]=1100.0, y[0]=586.0, toolType[0]=TOOL_TYPE_FINGER, buttonState=0, classification=NONE, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=287869, downTime=287869, deviceId=-1, source=0x1002, displayId=0, eventId=-583829087 }
+12-02 12:03:14.317   512   892 I ActivityTaskManager: START u0 {cmp=id.hananote.app/id.hananote.ui.MindShowActivity (has extras)} from uid 10174
+12-02 12:03:14.318   512   892 D CompatibilityChangeReporter: Compat change id reported: 184838306; UID 10174; state: DISABLED
+12-02 12:03:14.318   512   892 D CompatibilityChangeReporter: Compat change id reported: 185004937; UID 10174; state: DISABLED
+12-02 12:03:14.328   512   812 W ActivityTaskManager: Tried to set launchTime (0) < mLastActivityLaunchTime (272299)
+12-02 12:03:14.329   512   812 D CompatibilityChangeReporter: Compat change id reported: 168419799; UID 10174; state: DISABLED
+12-02 12:03:14.329   512   812 D CompatibilityChangeReporter: Compat change id reported: 273564678; UID 10174; state: DISABLED
+12-02 12:03:14.544  8761  8783 D EGL_emulation: app_time_stats: avg=2590.34ms min=56.72ms max=5123.97ms count=2
+12-02 12:03:14.544  8761  8783 W Parcel  : Expecting binder but got null!
+12-02 12:03:14.545   512   812 W WindowManager: Failed looking up window session=Session{77621c5 8761:u0a10174} callers=com.android.server.wm.WindowManagerService.windowForClientLocked:6050 com.android.server.wm.Session.updateRequestedVisibilities:701 android.view.IWindowSession$Stub.onTransact:1075 
+12-02 12:03:14.548   512   812 D CoreBackPreview: Window{a810bc9 u0 id.hananote.app/id.hananote.ui.MindShowActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@b12d5ef, mPriority=0}
+12-02 12:03:14.621   512   534 I ActivityTaskManager: Displayed id.hananote.app/id.hananote.ui.MindShowActivity: +303ms
+12-02 12:03:14.776   512  8231 W Parcel  : Expecting binder but got null!
+12-02 12:03:14.777  1593  1593 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227 
+12-02 12:03:14.779   828   921 D EGL_emulation: app_time_stats: avg=6744.57ms min=3.91ms max=13485.24ms count=2
+12-02 12:03:14.782  1593  1593 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-02 12:03:14.782  1593  1593 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=id.hananote.app fieldId=-1 fieldName=null extras=null}, false)
+--
+12-02 12:03:30.529  8888  8888 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-02 12:03:30.533  8888  8888 I AndroidRuntime: Using default boot image
+12-02 12:03:30.533  8888  8888 I AndroidRuntime: Leaving lock profiling enabled
+12-02 12:03:30.534  8888  8888 I app_process: Core platform API reporting enabled, enforcing=false
+12-02 12:03:30.535  8888  8888 I app_process: Using CollectorTypeCC GC.
+12-02 12:03:30.610  8888  8888 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+12-02 12:03:30.610  8888  8888 D app_process: I18n APEX ICU file found: /apex/com.android.i18n/etc/icu/icudt70l.dat
+12-02 12:03:30.614  8888  8888 W app_process: Unexpected CPU variant for x86: x86_64.
+12-02 12:03:30.614  8888  8888 W app_process: Known variants: atom, sandybridge, silvermont, kabylake, default
+12-02 12:03:30.616  8888  8888 W app_process: ClassLoaderContext classpath size mismatch. expected=0, found=1 (PCL[] | PCL[/system/framework/android.test.runner.jar*2649186567])
+12-02 12:03:30.628  8888  8888 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-02 12:03:30.636  8888  8904 V UiAutomation: Init UiAutomation@67e0d79[id=31, flags=0]
+12-02 12:03:30.642  1745  2445 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-02 12:03:30.647  1875  2513 I A       : NGA disabled due to not being eligible.
+12-02 12:03:30.648  1745  2445 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-02 12:03:30.649   512   512 D BatterySaverPolicy: accessibility changed to true, updating policy.
+12-02 12:03:30.650  1745  2157 I AiAiEcho: Predicting[0]: 
+12-02 12:03:30.650  1745  2157 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-02 12:03:30.651  1745  2157 I AiAiEcho: Predicting[0]: 
+12-02 12:03:30.651  1745  2157 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-02 12:03:30.651  4905  4905 V SafetyCenterAccessibilityListener: accessibility event occurred, safety center feature not enabled.
+12-02 12:03:30.651  1745  2157 I AiAiEcho: Predicting[0]: 
+12-02 12:03:30.651  1745  2157 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-02 12:03:30.652  1745  2157 I AiAiEcho: Predicting[0]: 
+12-02 12:03:30.652  1745  2157 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-02 12:03:30.659  1745  2157 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-02 12:03:30.660  1745  2157 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-02 12:03:30.660  1745  2157 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-02 12:03:30.660  1745  2157 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-02 12:03:30.660  1745  2157 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-02 12:03:30.660  1745  2157 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+--
+12-02 12:03:31.659  8888  8888 D AndroidRuntime: Shutting down VM
+12-02 12:03:31.659  1745  2157 I AiAiEcho: Predicting[0]: 
+12-02 12:03:31.659  1745  2157 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-02 12:03:31.660  1745  2157 I AiAiEcho: Predicting[0]: 
+12-02 12:03:31.660  1745  2157 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-02 12:03:31.660  1745  2157 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-02 12:03:31.661  1745  2157 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-02 12:03:31.661  1745  2157 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-02 12:03:31.661  1745  2157 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-02 12:03:31.662   512   512 D BatterySaverPolicy: accessibility changed to false, updating policy.
+12-02 12:03:31.663  1875  2466 I A       : NGA disabled due to not being eligible.
+12-02 12:03:31.686   375   400 W TransactionTracing: Could not find layer handle 0x7b77056563f0
+12-02 12:03:32.538  8761  8761 W OnBackInvokedCallback: OnBackInvokedCallback is not enabled for the application.
+12-02 12:03:32.538  8761  8761 W OnBackInvokedCallback: Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+12-02 12:03:32.839   828   921 D EGL_emulation: app_time_stats: avg=18060.33ms min=18060.33ms max=18060.33ms count=1
+12-02 12:03:32.877  1593  1593 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3227 
+12-02 12:03:32.880  1593  1593 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 0, unlocked = true
+12-02 12:03:32.880   512   537 D OomAdjuster: Not killing cached processes
+12-02 12:03:32.880  1593  1593 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=id.hananote.app fieldId=-1 fieldName=null extras=null}, false)
+12-02 12:03:32.880  1593  1593 I GoogleInputMethodService: GoogleInputMethodService.shouldHideHeaderOnInitialState():4008 ShouldHideHeaderOnInitialState = false
+12-02 12:03:32.882  1593  1593 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2087 repeatCheckTimes = 2, unlocked = true
