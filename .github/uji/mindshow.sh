@@ -126,8 +126,8 @@ done
 cepat "input tap $X $Y" 0.6 langkah9-tengah
 sleep 2
 lihat langkah9-akhir
-# Ketuk ide utama (di tengah peta) untuk loncat ke sana.
-adb shell input tap $((W / 2)) $((H / 2)); sleep 2
+# Ketuk dua kali ide utama (di tengah peta) untuk loncat ke sana.
+adb shell "input tap $((W / 2)) $((H / 2)) & sleep 0.15; input tap $((W / 2)) $((H / 2))"; sleep 3
 lihat loncat-ke-ide-utama
 cepat "input keyevent KEYCODE_DPAD_RIGHT" 0.5 tombol-kanan-tengah
 sleep 2

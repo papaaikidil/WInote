@@ -325,10 +325,11 @@ class MindShowController(val plan: MindPlan) {
         if (step > 0) go(step - 1, fwd = false)
     }
 
+    /** Loncat ke langkah [i] (ketuk dua kali sebuah ide); bila sudah di sana, tidak ada yang berubah. */
     fun jump(i: Int) {
         if (i !in 0 until count) return
         ended = false
-        if (i == step) { next(); return }
+        if (i == step) { changed(); return }
         go(i, fwd = false)
     }
 
@@ -488,21 +489,31 @@ class MindShowView(
     }
 
     private val pt = FloatArray(2)
+    private var tapNode = -1
 
     private val gestures = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: MotionEvent) = true
 
         override fun onSingleTapUp(e: MotionEvent): Boolean {
             if (e.y < height * 0.12f) { onMenu?.invoke(); return true }
+            // Ide di bawah jari dicatat dulu: ketuk dua kali di ide itu meloncat ke sana. Ketuk sekali tetap
+            // lanjut/kembali, supaya ketukan biasa di atas ide tidak membuat presentasi melompat tanpa sengaja.
+            tapNode = -1
             if (!ctl.ended) {
                 toMap(e.x, e.y, pt)
                 val hit = MindMapRenderer.hit(ctl.plan.nodes, pt[0], pt[1], 10f / cs)
-                if (hit >= 0 && hit in ctl.plan.steps[ctl.step].shown) {
-                    val i = ctl.plan.firstStepOf(hit)
-                    if (i >= 0) { ctl.jump(i); return true }
-                }
+                if (hit >= 0 && hit in ctl.plan.steps[ctl.step].shown) tapNode = hit
             }
             if (e.x < width * 0.3f) ctl.prev() else ctl.next()
+            return true
+        }
+
+        override fun onDoubleTap(e: MotionEvent): Boolean {
+            val n = tapNode
+            tapNode = -1
+            if (n < 0) return false
+            val i = ctl.plan.firstStepOf(n)
+            if (i >= 0) ctl.jump(i)
             return true
         }
 
@@ -662,7 +673,7 @@ class MindShowActivity : ComponentActivity() {
                         horizontalArrangement = Arrangement.Center,
                     ) {
                         Text(
-                            "Ketuk kanan: lanjut · kiri: kembali · ketuk ide: loncat ke sana · atas: menu",
+                            "Ketuk kanan: lanjut · kiri: kembali · ketuk dua kali ide: loncat ke sana · atas: menu",
                             color = ComposeColor.White,
                             style = MaterialTheme.typography.bodyMedium,
                         )
