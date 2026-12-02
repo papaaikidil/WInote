@@ -1,0 +1,80 @@
+12-01 23:59:53.768  1724  1826 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-01 23:59:53.772  1724  1826 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-01 23:59:53.772  1724  1826 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-01 23:59:53.772  1724  1826 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+--
+12-01 23:59:54.916  8894  8894 D AndroidRuntime: Shutting down VM
+12-01 23:59:54.918   517   517 D BatterySaverPolicy: accessibility changed to false, updating policy.
+12-01 23:59:54.945   392   404 W TransactionTracing: Could not find layer handle 0x754f95dba710
+12-01 23:59:55.762  1598  1598 I GoogleInputMethodService: GoogleInputMethodService.onKeyDown():2444 Received KEYCODE_BACK. isAllViewsInvisible=false
+12-01 23:59:55.765   517   539 D AutofillManagerService: onBackKeyPressed()
+12-01 23:59:55.799  6528  6528 W OnBackInvokedCallback: OnBackInvokedCallback is not enabled for the application.
+12-01 23:59:55.799  6528  6528 W OnBackInvokedCallback: Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+12-01 23:59:55.857  6528  6555 D EGL_emulation: app_time_stats: avg=9152.26ms min=9152.26ms max=9152.26ms count=1
+12-01 23:59:58.064   517  1886 D OomAdjuster: Not killing cached processes
+12-01 23:59:58.808   517  1886 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=id.hananote.app/id.hananote.MainActivity (has extras)} from uid 2000
+12-02 00:00:00.104     0     0 W healthd : battery l=100 v=5000 t=25.0 h=2 st=2 c=900000 fc=3000000 cc=10 chg=a
+12-02 00:00:00.000   517   802 D CompatibilityChangeReporter: Compat change id reported: 171306433; UID 1000; state: ENABLED
+12-02 00:00:00.000   517   802 D CompatibilityChangeReporter: Compat change id reported: 218533173; UID 1000; state: ENABLED
+12-02 00:00:00.007   517   517 D AlarmManagerService: Kernel timezone updated to 0 minutes west of GMT
+12-02 00:00:00.009   517   517 D DevicePolicyManager: updateSystemUpdateFreezePeriodsRecord
+12-02 00:00:00.011  1724  1826 I AiAiEcho: Predicting[0]: 
+12-02 00:00:00.011  1724  1826 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-02 00:00:00.012  1724  1826 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-02 00:00:00.012  1724  1826 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-02 00:00:00.020  5793  8929 I AlarmManager: setExactAndAllowWhileIdle [name: RemindersNSREFRESH_TIME_REMINDERS_ALARM type: 0 triggerAtMillis: 1796256000000]
+12-02 00:00:00.030   833   924 D EGL_emulation: app_time_stats: avg=22896.86ms min=22896.86ms max=22896.86ms count=1
+--
+12-02 00:00:14.179  9018  9018 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-02 00:00:14.182  9018  9018 I AndroidRuntime: Using default boot image
+12-02 00:00:14.182  9018  9018 I AndroidRuntime: Leaving lock profiling enabled
+12-02 00:00:14.184  9018  9018 I app_process: Core platform API reporting enabled, enforcing=false
+12-02 00:00:14.184  9018  9018 I app_process: Using CollectorTypeCC GC.
+12-02 00:00:14.257  9018  9018 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+12-02 00:00:14.257  9018  9018 D app_process: I18n APEX ICU file found: /apex/com.android.i18n/etc/icu/icudt70l.dat
+12-02 00:00:14.262  9018  9018 W app_process: Unexpected CPU variant for x86: x86_64.
+12-02 00:00:14.262  9018  9018 W app_process: Known variants: atom, sandybridge, silvermont, kabylake, default
+12-02 00:00:14.263  9018  9018 W app_process: ClassLoaderContext classpath size mismatch. expected=0, found=1 (PCL[] | PCL[/system/framework/android.test.runner.jar*2649186567])
+12-02 00:00:14.275  9018  9018 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-02 00:00:14.281  9018  9034 V UiAutomation: Init UiAutomation@2b71e55[id=50, flags=0]
+12-02 00:00:14.282  1724  2542 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-02 00:00:14.284  1724  1826 I AiAiEcho: Predicting[0]: 
+12-02 00:00:14.284  1724  1826 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-02 00:00:14.284  1724  1826 I AiAiEcho: Predicting[0]: 
+12-02 00:00:14.284  1724  1826 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-02 00:00:14.285  1724  1826 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-02 00:00:14.285  1724  1826 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-02 00:00:14.285  1724  1826 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-02 00:00:14.285  1724  1826 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-02 00:00:14.292  1724  7682 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-02 00:00:14.292  1724  1826 I AiAiEcho: Predicting[0]: 
+12-02 00:00:14.292  1724  1826 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-02 00:00:14.293  1974  2494 I A       : NGA disabled due to not being eligible.
+12-02 00:00:14.293  1724  1826 I AiAiEcho: Predicting[0]: 
+12-02 00:00:14.293  1724  1826 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-02 00:00:14.294  1724  1826 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-02 00:00:14.294  1724  1826 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-02 00:00:14.295  1724  1826 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-02 00:00:14.296  1724  1826 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+--
+12-02 00:00:15.407  9018  9018 D AndroidRuntime: Shutting down VM
+12-02 00:00:15.407   517   517 D BatterySaverPolicy: accessibility changed to false, updating policy.
+12-02 00:00:15.408  1724  1826 I AiAiEcho: Predicting[0]: 
+12-02 00:00:15.408  1724  1826 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-02 00:00:15.409  1724  1826 I AiAiEcho: Predicting[0]: 
+12-02 00:00:15.409  1724  1826 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-02 00:00:15.409  1724  1826 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-02 00:00:15.409  1974  2431 I A       : NGA disabled due to not being eligible.
+12-02 00:00:15.409  1724  1826 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-02 00:00:15.410  1724  1826 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-02 00:00:15.410  1724  1826 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-02 00:00:15.482  1514  3945 I DialerOmtpVvmCarrierConfigHelper: com.android.voicemail.impl.OmtpVvmCarrierConfigHelper.handleEvent:527 OmtpEvent:CONFIG_STATUS_SMS_TIME_OUT PhoneAccountHandle: [ComponentName: com.android.phone/com.android.services.telephony.TelephonyConnectionService subId: 1] [CONTEXT enable_persistent_logger=true ]
+12-02 00:00:15.483  1514  1514 I DialerRetryPolicy: com.android.voicemail.impl.scheduling.RetryPolicy.onCompleted:106 Retry limit for com.android.voicemail.impl.ActivationTask@6c1af31 reached [CONTEXT enable_persistent_logger=true ]
+12-02 00:00:15.484  1514  1514 I DialerRetryPolicy: com.android.voicemail.impl.scheduling.RetryPolicy.onCompleted:108 committing deferred status [CONTEXT enable_persistent_logger=true ]
+12-02 00:00:15.484  1514  1514 I DialerTaskExecutor: com.android.voicemail.impl.scheduling.TaskExecutor.prepareStop:371 no more tasks, stopping service if no task are added in 5000 millis [CONTEXT enable_persistent_logger=true ]
+12-02 00:00:15.484  1514  9036 I DialerVoicemailStatus: com.android.voicemail.impl.VoicemailStatus$Editor.apply:112 enter
+12-02 00:00:15.486  1514  9036 I DialerVoicemailStatusDataServiceImpl: com.android.dialer.voicemailstatus.dataservice.impl.VoicemailStatusDataServiceImpl.insertOrUpdateVoicemailStatus:196 enter
+12-02 00:00:15.491  1514  9037 I DialerRestVoicemailEnabledFn: com.android.dialer.voicemail.service.impl.vvmclients.rest.RestVoicemailEnabledFn.isEnabled:51 disabled by flag [CONTEXT ratelimit_period="1 MINUTES [skipped: 23]" ]
+12-02 00:00:15.492  1514  9037 I DialerCvvmEnabledFn: com.android.dialer.voicemail.service.impl.vvmclients.omtp.protocol.cvvm.CvvmEnabledFn.isEnabled:37 disabled by flag [CONTEXT ratelimit_period="1 MINUTES [skipped: 11]" ]
+12-02 00:00:15.496  1514  9037 I DialerOmtpVvmCarrierConfigHelper: com.android.voicemail.impl.OmtpVvmCarrierConfigHelper.isCarrierAppInstalled:637 carrier app not installed in this device [CONTEXT ratelimit_period="1 MINUTES [skipped: 4]" ]
+12-02 00:00:15.500  1514  9037 W Settings: Setting airplane_mode_on has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.

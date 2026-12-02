@@ -1,0 +1,6 @@
+catatan: 5e81aac6-4e59-4f04-998a-ece5bfacef00
+hati kosong: 1017 696 1809 1461 (54558 titik)
+hati digeser: 633 696 1425 1461 → tengah 1029 1078
+abu-abu bingkai kosong sesudah dilepas: 0 titik (sebelumnya 54558)
+ekspor pdf: OK
+-rw-r--r-- 1 runner runner 752737 Dec  2 00:00 uji-hasil/bingkai.pdf
