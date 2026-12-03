@@ -7809,6 +7809,12 @@ private fun SelectionBar(c: EditorController, onDialog: (EditorDialog) -> Unit, 
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(sel.kind, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            // Kunci di depan, supaya langsung terlihat juga di bilah HP yang sempit.
+            TextButton(onClick = { c.setSelectionLocked(!sel.locked) }) {
+                Icon(if (sel.locked) Icons.Filled.LockOpen else Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(if (sel.locked) "Buka kunci" else "Kunci")
+            }
             if (sel.mindMap) {
                 val ctx = LocalContext.current
                 TextButton(onClick = { c.startMindShow(ctx) }) { Text("Presentasikan") }
@@ -7950,11 +7956,6 @@ private fun SelectionBar(c: EditorController, onDialog: (EditorDialog) -> Unit, 
                         )
                     }
                 }
-            }
-            TextButton(onClick = { c.setSelectionLocked(!sel.locked) }) {
-                Icon(if (sel.locked) Icons.Filled.LockOpen else Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(if (sel.locked) "Buka kunci" else "Kunci")
             }
             TextButton(onClick = { c.duplicateSelection() }) { Text("Duplikat") }
             TextButton(onClick = { c.deleteSelection() }) { Text("Hapus", color = MaterialTheme.colorScheme.error) }
