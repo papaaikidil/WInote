@@ -1,0 +1,80 @@
+12-03 08:53:27.719  1822  2193 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-03 08:53:27.719  1822  2193 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+--
+12-03 08:53:32.565  8801  8801 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-03 08:53:32.570  8801  8801 I AndroidRuntime: Using default boot image
+12-03 08:53:32.570  8801  8801 I AndroidRuntime: Leaving lock profiling enabled
+12-03 08:53:32.572  8801  8801 I app_process: Core platform API reporting enabled, enforcing=false
+12-03 08:53:32.573  8801  8801 I app_process: Using CollectorTypeCC GC.
+12-03 08:53:32.655  8801  8801 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+12-03 08:53:32.655  8801  8801 D app_process: I18n APEX ICU file found: /apex/com.android.i18n/etc/icu/icudt70l.dat
+12-03 08:53:32.659  8801  8801 W app_process: Unexpected CPU variant for x86: x86_64.
+12-03 08:53:32.659  8801  8801 W app_process: Known variants: atom, sandybridge, silvermont, kabylake, default
+--
+12-03 08:53:32.673  8801  8801 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-03 08:53:32.686  8801  8817 V UiAutomation: Init UiAutomation@1689c03[id=23, flags=0]
+12-03 08:53:32.695  1822  3277 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-03 08:53:32.703  1822  2193 I AiAiEcho: Predicting[0]: 
+12-03 08:53:32.703  1822  2193 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-03 08:53:32.704  1822  2193 I AiAiEcho: Predicting[0]: 
+12-03 08:53:32.704  1822  2193 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+--
+12-03 08:53:33.758  8801  8801 D AndroidRuntime: Shutting down VM
+12-03 08:53:33.758  1822  2193 I AiAiEcho: Predicting[0]: 
+12-03 08:53:33.759  1822  2193 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-03 08:53:33.760  1977  2448 I A       : NGA disabled due to not being eligible.
+12-03 08:53:33.767  1822  2193 I AiAiEcho: Predicting[0]: 
+12-03 08:53:33.768  1822  2193 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-03 08:53:33.768  1822  2193 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+--
+12-03 08:54:01.274  8941  8941 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-03 08:54:01.279  8941  8941 I AndroidRuntime: Using default boot image
+12-03 08:54:01.279  8941  8941 I AndroidRuntime: Leaving lock profiling enabled
+12-03 08:54:01.282  8941  8941 I app_process: Core platform API reporting enabled, enforcing=false
+12-03 08:54:01.282  8941  8941 I app_process: Using CollectorTypeCC GC.
+12-03 08:54:01.360  8941  8941 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+12-03 08:54:01.360  8941  8941 D app_process: I18n APEX ICU file found: /apex/com.android.i18n/etc/icu/icudt70l.dat
+12-03 08:54:01.364  8941  8941 W app_process: Unexpected CPU variant for x86: x86_64.
+12-03 08:54:01.364  8941  8941 W app_process: Known variants: atom, sandybridge, silvermont, kabylake, default
+--
+12-03 08:54:01.377  8941  8941 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-03 08:54:01.389  1822  3957 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-03 08:54:01.396  1822  2193 I AiAiEcho: Predicting[0]: 
+12-03 08:54:01.396  1822  2193 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-03 08:54:01.397  1822  2193 I AiAiEcho: Predicting[0]: 
+12-03 08:54:01.397  1822  2193 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-03 08:54:01.407  8941  8957 V UiAutomation: Init UiAutomation@dd419e8[id=24, flags=0]
+--
+12-03 08:54:02.548  8941  8941 D AndroidRuntime: Shutting down VM
+12-03 08:54:02.550  1822  2193 I AiAiEcho: Predicting[0]: 
+12-03 08:54:02.550  1822  2193 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-03 08:54:02.550  1822  2193 I AiAiEcho: Predicting[0]: 
+12-03 08:54:02.550  1822  2193 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-03 08:54:02.550  1822  2193 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-03 08:54:02.551  1977  2466 I A       : NGA disabled due to not being eligible.
+--
+12-03 08:54:03.443  8960  8960 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-03 08:54:03.445  8960  8960 I AndroidRuntime: Using default boot image
+12-03 08:54:03.445  8960  8960 I AndroidRuntime: Leaving lock profiling enabled
+12-03 08:54:03.447  8960  8960 I app_process: Core platform API reporting enabled, enforcing=false
+12-03 08:54:03.447  8960  8960 I app_process: Using CollectorTypeCC GC.
+12-03 08:54:03.489  8960  8960 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+12-03 08:54:03.489  8960  8960 D app_process: I18n APEX ICU file found: /apex/com.android.i18n/etc/icu/icudt70l.dat
+12-03 08:54:03.493  8960  8960 W app_process: Unexpected CPU variant for x86: x86_64.
+12-03 08:54:03.493  8960  8960 W app_process: Known variants: atom, sandybridge, silvermont, kabylake, default
+--
+12-03 08:54:03.503  8960  8960 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-03 08:54:03.508   520   520 D BatterySaverPolicy: accessibility changed to true, updating policy.
+12-03 08:54:03.509  1977  2451 I A       : NGA disabled due to not being eligible.
+12-03 08:54:03.511  1822  3277 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-03 08:54:03.513  8960  8976 V UiAutomation: Init UiAutomation@3194eba[id=25, flags=0]
+12-03 08:54:03.517  1822  2193 I AiAiEcho: Predicting[0]: 
+12-03 08:54:03.517  1822  2193 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+--
+12-03 08:54:04.535  8960  8960 D AndroidRuntime: Shutting down VM
+12-03 08:54:04.561   392   401 W TransactionTracing: Could not find layer handle 0x78dfd3a746d0
+12-03 08:54:05.441  4813  4813 D TaplEvents: TIS / TouchInteractionService.onInputEvent: MotionEvent { action=ACTION_DOWN, actionButton=0, id[0]=0, x[0]=1572.0, y[0]=1584.0, toolType[0]=TOOL_TYPE_FINGER, buttonState=0, classification=NONE, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=385766, downTime=385766, deviceId=-1, source=0x1002, displayId=0, eventId=-715269791 }
+12-03 08:54:05.449  4813  4813 D TaplEvents: TIS / TouchInteractionService.onInputEvent: MotionEvent { action=ACTION_UP, actionButton=0, id[0]=0, x[0]=1572.0, y[0]=1584.0, toolType[0]=TOOL_TYPE_FINGER, buttonState=0, classification=NONE, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=385766, downTime=385766, deviceId=-1, source=0x1002, displayId=0, eventId=-933155804 }
+12-03 08:54:05.462   520   832 D CoreBackPreview: Window{401be69 u0 id.hananote.app/id.hananote.MainActivity}: Setting back callback null
+12-03 08:54:05.474   520  1015 W InputManager-JNI: Input channel object '401be69 id.hananote.app/id.hananote.MainActivity (client)' was disposed without first being removed with the input manager!
+12-03 08:54:05.540   520   549 V WindowManager: Unknown focus tokens, dropping reportFocusChanged
