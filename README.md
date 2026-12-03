@@ -1293,6 +1293,11 @@ chip Mode baca menandai halaman ini secara manual.
   Segitiga, Belah ketupat, Segi enam, Bintang, Hati) pindah ke tombol **Bentuk** tersendiri. Tombol yang sedang dipakai
   disorot.
 
+## Perubahan 0.1.155: Petunjuk kartu hafalan
+
+- Petunjuk di Kartu hafalan yang masih kosong kini menunjuk letak Selotip yang benar: ketuk alat tulis sekali lagi →
+  Selotip (sebelumnya masih menyebut Sisipkan → Selotip).
+
 ## Perubahan 0.1.154: Rumus di tabel dan dua catatan berdampingan
 
 - **Rumus di sel tabel**, seperti di Word/Excel: isi sel yang diawali **=** dihitung dan hasilnya yang tampil. Ketuk dua
