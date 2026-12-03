@@ -1,0 +1,15 @@
+== hp411: layar 1080 x 2400, density 420
+hp411 baca tandai: 422 253 527 379
+hp411 baca sunting: 716 290 842 343
+hp411 penuh tandai: 474 33 579 159
+hp411 penuh sunting: 768 70 894 123
+== hp360: layar 1080 x 2400, density 480
+hp360 baca tandai: 402 288 522 432
+hp360 baca sunting: 738 330 885 390
+hp360 penuh tandai: 462 36 582 180
+hp360 penuh sunting: 798 78 945 138
+== tablet: layar 2560 x 1800, density 320
+tablet baca tandai: 1397 186 1485 282
+tablet baca sunting: 1641 214 1741 254
+tablet penuh tandai: 1308 28 1396 124
+tablet penuh sunting: 1552 56 1652 96

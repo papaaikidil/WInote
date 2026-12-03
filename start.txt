@@ -1,0 +1,21 @@
+Starting: Intent { act=id.hananote.action.NEW_NOTE cmp=id.hananote.app/id.hananote.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: id.hananote.app/id.hananote.MainActivity
+TotalTime: 10036
+WaitTime: 10045
+Complete
+Starting: Intent { act=id.hananote.action.NEW_NOTE cmp=id.hananote.app/id.hananote.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: id.hananote.app/id.hananote.MainActivity
+TotalTime: 5115
+WaitTime: 5156
+Complete
+Starting: Intent { act=id.hananote.action.NEW_NOTE cmp=id.hananote.app/id.hananote.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: id.hananote.app/id.hananote.MainActivity
+TotalTime: 4258
+WaitTime: 4270
+Complete
