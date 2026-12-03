@@ -92,16 +92,15 @@ taruh /tmp/foto1.png foto1.png
 adb shell am start -W -n $PKG/id.hananote.MainActivity -a id.hananote.action.NEW_NOTE >/dev/null 2>&1
 sleep 8
 perintah mindmap 5
-tap_node "Pilih" 2
-# Ketuk tempat kosong di halaman: pilihan lepas.
+# Lepas pilihan otomatis sesudah menyisipkan (kembali ke pena), lalu pilih alat Pilih (panah) dengan sengaja.
 adb shell input tap $((W * 30 / 100)) $((H * 85 / 100)); sleep 2
-lihat pilih-kosong
+tap_node "Pilih" 2
+lihat mode-pilih
 # Ide "Produk" (kanan atas ide utama) dan "Keuangan" (kanan bawah).
 PX=1723; PY=996; KX=1745; KY=1158
 adb shell input tap $PX $PY; sleep 2
 lihat ketuk-produk-jari
-tap_node "Selesai" 2 || adb shell input keyevent 4
-sleep 1
+adb shell input keyevent 4; sleep 1
 lihat selesai
 # Ketuk tempat kosong di dalam mind map: seluruh mind map terpilih.
 adb shell input tap 1560 1080; sleep 2
@@ -111,6 +110,7 @@ adb shell input tap $KX $KY; sleep 2
 lihat ketuk-keuangan
 adb shell input keyevent 4; sleep 1
 adb shell input tap $((W * 30 / 100)) $((H * 85 / 100)); sleep 2
+lihat masih-mode-pilih
 # Dengan pena.
 adb shell input stylus tap $PX $PY; sleep 2
 lihat ketuk-produk-pena
