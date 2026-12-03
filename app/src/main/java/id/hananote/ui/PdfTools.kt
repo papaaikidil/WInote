@@ -443,11 +443,21 @@ internal fun PageNumbersDialog(c: EditorController, onDismiss: () -> Unit) {
 @Composable
 internal fun ResumeReadingChip(c: EditorController, modifier: Modifier) {
     val i = c.resumeIndex ?: return
-    Surface(modifier, shape = RoundedCornerShape(50), tonalElevation = 4.dp, shadowElevation = 6.dp, color = MaterialTheme.colorScheme.primaryContainer) {
-        Row(Modifier.padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    // Satu baris saja, juga di ponsel sempit: bila tidak muat, bilahnya bisa digeser, bukan tulisannya turun.
+    Surface(modifier.padding(horizontal = 8.dp), shape = RoundedCornerShape(50), tonalElevation = 4.dp, shadowElevation = 6.dp, color = MaterialTheme.colorScheme.primaryContainer) {
+        Row(
+            Modifier.height(44.dp).horizontalScroll(rememberScrollState()).padding(start = 14.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Box(Modifier.size(10.dp, 16.dp).background(Color(0xFFD84343)))
             Spacer(Modifier.width(8.dp))
-            Text("Terakhir dibaca: halaman ${i + 1}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            Text(
+                "Terakhir dibaca: hal. ${i + 1}",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                maxLines = 1,
+                softWrap = false,
+            )
             TextButton(onClick = { c.resumeReading() }) { Text("Lanjutkan") }
             IconButton(onClick = { c.dismissResume() }) { Icon(Icons.Filled.Close, contentDescription = "Tutup penanda", tint = MaterialTheme.colorScheme.onPrimaryContainer) }
         }

@@ -7422,31 +7422,71 @@ private fun SearchButton(c: EditorController) {
     }
 }
 
-/** Tanda Mode baca di atas halaman, dengan tombol untuk kembali menyunting (dan keluar layar penuh). */
+/**
+ * Tanda Mode baca di atas halaman, dengan tombol untuk kembali menyunting (dan keluar layar penuh).
+ * Bilahnya ramping dan selalu satu baris: di ponsel tulisan "Mode baca" diganti ikon buku saja dan tombolnya
+ * lebih rapat, supaya tidak melebihi lebar layar (dulu tulisan "Sunting" sampai turun per huruf).
+ */
 @Composable
 private fun ReadModeChip(c: EditorController, modifier: Modifier) {
-    Surface(modifier, shape = RoundedCornerShape(50), tonalElevation = 4.dp, shadowElevation = 6.dp) {
-        Row(Modifier.padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text("Mode baca", style = MaterialTheme.typography.labelLarge)
-            if (c.focusMode) {
-                IconButton(onClick = { c.toggleFocus() }) { Icon(Icons.Filled.FullscreenExit, contentDescription = "Keluar dari layar penuh") }
-            } else {
+    val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
+    val ctx = LocalContext.current
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Surface(modifier.padding(horizontal = 8.dp), shape = RoundedCornerShape(50), tonalElevation = 4.dp, shadowElevation = 6.dp) {
+        Row(
+            Modifier
+                .height(if (narrow) 44.dp else 48.dp)
+                .horizontalScroll(rememberScrollState())
+                .padding(start = if (narrow) 12.dp else 14.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                Icons.AutoMirrored.Filled.MenuBook,
+                contentDescription = if (narrow) "Mode baca" else null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(if (narrow) 6.dp else 8.dp))
+            if (!narrow) {
+                Text("Mode baca", style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
                 Spacer(Modifier.width(6.dp))
             }
-            Text("· hal. ${c.index + 1}/${c.pages.size}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            IconButton(onClick = { c.markReadHere() }) { Icon(Icons.Filled.BookmarkAdd, contentDescription = "Tandai bacaan terakhir di sini") }
-            val ctx = LocalContext.current
-            if (!c.presenting) {
-                IconButton(onClick = { c.startPresentation(ctx) }) { Icon(Icons.Filled.CastForEducation, contentDescription = "Papan tulis") }
-            }
-            TextButton(onClick = { c.applyReadMode(false) }) {
+            Text(
+                if (narrow) "hal. ${c.index + 1}/${c.pages.size}" else "· hal. ${c.index + 1}/${c.pages.size}",
+                style = MaterialTheme.typography.labelMedium,
+                color = muted,
+                maxLines = 1,
+                softWrap = false,
+            )
+            Spacer(Modifier.width(4.dp))
+            if (c.focusMode) ChipIcon(Icons.Filled.FullscreenExit, "Keluar dari layar penuh", narrow) { c.toggleFocus() }
+            ChipIcon(Icons.Filled.BookmarkAdd, "Tandai bacaan terakhir di sini", narrow) { c.markReadHere() }
+            if (!c.presenting) ChipIcon(Icons.Filled.CastForEducation, "Papan tulis", narrow) { c.startPresentation(ctx) }
+            TextButton(
+                onClick = { c.applyReadMode(false) },
+                contentPadding = PaddingValues(horizontal = if (narrow) 8.dp else 12.dp),
+                modifier = Modifier.height(36.dp),
+            ) {
                 Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("Sunting")
+                Text("Sunting", maxLines = 1, softWrap = false)
             }
         }
+    }
+}
+
+/** Tombol ikon bulat untuk bilah kecil; di ponsel sedikit lebih rapat (40dp) daripada tombol ikon biasa. */
+@Composable
+private fun ChipIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, narrow: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(if (narrow) 40.dp else 44.dp)
+            .clip(CircleShape)
+            .clickable(onClickLabel = label, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))
     }
 }
 
