@@ -320,10 +320,14 @@ class MindCard(val node: MindNode, imageDir: File) {
             c.drawPath(flap, paint)
         }
         val x = r.left + pad + 6f
+        // Gambar latar yang jelas: tulisan diberi alas tembus pandang supaya tetap terbaca.
+        val plates = b != null && !b.isRecycled && look.bgFade < 0.5f
+        if (plates) plate(c, x, r.top + pad, title)
         c.save(); c.translate(x, r.top + pad); title.draw(c); c.restore()
         if (kind != Kind.NONE) drawMedia(c, r, live ?: poster, muted)
         body?.let {
             val y = if (kind != Kind.NONE) mediaRect(r, mrect).bottom + 10f else r.top + pad + title.height + 10f
+            if (plates) plate(c, x, y, it)
             c.save(); c.translate(x, y); it.draw(c); c.restore()
         }
         if (hasAudio) audioButton(r, btn)?.let { drawSoundButton(c, it, on = audioOn, waves = audioOn) }
@@ -332,6 +336,18 @@ class MindCard(val node: MindNode, imageDir: File) {
 
     private val mrect = RectF()
     private val btn = RectF()
+
+    /** Alas tembus pandang berwarna kartu di belakang tulisan [lay] yang mulai di ([x], [y]). */
+    private fun plate(c: Canvas, x: Float, y: Float, lay: StaticLayout) {
+        var right = x
+        for (i in 0 until lay.lineCount) right = max(right, x + lay.getLineRight(i))
+        if (right <= x) right = x + inner
+        paint.style = Paint.Style.FILL
+        paint.color = fill
+        paint.alpha = 215
+        c.drawRoundRect(x - 8f, y - 5f, right + 8f, y + lay.height + 5f, 8f, 8f, paint)
+        paint.alpha = 255
+    }
 
     private fun drawMedia(c: Canvas, r: RectF, bmp: Bitmap?, muted: Boolean) {
         val m = mediaRect(r, mrect)

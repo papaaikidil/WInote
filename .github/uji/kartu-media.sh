@@ -114,58 +114,64 @@ perintah "kartu:1:gambar=uji-gerak.gif\;bingkai=CIRCLE\;bentuk=BUBBLE" 3
 perintah "kartu:2:video=uji-video.mp4\;bingkai=ROUNDED\;bentuk=STICKY\;teks=Video_promosi_di_pasar_minggu." 3
 perintah "kartu:5:gambar=foto1.png\;bingkai=POLAROID\;latar=latar.png\;jelas=0.2\;bentuk=ROUND\;warna=#DDEBFA" 3
 lihat mindmap-bermedia
-# Jendela kartu penjelasan: ide "Pemasaran" (video) lalu "Modal awal" diatur lewat jendela.
-perintah penjelasan:2 5
+# Jendela kartu penjelasan (mind map harus terpilih dulu): ide "Pemasaran" (video), "Produk" (GIF), lalu
+# "Modal awal" diatur lewat jendelanya.
+gulir() { adb shell input swipe $((W / 2)) $((H * 72 / 100)) $((W / 2)) $((H * 28 / 100)) 500; sleep 1.5; }
+perintah pilih-mindmap 3
+perintah penjelasan:2 6
 lihat dialog-video
 tap_node "Batal" 2
-perintah penjelasan:1 5
+perintah pilih-mindmap 3
+perintah penjelasan:1 6
 lihat dialog-gif
-gulir() { adb shell input swipe $((W / 2)) $((H * 72 / 100)) $((W / 2)) $((H * 28 / 100)) 500; sleep 1.5; }
 gulir
 lihat dialog-gif-bingkai
 tap_node "Batal" 2
-perintah penjelasan:4 4
+perintah pilih-mindmap 3
+perintah penjelasan:4 5
 tap_node "Penjelasan" 2
 ketik "Modal%sawal%sRp15%sjuta."
 balik 1
 gulir; gulir; gulir
-tap_node "Balon kata" 2
-lihat dialog-modal-balon
+lihat dialog-modal-bawah
 tap_node "Kertas tempel" 2
 lihat dialog-modal-kertas
 tap_node "Simpan" 3
 perintah pilih-mindmap 3
+lihat mindmap-siap
 # ---------- 2. Presentasi ----------
+# Urutan: 0 ide utama, 1 kartu ide utama (suara), 2 cabang ide utama, 3 Produk (GIF), 4 cabang Keuangan,
+# 5 Modal awal (kertas tempel), 6 Laba (latar + polaroid), 7 Pemasaran (video), 8 seluruh peta.
 tap_node "Presentasikan" 1
 sleep 4
 X=$((W * 82 / 100)); Y=$((H * 55 / 100))
 nx() { adb shell input tap $X $Y; sleep ${1:-2.5}; }
-nx 2
+nx 2.5
 lihat kartu-ide-utama-suara
-adb shell dumpsys audio | grep -iE "state:started|player piid" | head -8 >> $OUT/audio.txt
 adb shell input keyevent KEYCODE_S; sleep 1
 lihat suara-dihentikan
 nx; nx 3
 lihat kartu-gif-1
-sleep 0.5
+sleep 0.4
 lihat kartu-gif-2
+nx; nx 3
+lihat kartu-modal-kertas
+nx 3
+lihat kartu-laba-latar-polaroid
 nx 3
 lihat kartu-video-1
 sleep 1
 lihat kartu-video-2
 adb shell input keyevent KEYCODE_M; sleep 1
 lihat video-bersuara
-nx; nx 3
-lihat kartu-modal-kertas
-nx 3
-lihat kartu-laba-latar-polaroid
 nx 3
 lihat akhir
 adb shell input keyevent KEYCODE_ESCAPE; sleep 3
 # ---------- 3. Buka ulang: tersimpan ----------
 adb shell am force-stop $PKG; sleep 2
 adb shell am start -W -n $PKG/id.hananote.MainActivity -a id.hananote.action.OPEN_NOTE --es note_id "$NID" >/dev/null 2>&1; sleep 8
-perintah penjelasan:5 5
+perintah pilih-mindmap 3
+perintah penjelasan:5 6
 lihat dibuka-ulang-dialog-laba
 tap_node "Batal" 2
 baca hana/notes/$NID/pages.json > /dev/null 2>&1
