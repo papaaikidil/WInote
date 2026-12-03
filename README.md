@@ -1293,6 +1293,26 @@ chip Mode baca menandai halaman ini secara manual.
   Segitiga, Belah ketupat, Segi enam, Bintang, Hati) pindah ke tombol **Bentuk** tersendiri. Tombol yang sedang dipakai
   disorot.
 
+## Perubahan 0.1.156: Kartu penjelasan bermedia dan bergaya
+
+Jendela **Penjelasan** (pilih ide saat menyunting mind map) kini punya pratinjau kartu yang ikut berubah, dan:
+
+- **Gambar, GIF, atau video**: GIF disimpan apa adanya dan **bergerak** saat presentasi (Android 9 ke atas; di bawahnya
+  diam). **Video** (paling besar 100 MB) diputar berulang **tanpa suara** saat kartunya muncul; ketuk **ikon suara**
+  di pojok video (atau tombol M di keyboard) untuk bersuara.
+- **Suara**: rekam langsung di jendela kartu (● Rekam suara) atau pilih berkas suara (M4A, MP3, ...). Diputar sekali
+  saat kartu muncul; ikon suara di pojok kartu bergelombang selama diputar, ketuk untuk mengulang atau menghentikan
+  (tombol S di keyboard). Bisa didengarkan dulu di jendela kartu.
+- **Bingkai** untuk gambar/GIF/video di kartu, sama seperti bingkai di catatan: 18 bentuk (lingkaran, hati, awan,
+  balon kata, Polaroid, Film, ...) dan **tepi pudar** (Tegas, Sedikit, Sedang, Banyak).
+- **Bentuk kartu**: Tumpul, Kotak, Bulat, Balon kata (ekornya menunjuk ke idenya), Kertas tempel (sedikit miring,
+  sudut terlipat), Tiket.
+- **Warna kartu**: 9 warna siap pilih atau warna lain; kartu gelap otomatis bertulisan putih.
+- **Gambar latar kartu**: kartu memakai gambar sendiri sebagai latar, dengan pilihan Gambar jelas, Sedang, atau Samar
+  supaya tulisannya tetap terbaca.
+- Semua berkas kartu ikut tersimpan, tersinkron, dan ikut tersalin saat mind map disalin ke catatan lain. Versi
+  WInote yang lebih lama tetap bisa membuka mind map ini (kartunya tampil tanpa tambahan baru).
+
 ## Perubahan 0.1.155: Petunjuk kartu hafalan
 
 - Petunjuk di Kartu hafalan yang masih kosong kini menunjuk letak Selotip yang benar: ketuk alat tulis sekali lagi →
