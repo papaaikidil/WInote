@@ -1060,14 +1060,56 @@ class MindNode(
     val color: Int,
     val note: String = "",
     val image: String = "",
+    val look: CardLook = CardLook.NONE,
 ) {
-    fun moved(x: Float, y: Float) = MindNode(id, parent, x, y, text, color, note, image)
-    fun withText(text: String) = MindNode(id, parent, x, y, text, color, note, image)
-    fun withColor(color: Int) = MindNode(id, parent, x, y, text, color, note, image)
-    fun withNote(note: String, image: String) = MindNode(id, parent, x, y, text, color, note, image)
+    fun moved(x: Float, y: Float) = MindNode(id, parent, x, y, text, color, note, image, look)
+    fun withText(text: String) = MindNode(id, parent, x, y, text, color, note, image, look)
+    fun withColor(color: Int) = MindNode(id, parent, x, y, text, color, note, image, look)
+    fun withNote(note: String, image: String, look: CardLook = this.look) = MindNode(id, parent, x, y, text, color, note, image, look)
 
-    /** Punya kartu penjelasan. */
-    val hasNote: Boolean get() = note.isNotBlank() || image.isNotEmpty()
+    /** Punya kartu penjelasan (teks, gambar/GIF, video, atau suara). */
+    val hasNote: Boolean get() = note.isNotBlank() || image.isNotEmpty() || look.video.isNotEmpty() || look.audio.isNotEmpty()
+
+    /** Semua berkas yang dipakai kartu penjelasannya (untuk disalin bersama mind map). */
+    val cardFiles: List<String> get() = listOf(image, look.video, look.audio, look.bg).filter { it.isNotEmpty() }
+}
+
+/** Bentuk kartu penjelasan. */
+enum class CardShape(val label: String) {
+    ROUNDED("Tumpul"),
+    RECT("Kotak"),
+    ROUND("Bulat"),
+    BUBBLE("Balon kata"),
+    STICKY("Kertas tempel"),
+    TICKET("Tiket");
+
+    companion object {
+        fun of(name: String): CardShape = entries.firstOrNull { it.name == name } ?: ROUNDED
+    }
+}
+
+/**
+ * Tampilan dan media tambahan kartu penjelasan ide mind map. [video] dan [audio] nama berkas di folder catatan;
+ * [frame] bingkai gambar/GIF/video di kartu (nama [FrameShape], kosong = tanpa bingkai) dengan tepi pudar
+ * [feather]; [shape] bentuk kartu (nama [CardShape]); [color] warna kartu (0 = bawaan); [bg] gambar latar kartu
+ * dengan [bgFade] seberapa tertutup warna kartu (0 = gambar jelas, 1 = tertutup warna).
+ */
+data class CardLook(
+    val video: String = "",
+    val audio: String = "",
+    val frame: String = "",
+    val feather: Float = 0f,
+    val shape: String = "",
+    val color: Int = 0,
+    val bg: String = "",
+    val bgFade: Float = 0.55f,
+) {
+    val cardShape: CardShape get() = CardShape.of(shape)
+    val frameShape: FrameShape? get() = FrameShape.entries.firstOrNull { it.name == frame }
+
+    companion object {
+        val NONE = CardLook()
+    }
 }
 
 /**

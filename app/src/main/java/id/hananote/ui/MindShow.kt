@@ -119,83 +119,6 @@ object MindShow {
     }
 }
 
-/** Kartu penjelasan sebuah ide: judul, gambar, dan teks penjelasan, dalam satuan peta. */
-class MindCard(val node: MindNode, imageDir: File) {
-    val width = 330f
-    private val pad = 18f
-    private val inner = width - pad * 2f - 6f
-    val title: StaticLayout
-    val body: StaticLayout?
-    val image: Bitmap?
-    private val imageH: Float
-    val height: Float
-
-    init {
-        val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = 19f
-            typeface = Typeface.DEFAULT_BOLD
-            color = 0xFF1F232B.toInt()
-        }
-        val t = node.text.ifBlank { "Ide" }
-        title = StaticLayout.Builder.obtain(t, 0, t.length, tp, inner.toInt())
-            .setIncludePad(false).setLineSpacing(0f, 1.05f).build()
-        val bp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = 14.5f
-            color = 0xFF3A404C.toInt()
-        }
-        val n = node.note.trim()
-        body = if (n.isEmpty()) null else StaticLayout.Builder.obtain(n, 0, n.length, bp, inner.toInt())
-            .setIncludePad(false).setLineSpacing(2f, 1.12f).build()
-        image = if (node.image.isNotEmpty()) runCatching { ImageCache.getNow(File(imageDir, node.image), 1024) }.getOrNull() else null
-        imageH = image?.let { b -> min(inner * b.height / b.width.coerceAtLeast(1), 230f) } ?: 0f
-        var h = pad + title.height
-        if (image != null) h += 12f + imageH
-        if (body != null) h += 10f + body.height
-        height = h + pad
-    }
-
-    /** Letak kartu di samping idenya: di kanan untuk cabang kanan (dan ide utama), di kiri untuk cabang kiri. */
-    fun place(box: RectF, right: Boolean, out: RectF): RectF {
-        val gap = 34f
-        val l = if (right) box.right + gap else box.left - gap - width
-        out.set(l, box.centerY() - height / 2f, l + width, box.centerY() + height / 2f)
-        return out
-    }
-
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-
-    fun draw(c: Canvas, r: RectF, alpha: Float, scale: Float) {
-        if (alpha <= 0f) return
-        val save = c.saveLayerAlpha(r.left - 30f, r.top - 30f, r.right + 30f, r.bottom + 30f, (alpha * 255f).roundToInt().coerceIn(0, 255))
-        if (scale != 1f) c.scale(scale, scale, r.centerX(), r.centerY())
-        paint.style = Paint.Style.FILL
-        paint.color = 0x22000000
-        c.drawRoundRect(r.left + 2f, r.top + 6f, r.right + 2f, r.bottom + 6f, 18f, 18f, paint)
-        paint.color = 0xFFFFFFFF.toInt()
-        c.drawRoundRect(r, 18f, 18f, paint)
-        paint.color = node.color
-        c.drawRoundRect(r.left, r.top, r.left + 7f, r.bottom, 4f, 4f, paint)
-        var y = r.top + pad
-        val x = r.left + pad + 6f
-        c.save(); c.translate(x, y); title.draw(c); c.restore()
-        y += title.height
-        image?.let { b ->
-            if (!b.isRecycled) {
-                y += 12f
-                val w = imageH * b.width / b.height.coerceAtLeast(1)
-                val l = x + (inner - w) / 2f
-                c.drawBitmap(b, null, RectF(l, y, l + w, y + imageH), paint)
-                y += imageH
-            }
-        }
-        body?.let {
-            y += 10f
-            c.save(); c.translate(x, y); it.draw(c); c.restore()
-        }
-        c.restoreToCount(save)
-    }
-}
-
 /**
  * Urutan presentasi sebuah mind map. Dimulai dari ide utama; tiap ide yang berpenjelasan didekati kamera dan
  * kartunya muncul; ide yang punya cabang lalu "dibuka": kamera mundur dan cabang-cabangnya tumbuh satu per satu.
@@ -297,6 +220,21 @@ class MindShowController(val plan: MindPlan) {
     private val views = ArrayList<MindShowView>()
     var onChanged: (() -> Unit)? = null
     var onExit: (() -> Unit)? = null
+
+    /** Pemutar GIF, video, dan suara kartu yang sedang tampil (dibagi semua layar). */
+    var media: MindMedia? = null
+
+    /** Gambar ulang semua layar (misalnya ada bingkai video baru), tanpa mengubah langkah. */
+    fun refresh() {
+        for (v in views) v.invalidate()
+    }
+
+    /** Ide yang kartunya sedang tampil, atau null. */
+    fun cardNode(): MindNode? {
+        if (ended || plan.steps.isEmpty()) return null
+        val id = plan.steps[step].card
+        return if (id >= 0) plan.byId[id] else null
+    }
 
     fun attach(v: MindShowView) { views.add(v) }
     fun detach(v: MindShowView) { views.remove(v) }
@@ -477,7 +415,8 @@ class MindShowView(
             MindMapRenderer.draw(c, plan.nodes, grow = { if (it == id) 1f else 0f })
         }
         cardRect.set(r)
-        card.draw(c, cardRect, alpha, scale)
+        val m = ctl.media
+        card.draw(c, cardRect, alpha, scale, live = m?.frame(id), muted = m?.muted ?: true, audioOn = m != null && m.nodeId == id && m.audioOn)
     }
 
     // ---------------- sentuhan ----------------
@@ -496,6 +435,7 @@ class MindShowView(
 
         override fun onSingleTapUp(e: MotionEvent): Boolean {
             if (e.y < height * 0.12f) { onMenu?.invoke(); return true }
+            if (soundTap(e.x, e.y)) return true
             // Ide di bawah jari dicatat dulu: ketuk dua kali di ide itu meloncat ke sana. Ketuk sekali tetap
             // lanjut/kembali, supaya ketukan biasa di atas ide tidak membuat presentasi melompat tanpa sengaja.
             tapNode = -1
@@ -523,6 +463,27 @@ class MindShowView(
             return true
         }
     })
+
+    private val btn = RectF()
+
+    /** Ketukan di tombol suara kartu: hidupkan/matikan suara video, atau putar ulang/hentikan suara kartu. */
+    private fun soundTap(x: Float, y: Float): Boolean {
+        val m = ctl.media ?: return false
+        val node = ctl.cardNode() ?: return false
+        val card = ctl.plan.cards[node.id] ?: return false
+        val r = ctl.plan.cardRect(node.id) ?: return false
+        toMap(x, y, pt)
+        val slop = 12f / cs
+        card.videoButton(r, btn)?.let { b ->
+            b.inset(-slop, -slop)
+            if (b.contains(pt[0], pt[1])) { m.toggleVideoSound(); return true }
+        }
+        card.audioButton(r, btn)?.let { b ->
+            b.inset(-slop, -slop)
+            if (b.contains(pt[0], pt[1])) { m.toggleAudio(); return true }
+        }
+        return false
+    }
 
     private var lasering = false
 
@@ -601,15 +562,18 @@ class MindShowActivity : ComponentActivity() {
             if (plan.steps.isEmpty()) { finish(); return@launch }
             val c = MindShowController(plan)
             ctl = c
-            c.onChanged = { updateCounter() }
+            c.onChanged = {
+                updateCounter()
+                c.media?.show(c.cardNode())
+            }
             c.onExit = { finish() }
-            build(c)
+            build(c, dir)
             c.begin()
         }
         Handler(Looper.getMainLooper()).postDelayed({ hint = false; menu = false }, 3500L)
     }
 
-    private fun build(c: MindShowController) {
+    private fun build(c: MindShowController, dir: File) {
         val v = MindShowView(this, c, laser, interactive = true)
         v.onMenu = { menu = !menu }
         stage = v
@@ -618,6 +582,7 @@ class MindShowActivity : ComponentActivity() {
         root.addView(v, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         root.addView(overlay, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         setContentView(root)
+        c.media = MindMedia(this, dir, root) { c.refresh() }
         displays = getSystemService(DisplayManager::class.java)
         displays?.registerDisplayListener(displayWatch, Handler(Looper.getMainLooper()))
         showOnScreen()
@@ -673,7 +638,7 @@ class MindShowActivity : ComponentActivity() {
                         horizontalArrangement = Arrangement.Center,
                     ) {
                         Text(
-                            "Ketuk kanan: lanjut · kiri: kembali · ketuk dua kali ide: loncat ke sana · atas: menu",
+                            "Ketuk kanan: lanjut · kiri: kembali · ketuk dua kali ide: loncat ke sana · ikon suara di kartu: suara hidup/mati · atas: menu",
                             color = ComposeColor.White,
                             style = MaterialTheme.typography.bodyMedium,
                         )
@@ -683,10 +648,23 @@ class MindShowActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        ctl?.let { c -> c.media?.show(c.cardNode()) }
+    }
+
+    override fun onStop() {
+        ctl?.media?.stop()
+        super.onStop()
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val c = ctl
         if (c != null && event.action == KeyEvent.ACTION_DOWN) {
             when (event.keyCode) {
+                // M: suara video kartu hidup/mati; S: putar ulang/hentikan suara kartu.
+                KeyEvent.KEYCODE_M -> { c.media?.toggleVideoSound(); return true }
+                KeyEvent.KEYCODE_S -> { c.media?.toggleAudio(); return true }
                 KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_SPACE,
                 KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_N, KeyEvent.KEYCODE_MEDIA_NEXT,
                 -> { c.next(); return true }
@@ -701,63 +679,11 @@ class MindShowActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        ctl?.media?.stop()
+        ctl?.media = null
         displays?.unregisterDisplayListener(displayWatch)
         runCatching { presentation?.dismiss() }
         presentation = null
         super.onDestroy()
     }
-}
-
-/** Jendela kartu penjelasan untuk ide mind map yang dipilih. */
-@Composable
-internal fun MapNoteDialog(c: EditorController) {
-    val ctx = LocalContext.current
-    val init = remember { c.mapNote() ?: ("" to "") }
-    var note by remember { mutableStateOf(init.first) }
-    var image by remember { mutableStateOf(init.second) }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) c.importBackground(ctx, uri) { image = it }
-    }
-    val preview = remember(image) {
-        if (image.isEmpty()) null else runCatching { ImageCache.getNow(File(c.noteImageDir(), image), 512)?.asImageBitmap() }.getOrNull()
-    }
-    AlertDialog(
-        onDismissRequest = { c.closeMapNote() },
-        title = { Text("Kartu penjelasan") },
-        text = {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                Text(
-                    "Muncul saat mind map dipresentasikan dan kamera masuk ke ide ini.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(10.dp))
-                OutlinedTextField(
-                    value = note,
-                    onValueChange = { note = it },
-                    label = { Text("Penjelasan") },
-                    minLines = 4,
-                    maxLines = 10,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(10.dp))
-                if (preview != null) {
-                    Image(
-                        preview,
-                        contentDescription = "Gambar kartu",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 180.dp).clip(RoundedCornerShape(10.dp)),
-                    )
-                }
-                Row {
-                    TextButton(onClick = { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
-                        Text(if (image.isEmpty()) "+ Gambar" else "Ganti gambar")
-                    }
-                    if (image.isNotEmpty()) TextButton(onClick = { image = "" }) { Text("Hapus gambar", color = MaterialTheme.colorScheme.error) }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = { c.setMapNote(note.trim(), image); c.closeMapNote() }) { Text("Simpan") } },
-        dismissButton = { TextButton(onClick = { c.closeMapNote() }) { Text("Batal") } },
-    )
 }

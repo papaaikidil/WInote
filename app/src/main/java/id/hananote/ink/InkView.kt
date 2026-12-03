@@ -46,6 +46,7 @@ import id.hananote.data.TextLists
 import id.hananote.data.EraserMode
 import id.hananote.data.TableBorders
 import id.hananote.data.TableItem
+import id.hananote.data.CardLook
 import id.hananote.data.TableFormulas
 import id.hananote.data.CellSpan
 import id.hananote.data.TapeItem
@@ -4533,16 +4534,19 @@ class InkView(context: Context) : View(context) {
 
     /** Kartu penjelasan ide terpilih (teks, berkas gambar), atau null bila tidak ada ide terpilih. */
     fun mapSelectedNote(): Pair<String, String>? {
-        val n = mapItem()?.nodes?.firstOrNull { it.id == mapSel } ?: return null
+        val n = mapSelectedNode() ?: return null
         return n.note to n.image
     }
 
-    /** Simpan kartu penjelasan ide terpilih. Satu langkah urungkan. */
-    fun mapSetNote(note: String, image: String) {
+    /** Ide terpilih (beserta kartu penjelasannya), atau null. */
+    fun mapSelectedNode(): MindNode? = mapItem()?.nodes?.firstOrNull { it.id == mapSel }
+
+    /** Simpan kartu penjelasan ide terpilih (teks, gambar/GIF, media dan tampilannya). Satu langkah urungkan. */
+    fun mapSetNote(note: String, image: String, look: CardLook = mapSelectedNode()?.look ?: CardLook.NONE) {
         val m = mapItem() ?: return
         val sel = m.nodes.firstOrNull { it.id == mapSel } ?: return
-        if (sel.note == note && sel.image == image) return
-        mapApply(m.nodes.map { if (it.id == sel.id) it.withNote(note, image) else it }, m.tidy)
+        if (sel.note == note && sel.image == image && sel.look == look) return
+        mapApply(m.nodes.map { if (it.id == sel.id) it.withNote(note, image, look) else it }, m.tidy)
         notifyMap()
         invalidate()
     }

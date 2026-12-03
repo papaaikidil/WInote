@@ -1745,6 +1745,9 @@ object PageIO {
     /** Penanda kartu penjelasan ide mind map ("MMN1"). */
     private const val MIND_NOTES = 0x4D4D4E31
 
+    /** Penanda tampilan dan media kartu penjelasan ("MMC1", sejak 0.1.156), sesudah "MMN1". */
+    private const val MIND_LOOKS = 0x4D4D4331
+
     private fun writeMindNotes(out: DataOutputStream, m: MindMapItem) {
         val ns = m.nodes.filter { it.hasNote }
         if (ns.isEmpty()) return
@@ -1754,6 +1757,23 @@ object PageIO {
             out.writeInt(n.id)
             out.writeStr(n.note)
             out.writeStr(n.image)
+        }
+        // Versi sebelum 0.1.156 berhenti membaca di atas dan melewati bagian ini.
+        val looks = ns.filter { it.look != CardLook.NONE }
+        if (looks.isEmpty()) return
+        out.writeInt(MIND_LOOKS)
+        out.writeInt(looks.size)
+        for (n in looks) {
+            val l = n.look
+            out.writeInt(n.id)
+            out.writeStr(l.video)
+            out.writeStr(l.audio)
+            out.writeStr(l.frame)
+            out.writeFloat(l.feather)
+            out.writeStr(l.shape)
+            out.writeInt(l.color)
+            out.writeStr(l.bg)
+            out.writeFloat(l.bgFade)
         }
     }
 
@@ -1768,7 +1788,32 @@ object PageIO {
             val note = d.readStr()
             notes[id] = note to d.readStr()
         }
-        return m.withNodes(m.nodes.map { node -> notes[node.id]?.let { (t, img) -> node.withNote(t, img) } ?: node })
+        val looks = HashMap<Int, CardLook>()
+        runCatching {
+            val lm = try { d.readInt() } catch (_: java.io.EOFException) { 0 }
+            if (lm == MIND_LOOKS) {
+                val k = d.readInt()
+                if (k in 0..10_000) repeat(k) {
+                    val id = d.readInt()
+                    looks[id] = CardLook(
+                        video = d.readStr(),
+                        audio = d.readStr(),
+                        frame = d.readStr(),
+                        feather = d.readFloat(),
+                        shape = d.readStr(),
+                        color = d.readInt(),
+                        bg = d.readStr(),
+                        bgFade = d.readFloat(),
+                    )
+                }
+            }
+        }
+        return m.withNodes(
+            m.nodes.map { node ->
+                val note = notes[node.id] ?: return@map node
+                node.withNote(note.first, note.second, looks[node.id] ?: CardLook.NONE)
+            },
+        )
     }
 
     /** Penanda tambahan garis dan warna tabel ("TBL1"). */

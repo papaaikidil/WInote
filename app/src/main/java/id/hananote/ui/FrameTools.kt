@@ -74,7 +74,7 @@ internal fun FramePreview(shape: FrameShape, feather: Float, modifier: Modifier)
 }
 
 @Composable
-private fun FrameTile(label: String, shape: FrameShape, feather: Float, selected: Boolean = false, onClick: () -> Unit) {
+internal fun FrameTile(label: String, shape: FrameShape, feather: Float, selected: Boolean = false, onClick: () -> Unit) {
     Column(
         Modifier
             .width(86.dp)

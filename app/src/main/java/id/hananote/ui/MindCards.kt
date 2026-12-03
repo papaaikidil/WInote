@@ -1,0 +1,681 @@
+package id.hananote.ui
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ImageDecoder
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.SurfaceTexture
+import android.graphics.Typeface
+import android.graphics.drawable.AnimatedImageDrawable
+import android.graphics.drawable.Drawable
+import android.media.MediaMetadataRetriever
+import android.media.MediaPlayer
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.view.Surface
+import android.view.TextureView
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import id.hananote.data.CardLook
+import id.hananote.data.CardShape
+import id.hananote.data.FrameItem
+import id.hananote.data.FrameShape
+import id.hananote.data.MindNode
+import id.hananote.ink.Frames
+import id.hananote.ink.ImageCache
+import java.io.File
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/** Jenis berkas media kartu penjelasan. */
+object CardFiles {
+    fun isGif(name: String) = name.endsWith(".gif", ignoreCase = true)
+
+    private val videoExt = setOf("mp4", "m4v", "3gp", "webm", "mkv", "mov")
+    fun isVideo(name: String) = name.substringAfterLast('.', "").lowercase() in videoExt
+
+    /** Ukuran tampil video (lebar, tinggi; sudah memperhitungkan putaran), atau null bila tidak terbaca. */
+    fun videoSize(file: File): Pair<Int, Int>? = runCatching {
+        val r = MediaMetadataRetriever()
+        try {
+            r.setDataSource(file.path)
+            val w = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: return@runCatching null
+            val h = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: return@runCatching null
+            val rot = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+            if (rot == 90 || rot == 270) h to w else w to h
+        } finally {
+            runCatching { r.release() }
+        }
+    }.getOrNull()
+
+    /** Lama video/suara (ms), atau 0. */
+    fun durationMs(file: File): Long = runCatching {
+        val r = MediaMetadataRetriever()
+        try {
+            r.setDataSource(file.path)
+            r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+        } finally {
+            runCatching { r.release() }
+        }
+    }.getOrDefault(0L)
+
+    /** Gambar pertama video (diperkecil sampai sisi terpanjang [max]). */
+    fun videoPoster(file: File, max: Int): Bitmap? = runCatching {
+        val r = MediaMetadataRetriever()
+        try {
+            r.setDataSource(file.path)
+            val b = r.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC) ?: return@runCatching null
+            scaleDown(b, max)
+        } finally {
+            runCatching { r.release() }
+        }
+    }.getOrNull()
+
+    /** Gambar pertama GIF. */
+    fun gifPoster(file: File, max: Int): Bitmap? = runCatching {
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, o)
+        var sample = 1
+        while (max(o.outWidth, o.outHeight) / (sample * 2) >= max) sample *= 2
+        BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })?.let { scaleDown(it, max) }
+    }.getOrNull()
+
+    private fun scaleDown(b: Bitmap, max: Int): Bitmap {
+        val big = max(b.width, b.height)
+        if (big <= max) return b
+        val s = max.toFloat() / big
+        val out = Bitmap.createScaledBitmap(b, (b.width * s).roundToInt().coerceAtLeast(1), (b.height * s).roundToInt().coerceAtLeast(1), true)
+        if (out !== b) b.recycle()
+        return out
+    }
+}
+
+/**
+ * Kartu penjelasan sebuah ide: judul, media (gambar, GIF, atau video, boleh berbingkai), dan teks penjelasan,
+ * dalam satuan peta. Bentuk, warna, dan gambar latarnya mengikuti [MindNode.look].
+ */
+class MindCard(val node: MindNode, imageDir: File) {
+    enum class Kind { NONE, IMAGE, GIF, VIDEO }
+
+    val look: CardLook = node.look
+    val shape: CardShape = look.cardShape
+    val width = 330f
+    private val pad = 18f
+    private val inner = width - pad * 2f - 6f
+    val kind: Kind
+    /** Gambar diam media: gambar itu sendiri, bingkai pertama GIF, atau gambar pertama video. */
+    val poster: Bitmap?
+    private val bg: Bitmap?
+    val title: StaticLayout
+    val body: StaticLayout?
+    val hasAudio = look.audio.isNotEmpty()
+    /** Kotak media relatif terhadap pojok kiri atas kartu (kosong bila tanpa media). */
+    private val media = RectF()
+    private val frame: FrameShape? = look.frameShape
+    val fill: Int
+    val dark: Boolean
+    val height: Float
+
+    init {
+        val video = look.video
+        kind = when {
+            video.isNotEmpty() -> Kind.VIDEO
+            node.image.isNotEmpty() && CardFiles.isGif(node.image) -> Kind.GIF
+            node.image.isNotEmpty() -> Kind.IMAGE
+            else -> Kind.NONE
+        }
+        poster = when (kind) {
+            Kind.VIDEO -> CardFiles.videoPoster(File(imageDir, video), 720)
+            Kind.GIF -> CardFiles.gifPoster(File(imageDir, node.image), 720)
+            Kind.IMAGE -> runCatching { ImageCache.getNow(File(imageDir, node.image), 1024) }.getOrNull()
+            Kind.NONE -> null
+        }
+        bg = if (look.bg.isNotEmpty()) runCatching { ImageCache.getNow(File(imageDir, look.bg), 1024) }.getOrNull() else null
+        fill = when {
+            look.color != 0 -> look.color
+            shape == CardShape.STICKY -> 0xFFFFF1A8.toInt()
+            else -> Color.WHITE
+        }
+        dark = luminance(fill) < 0.45f
+        val shadow = bg != null && look.bgFade < 0.5f
+        val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 19f
+            typeface = Typeface.DEFAULT_BOLD
+            color = if (dark) 0xFFFFFFFF.toInt() else 0xFF1F232B.toInt()
+            if (shadow) setShadowLayer(3f, 0f, 1f, if (dark) 0xAA000000.toInt() else 0xCCFFFFFF.toInt())
+        }
+        val t = node.text.ifBlank { "Ide" }
+        title = StaticLayout.Builder.obtain(t, 0, t.length, tp, inner.toInt())
+            .setIncludePad(false).setLineSpacing(0f, 1.05f).build()
+        val bp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 14.5f
+            color = if (dark) 0xFFE8EAF0.toInt() else 0xFF3A404C.toInt()
+            if (shadow) setShadowLayer(3f, 0f, 1f, if (dark) 0xAA000000.toInt() else 0xCCFFFFFF.toInt())
+        }
+        val n = node.note.trim()
+        body = if (n.isEmpty()) null else StaticLayout.Builder.obtain(n, 0, n.length, bp, inner.toInt())
+            .setIncludePad(false).setLineSpacing(2f, 1.12f).build()
+        var h = pad + title.height
+        if (kind != Kind.NONE) {
+            val srcAspect = poster?.let { it.height.toFloat() / it.width.coerceAtLeast(1) }
+                ?: if (kind == Kind.VIDEO) CardFiles.videoSize(File(imageDir, video))?.let { (w, hh) -> hh.toFloat() / w.coerceAtLeast(1) } ?: 0.5625f
+                else 0.75f
+            val aspect = when (val f = frame) {
+                null, FrameShape.RECT, FrameShape.ROUNDED -> srcAspect
+                else -> Frames.aspect(f)
+            }
+            var bw = inner
+            var bh = inner * aspect
+            if (bh > 230f) { bh = 230f; bw = bh / aspect }
+            val l = pad + 6f + (inner - bw) / 2f
+            media.set(l, h + 12f, l + bw, h + 12f + bh)
+            h += 12f + bh
+        }
+        if (body != null) h += 10f + body.height
+        height = h + pad + if (hasAudio && body == null && kind == Kind.NONE) 26f else 0f
+    }
+
+    /** Letak kartu di samping idenya: di kanan untuk cabang kanan (dan ide utama), di kiri untuk cabang kiri. */
+    fun place(box: RectF, right: Boolean, out: RectF): RectF {
+        val gap = if (shape == CardShape.BUBBLE) 40f else 34f
+        val l = if (right) box.right + gap else box.left - gap - width
+        out.set(l, box.centerY() - height / 2f, l + width, box.centerY() + height / 2f)
+        tailLeft = right
+        return out
+    }
+
+    /** Ekor balon kata di sisi kiri (kartu di kanan idenya). */
+    private var tailLeft = true
+
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val path = Path()
+    private val tmp = RectF()
+
+    /** Jalur bentuk kartu di kotak [r]. */
+    fun shapePath(r: RectF, out: Path): Path {
+        out.reset()
+        when (shape) {
+            CardShape.ROUNDED -> out.addRoundRect(r, 18f, 18f, Path.Direction.CW)
+            CardShape.RECT -> out.addRoundRect(r, 3f, 3f, Path.Direction.CW)
+            CardShape.ROUND -> {
+                val k = min(38f, r.height() / 2f)
+                out.addRoundRect(r, k, k, Path.Direction.CW)
+            }
+            CardShape.BUBBLE -> {
+                out.addRoundRect(r, 18f, 18f, Path.Direction.CW)
+                val tail = Path()
+                val cy = r.centerY()
+                if (tailLeft) {
+                    tail.moveTo(r.left + 2f, cy - 15f); tail.lineTo(r.left - 26f, cy + 4f); tail.lineTo(r.left + 2f, cy + 15f)
+                } else {
+                    tail.moveTo(r.right - 2f, cy - 15f); tail.lineTo(r.right + 26f, cy + 4f); tail.lineTo(r.right - 2f, cy + 15f)
+                }
+                tail.close()
+                out.op(tail, Path.Op.UNION)
+            }
+            CardShape.STICKY -> {
+                val c = 26f
+                out.moveTo(r.left, r.top)
+                out.lineTo(r.right, r.top)
+                out.lineTo(r.right, r.bottom - c)
+                out.lineTo(r.right - c, r.bottom)
+                out.lineTo(r.left, r.bottom)
+                out.close()
+            }
+            CardShape.TICKET -> {
+                out.addRoundRect(r, 12f, 12f, Path.Direction.CW)
+                val holes = Path()
+                holes.addCircle(r.left, r.centerY(), 13f, Path.Direction.CW)
+                holes.addCircle(r.right, r.centerY(), 13f, Path.Direction.CW)
+                out.op(holes, Path.Op.DIFFERENCE)
+            }
+        }
+        return out
+    }
+
+    /** Kotak media di kartu yang terletak di [r]. */
+    fun mediaRect(r: RectF, out: RectF): RectF {
+        out.set(media)
+        out.offset(r.left, r.top)
+        return out
+    }
+
+    /** Tombol suara video (pojok kanan bawah video) di kartu yang terletak di [r], atau null. */
+    fun videoButton(r: RectF, out: RectF): RectF? {
+        if (kind != Kind.VIDEO) return null
+        mediaRect(r, out)
+        val s = 34f
+        out.set(out.right - s - 8f, out.bottom - s - 8f, out.right - 8f, out.bottom - 8f)
+        return out
+    }
+
+    /** Tombol putar suara kartu (pojok kanan atas kartu) di kartu yang terletak di [r], atau null. */
+    fun audioButton(r: RectF, out: RectF): RectF? {
+        if (!hasAudio) return null
+        val s = 34f
+        out.set(r.right - s - 10f, r.top + 10f, r.right - 10f, r.top + 10f + s)
+        return out
+    }
+
+    /**
+     * Gambar kartu di [r]. [live]: bingkai GIF/video yang sedang diputar (null: gambar diamnya). [muted]: video
+     * tanpa suara; [audioOn]: suara kartu sedang diputar.
+     */
+    fun draw(c: Canvas, r: RectF, alpha: Float, scale: Float, live: Bitmap? = null, muted: Boolean = true, audioOn: Boolean = false) {
+        if (alpha <= 0f) return
+        val save = c.saveLayerAlpha(r.left - 40f, r.top - 40f, r.right + 40f, r.bottom + 40f, (alpha * 255f).roundToInt().coerceIn(0, 255))
+        if (scale != 1f) c.scale(scale, scale, r.centerX(), r.centerY())
+        if (shape == CardShape.STICKY) c.rotate(-1.5f, r.centerX(), r.centerY())
+        paint.reset()
+        paint.isAntiAlias = true
+        paint.isFilterBitmap = true
+        paint.style = Paint.Style.FILL
+        // Bayangan.
+        tmp.set(r)
+        tmp.offset(2f, 6f)
+        shapePath(tmp, path)
+        paint.color = if (shape == CardShape.STICKY) 0x30000000 else 0x22000000
+        c.drawPath(path, paint)
+        shapePath(r, path)
+        paint.color = fill
+        c.drawPath(path, paint)
+        val b = bg
+        if (b != null && !b.isRecycled) {
+            c.save()
+            c.clipPath(path)
+            drawCover(c, b, r)
+            paint.color = fill
+            paint.alpha = (look.bgFade.coerceIn(0f, 1f) * 255f).roundToInt()
+            c.drawRect(r, paint)
+            paint.alpha = 255
+            c.restore()
+        }
+        if (shape == CardShape.ROUNDED || shape == CardShape.RECT || shape == CardShape.ROUND) {
+            c.save()
+            c.clipPath(path)
+            paint.color = node.color
+            c.drawRect(r.left, r.top, r.left + 7f, r.bottom, paint)
+            c.restore()
+        }
+        if (shape == CardShape.STICKY) {
+            val k = 26f
+            val flap = Path()
+            flap.moveTo(r.right, r.bottom - k)
+            flap.lineTo(r.right - k, r.bottom)
+            flap.lineTo(r.right - k, r.bottom - k)
+            flap.close()
+            paint.color = shade(fill, 0.82f)
+            c.drawPath(flap, paint)
+        }
+        val x = r.left + pad + 6f
+        c.save(); c.translate(x, r.top + pad); title.draw(c); c.restore()
+        if (kind != Kind.NONE) drawMedia(c, r, live ?: poster, muted)
+        body?.let {
+            val y = if (kind != Kind.NONE) mediaRect(r, mrect).bottom + 10f else r.top + pad + title.height + 10f
+            c.save(); c.translate(x, y); it.draw(c); c.restore()
+        }
+        if (hasAudio) audioButton(r, btn)?.let { drawSoundButton(c, it, on = audioOn, waves = audioOn) }
+        c.restoreToCount(save)
+    }
+
+    private val mrect = RectF()
+    private val btn = RectF()
+
+    private fun drawMedia(c: Canvas, r: RectF, bmp: Bitmap?, muted: Boolean) {
+        val m = mediaRect(r, mrect)
+        val f = frame
+        val usable = bmp?.takeIf { !it.isRecycled }
+        if (usable == null) {
+            paint.color = if (kind == Kind.VIDEO) 0xFF2A2D34.toInt() else 0xFFE3E7EF.toInt()
+            c.drawRoundRect(m, 10f, 10f, paint)
+        } else if (f == null) {
+            c.drawBitmap(usable, null, m, paint)
+        } else {
+            val item = FrameItem(m.left, m.top, m.width(), m.height(), f, file = "kartu", feather = if (f.decorated) 0f else look.feather)
+            Frames.drawWith(c, item, usable, paint)
+            paint.reset()
+            paint.isAntiAlias = true
+            paint.isFilterBitmap = true
+        }
+        if (kind == Kind.VIDEO) videoButton(r, btn)?.let { drawSoundButton(c, it, on = !muted, waves = !muted) }
+    }
+
+    /** Tombol bulat bergambar pengeras suara: [on] bersuara (bergelombang), selain itu dicoret. */
+    private fun drawSoundButton(c: Canvas, r: RectF, on: Boolean, waves: Boolean) {
+        paint.style = Paint.Style.FILL
+        paint.color = 0xB3000000.toInt()
+        c.drawOval(r, paint)
+        val u = r.width() / 34f
+        val cx = r.left + 13f * u
+        val cy = r.centerY()
+        val sp = Path()
+        sp.moveTo(cx - 6f * u, cy - 4f * u)
+        sp.lineTo(cx - 2f * u, cy - 4f * u)
+        sp.lineTo(cx + 3f * u, cy - 9f * u)
+        sp.lineTo(cx + 3f * u, cy + 9f * u)
+        sp.lineTo(cx - 2f * u, cy + 4f * u)
+        sp.lineTo(cx - 6f * u, cy + 4f * u)
+        sp.close()
+        paint.color = Color.WHITE
+        c.drawPath(sp, paint)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 2f * u
+        paint.strokeCap = Paint.Cap.ROUND
+        if (on) {
+            val pulse = if (waves) (sin(SystemClock.uptimeMillis() / 160.0) * 0.5 + 0.5).toFloat() else 1f
+            paint.alpha = (150 + 105 * pulse).roundToInt()
+            c.drawArc(cx + 1f * u, cy - 6f * u, cx + 11f * u, cy + 6f * u, -50f, 100f, false, paint)
+            paint.alpha = (90 + 165 * (1f - pulse)).roundToInt()
+            c.drawArc(cx - 1f * u, cy - 10f * u, cx + 17f * u, cy + 10f * u, -50f, 100f, false, paint)
+            paint.alpha = 255
+        } else {
+            c.drawLine(cx + 7f * u, cy - 4f * u, cx + 14f * u, cy + 4f * u, paint)
+            c.drawLine(cx + 14f * u, cy - 4f * u, cx + 7f * u, cy + 4f * u, paint)
+        }
+        paint.style = Paint.Style.FILL
+    }
+
+    private fun drawCover(c: Canvas, b: Bitmap, r: RectF) {
+        val s = max(r.width() / b.width, r.height() / b.height)
+        val w = b.width * s
+        val h = b.height * s
+        tmp.set(r.centerX() - w / 2f, r.centerY() - h / 2f, r.centerX() + w / 2f, r.centerY() + h / 2f)
+        c.drawBitmap(b, null, tmp, paint)
+    }
+
+    /** Gambar kartu ini ke gambar baru (untuk pratinjau di jendela kartu penjelasan). */
+    fun render(k: Float): Bitmap {
+        val extra = 36f
+        val w = ((width + extra * 2) * k).roundToInt()
+        val h = ((height + extra * 2) * k).roundToInt()
+        val out = Bitmap.createBitmap(w.coerceAtLeast(1), h.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        val c = Canvas(out)
+        c.scale(k, k)
+        val r = RectF(extra, extra, extra + width, extra + height)
+        tailLeft = true
+        draw(c, r, 1f, 1f)
+        return out
+    }
+
+    companion object {
+        fun luminance(color: Int): Float =
+            (0.2126f * Color.red(color) + 0.7152f * Color.green(color) + 0.0722f * Color.blue(color)) / 255f
+
+        fun shade(color: Int, k: Float): Int = Color.argb(
+            Color.alpha(color),
+            (Color.red(color) * k).roundToInt(),
+            (Color.green(color) * k).roundToInt(),
+            (Color.blue(color) * k).roundToInt(),
+        )
+    }
+}
+
+/**
+ * Pemutar media kartu yang sedang tampil saat presentasi: GIF bergerak, video (awalnya tanpa suara, berulang),
+ * dan suara kartu (sekali, sesudah kartu muncul). Bingkai terbaru GIF/video disalin ke gambar biasa supaya bisa
+ * digambar dengan bingkai, kamera, dan di layar proyektor sekaligus. [host] menampung TextureView kecil untuk
+ * video di belakang layar presentasi; [onFrame] dipanggil tiap ada bingkai baru.
+ */
+class MindMedia(private val context: Context, private val dir: File, private val host: ViewGroup, private val onFrame: () -> Unit) {
+    private val main = Handler(Looper.getMainLooper())
+    var nodeId = -1
+        private set
+
+    // GIF
+    private var gif: Drawable? = null
+    private var gifBmp: Bitmap? = null
+    private var gifCanvas: Canvas? = null
+
+    // Video
+    private var player: MediaPlayer? = null
+    private var texture: TextureView? = null
+    private var surface: Surface? = null
+    private var videoBmp: Bitmap? = null
+    private var videoReady = false
+    var muted = true
+        private set
+
+    // Suara kartu
+    private var audio: MediaPlayer? = null
+    var audioOn = false
+        private set
+    private val audioStart = Runnable { startAudio() }
+    private var audioFile: File? = null
+
+    /** Bingkai yang sedang diputar untuk kartu ide [id], atau null (pakai gambar diamnya). */
+    fun frame(id: Int): Bitmap? {
+        if (id != nodeId) return null
+        if (videoReady) videoBmp?.let { return it }
+        return gifBmp
+    }
+
+    /** Kartu ide [node] tampil (null: tidak ada kartu). Media kartu lain dihentikan. */
+    fun show(node: MindNode?) {
+        val id = node?.id ?: -1
+        if (id == nodeId) return
+        stop()
+        nodeId = id
+        if (node == null) return
+        val look = node.look
+        when {
+            look.video.isNotEmpty() -> startVideo(File(dir, look.video))
+            node.image.isNotEmpty() && CardFiles.isGif(node.image) -> startGif(File(dir, node.image))
+        }
+        if (look.audio.isNotEmpty()) {
+            audioFile = File(dir, look.audio)
+            main.postDelayed(audioStart, AUDIO_DELAY_MS)
+        }
+    }
+
+    /** Hidupkan/matikan suara video. */
+    fun toggleVideoSound() {
+        val p = player ?: return
+        muted = !muted
+        val v = if (muted) 0f else 1f
+        runCatching { p.setVolume(v, v) }
+        onFrame()
+    }
+
+    /** Putar ulang atau hentikan suara kartu. */
+    fun toggleAudio() {
+        if (audioOn) stopAudio() else startAudio()
+        onFrame()
+    }
+
+    /** Hentikan semua media (misalnya saat aplikasi ditinggalkan). */
+    fun stop() {
+        main.removeCallbacks(audioStart)
+        stopAudio()
+        stopGif()
+        stopVideo()
+        nodeId = -1
+    }
+
+    // ---------------- GIF ----------------
+
+    private fun startGif(file: File) {
+        if (Build.VERSION.SDK_INT < 28 || !file.exists()) return
+        val d = runCatching {
+            ImageDecoder.decodeDrawable(ImageDecoder.createSource(file)) { dec, info, _ ->
+                val big = max(info.size.width, info.size.height)
+                if (big > 720) {
+                    val s = 720f / big
+                    dec.setTargetSize((info.size.width * s).roundToInt().coerceAtLeast(1), (info.size.height * s).roundToInt().coerceAtLeast(1))
+                }
+            }
+        }.getOrNull() as? AnimatedImageDrawable ?: return
+        val w = d.intrinsicWidth.coerceAtLeast(1)
+        val h = d.intrinsicHeight.coerceAtLeast(1)
+        val bmp = runCatching { Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888) }.getOrNull() ?: return
+        gifBmp = bmp
+        gifCanvas = Canvas(bmp)
+        d.setBounds(0, 0, w, h)
+        d.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
+        d.callback = object : Drawable.Callback {
+            override fun invalidateDrawable(who: Drawable) {
+                if (gif !== who) return
+                drawGif()
+            }
+
+            override fun scheduleDrawable(who: Drawable, what: Runnable, `when`: Long) {
+                main.postAtTime(what, `when`)
+            }
+
+            override fun unscheduleDrawable(who: Drawable, what: Runnable) {
+                main.removeCallbacks(what)
+            }
+        }
+        gif = d
+        d.start()
+        drawGif()
+    }
+
+    private fun drawGif() {
+        val d = gif ?: return
+        val b = gifBmp ?: return
+        val c = gifCanvas ?: return
+        b.eraseColor(Color.TRANSPARENT)
+        runCatching { d.draw(c) }
+        onFrame()
+    }
+
+    private fun stopGif() {
+        val d = gif
+        gif = null
+        if (Build.VERSION.SDK_INT >= 28 && d is AnimatedImageDrawable) runCatching { d.stop() }
+        d?.callback = null
+        gifBmp = null
+        gifCanvas = null
+    }
+
+    // ---------------- video ----------------
+
+    private fun startVideo(file: File) {
+        if (!file.exists()) return
+        val size = CardFiles.videoSize(file) ?: (640 to 360)
+        val s = min(1f, 720f / max(size.first, size.second))
+        videoBmp = runCatching {
+            Bitmap.createBitmap((size.first * s).roundToInt().coerceAtLeast(2), (size.second * s).roundToInt().coerceAtLeast(2), Bitmap.Config.ARGB_8888)
+        }.getOrNull() ?: return
+        muted = true
+        val tv = TextureView(context)
+        tv.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+            override fun onSurfaceTextureAvailable(st: SurfaceTexture, width: Int, height: Int) {
+                if (texture !== tv) return
+                val sf = Surface(st)
+                surface = sf
+                val mp = MediaPlayer()
+                player = mp
+                runCatching {
+                    mp.setDataSource(file.path)
+                    mp.setSurface(sf)
+                    mp.isLooping = true
+                    mp.setVolume(0f, 0f)
+                    mp.setOnPreparedListener { if (player === it) it.start() }
+                    mp.setOnErrorListener { _, _, _ -> true }
+                    mp.prepareAsync()
+                }.onFailure { stopVideo() }
+            }
+
+            override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, width: Int, height: Int) = Unit
+
+            override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean = true
+
+            override fun onSurfaceTextureUpdated(st: SurfaceTexture) {
+                if (texture !== tv) return
+                val b = videoBmp ?: return
+                runCatching { tv.getBitmap(b) }.onSuccess {
+                    videoReady = true
+                    onFrame()
+                }
+            }
+        }
+        texture = tv
+        // Kecil dan tertutup layar presentasi: hanya dipakai untuk mengambil bingkai video.
+        host.addView(tv, 0, FrameLayout.LayoutParams(16, 16))
+    }
+
+    private fun stopVideo() {
+        val p = player
+        player = null
+        if (p != null) runCatching { p.stop() }
+        p?.let { runCatching { it.release() } }
+        surface?.let { runCatching { it.release() } }
+        surface = null
+        texture?.let { tv -> runCatching { host.removeView(tv) } }
+        texture = null
+        videoReady = false
+        videoBmp = null
+        muted = true
+    }
+
+    // ---------------- suara ----------------
+
+    private fun startAudio() {
+        val f = audioFile ?: return
+        if (!f.exists()) return
+        stopAudio()
+        val mp = MediaPlayer()
+        audio = mp
+        runCatching {
+            mp.setDataSource(f.path)
+            mp.setOnPreparedListener {
+                if (audio !== it) return@setOnPreparedListener
+                it.start()
+                audioOn = true
+                pulse()
+                onFrame()
+            }
+            mp.setOnCompletionListener {
+                if (audio === it) {
+                    audioOn = false
+                    onFrame()
+                }
+            }
+            mp.setOnErrorListener { _, _, _ -> audioOn = false; onFrame(); true }
+            mp.prepareAsync()
+        }.onFailure { stopAudio() }
+    }
+
+    /** Gelombang tombol suara bergerak selama suara diputar. */
+    private val pulseTick = object : Runnable {
+        override fun run() {
+            if (!audioOn) return
+            onFrame()
+            main.postDelayed(this, 80L)
+        }
+    }
+
+    private fun pulse() {
+        main.removeCallbacks(pulseTick)
+        main.post(pulseTick)
+    }
+
+    private fun stopAudio() {
+        main.removeCallbacks(pulseTick)
+        val a = audio
+        audio = null
+        audioOn = false
+        if (a != null) {
+            runCatching { a.stop() }
+            runCatching { a.release() }
+        }
+    }
+
+    companion object {
+        /** Suara kartu mulai sesudah kartunya muncul. */
+        const val AUDIO_DELAY_MS = 700L
+    }
+}

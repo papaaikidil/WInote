@@ -258,6 +258,7 @@ import id.hananote.data.TapeShape
 import id.hananote.data.StickyItem
 import id.hananote.data.CellSpan
 import id.hananote.data.TableItem
+import id.hananote.data.CardLook
 import id.hananote.data.TableFormulas
 import id.hananote.data.TableFillColors
 import id.hananote.data.TableFillNames
@@ -409,6 +410,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import java.util.Locale
 import java.util.UUID
+import java.io.FileOutputStream
 import kotlin.math.abs
 
 // =====================================================================
@@ -1855,7 +1857,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
                             is ImageItem -> listOf(it.file)
                             is AudioItem -> listOf(it.file)
                             is FrameItem -> listOf(it.file)
-                            is MindMapItem -> it.nodes.map { n -> n.image }
+                            is MindMapItem -> it.nodes.flatMap { n -> n.cardFiles }
                             else -> emptyList()
                         }
                         for (name in names) {
@@ -2368,9 +2370,117 @@ class EditorController(private val repo: Repository, val noteId: String) {
 
     fun mapNote(): Pair<String, String>? = view?.mapSelectedNote()
 
-    fun setMapNote(note: String, image: String) {
-        view?.mapSetNote(note, image)
+    /** Ide terpilih beserta kartu penjelasannya. */
+    fun mapNoteNode(): MindNode? = view?.mapSelectedNode()
+
+    fun setMapNote(note: String, image: String, look: CardLook) {
+        view?.mapSetNote(note, image, look)
     }
+
+    /**
+     * Salin berkas [uri] apa adanya ke folder catatan dengan awalan [prefix] dan akhiran [ext], paling besar
+     * [maxBytes]. Hasil: nama berkas, atau pesan kesalahan (diawali "!").
+     */
+    private fun copyRaw(context: Context, uri: Uri, prefix: String, ext: String, maxBytes: Long, what: String): String {
+        val dir = repo.noteDir(noteId).apply { mkdirs() }
+        val name = prefix + UUID.randomUUID().toString() + "." + ext
+        val out = File(dir, name)
+        val inp = context.contentResolver.openInputStream(uri) ?: return "!$what tidak bisa dibuka."
+        var total = 0L
+        inp.use { i ->
+            FileOutputStream(out).use { o ->
+                val buf = ByteArray(64 * 1024)
+                while (true) {
+                    val n = i.read(buf)
+                    if (n < 0) break
+                    total += n
+                    if (total > maxBytes) {
+                        o.close()
+                        out.delete()
+                        return "!$what terlalu besar (lebih dari ${maxBytes / (1024 * 1024)} MB). Pilih yang lebih kecil atau potong dulu."
+                    }
+                    o.write(buf, 0, n)
+                }
+            }
+        }
+        if (total == 0L) {
+            out.delete()
+            return "!$what kosong."
+        }
+        return name
+    }
+
+    private fun mimeOf(context: Context, uri: Uri): String = runCatching { context.contentResolver.getType(uri) }.getOrNull().orEmpty().lowercase()
+
+    /** Gambar kartu penjelasan: GIF disalin apa adanya supaya tetap bergerak, gambar lain diperkecil seperti biasa. */
+    fun importCardImage(context: Context, uri: Uri, done: (String?, String?) -> Unit) {
+        main.launch {
+            val res = withContext(Dispatchers.IO) {
+                runCatching {
+                    val mime = mimeOf(context, uri)
+                    val gif = mime == "image/gif" || context.contentResolver.openInputStream(uri)?.use { i ->
+                        val h = ByteArray(4)
+                        i.read(h) == 4 && h[0] == 'G'.code.toByte() && h[1] == 'I'.code.toByte() && h[2] == 'F'.code.toByte()
+                    } == true
+                    if (gif) copyRaw(context, uri, "gif_", "gif", 25L * 1024 * 1024, "GIF")
+                    else repo.importImage(context.applicationContext, noteId, uri)?.first ?: "!Gambar tidak bisa dibuka. Coba pilih gambar lain."
+                }.getOrElse { "!Gambar tidak bisa dibuka. Coba pilih gambar lain." }
+            }
+            if (res.startsWith("!")) done(null, res.substring(1)) else done(res, null)
+        }
+    }
+
+    /** Video kartu penjelasan: disalin apa adanya (paling besar 100 MB). */
+    fun importCardVideo(context: Context, uri: Uri, done: (String?, String?) -> Unit) {
+        main.launch {
+            val res = withContext(Dispatchers.IO) {
+                runCatching {
+                    val ext = when (mimeOf(context, uri)) {
+                        "video/webm" -> "webm"
+                        "video/3gpp" -> "3gp"
+                        "video/quicktime" -> "mov"
+                        "video/x-matroska" -> "mkv"
+                        else -> "mp4"
+                    }
+                    val name = copyRaw(context, uri, "vid_", ext, 100L * 1024 * 1024, "Video")
+                    if (!name.startsWith("!") && CardFiles.videoSize(File(repo.noteDir(noteId), name)) == null) {
+                        File(repo.noteDir(noteId), name).delete()
+                        "!Video tidak bisa dibaca. Coba video lain (MP4 paling aman)."
+                    } else name
+                }.getOrElse { "!Video tidak bisa dibuka." }
+            }
+            CrashLog.note("video kartu")
+            if (res.startsWith("!")) done(null, res.substring(1)) else done(res, null)
+        }
+    }
+
+    /** Berkas suara kartu penjelasan: disalin apa adanya (paling besar 30 MB). */
+    fun importCardAudio(context: Context, uri: Uri, done: (String?, String?) -> Unit) {
+        main.launch {
+            val res = withContext(Dispatchers.IO) {
+                runCatching {
+                    val ext = when (mimeOf(context, uri)) {
+                        "audio/mpeg", "audio/mp3" -> "mp3"
+                        "audio/ogg", "application/ogg" -> "ogg"
+                        "audio/wav", "audio/x-wav", "audio/wave" -> "wav"
+                        "audio/aac" -> "aac"
+                        "audio/amr" -> "amr"
+                        "audio/flac", "audio/x-flac" -> "flac"
+                        else -> "m4a"
+                    }
+                    val name = copyRaw(context, uri, "aud_", ext, 30L * 1024 * 1024, "Berkas suara")
+                    if (!name.startsWith("!") && CardFiles.durationMs(File(repo.noteDir(noteId), name)) <= 0L) {
+                        File(repo.noteDir(noteId), name).delete()
+                        "!Berkas suara tidak bisa diputar. Coba berkas lain (M4A atau MP3)."
+                    } else name
+                }.getOrElse { "!Berkas suara tidak bisa dibuka." }
+            }
+            if (res.startsWith("!")) done(null, res.substring(1)) else done(res, null)
+        }
+    }
+
+    /** Berkas rekaman baru untuk suara kartu penjelasan. */
+    fun newCardRecording(): File = File(repo.noteDir(noteId).apply { mkdirs() }, "aud_" + UUID.randomUUID().toString() + ".m4a")
 
     /**
      * Uji (APK debug): "mindmap" menyisipkan mind map contoh berpenjelasan (gambar dari files/foto1.png);
@@ -2420,6 +2530,40 @@ class EditorController(private val repo: Repository, val noteId: String) {
                 )
                 val w = minOf(page.width * 0.8f, v.visibleWidth() * 0.9f)
                 place({ x, y -> InkRenderer.fitTable(TableItem(x, y, w, 5 * 30f, 5, 4, 0xFF5A6070.toInt(), cells = cells)) }, w, 5 * 30f)
+            }
+            // Kartu penjelasan ide <nomor> di mind map pertama halaman ini: gambar=, video=, suara=, latar= (berkas di
+            // folder files aplikasi), bingkai=, pudar=, bentuk=, warna=#rrggbb, jelas=, teks=.
+            cmd.startsWith("kartu:") -> {
+                val rest = cmd.removePrefix("kartu:")
+                val id = rest.substringBefore(':').toIntOrNull() ?: return
+                val m = v.contentSnapshot().items.firstOrNull { it is MindMapItem } as? MindMapItem ?: return
+                val node = m.nodes.firstOrNull { it.id == id } ?: return
+                var note = node.note
+                var image = node.image
+                var look = node.look
+                fun bring(f: String): String {
+                    val src = File(v.context.filesDir, f)
+                    val name = "uji-" + f
+                    runCatching { src.copyTo(File(repo.noteDir(noteId), name), overwrite = true) }
+                    return name
+                }
+                for (kv in rest.substringAfter(':', "").split(';')) {
+                    val k = kv.substringBefore('=')
+                    val value = kv.substringAfter('=', "")
+                    when (k) {
+                        "gambar" -> { image = if (value.isEmpty()) "" else bring(value); if (image.isNotEmpty()) look = look.copy(video = "") }
+                        "video" -> { look = look.copy(video = if (value.isEmpty()) "" else bring(value)); if (look.video.isNotEmpty()) image = "" }
+                        "suara" -> look = look.copy(audio = if (value.isEmpty()) "" else bring(value))
+                        "latar" -> look = look.copy(bg = if (value.isEmpty()) "" else bring(value))
+                        "bingkai" -> look = look.copy(frame = value)
+                        "pudar" -> look = look.copy(feather = value.toFloatOrNull() ?: 0f)
+                        "bentuk" -> look = look.copy(shape = value)
+                        "warna" -> look = look.copy(color = runCatching { android.graphics.Color.parseColor(value) }.getOrDefault(0))
+                        "jelas" -> look = look.copy(bgFade = value.toFloatOrNull() ?: 0.55f)
+                        "teks" -> note = value.replace('_', ' ')
+                    }
+                }
+                v.replaceItem(m, m.withNodes(m.nodes.map { if (it.id == id) it.withNote(note, image, look) else it }))
             }
             // Jendela Rumus untuk sel yang sedang diketik; Jumlahkan sel-sel yang dipilih.
             cmd == "rumus" -> pickFormula()
