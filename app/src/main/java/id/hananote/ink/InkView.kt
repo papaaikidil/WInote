@@ -3570,6 +3570,17 @@ class InkView(context: Context) : View(context) {
 
     /** Ketukan (tanpa geser) pada teks yang sedang dipilih: ketukan kedua yang cepat membuka pengetikan. */
     private fun selectedTextTap(px: Float, py: Float) {
+        // Mode Pilih: ide mind map diketuk langsung disunting (ide itu terpilih), sama seperti di mode menulis.
+        // Ketuk tempat kosong di dalam mind map untuk memilih seluruh mind map; geser untuk memindahkannya.
+        val map = selItems.singleOrNull() as? MindMapItem
+        if (map != null && selTexts.isEmpty() && selStrokes.isEmpty() && onMindMapTapped != null) {
+            val hit = mindMapNodeAt(px, py)
+            if (hit != null && hit.first.id == map.id && hit.second >= 0) {
+                selTapText = null
+                onMindMapTapped?.invoke(hit.first, hit.second)
+                return
+            }
+        }
         // Tabel terpilih diketuk lagi: ketukan ganda membuka selnya untuk diketik.
         val tbl = selItems.singleOrNull() as? TableItem
         if (tbl != null && selTexts.isEmpty() && selStrokes.isEmpty()) {
