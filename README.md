@@ -1293,6 +1293,23 @@ chip Mode baca menandai halaman ini secara manual.
   Segitiga, Belah ketupat, Segi enam, Bintang, Hati) pindah ke tombol **Bentuk** tersendiri. Tombol yang sedang dipakai
   disorot.
 
+## Perubahan 0.1.159: Kunci posisi objek dan banyak penanda bacaan
+
+- **Kunci posisi**: pilih gambar, tabel, mind map, bingkai, stiker, teks, atau tulisan, lalu ketuk **Kunci** di bilah
+  pilihan (atau tahan → Kunci). Yang terkunci tidak bisa tergeser, berubah ukuran, terputar, atau terhapus penghapus,
+  jadi aman ditulisi di atasnya. Isinya tetap bisa disunting (mengetik di sel tabel, ide mind map, teks). Saat dipilih
+  tampak gembok di pojoknya; ketuk **Buka kunci** untuk menggesernya lagi. Bisa diurungkan dan tersimpan.
+- Laso tidak ikut memilih benda terkunci bersama yang lain (misalnya gambar latar di bawah tulisan). Salinan
+  (Duplikat, Tempel) tidak ikut terkunci.
+- **Penanda bacaan di Mode baca**: bisa banyak, masing-masing dengan **keterangan** dan **warna**.
+  - Ikon penanda (+) di bilah Mode baca: penanda menempel di tepi kanan halaman, setinggi bagian yang sedang dibaca.
+  - **Tahan jari** di halaman: penanda tepat di tempat itu.
+  - Ketuk penanda di halaman untuk membaca keterangannya, mengubahnya, atau **menghapusnya**.
+  - Ikon **Daftar penanda** (dengan jumlahnya): semua penanda urut halaman; ketuk untuk loncat ke sana, ikon pensil
+    untuk mengubah, ikon tempat sampah untuk menghapus, atau **Hapus semua**.
+  - Penanda disimpan bersama catatan (ikut sinkron Google Drive). Pita merah "terakhir dibaca" yang lama diganti
+    penanda ini; tawaran "Terakhir dibaca: hal. … Lanjutkan" tetap ada.
+
 ## Perubahan 0.1.158: Bilah Mode baca rapi di HP
 
 - Di HP, bilah **Mode baca** di atas halaman (juga saat layar penuh) kini ramping dan selalu satu baris. Sebelumnya

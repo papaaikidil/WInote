@@ -6027,12 +6027,23 @@ class InkView(context: Context) : View(context) {
             isFakeBoldText = true
             textAlign = Paint.Align.CENTER
         }
-        for (m in readMarks) {
+        // Letak di layar; tab di tepi kanan yang terlalu rapat (misalnya dibuat di tablet lalu dibaca di HP)
+        // digeser turun supaya tidak saling menutupi.
+        val spots = readMarks.map { m ->
             markPt[0] = if (m.edge) p.width else m.x
             markPt[1] = m.y
             viewMatrix.mapPoints(markPt)
-            val sx = markPt[0]
-            val sy = markPt[1]
+            Triple(m, markPt[0], markPt[1])
+        }.toMutableList()
+        var lastEdge = -Float.MAX_VALUE
+        for (k in spots.indices.sortedBy { spots[it].third }) {
+            val (m, x, y) = spots[k]
+            if (!m.edge) continue
+            val ny = max(y, lastEdge + 27f * d)
+            spots[k] = Triple(m, x, ny)
+            lastEdge = ny
+        }
+        for ((m, sx, sy) in spots) {
             if (sy < -40f * d || sy > height + 40f * d) continue
             val badge = RectF()
             if (m.edge) {
