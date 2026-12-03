@@ -1293,6 +1293,14 @@ chip Mode baca menandai halaman ini secara manual.
   Segitiga, Belah ketupat, Segi enam, Bintang, Hati) pindah ke tombol **Bentuk** tersendiri. Tombol yang sedang dipakai
   disorot.
 
+## Perubahan 0.1.157: Ide mind map bisa diketuk dengan alat Pilih
+
+- Dengan alat **Pilih** (panah), ketuk sebuah **ide** mind map: ide itu langsung terpilih dan bisa disunting (Ketik,
+  + Cabang, Warna, Penjelasan, ...), sama seperti saat memakai pena. Sebelumnya ketukan selalu memilih seluruh mind map
+  dan harus lewat "Ubah mind map" dulu.
+- Ketuk **tempat kosong** di dalam mind map untuk memilih seluruh mind map (Presentasikan, Duplikat, Hapus, ...).
+- **Geser** dari mana saja di mind map tetap memindahkan seluruh mind map. Alat Pilih tetap aktif sesudah selesai.
+
 ## Perubahan 0.1.156: Kartu penjelasan bermedia dan bergaya
 
 Jendela **Penjelasan** (pilih ide saat menyunting mind map) kini punya pratinjau kartu yang ikut berubah, dan:
