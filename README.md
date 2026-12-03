@@ -1293,6 +1293,14 @@ chip Mode baca menandai halaman ini secara manual.
   Segitiga, Belah ketupat, Segi enam, Bintang, Hati) pindah ke tombol **Bentuk** tersendiri. Tombol yang sedang dipakai
   disorot.
 
+## Perubahan 0.1.158: Bilah Mode baca rapi di HP
+
+- Di HP, bilah **Mode baca** di atas halaman (juga saat layar penuh) kini ramping dan selalu satu baris. Sebelumnya
+  tulisan **Sunting** turun per huruf sehingga bilahnya menjadi lonjong besar dan menutupi halaman.
+- Di layar sempit tulisan "Mode baca" diganti ikon buku saja, lalu nomor halaman, tombol keluar layar penuh, tandai
+  bacaan, Papan tulis, dan **Sunting**. Bila tetap tidak muat (huruf diperbesar), bilahnya bisa digeser ke samping.
+- Penanda **Terakhir dibaca** juga dibuat satu baris.
+
 ## Perubahan 0.1.157: Ide mind map bisa diketuk dengan alat Pilih
 
 - Dengan alat **Pilih** (panah), ketuk sebuah **ide** mind map: ide itu langsung terpilih dan bisa disunting (Ketik,
