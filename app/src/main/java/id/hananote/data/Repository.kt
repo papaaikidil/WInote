@@ -974,6 +974,46 @@ class Repository private constructor(context: Context) {
         touchNote(noteId)
     }
 
+    // ---------- penanda bacaan ----------
+
+    /** Penanda bacaan catatan ini (Mode baca). Disimpan di folder catatan, jadi ikut sinkron dan cadangan. */
+    private fun marksFile(noteId: String) = File(noteDir(noteId), "marks.json")
+
+    fun loadMarks(noteId: String): List<ReadMark> {
+        val f = marksFile(noteId)
+        if (!f.exists()) return emptyList()
+        return runCatching {
+            val a = JSONArray(f.readText())
+            (0 until a.length()).map { i ->
+                val o = a.getJSONObject(i)
+                ReadMark(
+                    id = o.optString("id").ifEmpty { ReadMark.newId() },
+                    pageId = o.optString("p"),
+                    x = o.optDouble("x", 0.0).toFloat(),
+                    y = o.optDouble("y", 0.0).toFloat(),
+                    text = o.optString("t"),
+                    color = o.optInt("c", ReadMark.COLORS[0]),
+                    created = o.optLong("d", 0L),
+                    edge = o.optBoolean("e", true),
+                )
+            }.filter { it.pageId.isNotEmpty() }
+        }.getOrDefault(emptyList())
+    }
+
+    fun saveMarks(noteId: String, marks: List<ReadMark>) {
+        if (!noteDir(noteId).exists()) return
+        val f = marksFile(noteId)
+        if (marks.isEmpty()) { f.delete(); return }
+        val a = JSONArray()
+        for (m in marks) {
+            a.put(
+                JSONObject().put("id", m.id).put("p", m.pageId).put("x", m.x.toDouble()).put("y", m.y.toDouble())
+                    .put("t", m.text).put("c", m.color).put("d", m.created).put("e", m.edge)
+            )
+        }
+        writeAtomic(f, a.toString())
+    }
+
     /** Letak tiap baris tulisan tangan yang sudah terbaca: "l t r b<TAB>teks" per baris (untuk cari di catatan). */
     fun linesFile(noteId: String, pageId: String) = File(noteDir(noteId), "$pageId.lin")
 
@@ -1688,6 +1728,7 @@ object PageIO {
                 buf.writeTo(out)
             }
             writeAnims(out, content)
+            writeLocks(out, content)
         }
         if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
     }
@@ -1709,9 +1750,50 @@ object PageIO {
         content.items.forEach { it.anim?.let { a -> out.writeByte(2); out.writeLong(it.id); out.writeInt(a.order); out.writeByte(a.effect.ordinal) } }
     }
 
-    private fun readAnims(inp: DataInputStream, strokes: List<Stroke>, texts: List<TextItem>, items: List<PageItem>) {
-        val marker = try { inp.readInt() } catch (_: java.io.EOFException) { return }
-        if (marker != ANIMS) return
+    /**
+     * Penanda bagian benda terkunci ("LCK1", sejak 0.1.159), sesudah bagian animasi (bila ada). Versi lama berhenti
+     * membaca sebelum bagian ini, jadi kuncinya hilang di sana tetapi berkasnya tetap terbaca.
+     */
+    private const val LOCKS = 0x4C434B31
+
+    /** Coretan dan teks ditunjuk lewat urutannya di berkas, benda lewat nomornya (seperti animasi). */
+    private fun writeLocks(out: DataOutputStream, content: PageContent) {
+        val n = content.strokes.count { it.locked } + content.texts.count { it.locked } + content.items.count { it.locked }
+        if (n == 0) return
+        out.writeInt(LOCKS)
+        out.writeInt(n)
+        content.strokes.forEachIndexed { i, s -> if (s.locked) { out.writeByte(0); out.writeLong(i.toLong()) } }
+        content.texts.forEachIndexed { i, t -> if (t.locked) { out.writeByte(1); out.writeLong(i.toLong()) } }
+        content.items.forEach { if (it.locked) { out.writeByte(2); out.writeLong(it.id) } }
+    }
+
+    private fun readLocksBody(inp: DataInputStream, strokes: List<Stroke>, texts: List<TextItem>, items: List<PageItem>) {
+        val n = inp.readInt()
+        if (n < 0 || n > 10_000_000) return
+        val byId = HashMap<Long, PageItem>()
+        for (it in items) byId[it.id] = it
+        repeat(n) {
+            val kind = inp.readByte().toInt()
+            val key = inp.readLong()
+            when (kind) {
+                0 -> strokes.getOrNull(key.toInt())?.locked = true
+                1 -> texts.getOrNull(key.toInt())?.locked = true
+                2 -> byId[key]?.locked = true
+            }
+        }
+    }
+
+    /** Bagian-bagian tambahan di ujung berkas: animasi slide lalu benda terkunci; masing-masing boleh tidak ada. */
+    private fun readTail(inp: DataInputStream, strokes: List<Stroke>, texts: List<TextItem>, items: List<PageItem>) {
+        var marker = try { inp.readInt() } catch (_: java.io.EOFException) { return }
+        if (marker == ANIMS) {
+            readAnimsBody(inp, strokes, texts, items)
+            marker = try { inp.readInt() } catch (_: java.io.EOFException) { return }
+        }
+        if (marker == LOCKS) readLocksBody(inp, strokes, texts, items)
+    }
+
+    private fun readAnimsBody(inp: DataInputStream, strokes: List<Stroke>, texts: List<TextItem>, items: List<PageItem>) {
         val n = inp.readInt()
         if (n < 0 || n > 10_000_000) return
         val byId = HashMap<Long, PageItem>()
@@ -2050,7 +2132,7 @@ object PageIO {
                         }
                     }
                 }
-                if (version >= 14) runCatching { readAnims(inp, strokes, texts, items) }
+                if (version >= 14) runCatching { readTail(inp, strokes, texts, items) }
                 finish(strokes, texts, items, version, owners)
             }
         } catch (e: Exception) {

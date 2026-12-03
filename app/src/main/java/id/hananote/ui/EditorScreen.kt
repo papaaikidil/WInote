@@ -28,6 +28,9 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.BookmarkAdd
+import androidx.compose.material.icons.filled.Bookmarks
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Gesture
 import androidx.compose.material.icons.filled.Highlight
 import androidx.compose.material.icons.filled.MergeType
@@ -298,6 +301,7 @@ import id.hananote.data.TextLists
 import id.hananote.data.TextRuns
 import id.hananote.data.EraserMode
 import id.hananote.data.OutlineEntry
+import id.hananote.data.ReadMark
 import id.hananote.data.TapeItem
 import id.hananote.data.StudyCard
 import id.hananote.data.PageBackground
@@ -556,7 +560,12 @@ class EditorController(private val repo: Repository, val noteId: String) {
         view?.readOnly = on
         if (on) prefs.edit().putBoolean("read_$noteId", true).apply() else prefs.edit().remove("read_$noteId").apply()
         if (on) prefs.edit().putString("lastread_$noteId", page.id).apply()
-        view?.bookmarkRibbon = on && ribbonPageId == page.id
+        if (on) {
+            // Dimuat ulang tiap masuk Mode baca: urutan halaman mungkin berubah saat menyunting.
+            marksLoaded = false
+            ensureMarks()
+        }
+        showMarksOnPage()
     }
 
     fun dismissCanvasMenu() { canvasMenu = null }
@@ -813,6 +822,11 @@ class EditorController(private val repo: Repository, val noteId: String) {
         v.showAnimBadges = animView
         v.onFrameZoom = { z -> frameZoom = z }
         v.onStylusSeen = { onStylus() }
+        v.onMarkTapped = { id -> openMark(id) }
+        v.onReadLongPress = { x, y -> startMarkAt(x, y) }
+        v.onLockedTouch = {
+            notice = "Terkunci, jadi tidak bergeser. Ketuk “Buka kunci” di bilah pilihan untuk menggeser atau mengubah ukurannya."
+        }
         v.onSelection = { info ->
             selection = info
             if (info == null && canvasMenu?.onObject == true) canvasMenu = null
@@ -1110,6 +1124,8 @@ class EditorController(private val repo: Repository, val noteId: String) {
         v.onContextMenu = null
         v.onPdfSelection = null
         v.onPdfFieldTapped = null
+        v.onMarkTapped = null
+        v.onReadLongPress = null
     }
 
     // ---------- ubah tulisan tangan jadi teks ----------
@@ -2565,6 +2581,28 @@ class EditorController(private val repo: Repository, val noteId: String) {
                 }
                 v.replaceItem(m, m.withNodes(m.nodes.map { if (it.id == id) it.withNote(note, image, look) else it }))
             }
+            // Gambar contoh (foto1.png di folder files aplikasi) di tengah layar, langsung terpilih.
+            cmd == "gambar" -> {
+                val name = "uji-foto1.png"
+                runCatching { File(v.context.filesDir, "foto1.png").copyTo(File(repo.noteDir(noteId), name), overwrite = true) }
+                val w = minOf(page.width * 0.5f, v.visibleWidth() * 0.5f)
+                place({ x, y -> ImageItem(x, y, w, w * 0.75f, name) }, w, w * 0.75f)
+            }
+            // Pilih gambar terakhir di halaman (mode Pilih).
+            cmd == "pilih-gambar" -> {
+                val m = v.contentSnapshot().items.lastOrNull { it is ImageItem } ?: return
+                mode = InputMode.SELECT
+                autoSelect = true
+                v.inputMode = InputMode.SELECT
+                v.selectItem(m)
+            }
+            // Kunci / buka kunci yang dipilih.
+            cmd == "kunci" -> setSelectionLocked(true)
+            cmd == "buka-kunci" -> setSelectionLocked(false)
+            // Penanda bacaan: tombol penanda, daftar penanda, halaman baru di belakang.
+            cmd == "penanda" -> startMarkHere()
+            cmd == "daftar-penanda" -> openMarks()
+            cmd == "halaman-baru" -> addPage(pages.lastIndex)
             // Jendela Rumus untuk sel yang sedang diketik; Jumlahkan sel-sel yang dipilih.
             cmd == "rumus" -> pickFormula()
             cmd == "jumlahkan" -> rangeSum()
@@ -3118,6 +3156,18 @@ class EditorController(private val repo: Repository, val noteId: String) {
     }
     fun duplicateSelection() { CrashLog.note("duplikat pilihan"); view?.duplicateSelection() }
     fun clearSelection() { view?.clearSelection() }
+
+    /** Kunci atau buka kunci posisi yang dipilih (bisa diurungkan). */
+    fun setSelectionLocked(on: Boolean) {
+        val v = view ?: return
+        CrashLog.note(if (on) "kunci posisi" else "buka kunci posisi")
+        v.setSelectionLocked(on)
+        notice = if (on) {
+            "Dikunci: tidak bisa tergeser, berubah ukuran, terputar, atau terhapus penghapus. Isinya tetap bisa disunting."
+        } else {
+            "Kunci dibuka: bisa digeser lagi."
+        }
+    }
 
     /** Tombol Selesai: lepas pilihan dan kembali menulis dengan pena. */
     fun finishSelection() {
@@ -3942,7 +3992,9 @@ class EditorController(private val repo: Repository, val noteId: String) {
             prefs.edit().putString("lastread_$noteId", page.id).apply()
             if (resumePageId == page.id) resumeIndex = null
         }
-        v.bookmarkRibbon = readMode && ribbonPageId == page.id
+        if (readMode) ensureMarks()
+        showMarksOnPage()
+        markReveal?.let { m -> if (m.pageId == page.id) { markReveal = null; revealMark(m) } }
     }
 
     private fun pdfNoText() {
@@ -4242,6 +4294,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
                 n.group = s.group
                 n.z = s.z
                 n.anim = s.anim
+                n.locked = s.locked
                 n.times = s.times
                 n.masks = s.masks?.map { turnStroke(it) }
             }
@@ -4258,7 +4311,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
             val ncx = oldH - it.cy
             val ncy = it.cx
             when {
-                it is CoverItem -> CoverItem(ncx - it.h / 2f, ncy - it.w / 2f, it.h, it.w, it.color).also { n -> n.id = it.id; n.group = it.group; n.z = it.z; n.anim = it.anim }
+                it is CoverItem -> CoverItem(ncx - it.h / 2f, ncy - it.w / 2f, it.h, it.w, it.color).also { n -> n.id = it.id; n.group = it.group; n.z = it.z; n.anim = it.anim; n.locked = it.locked }
                 it.canRotate -> it.placed(ncx - it.w / 2f, ncy - it.h / 2f, it.w, it.h, PageItem.normalizeDeg(it.rotation + 90f))
                 else -> it.placed(ncx - it.w / 2f, ncy - it.h / 2f, it.w, it.h)
             }
@@ -4329,14 +4382,11 @@ class EditorController(private val repo: Repository, val noteId: String) {
     var resumeIndex by mutableStateOf<Int?>(null)
         private set
     private var resumePageId: String? = null
-    /** Halaman yang diberi pita penanda di mode baca. */
-    private var ribbonPageId: String? = null
 
     /** Masuk mode baca: tawarkan lanjut dari halaman terakhir dibaca bila bukan halaman ini. */
     private fun offerResume() {
         val saved = prefs.getString("lastread_$noteId", null)
         val i = if (saved == null) -1 else pages.indexOfFirst { it.id == saved }
-        ribbonPageId = if (i >= 0) saved else null
         if (i >= 0 && i != index) {
             resumePageId = saved
             resumeIndex = i
@@ -4361,12 +4411,158 @@ class EditorController(private val repo: Repository, val noteId: String) {
         resumePageId = null
     }
 
-    /** Tandai halaman ini sebagai bacaan terakhir (tombol pita di mode baca). */
-    fun markReadHere() {
-        prefs.edit().putString("lastread_$noteId", page.id).apply()
-        ribbonPageId = page.id
-        view?.bookmarkRibbon = readMode
-        notice = "Halaman ${index + 1} ditandai sebagai bacaan terakhir."
+    // ---------- penanda bacaan (banyak, berketerangan) ----------
+
+    /** Penanda bacaan catatan ini, urut halaman lalu dari atas ke bawah. Nomor penanda = urutan di sini + 1. */
+    val readMarks = mutableStateListOf<ReadMark>()
+    private var marksLoaded = false
+
+    /** Penanda yang sedang dibuat atau dibuka di jendela penanda; null bila tertutup. */
+    var markDraft by mutableStateOf<ReadMark?>(null)
+        private set
+    /** [markDraft] adalah penanda yang sudah ada (dibuka untuk dibaca, diubah, atau dihapus). */
+    var markDraftSaved by mutableStateOf(false)
+        private set
+    /** Daftar semua penanda sedang dibuka. */
+    var marksOpen by mutableStateOf(false)
+        private set
+    /** Penanda yang dituju setelah halamannya selesai dibuka. */
+    private var markReveal: ReadMark? = null
+
+    private fun ensureMarks() {
+        if (marksLoaded) return
+        marksLoaded = true
+        readMarks.clear()
+        readMarks.addAll(sortMarks(repo.loadMarks(noteId)))
+    }
+
+    private fun sortMarks(list: List<ReadMark>): List<ReadMark> {
+        val order = HashMap<String, Int>()
+        pages.forEachIndexed { i, p -> order[p.id] = i }
+        return list.filter { it.pageId in order }.sortedWith(compareBy({ order[it.pageId] ?: Int.MAX_VALUE }, { it.y }, { it.created }))
+    }
+
+    /** Nomor halaman (mulai 1) penanda ini, atau 0 bila halamannya sudah tidak ada. */
+    fun markPage(m: ReadMark): Int = pages.indexOfFirst { it.id == m.pageId } + 1
+
+    /** Nomor penanda di catatan ini (sama dengan nomor yang tergambar di halaman). */
+    fun markNumber(m: ReadMark): Int = readMarks.indexOfFirst { it.id == m.id } + 1
+
+    private fun lastMarkColor(): Int = prefs.getInt("mark_color", ReadMark.COLORS[0])
+
+    private fun persistMarks() {
+        // Urutan halaman bisa berubah sejak penanda dibuat: nomor penanda ikut urutan halaman sekarang.
+        val sorted = sortMarks(readMarks.toList())
+        if (sorted != readMarks.toList()) { readMarks.clear(); readMarks.addAll(sorted) }
+        val list = readMarks.toList()
+        repo.writeScope.launch { repo.saveMarks(noteId, list) }
+        showMarksOnPage()
+    }
+
+    /** Gambar penanda halaman yang sedang tampil (hanya di Mode baca). */
+    private fun showMarksOnPage() {
+        val v = view ?: return
+        if (!readMode || !marksLoaded) { v.readMarks = emptyList(); return }
+        val pid = page.id
+        v.readMarks = readMarks.withIndex().filter { it.value.pageId == pid }.map { (i, m) ->
+            InkView.MarkPin(m.id, m.x, m.y, m.edge, m.color, m.text.lineSequence().firstOrNull()?.trim().orEmpty(), i + 1)
+        }
+    }
+
+    /**
+     * Tombol penanda di bilah Mode baca: penanda baru di tepi kanan halaman ini, setinggi bagian yang sedang dibaca
+     * (bergeser sedikit bila di situ sudah ada penanda lain). Keterangan dan warnanya diisi di jendela penanda.
+     */
+    fun startMarkHere() {
+        val v = view ?: return
+        ensureMarks()
+        val u = v.pageUnitsPerDp()
+        val p = page
+        val top = v.pageAt(v.width / 2f, 110f * v.resources.displayMetrics.density).y
+        var y = top.coerceIn(20f * u, (p.height - 20f * u).coerceAtLeast(20f * u))
+        val gap = 30f * u
+        while (readMarks.any { it.pageId == p.id && it.edge && kotlin.math.abs(it.y - y) < gap } && y + gap < p.height) y += gap
+        markDraft = ReadMark(ReadMark.newId(), p.id, p.width, y, "", lastMarkColor(), System.currentTimeMillis(), edge = true)
+        markDraftSaved = false
+    }
+
+    /** Halaman ditahan di Mode baca: penanda baru tepat di titik itu. */
+    private fun startMarkAt(px: Float, py: Float) {
+        if (!readMode) return
+        ensureMarks()
+        val p = page
+        markDraft = ReadMark(
+            ReadMark.newId(), p.id, px.coerceIn(0f, p.width), py.coerceIn(0f, p.height), "", lastMarkColor(),
+            System.currentTimeMillis(), edge = false,
+        )
+        markDraftSaved = false
+    }
+
+    /** Penanda diketuk di halaman (atau dari daftar): buka jendelanya untuk membaca, mengubah, atau menghapus. */
+    fun openMark(id: String) {
+        val m = readMarks.firstOrNull { it.id == id } ?: return
+        markDraft = m
+        markDraftSaved = true
+    }
+
+    fun dismissMarkDraft() { markDraft = null }
+
+    fun saveMark(text: String, color: Int) {
+        val d = markDraft ?: return
+        markDraft = null
+        val m = d.copy(text = text.trim(), color = color)
+        prefs.edit().putInt("mark_color", color).apply()
+        val i = readMarks.indexOfFirst { it.id == m.id }
+        val list = readMarks.toMutableList()
+        if (i >= 0) list[i] = m else list.add(m)
+        readMarks.clear()
+        readMarks.addAll(sortMarks(list))
+        persistMarks()
+        CrashLog.note(if (i >= 0) "penanda diubah" else "penanda baru")
+        if (i < 0) notice = "Penanda ${markNumber(m)} ditaruh di halaman ${markPage(m)}. Semua penanda ada di tombol Daftar penanda."
+    }
+
+    fun deleteMark(id: String) {
+        if (markDraft?.id == id) markDraft = null
+        val i = readMarks.indexOfFirst { it.id == id }
+        if (i < 0) return
+        readMarks.removeAt(i)
+        persistMarks()
+        CrashLog.note("penanda dihapus")
+        notice = "Penanda dihapus."
+    }
+
+    fun deleteAllMarks() {
+        if (readMarks.isEmpty()) return
+        readMarks.clear()
+        persistMarks()
+        CrashLog.note("semua penanda dihapus")
+        notice = "Semua penanda dihapus."
+    }
+
+    fun openMarks() { ensureMarks(); marksOpen = true }
+    fun closeMarks() { marksOpen = false }
+
+    /** Loncat ke penanda: buka halamannya lalu geser supaya penandanya terlihat. */
+    fun goToMark(id: String) {
+        val m = readMarks.firstOrNull { it.id == id } ?: return
+        marksOpen = false
+        val target = pages.indexOfFirst { it.id == m.pageId }
+        if (target < 0) return
+        if (target != index) {
+            markReveal = m
+            view?.beginPageTurn(if (target > index) 1 else -1)
+            showPage(target)
+        } else {
+            revealMark(m)
+        }
+    }
+
+    private fun revealMark(m: ReadMark) {
+        val v = view ?: return
+        val u = v.pageUnitsPerDp()
+        val x = if (m.edge) page.width - 13f * u else m.x
+        v.reveal(RectF(x - 24f * u, m.y - 24f * u, x + 24f * u, m.y + 24f * u), 110f * v.resources.displayMetrics.density)
     }
 
     // ---------- cari di dalam catatan ----------
@@ -5201,6 +5397,8 @@ private fun CanvasMenuPopup(c: EditorController, menu: CanvasMenu) {
                     TextButton(onClick = { c.dismissCanvasMenu(); c.paste(menu.pageX, menu.pageY) }) { Text("Tempel") }
                 }
                 if (menu.onObject) {
+                    val locked = c.selection?.locked == true
+                    TextButton(onClick = { c.dismissCanvasMenu(); c.setSelectionLocked(!locked) }) { Text(if (locked) "Buka kunci" else "Kunci") }
                     TextButton(onClick = { c.dismissCanvasMenu(); c.duplicateSelection() }) { Text("Duplikat") }
                     TextButton(onClick = { c.dismissCanvasMenu(); c.deleteSelection() }) { Text("Hapus", color = MaterialTheme.colorScheme.error) }
                 }
@@ -5442,6 +5640,8 @@ fun EditorScreen(
             PresentationChip(c, Modifier.align(Alignment.TopCenter).padding(top = top))
         }
         if (c.mapNoteOpen) MapNoteDialog(c)
+        if (c.marksOpen) MarksDialog(c)
+        c.markDraft?.let { MarkDialog(c, it) }
         if (c.animView && !c.presenting && c.selection == null) {
             AnimBar(c, onTransition = { dialog = EditorDialog.Transition }, Modifier.align(Alignment.TopCenter).padding(top = if (c.focusMode && isTablet) 80.dp else 10.dp))
         }
@@ -7452,7 +7652,7 @@ private fun ReadModeChip(c: EditorController, modifier: Modifier) {
                 Spacer(Modifier.width(6.dp))
             }
             Text(
-                if (narrow) "hal. ${c.index + 1}/${c.pages.size}" else "· hal. ${c.index + 1}/${c.pages.size}",
+                if (narrow) "${c.index + 1}/${c.pages.size}" else "· hal. ${c.index + 1}/${c.pages.size}",
                 style = MaterialTheme.typography.labelMedium,
                 color = muted,
                 maxLines = 1,
@@ -7460,7 +7660,29 @@ private fun ReadModeChip(c: EditorController, modifier: Modifier) {
             )
             Spacer(Modifier.width(4.dp))
             if (c.focusMode) ChipIcon(Icons.Filled.FullscreenExit, "Keluar dari layar penuh", narrow) { c.toggleFocus() }
-            ChipIcon(Icons.Filled.BookmarkAdd, "Tandai bacaan terakhir di sini", narrow) { c.markReadHere() }
+            ChipIcon(Icons.Filled.BookmarkAdd, "Tambah penanda", narrow) { c.startMarkHere() }
+            Box {
+                ChipIcon(Icons.Filled.Bookmarks, "Daftar penanda", narrow) { c.openMarks() }
+                val n = c.readMarks.size
+                if (n > 0) {
+                    Box(
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = 3.dp, end = 1.dp)
+                            .size(16.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            if (n > 99) "99" else n.toString(),
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
             if (!c.presenting) ChipIcon(Icons.Filled.CastForEducation, "Papan tulis", narrow) { c.startPresentation(ctx) }
             TextButton(
                 onClick = { c.applyReadMode(false) },
@@ -7728,6 +7950,11 @@ private fun SelectionBar(c: EditorController, onDialog: (EditorDialog) -> Unit, 
                         )
                     }
                 }
+            }
+            TextButton(onClick = { c.setSelectionLocked(!sel.locked) }) {
+                Icon(if (sel.locked) Icons.Filled.LockOpen else Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(if (sel.locked) "Buka kunci" else "Kunci")
             }
             TextButton(onClick = { c.duplicateSelection() }) { Text("Duplikat") }
             TextButton(onClick = { c.deleteSelection() }) { Text("Hapus", color = MaterialTheme.colorScheme.error) }

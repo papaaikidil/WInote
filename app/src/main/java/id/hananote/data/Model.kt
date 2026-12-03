@@ -142,6 +142,8 @@ sealed class PageItem(val x: Float, val y: Float, val w: Float, val h: Float, va
     @Volatile var pageMasks: List<Stroke>? = null
     /** Animasi masuk saat halaman diputar sebagai slide; null: langsung tampil. */
     var anim: SlideAnim? = null
+    /** Dikunci: tidak bisa digeser, diubah ukurannya, diputar, atau terhapus penghapus (isinya tetap bisa disunting). */
+    var locked: Boolean = false
 
     /** Salinan dengan satu bekas penghapus lembut tambahan ([m] dalam koordinat isi benda). */
     fun withMask(m: Stroke): PageItem = placed(x, y, w, h).also { it.masks = masks.orEmpty() + m }
@@ -159,6 +161,7 @@ sealed class PageItem(val x: Float, val y: Float, val w: Float, val h: Float, va
         z = src.z
         masks = src.masks
         anim = src.anim
+        locked = src.locked
         return this
     }
 
@@ -1363,6 +1366,28 @@ data class StudyCard(
 data class OutlineEntry(val title: String, val pageId: String, val level: Int = 0)
 
 /**
+ * Penanda bacaan di Mode baca: halaman [pageId], titik ([x], [y]) dalam satuan halaman, [text] keterangannya (boleh
+ * kosong), [color] warnanya. [edge]: menempel di tepi kanan halaman (dari tombol penanda) setinggi [y]; bila tidak,
+ * menempel tepat di titik yang ditahan.
+ */
+data class ReadMark(
+    val id: String,
+    val pageId: String,
+    val x: Float,
+    val y: Float,
+    val text: String,
+    val color: Int,
+    val created: Long,
+    val edge: Boolean,
+) {
+    companion object {
+        /** Warna penanda: merah, oranye, kuning, hijau, biru, ungu. */
+        val COLORS = listOf(0xFFD84343.toInt(), 0xFFEF8A2B.toInt(), 0xFFE0B21C.toInt(), 0xFF3B9B57.toInt(), 0xFF3A73D6.toInt(), 0xFF8A55C8.toInt())
+        fun newId(): String = java.util.UUID.randomUUID().toString().take(12)
+    }
+}
+
+/**
  * Pengaturan nomor halaman sebuah catatan. [position]: 0 bawah tengah, 1 bawah kanan, 2 bawah kiri, 3 atas kanan,
  * 4 atas tengah. [format]: 0 "1", 1 "Hal. 1", 2 "1 / 12", 3 "- 1 -". [start]: nomor halaman pertama.
  * [skipFirst]: halaman pertama (sampul) tidak diberi nomor.
@@ -1541,14 +1566,17 @@ class Stroke(
     var masks: List<Stroke>? = null
     /** Animasi masuk saat halaman diputar sebagai slide; null: langsung tampil. */
     var anim: SlideAnim? = null
+    /** Dikunci: tidak bisa digeser atau terhapus penghapus. */
+    var locked: Boolean = false
 
-    /** Salinan dengan titik yang sama, lengkap dengan kelompok, lapisan, bekas penghapus, dan animasinya. */
+    /** Salinan dengan titik yang sama, lengkap dengan kelompok, lapisan, bekas penghapus, animasi, dan kuncinya. */
     fun copyAll(): Stroke = Stroke(tool, color, width, xs, ys, ps).also {
         it.group = group
         it.z = z
         it.times = times
         it.masks = masks
         it.anim = anim
+        it.locked = locked
     }
 
     /** Salinan dengan satu bekas penghapus lembut tambahan. */
@@ -1599,12 +1627,15 @@ class TextItem(
     @Volatile var pageMasks: List<Stroke>? = null
     /** Animasi masuk saat halaman diputar sebagai slide; null: langsung tampil. */
     var anim: SlideAnim? = null
+    /** Dikunci: tidak bisa digeser, diubah lebarnya, atau terhapus penghapus (isinya tetap bisa diketik). */
+    var locked: Boolean = false
 
     private fun keep(t: TextItem): TextItem {
         t.group = group
         t.z = z
         t.masks = masks
         t.anim = anim
+        t.locked = locked
         return t
     }
 

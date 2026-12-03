@@ -104,6 +104,8 @@ data class SelectionInfo(
     /** Bentuk dan lebar tepi pudar bingkai yang dipilih. */
     val frameShape: id.hananote.data.FrameShape? = null,
     val frameFeather: Float = 0f,
+    /** Ada yang terkunci di pilihan: tidak bisa digeser, diubah ukurannya, atau diputar sampai kuncinya dibuka. */
+    val locked: Boolean = false,
 )
 
 /**
@@ -320,10 +322,12 @@ class InkView(context: Context) : View(context) {
         val regroup: List<Triple<Any, Long, Long>>? = null,
         /** Perubahan animasi slide: objek, animasi sebelum, animasi sesudah. */
         val reanim: List<Triple<Any, SlideAnim?, SlideAnim?>>? = null,
+        /** Kunci posisi diubah: objek, terkunci sebelum, terkunci sesudah. */
+        val relock: List<Triple<Any, Boolean, Boolean>>? = null,
     ) {
         val isEmpty: Boolean get() = removedStrokes.isEmpty() && addedStrokes.isEmpty() && removedTexts.isEmpty() &&
             addedTexts.isEmpty() && removedItems.isEmpty() && addedItems.isEmpty() && zChange == null && regroup == null &&
-            reanim == null
+            reanim == null && relock == null
     }
     private val undoStack = ArrayList<Change>()
     private val redoStack = ArrayList<Change>()
@@ -449,6 +453,12 @@ class InkView(context: Context) : View(context) {
         }
         mode = Mode.IGNORE
         val pp = toPage(lpX, lpY)
+        if (readOnly) {
+            performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+            val id = markAtView(lpX, lpY)
+            if (id != null) onMarkTapped?.invoke(id) else onReadLongPress?.invoke(pp.x, pp.y)
+            return
+        }
         var onObject = hasSelection && insideSelection(pp.x, pp.y, 6f / scale)
         if (!onObject) {
             val hit = hitTest(pp.x, pp.y)
@@ -1241,6 +1251,7 @@ class InkView(context: Context) : View(context) {
         clearSelection()
         a.regroup?.forEach { (o, before, _) -> setGroup(o, before) }
         a.reanim?.forEach { (o, before, _) -> setAnim(o, before) }
+        a.relock?.forEach { (o, before, _) -> setLocked(o, before) }
         a.zChange?.forEach { (o, before, _) -> setZ(o, before) }
         for (s in a.addedStrokes) strokes.remove(s)
         for (t in a.addedTexts) texts.remove(t)
@@ -1272,6 +1283,7 @@ class InkView(context: Context) : View(context) {
         a.zChange?.forEach { (o, _, after) -> setZ(o, after) }
         a.regroup?.forEach { (o, _, after) -> setGroup(o, after) }
         a.reanim?.forEach { (o, _, after) -> setAnim(o, after) }
+        a.relock?.forEach { (o, _, after) -> setLocked(o, after) }
         sortLayers()
         undoStack.add(a)
         notifyHistory()
@@ -1396,10 +1408,12 @@ class InkView(context: Context) : View(context) {
             old.placed(old.x + d, old.y + d, old.w, old.h).also { n ->
                 n.id = PageItem.newId()
                 n.group = newGroup(old.group)
+                n.locked = false
             }
         }
-        val newStrokes = selStrokes.map { old -> transformStroke(old, shift, 1f).also { n -> n.group = newGroup(old.group) } }
-        val newTexts = selTexts.map { old -> old.moved(old.x + d, old.y + d, old.width, old.size).also { n -> n.group = newGroup(old.group) } }
+        // Salinan tidak ikut terkunci, supaya bisa langsung digeser ke tempatnya.
+        val newStrokes = selStrokes.map { old -> transformStroke(old, shift, 1f).also { n -> n.group = newGroup(old.group); n.locked = false } }
+        val newTexts = selTexts.map { old -> old.moved(old.x + d, old.y + d, old.width, old.size).also { n -> n.group = newGroup(old.group); n.locked = false } }
         // Salinan di atas semuanya, dengan urutan antar-salinan sama seperti aslinya.
         val copies = ArrayList<Any>(newItems.size + newTexts.size + newStrokes.size)
         copies.addAll(newItems); copies.addAll(newTexts); copies.addAll(newStrokes)
@@ -1459,6 +1473,7 @@ class InkView(context: Context) : View(context) {
      */
     fun rotateSelectionBy(deg: Float): Boolean {
         if (!hasSelection || lifted != null || lasso != null || !selectionRotatable()) return false
+        if (selectionLocked()) { lockedTold = false; tellLocked(); return false }
         dragCorner = 4
         widthPreview = null
         dragFrom.set(selRect)
@@ -1488,6 +1503,7 @@ class InkView(context: Context) : View(context) {
         newItem.z = old.z
 
         newItem.anim = old.anim
+        newItem.locked = old.locked
         items[idx] = newItem
         pushUndo(Change(removedItems = listOf(idx to old), addedItems = listOf(newItem), addedItemsAt = listOf(idx)))
         contentChanged()
@@ -1504,6 +1520,7 @@ class InkView(context: Context) : View(context) {
         newItem.z = old.z
 
         newItem.anim = old.anim
+        newItem.locked = old.locked
         items[idx] = newItem
         pushUndo(Change(removedItems = listOf(idx to old), addedItems = listOf(newItem), addedItemsAt = listOf(idx)))
         contentChanged()
@@ -1582,7 +1599,9 @@ class InkView(context: Context) : View(context) {
         val text = selText
         val ink = selStrokes.any { it.tool.isWriting && it.size > 0 }
         val (an, hasAn) = selectionAnim()
-        return selectionInfoBase(item, text, grouped, arrangeable, ink).copy(anim = an, hasAnim = hasAn)
+        val base = selectionInfoBase(item, text, grouped, arrangeable, ink)
+        val lk = selectionLocked()
+        return base.copy(anim = an, hasAnim = hasAn, locked = lk, rotatable = base.rotatable && !lk)
     }
 
     private fun selectionInfoBase(item: PageItem?, text: TextItem?, grouped: Boolean, arrangeable: Boolean, ink: Boolean): SelectionInfo {
@@ -1654,6 +1673,48 @@ class InkView(context: Context) : View(context) {
     }
 
     // ================= animasi slide =================
+
+    // ================= kunci posisi =================
+
+    private fun setLocked(o: Any, v: Boolean) {
+        when (o) {
+            is Stroke -> o.locked = v
+            is TextItem -> o.locked = v
+            is PageItem -> o.locked = v
+        }
+    }
+
+    /** Ada yang terkunci di pilihan sekarang. */
+    fun selectionLocked(): Boolean = selItems.any { it.locked } || selTexts.any { it.locked } || selStrokes.any { it.locked }
+
+    /** Sentuhan mencoba menggeser, mengubah ukuran, atau memutar sesuatu yang terkunci. */
+    var onLockedTouch: (() -> Unit)? = null
+    /** Pemberitahuan "terkunci" sudah muncul untuk sentuhan ini. */
+    private var lockedTold = false
+
+    private fun tellLocked() {
+        if (lockedTold) return
+        lockedTold = true
+        onLockedTouch?.invoke()
+    }
+
+    /**
+     * Kunci (atau buka kunci) semua yang dipilih: yang terkunci tidak bisa digeser, diubah ukurannya, diputar, atau
+     * terhapus penghapus; isinya (teks, sel tabel, ide mind map) tetap bisa disunting. Satu langkah urungkan.
+     */
+    fun setSelectionLocked(on: Boolean) {
+        if (!hasSelection) return
+        finishTextAnim()
+        val changes = ArrayList<Triple<Any, Boolean, Boolean>>()
+        for (it in selItems) if (it.locked != on) { changes.add(Triple(it, it.locked, on)); it.locked = on }
+        for (t in selTexts) if (t.locked != on) { changes.add(Triple(t, t.locked, on)); t.locked = on }
+        for (st in selStrokes) if (st.locked != on) { changes.add(Triple(st, st.locked, on)); st.locked = on }
+        if (changes.isEmpty()) return
+        pushUndo(Change(relock = changes))
+        contentChanged()
+        onSelection?.invoke(selectionInfo())
+        invalidate()
+    }
 
     private fun setAnim(o: Any, a: SlideAnim?) {
         when (o) {
@@ -1889,7 +1950,7 @@ class InkView(context: Context) : View(context) {
         val a = pendingChange
         pendingChange = null
         val r = a?.let { changeBounds(it) }
-        if (a != null && r == null && (a.regroup != null || a.reanim != null)) invalidate() else refreshRegion(r)
+        if (a != null && r == null && (a.regroup != null || a.reanim != null || a.relock != null)) invalidate() else refreshRegion(r)
         onStrokesChanged?.invoke()
     }
 
@@ -2779,6 +2840,7 @@ class InkView(context: Context) : View(context) {
         if (showEraser) {
             canvas.drawCircle(eraserX, eraserY, max(eraserWidth / 2f * scale, 4f * density), cursorPaint)
         }
+        drawReadMarks(canvas, p)
         drawSelection(canvas)
         drawFlash(canvas)
         drawMapSession(canvas)
@@ -2902,8 +2964,9 @@ class InkView(context: Context) : View(context) {
         for (k in 1..3) selPath.lineTo(corners[k * 2], corners[k * 2 + 1])
         selPath.close()
         canvas.drawPath(selPath, selPaint)
+        val lockedSel = selectionLocked()
 
-        if (selectionRotatable()) {
+        if (selectionRotatable() && !lockedSel) {
             val hx = handlePos[2]
             val hy = handlePos[3]
             handlePaint.style = Paint.Style.STROKE
@@ -2939,7 +3002,7 @@ class InkView(context: Context) : View(context) {
             }
         }
 
-        if (selText != null) {
+        if (selText != null && !lockedSel) {
             // Pegangan samping berbentuk pil: geser untuk melebarkan atau menyempitkan kotak teks.
             val pw = 3.5f * density
             val ph = 11f * density
@@ -2952,8 +3015,13 @@ class InkView(context: Context) : View(context) {
             }
         }
 
-        (selItem as? TableItem)?.takeIf { selTexts.isEmpty() && selStrokes.isEmpty() }?.let { drawTableLineHandles(canvas, it) }
+        (selItem as? TableItem)?.takeIf { selTexts.isEmpty() && selStrokes.isEmpty() && !lockedSel }?.let { drawTableLineHandles(canvas, it) }
 
+        if (lockedSel) {
+            // Terkunci: tanpa pegangan; gembok kecil di pojok kanan atas.
+            drawLockBadge(canvas, corners[2], corners[3])
+            return
+        }
         val hr = 7f * density
         for (k in 0..3) {
             val hx = corners[k * 2]
@@ -2968,6 +3036,28 @@ class InkView(context: Context) : View(context) {
         }
     }
 
+
+    /** Gembok bulat (latar warna aksen, gembok putih) berpusat di titik layar ([cx], [cy]). */
+    private fun drawLockBadge(canvas: Canvas, cx: Float, cy: Float) {
+        val d = density
+        handlePaint.style = Paint.Style.FILL
+        handlePaint.color = accentColor
+        canvas.drawCircle(cx, cy, 13f * d, handlePaint)
+        handlePaint.style = Paint.Style.STROKE
+        handlePaint.strokeWidth = 2f * d
+        handlePaint.color = 0xFFFFFFFF.toInt()
+        canvas.drawCircle(cx, cy, 13f * d, handlePaint)
+        // Lengkung gembok.
+        handlePaint.strokeWidth = 1.8f * d
+        canvas.drawArc(cx - 3.6f * d, cy - 7.5f * d, cx + 3.6f * d, cy + 0.5f * d, 180f, 180f, false, handlePaint)
+        canvas.drawLine(cx - 3.6f * d, cy - 3.5f * d, cx - 3.6f * d, cy - 0.5f * d, handlePaint)
+        canvas.drawLine(cx + 3.6f * d, cy - 3.5f * d, cx + 3.6f * d, cy - 0.5f * d, handlePaint)
+        // Badan gembok.
+        handlePaint.style = Paint.Style.FILL
+        canvas.drawRoundRect(cx - 5.5f * d, cy - 1f * d, cx + 5.5f * d, cy + 6.5f * d, 1.5f * d, 1.5f * d, handlePaint)
+        handlePaint.color = accentColor
+        canvas.drawCircle(cx, cy + 2.6f * d, 1.2f * d, handlePaint)
+    }
 
     /**
      * Tanda bahwa garis dalam tabel terpilih bisa digeser: pil kecil di atas tiap garis kolom dan di kiri tiap
@@ -3520,7 +3610,10 @@ class InkView(context: Context) : View(context) {
         // Selotip hafalan diketuk (juga di mode baca): buka atau tutup.
         tapeAt(px, py)?.let { toggleTape(it); return }
         // Mode baca: rekaman bisa diputar dan link bisa dibuka, selebihnya tidak bisa diubah.
-        if (readOnly) { openLinkAt(vx, vy); return }
+        if (readOnly) {
+            markAtView(vx, vy)?.let { id -> onMarkTapped?.invoke(id); return }
+            openLinkAt(vx, vy); return
+        }
         if (toggleCheckboxAt(px, py)) return
         if (referenceMode) { openLinkAt(vx, vy); return }
         if (inputMode == InputMode.TYPE) {
@@ -4505,6 +4598,7 @@ class InkView(context: Context) : View(context) {
         next.z = old.z
 
         next.anim = old.anim
+        next.locked = old.locked
         items[idx] = next
         val r = RectF()
         val b = RectF()
@@ -4693,6 +4787,7 @@ class InkView(context: Context) : View(context) {
             mode = Mode.MAPNODE
             mapDownNode = hit
             mapDragging = false
+            lockedTold = false
             mapDownMapX = mapPt[0]
             mapDownMapY = mapPt[1]
             return
@@ -4730,6 +4825,8 @@ class InkView(context: Context) : View(context) {
         val dy = mapPt[1] - mapDownMapY
         val root = MindMaps.root(before.nodes)
         if (root != null && mapDownNode == root.id) {
+            // Mind map terkunci: ide utama tidak bisa menyeret seluruh mind map.
+            if (before.locked) { tellLocked(); return }
             val k = mapScale(before)
             mapSetLive(before.placed(before.x + dx * k, before.y + dy * k, before.w, before.h) as MindMapItem)
         } else {
@@ -5061,6 +5158,8 @@ class InkView(context: Context) : View(context) {
             if (palmLike(e, 0)) { mode = Mode.IGNORE; return }
             startPan(e, 0)
             panTapAny = true
+            // Tahan di halaman: taruh penanda tepat di sana (atau buka penanda yang ditahan).
+            if (onReadLongPress != null) armLongPress(e, 0)
             return
         }
         // Mengatur foto di dalam bingkai: geser di atas fotonya; sentuhan di luar mengakhirinya.
@@ -5640,7 +5739,7 @@ class InkView(context: Context) : View(context) {
         val nsAt = ArrayList<Int>()
         for (i in strokes.indices.reversed()) {
             val s = strokes[i]
-            if (s.tool == Tool.ERASER || !SoftMasks.touches(s, m)) continue
+            if (s.tool == Tool.ERASER || s.locked || !SoftMasks.touches(s, m)) continue
             val n = s.withMask(m)
             strokes[i] = n
             rs.add(i to s); ns.add(n); nsAt.add(i)
@@ -5650,6 +5749,7 @@ class InkView(context: Context) : View(context) {
         val ntAt = ArrayList<Int>()
         for (i in texts.indices.reversed()) {
             val t = texts[i]
+            if (t.locked) continue
             InkRenderer.textBounds(t, box)
             if (!RectF.intersects(box, m.bounds)) continue
             val n = t.withMask(SoftMasks.textToLocal(t, m))
@@ -5661,7 +5761,7 @@ class InkView(context: Context) : View(context) {
         val niAt = ArrayList<Int>()
         for (i in items.indices.reversed()) {
             val it = items[i]
-            if (it is TapeItem) continue
+            if (it is TapeItem || it.locked) continue
             InkRenderer.itemBounds(it, box)
             if (!RectF.intersects(box, m.bounds)) continue
             val local = SoftMasks.itemToLocal(it, m) ?: continue
@@ -5881,9 +5981,109 @@ class InkView(context: Context) : View(context) {
     /** Halaman disentuh di mode Teks PDF padahal teksnya tidak ada (bukan PDF, hasil pindaian, atau belum terbaca). */
     var onPdfNoText: (() -> Unit)? = null
 
-    /** Tampilkan pita penanda "terakhir dibaca" di pojok kanan atas halaman ini. */
-    var bookmarkRibbon = false
-        set(v) { if (field != v) { field = v; invalidate() } }
+    /** Penanda bacaan di halaman ini, untuk digambar di Mode baca. */
+    class MarkPin(val id: String, val x: Float, val y: Float, val edge: Boolean, val color: Int, val label: String, val number: Int)
+
+    /** Penanda bacaan halaman ini; hanya tampil di Mode baca. */
+    var readMarks: List<MarkPin> = emptyList()
+        set(v) { field = v; invalidate() }
+    /** Penanda bacaan diketuk (Mode baca). */
+    var onMarkTapped: ((String) -> Unit)? = null
+    /** Halaman ditahan di Mode baca (satuan halaman): tempat penanda baru. */
+    var onReadLongPress: ((Float, Float) -> Unit)? = null
+    /** Kotak tiap penanda di layar saat terakhir digambar, untuk ketukan. */
+    private val markHits = ArrayList<Pair<RectF, String>>()
+    private val markPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val markText = android.text.TextPaint(Paint.ANTI_ALIAS_FLAG)
+    private val markPt = FloatArray(2)
+
+    /** Titik halaman di bawah titik layar ([vx], [vy]). */
+    fun pageAt(vx: Float, vy: Float): PointF = toPage(vx, vy)
+
+    /** Satuan halaman untuk 1 dp di layar pada perbesaran sekarang. */
+    fun pageUnitsPerDp(): Float = density / scale
+
+    /** Penanda di titik layar ini, atau null. */
+    private fun markAtView(vx: Float, vy: Float): String? {
+        if (!readOnly) return null
+        for (k in markHits.indices.reversed()) if (markHits[k].first.contains(vx, vy)) return markHits[k].second
+        return null
+    }
+
+    /**
+     * Penanda bacaan di layar (ukurannya tetap walau halaman diperbesar): tab berwarna bernomor di tepi kanan
+     * halaman atau bulatan di titik yang ditahan, dengan keterangan singkat di sebelahnya.
+     */
+    private fun drawReadMarks(canvas: Canvas, p: PageMeta) {
+        markHits.clear()
+        if (!readOnly || readMarks.isEmpty() || turnSnap != null || turnDrag != null) return
+        val d = density
+        markText.textSize = 12.5f * d
+        markText.color = 0xFF1F2430.toInt()
+        markText.isFakeBoldText = false
+        val numPaint = android.text.TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 11f * d
+            color = Color.WHITE
+            isFakeBoldText = true
+            textAlign = Paint.Align.CENTER
+        }
+        for (m in readMarks) {
+            markPt[0] = if (m.edge) p.width else m.x
+            markPt[1] = m.y
+            viewMatrix.mapPoints(markPt)
+            val sx = markPt[0]
+            val sy = markPt[1]
+            if (sy < -40f * d || sy > height + 40f * d) continue
+            val badge = RectF()
+            if (m.edge) {
+                // Tab di dalam tepi kanan halaman.
+                badge.set(sx - 26f * d, sy - 12f * d, sx, sy + 12f * d)
+                markPaint.style = Paint.Style.FILL
+                markPaint.color = 0x33000000
+                canvas.drawRoundRect(badge.left - 1f * d, badge.top + 1.5f * d, badge.right, badge.bottom + 1.5f * d, 6f * d, 6f * d, markPaint)
+                markPaint.color = m.color
+                canvas.drawRoundRect(badge, 6f * d, 6f * d, markPaint)
+                canvas.drawRect(badge.right - 6f * d, badge.top, badge.right, badge.bottom, markPaint)
+            } else {
+                badge.set(sx - 11f * d, sy - 11f * d, sx + 11f * d, sy + 11f * d)
+                markPaint.style = Paint.Style.FILL
+                markPaint.color = 0x33000000
+                canvas.drawCircle(sx, sy + 1.5f * d, 11f * d, markPaint)
+                markPaint.color = m.color
+                canvas.drawCircle(sx, sy, 11f * d, markPaint)
+                markPaint.style = Paint.Style.STROKE
+                markPaint.strokeWidth = 2f * d
+                markPaint.color = Color.WHITE
+                canvas.drawCircle(sx, sy, 11f * d, markPaint)
+            }
+            canvas.drawText(m.number.toString(), badge.centerX(), badge.centerY() - (numPaint.descent() + numPaint.ascent()) / 2f, numPaint)
+            val hit = RectF(badge)
+            hit.inset(-6f * d, -6f * d)
+            if (m.label.isNotEmpty()) {
+                val shown = android.text.TextUtils.ellipsize(m.label, markText, 170f * d, android.text.TextUtils.TruncateAt.END).toString()
+                val tw = markText.measureText(shown)
+                val padH = 8f * d
+                val h = 24f * d
+                // Keterangan di kiri tab (tepi kanan), atau di kanan bulatan bila muat.
+                val right = !m.edge && badge.right + 6f * d + tw + padH * 2 <= width - 4f * d
+                val pill = if (right) {
+                    RectF(badge.right + 6f * d, sy - h / 2f, badge.right + 6f * d + tw + padH * 2, sy + h / 2f)
+                } else {
+                    RectF(badge.left - 6f * d - tw - padH * 2, sy - h / 2f, badge.left - 6f * d, sy + h / 2f)
+                }
+                markPaint.style = Paint.Style.FILL
+                markPaint.color = 0xF2FFFFFF.toInt()
+                canvas.drawRoundRect(pill, h / 2f, h / 2f, markPaint)
+                markPaint.style = Paint.Style.STROKE
+                markPaint.strokeWidth = 1.5f * d
+                markPaint.color = m.color
+                canvas.drawRoundRect(pill, h / 2f, h / 2f, markPaint)
+                canvas.drawText(shown, pill.left + padH, sy - (markText.descent() + markText.ascent()) / 2f, markText)
+                hit.union(pill)
+            }
+            markHits.add(hit to m.id)
+        }
+    }
 
     private var pdfSelFrom = -1
     private var pdfSelTo = -1
@@ -6195,22 +6395,6 @@ class InkView(context: Context) : View(context) {
                 }
             }
         }
-        if (bookmarkRibbon && readOnly) {
-            // Pita merah "terakhir dibaca" yang menjuntai di pojok kanan atas halaman.
-            val w = 16f
-            val h = 34f
-            val x = p.width - 28f - w
-            pdfPaint.style = Paint.Style.FILL
-            pdfPaint.color = 0xFFD84343.toInt()
-            val path = Path()
-            path.moveTo(x, 0f)
-            path.lineTo(x + w, 0f)
-            path.lineTo(x + w, h)
-            path.lineTo(x + w / 2f, h - 7f)
-            path.lineTo(x, h)
-            path.close()
-            canvas.drawPath(path, pdfPaint)
-        }
     }
 
     /**
@@ -6286,7 +6470,7 @@ class InkView(context: Context) : View(context) {
     private fun eraseTapesAt(px: Float, py: Float, r: Float) {
         for (idx in items.indices.reversed()) {
             val it = items[idx]
-            if (it is TapeItem && Tapes.hit(it, px, py, r)) {
+            if (it is TapeItem && !it.locked && Tapes.hit(it, px, py, r)) {
                 items.removeAt(idx)
                 erasedItems.add(idx to it)
                 InkRenderer.itemBounds(it, box)
@@ -6330,7 +6514,7 @@ class InkView(context: Context) : View(context) {
         var removed = false
         for (idx in strokes.indices.reversed()) {
             val s = strokes[idx]
-            if (s.tool == Tool.ERASER) continue
+            if (s.tool == Tool.ERASER || s.locked) continue
             val bnd = s.bounds
             if (px < bnd.left - r || px > bnd.right + r || py < bnd.top - r || py > bnd.bottom + r) continue
             if (hits(s, px, py, r)) {
@@ -6342,6 +6526,7 @@ class InkView(context: Context) : View(context) {
         }
         for (idx in texts.indices.reversed()) {
             val t = texts[idx]
+            if (t.locked) continue
             InkRenderer.textBounds(t, box)
             if (px >= box.left - r && px <= box.right + r && py >= box.top - r && py <= box.bottom + r) {
                 texts.removeAt(idx)
@@ -6353,7 +6538,7 @@ class InkView(context: Context) : View(context) {
         if (eraseImages) {
             for (idx in items.indices.reversed()) {
                 val it = items[idx]
-                if (it is ImageItem && itemContains(it, px, py, r)) {
+                if (it is ImageItem && !it.locked && itemContains(it, px, py, r)) {
                     items.removeAt(idx)
                     erasedItems.add(idx to it)
                     InkRenderer.itemBounds(it, box)
@@ -6411,7 +6596,7 @@ class InkView(context: Context) : View(context) {
         var idx = strokes.size - 1
         while (idx >= 0) {
             val s = strokes[idx]
-            if (s.tool == Tool.ERASER) { idx--; continue }
+            if (s.tool == Tool.ERASER || s.locked) { idx--; continue }
             val reach = r + s.width * 0.4f
             val b = s.bounds
             if (b.right < minX - reach || b.left > maxX + reach || b.bottom < minY - reach || b.top > maxY + reach) { idx--; continue }
@@ -6421,7 +6606,7 @@ class InkView(context: Context) : View(context) {
             // Potongan dari sapuan ini yang terpotong lagi cukup dibuang; goresan asli dicatat untuk urungkan.
             if (erasePieceSet.remove(s)) erasePieces.remove(s) else erased.add(idx to s)
             val made = pieces.map { p ->
-                Stroke(s.tool, s.color, s.width, p.xs, p.ys, p.ps).also { it.group = s.group; it.z = s.z; it.masks = s.masks; it.anim = s.anim }
+                Stroke(s.tool, s.color, s.width, p.xs, p.ys, p.ps).also { it.group = s.group; it.z = s.z; it.masks = s.masks; it.anim = s.anim; it.locked = s.locked }
             }
             if (made.isNotEmpty()) strokes.addAll(idx, made)
             erasePieces.addAll(made)
@@ -6443,7 +6628,7 @@ class InkView(context: Context) : View(context) {
             }
             path.lineTo(px + 0.01f, py)
             for (it in items) {
-                if (it !is ImageItem) continue
+                if (it !is ImageItem || it.locked) continue
                 InkRenderer.itemBounds(it, box)
                 if (box.right < minX - r || box.left > maxX + r || box.bottom < minY - r || box.top > maxY + r) continue
                 if (!itemContains(it, px, py, r) && !itemContains(it, ax, ay, r) && !itemContains(it, (ax + px) / 2f, (ay + py) / 2f, r)) continue
@@ -6637,6 +6822,8 @@ class InkView(context: Context) : View(context) {
     /** Pegangan yang disentuh (koordinat layar): 0..3 sudut, 4 pegangan putar, atau -1. */
     private fun cornerAt(vx: Float, vy: Float): Int {
         if (!selectionGeometry()) return -1
+        // Terkunci: tidak ada pegangan ukuran atau putar.
+        if (selectionLocked()) return -1
         if (selectionRotatable() && hypot(vx - handlePos[2], vy - handlePos[3]) <= 22f * density) return 4
         if (selText != null) {
             if (hypot(vx - sidePos[0], vy - sidePos[1]) <= 16f * density) return 5
@@ -6672,6 +6859,7 @@ class InkView(context: Context) : View(context) {
         selBeforeItems = selItems
         selBeforeTexts = selTexts
         selBeforeStrokes = selStrokes
+        lockedTold = false
         val pp = toPage(vx, vy)
         val corner = cornerAt(vx, vy)
         if (corner < 0 && checkboxAt(pp.x, pp.y) != null) {
@@ -6685,7 +6873,7 @@ class InkView(context: Context) : View(context) {
         }
         // Tabel terpilih: garis di dalamnya bisa digeser untuk mengubah lebar kolom atau tinggi baris.
         val tsel = selItem as? TableItem
-        if (corner < 0 && tsel != null && selTexts.isEmpty() && selStrokes.isEmpty()) {
+        if (corner < 0 && tsel != null && !tsel.locked && selTexts.isEmpty() && selStrokes.isEmpty()) {
             val line = tableLineAt(tsel, pp.x, pp.y)
             if (line != null) {
                 mode = Mode.TABLELINE
@@ -6774,6 +6962,11 @@ class InkView(context: Context) : View(context) {
         val dy = pp.y - dragStartY
         if (!dragging) {
             if (hypot(dx, dy) * scale < touchSlop) return
+            if (selectionLocked()) {
+                // Terkunci: tetap di tempat; cukup beri tahu sekali per sentuhan.
+                tellLocked()
+                return
+            }
             dragging = true
             lift()
         }
@@ -7238,7 +7431,20 @@ class InkView(context: Context) : View(context) {
             }
             hit * 2 >= tot
         }
+        // Yang terkunci tidak ikut terlaso bersama yang lain (misalnya gambar latar terkunci di bawah tulisan);
+        // bila hanya yang terkunci yang terlaso, tetap dipilih supaya kuncinya bisa dibuka.
+        if ((its + ts + ss).any { lockedObj(it) } && (its + ts + ss).any { !lockedObj(it) }) {
+            selectObjects(its.filter { !it.locked }, ts.filter { !it.locked }, ss.filter { !it.locked })
+            return
+        }
         selectObjects(its, ts, ss)
+    }
+
+    private fun lockedObj(o: Any): Boolean = when (o) {
+        is Stroke -> o.locked
+        is TextItem -> o.locked
+        is PageItem -> o.locked
+        else -> false
     }
 
     /** Salinan lepas dari yang dipilih, untuk papan klip. */
@@ -7284,10 +7490,10 @@ class InkView(context: Context) : View(context) {
         val groupMap = HashMap<Long, Long>()
         fun newGroup(g: Long) = if (g == 0L) 0L else groupMap.getOrPut(g) { PageItem.newId() }
         val newItems = content.items.map { old ->
-            old.placed(old.x + dx, old.y + dy, old.w, old.h).also { n -> n.id = PageItem.newId(); n.group = newGroup(old.group) }
+            old.placed(old.x + dx, old.y + dy, old.w, old.h).also { n -> n.id = PageItem.newId(); n.group = newGroup(old.group); n.locked = false }
         }
-        val newStrokes = content.strokes.map { old -> transformStroke(old, shift, 1f).also { n -> n.group = newGroup(old.group) } }
-        val newTexts = content.texts.map { old -> old.moved(old.x + dx, old.y + dy, old.width, old.size).also { n -> n.group = newGroup(old.group) } }
+        val newStrokes = content.strokes.map { old -> transformStroke(old, shift, 1f).also { n -> n.group = newGroup(old.group); n.locked = false } }
+        val newTexts = content.texts.map { old -> old.moved(old.x + dx, old.y + dy, old.width, old.size).also { n -> n.group = newGroup(old.group); n.locked = false } }
         val order = ArrayList<Any>()
         order.addAll(newItems); order.addAll(newTexts); order.addAll(newStrokes)
         order.sortBy { layerZ(it) }
@@ -7313,7 +7519,7 @@ class InkView(context: Context) : View(context) {
         for (i in strokes.indices.reversed()) {
             val s = strokes[i]
             if (s !in sSet || s.color == color || s.tool == Tool.ERASER) continue
-            val n = Stroke(s.tool, color, s.width, s.xs, s.ys, s.ps).also { it.group = s.group; it.z = s.z; it.masks = s.masks; it.anim = s.anim }
+            val n = Stroke(s.tool, color, s.width, s.xs, s.ys, s.ps).also { it.group = s.group; it.z = s.z; it.masks = s.masks; it.anim = s.anim; it.locked = s.locked }
             strokes[i] = n
             rs.add(i to s); ns.add(n); nsAt.add(i)
         }
@@ -7369,6 +7575,7 @@ class InkView(context: Context) : View(context) {
             it.z = s.z
 
             it.anim = s.anim
+            it.locked = s.locked
             // Bekas penghapus ikut berpindah, membesar, dan berputar bersama goresannya.
             it.masks = s.masks?.map { k -> transformMask(k, m, widthScale) }
         }
