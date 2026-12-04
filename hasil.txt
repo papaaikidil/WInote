@@ -1,0 +1,18 @@
+== tablet
+menyunting, awal: text="Halaman 3 dari 3" text="3 / 3" 
+menyunting, sapu ke kanan (harus tetap): text="Halaman 3 dari 3" text="3 / 3" 
+menyunting, sapu ke kiri (harus tetap): text="Halaman 3 dari 3" text="3 / 3" 
+menyunting, tombol sebelumnya: text="Halaman 2 dari 3" text="2 / 3" 
+menyunting, ketuk halaman 1 di daftar samping: text="Halaman 2 dari 3" text="2 / 3" 
+baca, awal: text="Halaman 2 dari 3" text="2 / 3" 
+baca, sapu ke kiri (harus maju): text="Halaman 3 dari 3" text="3 / 3" 
+baca, sapu ke kanan (harus mundur): text="Halaman 2 dari 3" text="2 / 3" 
+== hp
+menyunting, awal: text="3 / 3" text="Hlm 3 dari 3" 
+menyunting, sapu ke kanan (harus tetap): text="3 / 3" text="Hlm 3 dari 3" 
+menyunting, sapu ke kiri (harus tetap): text="3 / 3" text="Hlm 3 dari 3" 
+menyunting, tombol sebelumnya: text="2 / 3" text="Hlm 2 dari 3" 
+layar penuh menyunting, tombol sebelumnya: text="1 / 3" 
+baca, awal: text="1/3" text="1 / 3" 
+baca, sapu ke kiri (harus maju): text="2/3" text="2 / 3" 
+baca, sapu ke kanan (harus mundur): text="1/3" text="1 / 3" 
