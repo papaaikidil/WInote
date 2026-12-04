@@ -1293,6 +1293,13 @@ chip Mode baca menandai halaman ini secara manual.
   Segitiga, Belah ketupat, Segi enam, Bintang, Hati) pindah ke tombol **Bentuk** tersendiri. Tombol yang sedang dipakai
   disorot.
 
+## Perubahan 0.1.161: Tepi goresan Qalam halus
+
+- Goresan **Qalam** (kaligrafi Arab) kini bertepi halus di semua ukuran. Sebelumnya, terutama pada ukuran besar dan
+  tarikan tipis (alif, ra), tepinya bergerigi seperti gergaji karena ujung qalam di tiap titik sedikit menonjol dari
+  jejaknya. Sekarang tiap ruas diisi selubung kedua ujung qalam, jadi tepinya menyambung rata. Goresan lama ikut halus
+  karena digambar ulang dengan cara baru.
+
 ## Perubahan 0.1.160: Sapuan ganti halaman hanya di Mode baca
 
 - Saat **menyunting**, sapuan ke kiri/kanan tidak lagi mengganti halaman (supaya tidak berpindah halaman tanpa

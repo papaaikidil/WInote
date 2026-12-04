@@ -270,46 +270,77 @@ object InkRenderer {
     private val qalamSin = kotlin.math.sin(Math.toRadians(QALAM_DEG)).toFloat()
 
     /**
-     * Goresan qalam: jejak ujung pipih yang disapukan. Tiap ruas jadi segi empat antara tepi ujung di titik awal dan
-     * akhirnya, ditambah bentuk ujung (pipih, sedikit tebal) di tiap titik; semuanya disatukan dalam satu jalur
-     * supaya warna transparan tetap rata. Tebal tarikan mengikuti arahnya terhadap tepi ujung, seperti qalam asli.
+     * Goresan qalam: jejak ujung pipih yang disapukan. Ujung qalam di tiap titik adalah segi empat pipih (tepi ujung
+     * ditambah sedikit tebal); tiap ruas diisi selubung cembung kedua ujungnya, lalu semuanya disatukan dalam satu
+     * jalur supaya warna transparan tetap rata. Dengan selubung, tepi goresan halus: dulu ujung di tiap titik menonjol
+     * sedikit dari ruasnya sehingga tepi bergerigi, makin jelas pada ukuran besar. Tebal tarikan mengikuti arahnya
+     * terhadap tepi ujung, seperti qalam asli.
      */
     private fun drawQalam(
         canvas: Canvas, color: Int, width: Float, xs: FloatArray, ys: FloatArray, ps: FloatArray, n: Int,
         paint: Paint, path: Path,
     ) {
+        paint.reset()
+        paint.isAntiAlias = true
+        paint.isDither = true
         paint.color = color
         paint.style = Paint.Style.FILL
         path.rewind()
         path.fillType = Path.FillType.WINDING
-        // Setengah tepi ujung (ex, ey) dan setengah tebal ujung (tx, ty) per titik.
-        fun half(i: Int) = widthAt(Tool.QALAM, width, ps[i]) / 2f
-        fun poly(ax: Float, ay: Float, bx: Float, by: Float, cx: Float, cy: Float, dx: Float, dy: Float) {
-            // Semua segi empat searah jarum jam supaya gabungannya tidak berlubang.
-            val area = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay) + (cx - ax) * (dy - ay) - (dx - ax) * (cy - ay)
-            path.moveTo(ax, ay)
-            if (area >= 0f) { path.lineTo(bx, by); path.lineTo(cx, cy); path.lineTo(dx, dy) }
-            else { path.lineTo(dx, dy); path.lineTo(cx, cy); path.lineTo(bx, by) }
-            path.close()
-        }
         val ux = qalamCos
         val uy = -qalamSin
-        for (i in 0 until n) {
-            val h = half(i)
+        // Sudut ujung qalam di dua titik (8 titik: x, y berselang-seling) dan selubung cembungnya.
+        val pts = FloatArray(16)
+        val order = IntArray(8)
+        val hull = IntArray(17)
+        fun nib(i: Int, o: Int) {
+            val h = widthAt(Tool.QALAM, width, ps[i]) / 2f
             val ex = ux * h; val ey = uy * h
             // Ujung qalam punya tebal kecil (±12% lebarnya) supaya tarikan searah tepi tidak hilang.
             val t = max(h * 0.12f, 0.25f)
             val tx = -uy * t; val ty = ux * t
-            poly(
-                xs[i] - ex - tx, ys[i] - ey - ty, xs[i] + ex - tx, ys[i] + ey - ty,
-                xs[i] + ex + tx, ys[i] + ey + ty, xs[i] - ex + tx, ys[i] - ey + ty,
-            )
-            if (i == 0) continue
-            val h0 = half(i - 1)
-            poly(
-                xs[i - 1] - ux * h0, ys[i - 1] - uy * h0, xs[i - 1] + ux * h0, ys[i - 1] + uy * h0,
-                xs[i] + ex, ys[i] + ey, xs[i] - ex, ys[i] - ey,
-            )
+            val x = xs[i]; val y = ys[i]
+            pts[o] = x - ex - tx; pts[o + 1] = y - ey - ty
+            pts[o + 2] = x + ex - tx; pts[o + 3] = y + ey - ty
+            pts[o + 4] = x + ex + tx; pts[o + 5] = y + ey + ty
+            pts[o + 6] = x - ex + tx; pts[o + 7] = y - ey + ty
+        }
+        fun cross(o: Int, a: Int, b: Int): Float =
+            (pts[2 * a] - pts[2 * o]) * (pts[2 * b + 1] - pts[2 * o + 1]) -
+                (pts[2 * a + 1] - pts[2 * o + 1]) * (pts[2 * b] - pts[2 * o])
+        // Selubung cembung 8 titik (rantai monoton), selalu searah supaya gabungannya tidak berlubang.
+        fun addHull() {
+            for (k in 0 until 8) order[k] = k
+            for (a in 1 until 8) {
+                val v = order[a]
+                var b = a - 1
+                while (b >= 0 && (pts[2 * order[b]] > pts[2 * v] || (pts[2 * order[b]] == pts[2 * v] && pts[2 * order[b] + 1] > pts[2 * v + 1]))) {
+                    order[b + 1] = order[b]; b--
+                }
+                order[b + 1] = v
+            }
+            var m = 0
+            for (k in 0 until 8) {
+                while (m >= 2 && cross(hull[m - 2], hull[m - 1], order[k]) <= 0f) m--
+                hull[m++] = order[k]
+            }
+            val lower = m + 1
+            for (k in 6 downTo 0) {
+                while (m >= lower && cross(hull[m - 2], hull[m - 1], order[k]) <= 0f) m--
+                hull[m++] = order[k]
+            }
+            m--
+            if (m < 3) return
+            path.moveTo(pts[2 * hull[0]], pts[2 * hull[0] + 1])
+            for (k in 1 until m) path.lineTo(pts[2 * hull[k]], pts[2 * hull[k] + 1])
+            path.close()
+        }
+        if (n == 1) {
+            nib(0, 0); nib(0, 8); addHull()
+        } else {
+            for (i in 1 until n) {
+                nib(i - 1, 0); nib(i, 8); addHull()
+            }
         }
         canvas.drawPath(path, paint)
     }
