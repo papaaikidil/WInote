@@ -60,6 +60,7 @@ import id.hananote.data.SlideAnim
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.ceil
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -5712,6 +5713,15 @@ class InkView(context: Context) : View(context) {
         replaceWithShape(b, moved)
     }
 
+    /** Tingkat stabilisasi (0 mati .. 10 paling halus) tiap alat; diatur per kuas di bilah alat. */
+    var stabilizeOf: ((Tool) -> Int)? = null
+    /** Ujung kuas yang distabilkan, dan posisi pena sebenarnya (satuan halaman), selama goresan berjalan. */
+    private var stabX = 0f
+    private var stabY = 0f
+    private var rawLastX = 0f
+    private var rawLastY = 0f
+    private var stabActive = false
+
     private fun addPoint(vx: Float, vy: Float, rawP: Float, force: Boolean, time: Long) {
         val b = builder ?: return
         val edge = rulerEdge
@@ -5719,6 +5729,29 @@ class InkView(context: Context) : View(context) {
         inverseMatrix.mapPoints(pt)
         val p = if (activeIsFinger) 0.5f else rawP.coerceIn(0.05f, 1f)
         smoothP = smoothP * 0.6f + p * 0.4f
+        // Stabilisasi ("tali tarik"): ujung kuas baru bergerak bila pena sudah lebih jauh dari panjang tali, lalu
+        // ditarik ke arah pena. Getaran kecil tangan hilang, lengkungan jadi mulus. Saat pena diangkat, goresan
+        // disusulkan sampai titik terakhir pena (lihat commitStroke).
+        val lvl = if (edge == null && b.tool != Tool.ERASER) (stabilizeOf?.invoke(b.tool) ?: 0) else 0
+        if (lvl > 0) {
+            rawLastX = pt[0]; rawLastY = pt[1]
+            if (b.size == 0 || !stabActive) {
+                stabX = pt[0]; stabY = pt[1]
+                stabActive = true
+            } else {
+                val r = lvl * 1.6f * density / scale
+                val dx = pt[0] - stabX
+                val dy = pt[1] - stabY
+                val d = hypot(dx, dy)
+                if (d <= r) return
+                val k = (d - r) / d
+                stabX += dx * k
+                stabY += dy * k
+            }
+            pt[0] = stabX; pt[1] = stabY
+        } else {
+            stabActive = false
+        }
         if (!force && b.size > 0) {
             val md = 0.75f / scale
             val dx = pt[0] - b.lastX
@@ -5784,6 +5817,17 @@ class InkView(context: Context) : View(context) {
         val b = builder ?: return
         builder = null
         if (b.size == 0) return
+        if (stabActive) {
+            // Susulkan ujung kuas yang distabilkan sampai titik pena diangkat.
+            stabActive = false
+            val sx = b.lastX
+            val sy = b.lastY
+            val dx = rawLastX - sx
+            val dy = rawLastY - sy
+            val steps = ceil(hypot(dx, dy) / (1.5f / scale)).toInt().coerceIn(0, 60)
+            val p = b.ps[b.size - 1]
+            for (k in 1..steps) b.add(sx + dx * k / steps, sy + dy * k / steps, p)
+        }
         if (b.tool == Tool.ERASER) {
             // Bekas kuas penghapus menempel pada objek yang disapunya, jadi tetap terhapus walau objeknya digeser.
             attachSoftErase(b.build())

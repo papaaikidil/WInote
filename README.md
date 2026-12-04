@@ -1293,6 +1293,16 @@ chip Mode baca menandai halaman ini secara manual.
   Segitiga, Belah ketupat, Segi enam, Bintang, Hati) pindah ke tombol **Bentuk** tersendiri. Tombol yang sedang dipakai
   disorot.
 
+## Perubahan 0.1.162: Stabilisasi per kuas
+
+- Tiap kuas di catatan (pena, pensil, kuas, spidol, stabilo, cat air, Qalam) punya pengaturan **Stabilisasi** 0–10.
+  Ketuk kuas yang aktif → tombol **Stabil** di sebelah ketebalan → geser. 0 = mati (langsung mengikuti tangan).
+- Cara kerjanya seperti tali: ujung kuas baru bergerak bila pena sudah menjauh sepanjang tali, lalu ditarik ke arah
+  pena. Getaran tangan hilang dan lengkungan (misalnya kaligrafi) jadi mulus. Saat pena diangkat, goresan otomatis
+  disusulkan sampai titik terakhir pena.
+- Disimpan terpisah per kuas, misalnya Qalam 7 sementara pena tetap 0. Tidak berlaku saat memakai penggaris.
+- Ruang gambar sudah punya StreamLine dan Stabilisasi sendiri per kuas (Studio kuas → Stabilisasi).
+
 ## Perubahan 0.1.161: Tepi goresan Qalam halus
 
 - Goresan **Qalam** (kaligrafi Arab) kini bertepi halus di semua ukuran. Sebelumnya, terutama pada ukuran besar dan

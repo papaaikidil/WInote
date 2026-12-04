@@ -807,6 +807,17 @@ class EditorController(private val repo: Repository, val noteId: String) {
     fun colorOf(t: Tool): Int = colors[t] ?: defaultColor(t)
     fun widthOf(t: Tool): Float = widths[t] ?: t.defaultWidth
 
+    /** Stabilisasi per kuas (0 mati .. 10 paling halus), disimpan di perangkat. */
+    private val stabLevels = mutableStateMapOf<Tool, Int>().also { m ->
+        for (t in Tool.entries) prefs.getInt("stab_${t.name}", -1).takeIf { it >= 0 }?.let { m[t] = it }
+    }
+    fun stabOf(t: Tool): Int = stabLevels[t] ?: 0
+    fun setStab(t: Tool, v: Int) {
+        val n = v.coerceIn(0, 10)
+        stabLevels[t] = n
+        prefs.edit().putInt("stab_${t.name}", n).apply()
+    }
+
     fun attach(v: InkView) {
         view = v
         v.readOnly = readMode
@@ -824,6 +835,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
         v.onStylusSeen = { onStylus() }
         v.onMarkTapped = { id -> openMark(id) }
         v.onReadLongPress = { x, y -> startMarkAt(x, y) }
+        v.stabilizeOf = { t -> stabOf(t) }
         v.onLockedTouch = {
             notice = "Terkunci, jadi tidak bergeser. Ketuk “Buka kunci” di bilah pilihan untuk menggeser atau mengubah ukurannya."
         }
@@ -6074,6 +6086,7 @@ private fun TabletEditor(
                         }
                         Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
                             WidthChoices(c, withSlider = true)
+                            StabilizerChoice(c)
                         }
                     }
                 }
@@ -6894,7 +6907,7 @@ private fun ToolOptions(c: EditorController, onCustom: () -> Unit) {
             Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) { EraserModeChoices(c) }
         }
         Text("Ketebalan · ${mmLabel(c.widthOf(c.styleTool))}", style = MaterialTheme.typography.labelLarge)
-        Row(verticalAlignment = Alignment.CenterVertically) { WidthChoices(c, withSlider = false) }
+        Row(verticalAlignment = Alignment.CenterVertically) { WidthChoices(c, withSlider = false); StabilizerChoice(c) }
         Slider(
             value = c.widthOf(c.styleTool),
             onValueChange = { c.setWidth(it) },
@@ -7032,7 +7045,7 @@ private fun FocusToolbar(c: EditorController, onDialog: (EditorDialog) -> Unit, 
                             } else {
                                 Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) { EraserModeChoices(c) }
                             }
-                            Row(verticalAlignment = Alignment.CenterVertically) { WidthChoices(c, withSlider = true) }
+                            Row(verticalAlignment = Alignment.CenterVertically) { WidthChoices(c, withSlider = true); StabilizerChoice(c) }
                         }
                     }
                 }
@@ -7547,6 +7560,47 @@ private fun WidthChoices(c: EditorController, withSlider: Boolean) {
                     )
                     StrokePreview(c, Modifier.fillMaxWidth().height(40.dp))
                 }
+            }
+        }
+    }
+}
+
+/** Alat yang memakai stabilisasi: semua kuas yang menulis/menggambar. */
+private fun stabilizable(t: Tool): Boolean = t != Tool.ERASER && t != Tool.LINE && t != Tool.TAPE
+
+/**
+ * Stabilisasi kuas yang sedang dipilih: tombol kecil "Stabil n" yang membuka penggeser 0–10. Disimpan per kuas,
+ * jadi misalnya Qalam bisa sangat halus sementara pena tetap langsung mengikuti tangan.
+ */
+@Composable
+private fun StabilizerChoice(c: EditorController) {
+    val t = c.styleTool
+    if (!stabilizable(t)) return
+    val lvl = c.stabOf(t)
+    var open by remember { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { open = true }, modifier = Modifier.semantics { contentDescription = "Stabilisasi ${t.label}" }) {
+            Text(if (lvl == 0) "Stabil: mati" else "Stabil $lvl", maxLines = 1, softWrap = false)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            Column(Modifier.width(290.dp).padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Text(
+                    "Stabilisasi ${t.label} · ${if (lvl == 0) "mati" else lvl.toString()}",
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                Slider(
+                    value = lvl.toFloat(),
+                    onValueChange = { c.setStab(t, kotlin.math.round(it).toInt()) },
+                    valueRange = 0f..10f,
+                    steps = 9,
+                    modifier = Modifier.semantics { contentDescription = "Penggeser stabilisasi" },
+                )
+                Text(
+                    "Menghaluskan goresan dari tangan yang bergetar. Makin besar makin mulus, tetapi ujung kuas sedikit " +
+                        "tertinggal dari pena (tersusul saat pena diangkat). Diatur terpisah untuk tiap kuas.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
