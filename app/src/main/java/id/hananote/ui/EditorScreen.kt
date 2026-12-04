@@ -1012,7 +1012,10 @@ class EditorController(private val repo: Repository, val noteId: String) {
         }
     }
 
-    /** Pindah ke halaman sebelah dengan animasi membalik halaman (dari sapuan atau tombol panah). */
+    /**
+     * Pindah ke halaman sebelah (tombol panah, atau sapuan di Mode baca). Animasi membalik seperti buku hanya di
+     * Mode baca; saat menyunting halaman langsung berganti.
+     */
     fun turnPage(dir: Int) {
         val target = index + dir
         if (target !in pages.indices) {
@@ -2596,6 +2599,8 @@ class EditorController(private val repo: Repository, val noteId: String) {
                 v.inputMode = InputMode.SELECT
                 v.selectItem(m)
             }
+            // Jari menggeser (bukan menulis), seperti setelah pena terdeteksi.
+            cmd == "jari-geser" -> if (fingerDraws) toggleFinger()
             // Kunci / buka kunci yang dipilih.
             cmd == "kunci" -> setSelectionLocked(true)
             cmd == "buka-kunci" -> setSelectionLocked(false)
@@ -6695,6 +6700,10 @@ private fun PhoneEditor(
                 // Mengetik langsung di halaman: tidak ada kolom ketik; keyboard di bawah.
             } else if (c.focusMode && !c.readMode) {
                 FocusToolbar(c, onDialog, Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp, start = 8.dp, end = 8.dp))
+                // Saat menyunting halaman tidak berganti dengan sapuan, jadi tombol halaman juga ada di layar penuh.
+                if (c.mapState == null) {
+                    PagePill(c, Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 84.dp).navigationBarsPadding(), onPages = { onSheet(EditorSheet.Pages) })
+                }
             } else if (c.readMode) {
                 PagePill(c, Modifier.align(Alignment.BottomEnd).padding(12.dp).navigationBarsPadding(), onPages = { onSheet(EditorSheet.Pages) })
             } else Row(

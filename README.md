@@ -1293,6 +1293,16 @@ chip Mode baca menandai halaman ini secara manual.
   Segitiga, Belah ketupat, Segi enam, Bintang, Hati) pindah ke tombol **Bentuk** tersendiri. Tombol yang sedang dipakai
   disorot.
 
+## Perubahan 0.1.160: Sapuan ganti halaman hanya di Mode baca
+
+- Saat **menyunting**, sapuan ke kiri/kanan tidak lagi mengganti halaman (supaya tidak berpindah halaman tanpa
+  sengaja saat menulis atau menggeser). Pindah halaman lewat tombol **‹ ›**, ketuk **nomor halaman** (daftar halaman),
+  atau ketuk halamannya langsung di daftar halaman samping. Halaman langsung berganti tanpa animasi buku.
+- Di **Mode baca** tetap seperti buku: sapu ke samping untuk membalik halaman, dengan animasi lembaran terbalik.
+- Di HP saat layar penuh (menyunting), tombol halaman kini ikut tampil di atas bilah alat.
+- Catatan berdampingan mengikuti aturan yang sama: sapuan membalik halaman hanya bila catatan sampingnya dikunci
+  (hanya baca) atau sedang Mode baca.
+
 ## Perubahan 0.1.159: Kunci posisi objek dan banyak penanda bacaan
 
 - **Kunci posisi**: pilih gambar, tabel, mind map, bingkai, stiker, teks, atau tulisan, lalu ketuk **Kunci** di bilah

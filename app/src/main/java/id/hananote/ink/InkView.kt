@@ -7661,6 +7661,8 @@ class InkView(context: Context) : View(context) {
      * datang dari kiri menutupnya (mundur), seperti membuka lembaran buku.
      */
     fun beginPageTurn(dir: Int) {
+        // Animasi membalik seperti buku hanya di Mode baca; saat menyunting halaman langsung berganti.
+        if (!readOnly) return
         val p = page ?: return
         if (gestureActive || width == 0 || height == 0 || rot != 0f) return
         settleNow()
@@ -7734,7 +7736,8 @@ class InkView(context: Context) : View(context) {
 
     /** Mulai membalik halaman dengan jari bila halaman tidak bisa digeser lagi ke arah itu. */
     private fun tryStartTurn(e: MotionEvent, i: Int): Boolean {
-        if (!canCurl || turnDrag != null || turnSnap != null) return false
+        // Membalik halaman dengan sapuan hanya di Mode baca; saat menyunting halaman diganti lewat tombol/daftar halaman.
+        if (!readOnly || !canCurl || turnDrag != null || turnSnap != null) return false
         val p = page ?: return false
         val x = e.getX(i)
         val y = e.getY(i)
@@ -8267,7 +8270,7 @@ class InkView(context: Context) : View(context) {
     private val zoomPt = FloatArray(2)
 
     /**
-     * Sapuan mendatar yang tidak bisa lagi menggeser halaman (sudah di tepi) berarti ganti halaman.
+     * Sapuan mendatar yang tidak bisa lagi menggeser halaman (sudah di tepi) berarti ganti halaman (hanya di Mode baca).
      * Hasil: +1 (berikutnya), -1 (sebelumnya), atau 0. Posisi halaman sekaligus dijepit ke batasnya.
      */
     private fun swipeDirection(pan: Boolean): Int {
@@ -8277,6 +8280,8 @@ class InkView(context: Context) : View(context) {
         clamp()
         updateMatrix()
         if (pan && !panMoved) return 0
+        // Sapuan ganti halaman hanya di Mode baca (seperti buku); saat menyunting sapuan hanya menggeser halaman.
+        if (!readOnly) return 0
         val over = attemptX - (tx - startTx)
         val quick = SystemClock.uptimeMillis() - panStartTime < 300L
         val far = abs(over) > max(width * 0.16f, 72f * density) || (quick && abs(over) > 44f * density)
