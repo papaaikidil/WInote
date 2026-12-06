@@ -1696,3 +1696,16 @@ Dicek di layar seukuran HP (1080 × 2400, 420 dpi), lalu yang kurang diperbaiki:
   **Transparansi kaca**. 0% = panel padat, paling mudah dibaca. Bawaan 30%.
 - **Tampilan lama** di dialog yang sama mengembalikan gaya sebelumnya persis.
 - Letak tombol belum diubah, jadi tidak ada fitur yang pindah atau hilang.
+
+## Perubahan 0.1.164: Rekam video presentasi
+
+- Di **Putar slide** dan **presentasi mind map**, tombol rekam merah ada di bilah atas (ketuk bagian atas layar bila
+  bilahnya tersembunyi). Presentasi lalu dijalankan seperti biasa: perpindahan slide, animasi, gerak kamera mind map,
+  laser, dan video/suara kartu terekam persis saat presenter menjalankannya.
+- Yang direkam hanya isi presentasi. Menu, tombol, petunjuk, dan notifikasi tidak ikut. Tidak perlu izin rekam layar.
+- Suara dari mikrofon ikut terekam (izin diminta sekali); bila izin ditolak, video tetap dibuat tanpa suara.
+- Selama merekam ada tanda kecil di pojok kanan bawah (hanya di layar): waktu, **Jeda/Lanjut**, dan **Berhenti**.
+  Aplikasi ditinggalkan → rekaman otomatis dijeda.
+- Berhenti, atau keluar dari presentasi, menyimpan video MP4 di **Galeri › Movies/WInote**, lalu muncul **Bagikan**.
+- Ringan: gambar video hanya diperbarui saat layar presentasi berubah (saat diam sekali per detik). Resolusi mengikuti
+  bentuk layar, sampai setara 1080p.
