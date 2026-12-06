@@ -524,6 +524,8 @@ class MindShowActivity : ComponentActivity() {
     private var presentation: MindShowPresentation? = null
     private var displays: DisplayManager? = null
     private val laser = LaserTrail()
+    private val recorder = ShowRecorder(this)
+    private var noteTitle = "presentasi"
 
     private var menu by mutableStateOf(true)
     private var hint by mutableStateOf(true)
@@ -553,6 +555,7 @@ class MindShowActivity : ComponentActivity() {
         if (noteId == null || pageId == null) { finish(); return }
         CrashLog.note("presentasi mind map")
         val repo = Repository.get(applicationContext)
+        noteTitle = repo.notes.value.firstOrNull { it.id == noteId }?.title?.takeIf { it.isNotBlank() } ?: noteTitle
         lifecycleScope.launch {
             val content = withContext(repo.writeDispatcher) { runCatching { repo.loadContent(noteId, pageId) }.getOrNull() }
             val map = content?.items?.firstOrNull { it.id == itemId } as? MindMapItem
@@ -582,6 +585,7 @@ class MindShowActivity : ComponentActivity() {
         root.addView(v, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         root.addView(overlay, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         setContentView(root)
+        recorder.bind(root, noteTitle, { stage }) { MindShowView(this, c, laser, interactive = false) }
         c.media = MindMedia(this, dir, root) { c.refresh() }
         displays = getSystemService(DisplayManager::class.java)
         displays?.registerDisplayListener(displayWatch, Handler(Looper.getMainLooper()))
@@ -626,10 +630,12 @@ class MindShowActivity : ComponentActivity() {
                             label = { Text("Laser jari") },
                         )
                         Spacer(Modifier.width(8.dp))
+                        recorder.MenuButton { menu = false }
                         IconButton(onClick = { ctl?.prev() }) { Icon(Icons.Filled.ChevronLeft, contentDescription = "Sebelumnya", tint = ComposeColor.White) }
                         IconButton(onClick = { ctl?.next() }) { Icon(Icons.Filled.ChevronRight, contentDescription = "Berikutnya", tint = ComposeColor.White) }
                     }
                 }
+                recorder.Badge(Modifier.align(Alignment.BottomEnd).padding(16.dp))
                 AnimatedVisibility(hint, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp)) {
                     Row(
                         Modifier
@@ -678,7 +684,13 @@ class MindShowActivity : ComponentActivity() {
         return super.dispatchKeyEvent(event)
     }
 
+    override fun onPause() {
+        recorder.pause()
+        super.onPause()
+    }
+
     override fun onDestroy() {
+        recorder.stop()
         ctl?.media?.stop()
         ctl?.media = null
         displays?.unregisterDisplayListener(displayWatch)

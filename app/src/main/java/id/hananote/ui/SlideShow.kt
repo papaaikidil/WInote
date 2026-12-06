@@ -793,6 +793,8 @@ class SlideShowActivity : ComponentActivity() {
     private var presentation: SlidePresentation? = null
     private var displays: DisplayManager? = null
     private val laser = LaserTrail()
+    private val recorder = ShowRecorder(this)
+    private var noteTitle = "presentasi"
 
     private var menu by mutableStateOf(true)
     private var counter by mutableStateOf("")
@@ -821,6 +823,7 @@ class SlideShowActivity : ComponentActivity() {
         val start = intent.getIntExtra(SlideShow.EXTRA_PAGE, 0)
         CrashLog.note("putar slide dari halaman ${start + 1}")
         val repo = Repository.get(applicationContext)
+        noteTitle = repo.notes.value.firstOrNull { it.id == noteId }?.title?.takeIf { it.isNotBlank() } ?: noteTitle
         lifecycleScope.launch {
             val pages = withContext(repo.writeDispatcher) { repo.loadPages(noteId) }
             if (pages.isEmpty()) { finish(); return@launch }
@@ -848,6 +851,7 @@ class SlideShowActivity : ComponentActivity() {
         root.addView(v, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         root.addView(overlay, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         setContentView(root)
+        recorder.bind(root, noteTitle, { stage }) { SlideView(this, c, laser, interactive = false) }
         // Tombol menu tidak boleh menutupi ketukan di slide: lapisan Compose hanya menangkap sentuhan di tombolnya.
         overlay.isClickable = false
         displays = getSystemService(DisplayManager::class.java)
@@ -897,10 +901,12 @@ class SlideShowActivity : ComponentActivity() {
                             label = { Text("Laser jari") },
                         )
                         Spacer(Modifier.width(8.dp))
+                        recorder.MenuButton { menu = false }
                         IconButton(onClick = { ctl?.prev() }) { Icon(Icons.Filled.ChevronLeft, contentDescription = "Sebelumnya", tint = ComposeColor.White) }
                         IconButton(onClick = { ctl?.next() }) { Icon(Icons.Filled.ChevronRight, contentDescription = "Berikutnya", tint = ComposeColor.White) }
                     }
                 }
+                recorder.Badge(Modifier.align(Alignment.BottomEnd).padding(16.dp))
                 AnimatedVisibility(hint, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp)) {
                     Row(
                         Modifier
@@ -936,7 +942,13 @@ class SlideShowActivity : ComponentActivity() {
         return super.dispatchKeyEvent(event)
     }
 
+    override fun onPause() {
+        recorder.pause()
+        super.onPause()
+    }
+
     override fun onDestroy() {
+        recorder.stop()
         displays?.unregisterDisplayListener(displayWatch)
         runCatching { presentation?.dismiss() }
         presentation = null
