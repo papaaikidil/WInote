@@ -1685,3 +1685,14 @@ Dicek di layar seukuran HP (1080 × 2400, 420 dpi), lalu yang kurang diperbaiki:
   tampil dan bisa dibuka/ditutup seperti biasa.
 - **Alat Bentuk** (ikon segitiga di deretan pena) sekarang punya Kotak tumpul, Belah ketupat, Segi enam, Bintang, dan
   Hati, selain Garis, Panah, Kotak, Lingkaran, dan Segitiga.
+
+## Perubahan 0.1.163: Gaya kaca ringan
+
+- Tampilan baru bergaya kaca (ala Liquid Glass): latar gradasi lembut biru–ungu–peach, bilah dan panel setengah
+  bening dengan tepi berkilau, sudut tetap bulat. Berlaku di rak, layar tulis, Mode baca, terang maupun gelap.
+- **Sangat ringan:** tidak memakai blur sungguhan. Gradasi digambar sekali lalu dipakai ulang, dan panel hanya
+  warna setengah bening, jadi pena tidak ikut melambat.
+- **Transparansi bisa diatur 0–60%:** rak → ikon palet (Tampilan aplikasi) → Gaya tampilan **Kaca** → geser
+  **Transparansi kaca**. 0% = panel padat, paling mudah dibaca. Bawaan 30%.
+- **Tampilan lama** di dialog yang sama mengembalikan gaya sebelumnya persis.
+- Letak tombol belum diubah, jadi tidak ada fitur yang pindah atau hilang.
