@@ -1,0 +1,11 @@
+total 1208
+-rwxrwx--- 1 u0_a173 media_rw 459968 2026-12-06 23:57 Catatan-6-Des-20261206-235759.mp4
+-rwxrwx--- 1 u0_a173 media_rw 764957 2026-12-06 23:58 Catatan-6-Des-20261206-235857.mp4
+Row: 0 _display_name=Catatan-6-Des-20261206-235759.mp4, _size=459968, duration=23765, width=1712, height=1200
+Row: 1 _display_name=Catatan-6-Des-20261206-235857.mp4, _size=764957, duration=19735, width=1712, height=1200
+total 1208
+drwxr-xr-x 2 runner runner   4096 Dec  6 23:59 .
+drwxr-xr-x 3 runner runner   4096 Dec  6 23:59 ..
+-rw-r--r-- 1 runner runner 459968 Dec  6 23:59 Catatan-6-Des-20261206-235759.mp4
+-rw-r--r-- 1 runner runner 764957 Dec  6 23:59 Catatan-6-Des-20261206-235857.mp4
+selesai
