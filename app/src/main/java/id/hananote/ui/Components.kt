@@ -453,7 +453,7 @@ fun CustomColorDot(onClick: () -> Unit, size: Dp = 26.dp) {
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.size(size).clip(CircleShape).background(rainbow))
-        Box(Modifier.size(size * 0.42f).clip(CircleShape).background(MaterialTheme.colorScheme.surface))
+        Box(Modifier.size(size * 0.42f).clip(CircleShape).background(MaterialTheme.colorScheme.surface.copy(alpha = 1f)))
     }
 }
 

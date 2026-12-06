@@ -1,5 +1,7 @@
 package id.hananote.ui
 
+import id.hananote.ui.theme.glassBorder
+import id.hananote.ui.theme.glassShadow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -66,7 +68,7 @@ fun NoteSearchBar(c: EditorController, modifier: Modifier = Modifier) {
         modifier.widthIn(max = 680.dp).fillMaxWidth().padding(horizontal = 12.dp),
         shape = RoundedCornerShape(22.dp),
         tonalElevation = 4.dp,
-        shadowElevation = 6.dp,
+        shadowElevation = glassShadow(6.dp), border = glassBorder(),
     ) {
         Column {
             Row(Modifier.height(52.dp).padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {

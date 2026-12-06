@@ -96,6 +96,8 @@ class Repository private constructor(context: Context) {
             accent = runCatching { Accent.valueOf(prefs.getString("theme_accent", "HANA") ?: "HANA") }.getOrDefault(Accent.HANA),
             mode = runCatching { ThemeMode.valueOf(prefs.getString("theme_mode", "SYSTEM") ?: "SYSTEM") }.getOrDefault(ThemeMode.SYSTEM),
             serifTitles = prefs.getBoolean("theme_serif", true),
+            glass = prefs.getBoolean("theme_glass", true),
+            glassClear = prefs.getInt("theme_glass_clear", 30),
         )
     )
     val theme: StateFlow<ThemeSettings> = _theme.asStateFlow()
@@ -175,6 +177,8 @@ class Repository private constructor(context: Context) {
             .putString("theme_accent", t.accent.name)
             .putString("theme_mode", t.mode.name)
             .putBoolean("theme_serif", t.serifTitles)
+            .putBoolean("theme_glass", t.glass)
+            .putInt("theme_glass_clear", t.glassClear)
             .apply()
     }
 

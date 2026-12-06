@@ -381,7 +381,7 @@ private fun StudyView(
             Surface(
                 Modifier.fillMaxWidth().heightIn(min = 220.dp).clickable(enabled = !revealed) { revealed = true },
                 shape = RoundedCornerShape(18.dp),
-                color = scheme.surface,
+                color = scheme.surface.copy(alpha = 1f),
                 border = BorderStroke(1.dp, scheme.outlineVariant),
                 shadowElevation = 2.dp,
             ) {

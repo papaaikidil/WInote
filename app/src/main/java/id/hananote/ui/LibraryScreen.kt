@@ -2,6 +2,9 @@
 
 package id.hananote.ui
 
+import id.hananote.ui.theme.Glass
+import kotlin.math.roundToInt
+import androidx.compose.material3.Slider
 import id.hananote.word.WordException
 import android.content.Context
 import android.content.Intent
@@ -1794,6 +1797,28 @@ private fun ThemeDialog(repo: Repository, onDismiss: () -> Unit) {
                     ThemeMode.entries.forEach { m ->
                         FilterChip(selected = m == t.mode, onClick = { repo.setTheme(t.copy(mode = m)) }, label = { Text(m.label) })
                     }
+                }
+                Text("Gaya tampilan", style = MaterialTheme.typography.labelLarge)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = t.glass, onClick = { repo.setTheme(t.copy(glass = true)) }, label = { Text("Kaca") })
+                    FilterChip(selected = !t.glass, onClick = { repo.setTheme(t.copy(glass = false)) }, label = { Text("Tampilan lama") })
+                }
+                if (t.glass) {
+                    Text(
+                        "Transparansi kaca: ${t.glassClear}%",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Slider(
+                        value = t.glassClear.toFloat(),
+                        onValueChange = { repo.setTheme(t.copy(glassClear = (it / 5f).roundToInt() * 5)) },
+                        valueRange = 0f..Glass.MAX_CLEAR.toFloat(),
+                        steps = Glass.MAX_CLEAR / 5 - 1,
+                    )
+                    Text(
+                        "0% = padat dan paling mudah dibaca. Gaya kaca ini tanpa efek blur, jadi tetap ringan dan tidak memperlambat pena.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 Text("Huruf judul", style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

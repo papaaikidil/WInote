@@ -1693,6 +1693,10 @@ data class ThemeSettings(
     val accent: Accent = Accent.HANA,
     val mode: ThemeMode = ThemeMode.SYSTEM,
     val serifTitles: Boolean = true,
+    /** Gaya kaca ringan (bawaan). Mati = tampilan lama. */
+    val glass: Boolean = true,
+    /** Transparansi panel kaca dalam persen, 0..60. */
+    val glassClear: Int = 30,
 )
 
 /** Penampung titik selama goresan masih ditulis. */
