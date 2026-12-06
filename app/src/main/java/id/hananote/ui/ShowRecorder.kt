@@ -94,8 +94,11 @@ class ShowRecorder(private val activity: ComponentActivity) {
     private var file: File? = null
     private var frames = 0
     private var lastFrame = 0L
+    private var lastTick = 0L
     private var activeNanos = 0L
     private var hardware = true
+    @Volatile private var screenChanged = true
+    private val onScreenDraw = android.view.ViewTreeObserver.OnDrawListener { screenChanged = true }
     private val main = Handler(Looper.getMainLooper())
 
     private val askMic = activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
@@ -107,14 +110,19 @@ class ShowRecorder(private val activity: ComponentActivity) {
         override fun doFrame(t: Long) {
             when (state) {
                 State.RECORDING -> {
-                    if (lastFrame == 0L || t - lastFrame >= FRAME_NS - 4_000_000L) {
-                        if (lastFrame != 0L) activeNanos += min(t - lastFrame, 250_000_000L)
+                    if (lastTick != 0L) activeNanos += min(t - lastTick, 250_000_000L)
+                    lastTick = t
+                    seconds = (activeNanos / 1_000_000_000L).toInt()
+                    // Gambar ulang hanya bila layar presentasi berubah (animasi, laser, ganti langkah, video kartu),
+                    // paling jarang sekali per detik. Saat diam perekam hampir tidak bekerja, jadi tetap ringan.
+                    val due = t - lastFrame >= FRAME_NS - 4_000_000L
+                    if (lastFrame == 0L || (due && (screenChanged || t - lastFrame >= IDLE_NS))) {
+                        screenChanged = false
                         lastFrame = t
                         drawFrame()
-                        seconds = (activeNanos / 1_000_000_000L).toInt()
                     }
                 }
-                State.PAUSED -> lastFrame = 0L
+                State.PAUSED -> { lastFrame = 0L; lastTick = 0L }
                 else -> return
             }
             Choreographer.getInstance().postFrameCallback(this)
@@ -164,6 +172,8 @@ class ShowRecorder(private val activity: ComponentActivity) {
         val v = make()
         v.visibility = View.INVISIBLE
         host.addView(v, 0, FrameLayout.LayoutParams(size.first, size.second))
+        screenChanged = true
+        runCatching { host.viewTreeObserver.addOnDrawListener(onScreenDraw) }
         rec = r
         surface = s
         stage = v
@@ -172,6 +182,7 @@ class ShowRecorder(private val activity: ComponentActivity) {
         seconds = 0
         activeNanos = 0L
         lastFrame = 0L
+        lastTick = 0L
         hardware = true
         withSound = sound
         saved = null
@@ -245,6 +256,8 @@ class ShowRecorder(private val activity: ComponentActivity) {
         val wasPaused = state == State.PAUSED
         state = State.SAVING
         Choreographer.getInstance().removeFrameCallback(tick)
+        runCatching { root?.viewTreeObserver?.removeOnDrawListener(onScreenDraw) }
+        if (!wasPaused) drawFrame() // bingkai terakhir supaya video sampai ke akhir
         val r = rec
         val f = file
         val hadFrames = frames > 0
@@ -373,6 +386,7 @@ class ShowRecorder(private val activity: ComponentActivity) {
     companion object {
         private const val FPS = 30
         private const val FRAME_NS = 1_000_000_000L / FPS
+        private const val IDLE_NS = 1_000_000_000L
 
         /** Ukuran video mengikuti bentuk layar, paling banyak [pixels] titik, kelipatan 16. */
         fun videoSize(sw: Int, sh: Int, pixels: Int): Pair<Int, Int> {
