@@ -1,0 +1,3 @@
+layar 2560 x 1800 density 320
+layar 1080 x 2400 density 420
+selesai

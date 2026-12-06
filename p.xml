@@ -1,0 +1,18 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <boolean name="theme_glass" value="true" />
+    <boolean name="read_40ebf517-ebf8-4739-9a30-3579124bf552" value="true" />
+    <boolean name="hint_multitap" value="true" />
+    <boolean name="finger_draws" value="false" />
+    <string name="lastread_40ebf517-ebf8-4739-9a30-3579124bf552">1b40fcaa-197e-4d28-a884-0c07e5dba7e7</string>
+    <int name="page_c8a52e55-139e-4b2d-bdb9-e6333a4ab63f" value="0" />
+    <int name="theme_glass_clear" value="30" />
+    <boolean name="stylus_seen" value="true" />
+    <int name="page_ff09ac91-c93e-4dc5-a4ba-0f67a5ad2269" value="0" />
+    <int name="page_6ada4abb-733f-475b-ad5d-dec76d8f70eb" value="0" />
+    <boolean name="hint_auto_shape" value="true" />
+    <boolean name="hint_read_mode" value="true" />
+    <int name="page_ed71a47e-5268-44fc-8e88-1997cee34f7c" value="0" />
+    <int name="page_40ebf517-ebf8-4739-9a30-3579124bf552" value="0" />
+    <string name="theme_mode">LIGHT</string>
+</map>
