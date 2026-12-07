@@ -1709,3 +1709,27 @@ Dicek di layar seukuran HP (1080 × 2400, 420 dpi), lalu yang kurang diperbaiki:
 - Berhenti, atau keluar dari presentasi, menyimpan video MP4 di **Galeri › Movies/WInote**, lalu muncul **Bagikan**.
 - Ringan: gambar video hanya diperbarui saat layar presentasi berubah (saat diam sekali per detik). Resolusi mengikuti
   bentuk layar, sampai setara 1080p.
+
+## Perubahan 0.1.165: Excel, Google Sheets, CSV, dan rumus ala Excel
+
+- **Rumus tabel jauh lebih lengkap** (nama Excel; sebagian juga nama Indonesia seperti JIKA, JUMLAH.JIKA):
+  - jumlah dan statistik: SUM, AVERAGE, MIN, MAX, COUNT, COUNTA, COUNTBLANK, PRODUCT, MEDIAN, SUMPRODUCT
+  - bersyarat: SUMIF, COUNTIF, AVERAGEIF, SUMIFS, COUNTIFS, AVERAGEIFS, MAXIFS, MINIFS (syarat ">100", "<>Lunas",
+    "Ja*")
+  - logika: IF, IFS, IFERROR, IFNA, AND, OR, NOT, ISBLANK, ISNUMBER, ISTEXT, ISERROR
+  - pencarian: VLOOKUP, HLOOKUP, XLOOKUP, INDEX, MATCH, CHOOSE
+  - angka: ROUND, ROUNDUP, ROUNDDOWN, INT, TRUNC, MOD, ABS, POWER, SQRT, CEILING, FLOOR
+  - teks: CONCAT, TEXTJOIN, LEFT, RIGHT, MID, LEN, UPPER, LOWER, PROPER, TRIM, SUBSTITUTE, REPT, VALUE, TEXT
+  - tanggal: TODAY, DATE, YEAR, MONTH, DAY, WEEKDAY, DAYS, DATEDIF, EDATE, EOMONTH, NETWORKDAYS
+  - pembanding = <> < <= > >=, penggabung teks &, teks "dalam kutip", kolom utuh A:A, BENAR/SALAH.
+  - Tanggal "07/12/2026" dikenali sebagai tanggal (bisa dihitung selisihnya).
+- **Buka Excel (.xlsx) dan CSV**: Catatan baru → **Buka Excel / Google Sheets / CSV…**, atau "Buka dengan/Bagikan ke
+  WInote" dari aplikasi lain. Satu halaman per sheet, berisi satu tabel utuh yang bisa diedit; rumus Excel tetap
+  dihitung, angka ditulis cara Indonesia mengikuti formatnya (Rp, %, desimal, tanggal), warna isi, baris judul,
+  sel gabungan, lebar kolom, dan tinggi baris ikut. Paling banyak 500 baris × 50 kolom per sheet.
+- **Google Sheets**: di aplikasi Google Sheets pilih *Bagikan & ekspor → Kirim salinan → Excel (.xlsx)* ke WInote.
+- Rumus yang memakai sheet lain atau fungsi yang belum dikenal dipakai hasil terakhirnya saja (angka tetap).
+  Berkas .xls lama: simpan ulang sebagai .xlsx dulu.
+- **Simpan ke Excel**: Ekspor → **Excel (.xlsx)**: tiap tabel jadi satu sheet (nama sheet asli untuk catatan dari
+  Excel), rumus tetap rumus Excel, angka tetap angka dengan formatnya. Catatan dari Excel memakai format ini secara
+  bawaan.
