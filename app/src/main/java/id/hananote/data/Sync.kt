@@ -293,7 +293,7 @@ class SyncSummary(
 /**
  * Satu kali sinkron. Di awan, tiap buku = "b-<id>.json", tiap catatan = data "n-<id>.json" (judul, buku, urutan,
  * dihapus atau tidak, versi isinya) + isi "c-<id>.zip" (halaman, gambar, PDF, rekaman; untuk entri gambar: isi
- * karyanya). Sampul "s-<nama>", font "f-<nama>". Untuk tiap buku/catatan dibandingkan keadaannya saat sinkron terakhir:
+ * karyanya). Sampul "s-<nama>", font "f-<nama>", stiker gambar "k-<nama>". Untuk tiap buku/catatan dibandingkan keadaannya saat sinkron terakhir:
  * - hanya berubah di sini: dikirim; hanya berubah di awan: diterima;
  * - dihapus di satu sisi, diubah di sisi lain: yang diubah menang (tidak ada tulisan yang hilang);
  * - isi diubah di dua perangkat: versi perangkat lain disimpan sebagai catatan terpisah "(dari …)".
@@ -321,6 +321,8 @@ private class SyncEngine(
     private val stateFile = File(repo.dataRoot, STATE_FILE)
     private val notes = HashMap<String, Rec>()
     private val books = HashMap<String, Rec>()
+    /** Stiker gambar yang ada di sini dan di awan saat sinkron terakhir (untuk mengenali stiker yang dihapus). */
+    private val stickers = HashSet<String>()
     private var device = ""
     /** Nama perangkat seperti di Pengaturan (misalnya "Xiaomi Pad 7"), untuk judul salinan bentrok. */
     private val deviceName = runCatching {
@@ -352,6 +354,7 @@ private class SyncEngine(
             }
             read(o.optJSONObject("notes"), notes)
             read(o.optJSONObject("books"), books)
+            o.optJSONArray("stickers")?.let { a -> for (i in 0 until a.length()) stickers.add(a.optString(i)) }
         }
     }
 
@@ -363,6 +366,7 @@ private class SyncEngine(
             )
         }
         val o = JSONObject().put("device", device).put("notes", write(notes)).put("books", write(books))
+            .put("stickers", org.json.JSONArray(stickers.sorted()))
         val t = File(stateFile.parentFile, stateFile.name + ".tmp")
         t.writeText(o.toString())
         if (!t.renameTo(stateFile)) {
@@ -390,6 +394,7 @@ private class SyncEngine(
             syncNotes()
             save()
             syncFonts()
+            syncStickers()
         } finally {
             save()
             tmp.deleteRecursively()
@@ -556,6 +561,49 @@ private class SyncEngine(
             }
         }
         if (got) repo.refreshFonts()
+    }
+
+    /**
+     * Stiker gambar di menu Stiker: yang baru di satu perangkat dikirim/diterima; yang dihapus di satu perangkat
+     * (sudah pernah sama di kedua sisi) ikut dihapus di sisi lain.
+     */
+    private fun syncStickers() {
+        val pattern = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,120}")
+        val dir = repo.stickersFolder
+        val local = dir.listFiles { f -> f.isFile && (f.name.endsWith(".png") || f.name.endsWith(".jpg")) }?.associateBy { it.name } ?: emptyMap()
+        val remote = idsWith("k-", "").filter { pattern.matches(it) }.toHashSet()
+        var changed = false
+        for ((n, f) in local) {
+            if (!pattern.matches(n) || n in remote || f.length() > 20L * 1024 * 1024) continue
+            if (n in stickers) {
+                // Pernah ada di awan, sekarang tidak: dihapus di perangkat lain.
+                f.delete()
+                stickers.remove(n)
+                changed = true
+            } else {
+                guard("stiker $n") {
+                    byName["k-$n"] = store.putFile("k-$n", null, if (n.endsWith(".jpg")) "image/jpeg" else "image/png", f)
+                    stickers.add(n)
+                }
+            }
+        }
+        for (n in remote) {
+            if (local.containsKey(n)) { stickers.add(n); continue }
+            if (n in stickers) {
+                // Dihapus di sini sejak sinkron terakhir: hapus juga di awan.
+                guard("stiker $n") {
+                    byName.remove("k-$n")?.let { store.delete(it.id) }
+                    stickers.remove(n)
+                }
+            } else {
+                guard("stiker $n") {
+                    store.getFile(byName.getValue("k-$n").id, File(dir, n))
+                    stickers.add(n)
+                    changed = true
+                }
+            }
+        }
+        if (changed) repo.refreshStickers()
     }
 
     // ---------------- catatan ----------------

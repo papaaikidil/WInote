@@ -993,6 +993,7 @@ class Repository private constructor(context: Context) {
         saveBitmap(bmp, stickersDir, "stk_")
         bmp.recycle()
         _stickers.value = scanStickers()
+        Sync.request(2_000)
         return true
     }
 
@@ -1008,13 +1009,21 @@ class Repository private constructor(context: Context) {
         saveBitmap(bmp, stickersDir, "stk_")
         bmp.recycle()
         _stickers.value = scanStickers()
+        Sync.request(2_000)
         return true
     }
 
     fun deleteSticker(f: File) {
         if (f.parentFile == stickersDir) f.delete()
         _stickers.value = scanStickers()
+        Sync.request(2_000)
     }
+
+    /** Folder stiker gambar (untuk sinkron Google Drive). */
+    val stickersFolder: File get() = stickersDir
+
+    /** Daftar stiker dibaca ulang (mis. sesudah stiker dari perangkat lain diterima). */
+    fun refreshStickers() { _stickers.value = scanStickers() }
 
     /** Salin stiker ke folder catatan supaya catatan tetap utuh walau stikernya dihapus dari menu. */
     fun placeSticker(noteId: String, sticker: File): Triple<String, Int, Int>? {
