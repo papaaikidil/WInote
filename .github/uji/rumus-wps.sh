@@ -116,15 +116,19 @@ pelan '!D2+1'
 lihat antarhalaman-ketik
 adb shell "run-as $PKG sh -c 'cat files/crash/* 2>/dev/null'" < /dev/null > $OUT/app-crash-1.txt
 adb logcat -d | grep -iE "AndroidRuntime|ANR in|FATAL|hananote" | tail -80 > $OUT/log-1.txt
-# ---- 2. Ketuk sel menyisipkan alamat
-perintah sel:4:1 3
-pelan '='
-perintah ketuk-sel:1:1 2
-perintah ketuk-sel:2:1 2
-lihat ketuk-ganti
-pelan '+'
-perintah ketuk-sel:3:1 2
+# ---- 2. Ketuk sel menyisipkan alamat (=B2 lalu diganti B3, + B4)
+perintah uji-ketuk-rumus 5
 lihat ketuk-dua-alamat
+# ---- Kecepatan: ketik teks biasa vs rumus (catatan "spent ... KeyEvent" dari sistem)
+perintah sel:0:3 3
+adb logcat -c
+pelan 'abcd'
+echo "biasa: $(adb logcat -d | grep -c 'spent.*KeyEvent')" | tee -a $OUT/hasil.txt
+adb shell input keyevent 67; adb shell input keyevent 67; adb shell input keyevent 67; adb shell input keyevent 67
+perintah sel:4:0 3
+adb logcat -c
+pelan '=SUM'
+echo "rumus: $(adb logcat -d | grep -c 'spent.*KeyEvent')" | tee -a $OUT/hasil.txt
 # ---- 3. Saran fungsi
 perintah sel:4:2 3
 pelan '=SU'

@@ -2571,7 +2571,7 @@ class InkView(context: Context) : View(context) {
         m.invert(inv)
         val vis = RectF(0f, 0f, c.width.toFloat(), c.height.toFloat())
         inv.mapRect(vis)
-        InkRenderer.drawLayers(c, content.strokes, content.texts, content.items, dir, s, vis, Paint(), Paint(), Path(), null)
+        rawCellScope { InkRenderer.drawLayers(c, content.strokes, content.texts, content.items, dir, s, vis, Paint(), Paint(), Path(), null) }
         c.restore()
     }
 

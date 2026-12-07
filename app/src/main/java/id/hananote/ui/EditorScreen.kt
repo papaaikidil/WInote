@@ -2649,6 +2649,17 @@ class EditorController(private val repo: Repository, val noteId: String) {
                 cellTapped(t, r, c)
             }
             cmd.startsWith("panel-rumus:") -> openFormulaPanel(cmd.removePrefix("panel-rumus:").toIntOrNull() ?: 0)
+            // Ketuk sel saat mengetik rumus, tanpa jeda (am start di antara langkah menutup keyboard dan mengakhiri ketikan).
+            cmd == "uji-ketuk-rumus" -> {
+                val t = v.contentSnapshot().items.lastOrNull { it is TableItem } as? TableItem ?: return
+                editCell(t, 4, 1)
+                onTypeInput(TextFieldValue("=", TextRange(1)))
+                v.typingCell()?.first?.let { cellTapped(it, 1, 1) }
+                v.typingCell()?.first?.let { cellTapped(it, 2, 1) }
+                typeValue?.let { onTypeInput(TextFieldValue(it.text + "+", TextRange(it.text.length + 1))) }
+                v.typingCell()?.first?.let { cellTapped(it, 3, 1) }
+                CrashLog.note("uji ketuk rumus: ${typeValue?.text}")
+            }
             cmd.startsWith("ke-halaman:") -> { finishEditing(commit = true); showPage((cmd.removePrefix("ke-halaman:").toIntOrNull() ?: 1) - 1) }
             cmd.startsWith("sel:") -> {
                 val (r, c) = cmd.removePrefix("sel:").split(':').map { it.toInt() }
