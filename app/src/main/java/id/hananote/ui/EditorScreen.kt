@@ -292,6 +292,9 @@ import id.hananote.ink.RuledLines
 import id.hananote.ink.DocContent
 import id.hananote.ink.DocPage
 import id.hananote.ink.ExportFormat
+import id.hananote.sheet.XBook
+import id.hananote.sheet.SheetLayout
+import id.hananote.sheet.XlsxWriter
 import id.hananote.ink.Exporter
 import id.hananote.ink.WordExport
 import id.hananote.ink.InkLanguage
@@ -446,6 +449,8 @@ private const val PAGE_CACHE = 14
 class EditorController(private val repo: Repository, val noteId: String) {
     /** Catatan ini dibuka dari dokumen Word: ekspor Word bawaannya "Seperti halaman" (tetap bisa diedit). */
     val fromWord: Boolean by lazy { repo.wordInfo(noteId) != null }
+    /** Catatan ini dibuka dari lembar kerja (Excel/CSV): ekspor bawaannya kembali ke Excel. */
+    val fromSheet: Boolean by lazy { repo.sheetInfo(noteId) != null }
 
     private val prefs = repo.prefs
 
@@ -2936,6 +2941,25 @@ class EditorController(private val repo: Repository, val noteId: String) {
                         withContext(Dispatchers.Default) {
                             Exporter.writePdf(parts, imageDir, f) { i -> exportBusy = "Menyusun PDF: halaman ${i + 1} dari ${targets.size}…" }
                         }
+                        files.add(f)
+                    }
+                    format == ExportFormat.XLSX -> {
+                        // Tiap tabel jadi satu sheet Excel; rumus ikut sebagai rumus Excel.
+                        val info = withContext(Dispatchers.IO) { repo.sheetInfo(noteId) }
+                        val parts = ArrayList<Pair<PageMeta, PageContent>>()
+                        targets.forEachIndexed { i, meta ->
+                            exportBusy = "Menyusun Excel: halaman ${i + 1} dari ${targets.size}…"
+                            parts.add(meta to contentOf(meta))
+                        }
+                        val sheets = SheetLayout.export(parts, { m -> pages.indexOfFirst { it.id == m.id } + 1 }, info).sheets
+                        if (sheets.isEmpty()) {
+                            exportBusy = null
+                            notice = if (several) "Tidak ada tabel di halaman yang dipilih. Ekspor Excel menyimpan tabel saja."
+                            else "Tidak ada tabel di halaman ini. Ekspor Excel menyimpan tabel saja."
+                            return@launch
+                        }
+                        val f = File(dir, "$base.xlsx")
+                        withContext(Dispatchers.IO) { f.outputStream().use { XlsxWriter.write(XBook(sheets), it) } }
                         files.add(f)
                     }
                     format != ExportFormat.DOCX -> {
@@ -5579,6 +5603,7 @@ fun EditorScreen(
     val savePng = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.PNG.mime)) { c.saveExportTo(context, it) }
     val saveJpg = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.JPG.mime)) { c.saveExportTo(context, it) }
     val saveDocx = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.DOCX.mime)) { c.saveExportTo(context, it) }
+    val saveXlsx = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.XLSX.mime)) { c.saveExportTo(context, it) }
     val savePdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.PDF.mime)) { c.saveExportTo(context, it) }
     val saveFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { c.saveExportToFolder(context, it) }
     val exportJob = c.exportReady
@@ -5602,6 +5627,7 @@ fun EditorScreen(
                     ExportFormat.PNG -> savePng
                     ExportFormat.JPG -> saveJpg
                     ExportFormat.DOCX -> saveDocx
+                    ExportFormat.XLSX -> saveXlsx
                     ExportFormat.PDF -> savePdf
                 }
                 runCatching { launcher.launch(job.files[0].name) }.onFailure {
@@ -8705,8 +8731,8 @@ private fun MiniCalendar(month: YearMonth, picked: LocalDate, today: LocalDate, 
 private fun ExportDialog(c: EditorController, onDismiss: () -> Unit) {
     val context = LocalContext.current
     // Catatan dari dokumen Word: bawaannya kembali ke Word, semua halaman, seperti halaman.
-    var format by rememberSaveable { mutableStateOf(if (c.fromWord) ExportFormat.DOCX else ExportFormat.PNG) }
-    var all by rememberSaveable { mutableStateOf(c.fromWord) }
+    var format by rememberSaveable { mutableStateOf(if (c.fromWord) ExportFormat.DOCX else if (c.fromSheet) ExportFormat.XLSX else ExportFormat.PNG) }
+    var all by rememberSaveable { mutableStateOf(c.fromWord || c.fromSheet) }
     var doc by rememberSaveable { mutableStateOf(if (c.fromWord) DocContent.LAYOUT else DocContent.BOTH) }
     // Pilih halaman tertentu (mis. "1-3, 5"): mengambil sebagian halaman jadi berkas baru.
     var picking by rememberSaveable { mutableStateOf(false) }
@@ -8767,6 +8793,13 @@ private fun ExportDialog(c: EditorController, onDismiss: () -> Unit) {
                                 DocContent.PAGES -> "Tiap halaman jadi gambar utuh di dokumen Word, persis seperti di layar."
                                 DocContent.TEXT -> "Teks ketik dan tulisan tangan dibaca jadi teks biasa yang bisa diedit. Gambar dan coretan tidak ikut."
                             },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else if (format == ExportFormat.XLSX) {
+                        Text(
+                            "Tiap tabel jadi satu sheet Excel: isi sel, rumus (tetap rumus), warna, sel gabungan, lebar kolom. " +
+                                "Tulisan tangan, gambar, dan teks di luar tabel tidak ikut. Bisa dibuka di Excel dan Google Sheets.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

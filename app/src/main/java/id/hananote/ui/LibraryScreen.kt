@@ -83,6 +83,7 @@ import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.foundation.layout.heightIn
@@ -192,6 +193,16 @@ private val WORD_TYPES = arrayOf(
     "application/vnd.ms-word.document.macroEnabled.12",
 )
 
+/** Jenis lembar kerja yang bisa dibuka (.xlsx, .csv; .xls lama diberi tahu supaya disimpan ulang). */
+private val SHEET_TYPES = arrayOf(
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "application/vnd.ms-excel",
+    "text/csv",
+    "text/comma-separated-values",
+    "text/tab-separated-values",
+    "application/csv",
+)
+
 private class LibActions(
     val selectBook: (String?) -> Unit,
     val openNote: (Note) -> Unit,
@@ -199,6 +210,7 @@ private class LibActions(
     val show: (LibDialog?) -> Unit,
     val importPdf: (bookId: String) -> Unit,
     val importWord: (bookId: String) -> Unit,
+    val importSheet: (bookId: String) -> Unit,
     val scanDoc: (bookId: String) -> Unit,
     val pinBook: (Book, Boolean) -> Unit,
     val pinNote: (Note, Boolean) -> Unit,
@@ -303,6 +315,23 @@ fun LibraryScreen(
             }
         }
     }
+    // Lembar kerja Excel/CSV: jadi catatan baru berisi tabel yang bisa diedit (satu halaman per sheet).
+    var sheetBusy by remember { mutableStateOf(false) }
+    val pickSheet = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val book = pdfBook
+        if (uri != null && book != null) {
+            sheetBusy = true
+            scope.launch {
+                val res = withContext(Dispatchers.IO) { runCatching { repo.createNoteFromSheet(context.applicationContext, book, uri) } }
+                sheetBusy = false
+                res.onSuccess { onOpenNote(it) }.onFailure { e ->
+                    CrashLog.note("buka lembar kerja gagal: ${e.javaClass.simpleName}: ${e.message}")
+                    wordError = (e as? id.hananote.sheet.SheetException)?.message
+                        ?: if (e is OutOfMemoryError) "Lembar kerja terlalu besar untuk dibuka." else "Lembar kerja ini tidak bisa dibuka."
+                }
+            }
+        }
+    }
     // Pindai dokumen: hasil PDF-nya langsung jadi catatan baru di buku yang dipilih.
     var scanError by remember { mutableStateOf<String?>(null) }
     val scanner = rememberDocScanner(
@@ -341,6 +370,10 @@ fun LibraryScreen(
                 pdfBook = book
                 runCatching { pickWord.launch(WORD_TYPES) }
             },
+            importSheet = { book ->
+                pdfBook = book
+                runCatching { pickSheet.launch(SHEET_TYPES) }
+            },
             scanDoc = { book ->
                 pdfBook = book
                 scanner()
@@ -366,6 +399,20 @@ fun LibraryScreen(
             confirmButton = {},
         )
     }
+    if (sheetBusy) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("Membuka lembar kerja") },
+            text = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
+                    Spacer(Modifier.width(14.dp))
+                    Text("Menyusun tabel…")
+                }
+            },
+            confirmButton = {},
+        )
+    }
     if (wordBusy) {
         AlertDialog(
             onDismissRequest = {},
@@ -383,7 +430,7 @@ fun LibraryScreen(
     wordError?.let { msg ->
         AlertDialog(
             onDismissRequest = { wordError = null },
-            title = { Text("Dokumen Word tidak bisa dibuka") },
+            title = { Text("Berkas tidak bisa dibuka") },
             text = { Text(msg) },
             confirmButton = { TextButton(onClick = { wordError = null }) { Text("OK") } },
         )
@@ -1223,6 +1270,7 @@ private fun LibraryDialogs(
             repo.prefs, onDismiss,
             onPdf = { actions.importPdf(dialog.bookId); onDismiss() },
             onWord = { actions.importWord(dialog.bookId); onDismiss() },
+            onSheet = { actions.importSheet(dialog.bookId); onDismiss() },
             onScan = { actions.scanDoc(dialog.bookId); onDismiss() },
         ) { title, w, h, template, color ->
             val n = repo.createNote(dialog.bookId, title, w, h, template, color)
@@ -1573,6 +1621,7 @@ private fun NewNoteDialog(
     onDismiss: () -> Unit,
     onPdf: () -> Unit,
     onWord: () -> Unit,
+    onSheet: () -> Unit,
     onScan: () -> Unit,
     onCreate: (String, Float, Float, PaperTemplate, Int) -> Unit,
 ) {
@@ -1615,6 +1664,11 @@ private fun NewNoteDialog(
                     Icon(Icons.Filled.Description, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
                     Text("Buka dokumen Word…")
+                }
+                OutlinedButton(onClick = onSheet, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Filled.TableChart, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Buka Excel / Google Sheets / CSV…")
                 }
                 OutlinedButton(onClick = onScan, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Filled.DocumentScanner, contentDescription = null)

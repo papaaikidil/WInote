@@ -60,19 +60,24 @@ class MainActivity : ComponentActivity() {
         val type = intent.type ?: runCatching { contentResolver.getType(uri) }.getOrNull().orEmpty()
         val name = repo.displayName(app, uri).orEmpty()
         val pdf = type == "application/pdf" || uri.toString().endsWith(".pdf", ignoreCase = true)
-        Toast.makeText(this, if (pdf) "Membuka PDF…" else "Membuka dokumen Word…", Toast.LENGTH_SHORT).show()
+        val lower = (name + " " + uri.toString()).lowercase()
+        val sheet = !pdf && (type.contains("spreadsheet") || type.contains("excel") || type.contains("csv") ||
+            type == "text/tab-separated-values" || Regex("""\.(xlsx|xlsm|xls|csv|tsv)\b""").containsMatchIn(lower))
+        Toast.makeText(this, if (pdf) "Membuka PDF…" else if (sheet) "Membuka lembar kerja…" else "Membuka dokumen Word…", Toast.LENGTH_SHORT).show()
         lifecycleScope.launch {
             val res = withContext(Dispatchers.IO) {
                 runCatching {
                     val book = repo.importBook()
                     if (pdf) repo.createNoteFromPdf(app, book, uri) ?: throw WordException("PDF ini tidak bisa dibuka (rusak atau berkata sandi).")
+                    else if (sheet) repo.createNoteFromSheet(app, book, uri)
                     else repo.createNoteFromWord(app, book, uri)
                 }
             }
             res.onSuccess { openRequest.value = it.id }
                 .onFailure { e ->
                     CrashLog.note("buka berkas gagal: ${e.javaClass.simpleName}: ${e.message}")
-                    val msg = (e as? WordException)?.message ?: "Dokumen ${name.ifEmpty { "ini" }} tidak bisa dibuka."
+                    val msg = (e as? WordException)?.message ?: (e as? id.hananote.sheet.SheetException)?.message
+                        ?: "Dokumen ${name.ifEmpty { "ini" }} tidak bisa dibuka."
                     Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
                 }
         }
@@ -100,7 +105,13 @@ class MainActivity : ComponentActivity() {
                 val pdf = intent.getStringExtra("uji_pdf")
                 // Uji: catatan baru dari dokumen Word di folder data aplikasi (seperti "Buka dokumen Word…").
                 val word = intent.getStringExtra("uji_word")
-                val n = if (word != null) {
+                // Uji: catatan baru dari lembar kerja di folder data aplikasi (seperti "Buka Excel…").
+                val sheetFile = intent.getStringExtra("uji_sheet")
+                val n = if (sheetFile != null) {
+                    runCatching {
+                        repo.createNoteFromSheet(applicationContext, repo.importBook(), android.net.Uri.fromFile(java.io.File(filesDir, sheetFile)))
+                    }.onFailure { CrashLog.note("uji sheet: ${it.javaClass.simpleName}: ${it.message}") }.getOrNull()
+                } else if (word != null) {
                     runCatching {
                         repo.createNoteFromWord(applicationContext, repo.importBook(), android.net.Uri.fromFile(java.io.File(filesDir, word)))
                     }.onFailure { CrashLog.note("uji word: ${it.javaClass.simpleName}: ${it.message}") }.getOrNull()
@@ -169,6 +180,7 @@ class MainActivity : ComponentActivity() {
     /** Uji (APK debug): "uji_ekspor_word" = catatan itu diekspor ke Word "seperti halaman" (files/ekspor.docx). */
     private fun handleExportTest(intent: Intent?) {
         handleImageTest(intent)
+        handleSheetExportTest(intent)
         val noteId = intent?.getStringExtra("uji_ekspor_word") ?: return
         if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0) return
         intent.removeExtra("uji_ekspor_word")
@@ -182,6 +194,27 @@ class MainActivity : ComponentActivity() {
                 val note = repo.notes.value.first { it.id == noteId }
                 val parts = repo.loadPages(noteId).map { it to repo.loadContent(noteId, it.id) }
                 WordExport.write(note.title, parts, repo.noteDir(noteId), repo.wordInfo(noteId), out) {}
+            }
+            done.writeText(r.exceptionOrNull()?.let { "GAGAL ${it.javaClass.simpleName}: ${it.message}" } ?: "OK")
+        }.start()
+    }
+
+    /** Uji (APK debug): "uji_ekspor_excel" = tabel-tabel catatan itu diekspor ke Excel (files/ekspor.xlsx). */
+    private fun handleSheetExportTest(intent: Intent?) {
+        val noteId = intent?.getStringExtra("uji_ekspor_excel") ?: return
+        if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0) return
+        intent.removeExtra("uji_ekspor_excel")
+        val repo = Repository.get(applicationContext)
+        Thread {
+            val out = java.io.File(filesDir, "ekspor.xlsx")
+            val done = java.io.File(filesDir, "ekspor-selesai.txt")
+            out.delete()
+            done.delete()
+            val r = runCatching {
+                val metas = repo.loadPages(noteId)
+                val parts = metas.map { it to repo.loadContent(noteId, it.id) }
+                val book = id.hananote.sheet.SheetLayout.export(parts, { m -> metas.indexOfFirst { it.id == m.id } + 1 }, repo.sheetInfo(noteId))
+                out.outputStream().use { id.hananote.sheet.XlsxWriter.write(book, it) }
             }
             done.writeText(r.exceptionOrNull()?.let { "GAGAL ${it.javaClass.simpleName}: ${it.message}" } ?: "OK")
         }.start()

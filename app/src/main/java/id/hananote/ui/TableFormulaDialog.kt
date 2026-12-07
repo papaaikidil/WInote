@@ -169,9 +169,14 @@ fun FormulaDialog(pick: FormulaPick, preview: (String) -> String, onDismiss: () 
                 CellMap(pick, onPick = { insert(it) })
                 Text(
                     "Nama sel = huruf kolom + nomor baris (A1 = kolom pertama, baris pertama). " +
-                        "Contoh: =B2*C2 · =SUM(B2:B6) · =B7*10% · =ROUND(B2/3;0).\n" +
-                        "ATAS, BAWAH, KIRI, KANAN = semua angka di arah itu. Isi fungsi dipisah titik koma (;). " +
-                        "Fungsi: SUM, AVERAGE, MIN, MAX, COUNT, PRODUCT, ROUND, ABS.\n" +
+                        "Contoh: =B2*C2 · =SUM(B2:B6) · =B7*10% · =IF(D2>100;\"Banyak\";\"Sedikit\") · " +
+                        "=SUMIF(B:B;\"Atsiri\";C:C) · =VLOOKUP(\"Daun\";A2:D9;3;FALSE).\n" +
+                        "ATAS, BAWAH, KIRI, KANAN = semua angka di arah itu. Isi fungsi dipisah titik koma (;); teks di dalam \"…\". " +
+                        "Fungsi seperti Excel: jumlah dan statistik (SUM, AVERAGE, MIN, MAX, COUNT, COUNTA, MEDIAN, SUMPRODUCT), " +
+                        "bersyarat (SUMIF, COUNTIF, AVERAGEIF, SUMIFS, COUNTIFS, MAXIFS), logika (IF, IFS, IFERROR, AND, OR, NOT), " +
+                        "pencarian (VLOOKUP, HLOOKUP, XLOOKUP, INDEX, MATCH, CHOOSE), angka (ROUND, ROUNDUP, ROUNDDOWN, INT, MOD, " +
+                        "ABS, POWER, SQRT), teks (CONCAT, &, LEFT, RIGHT, MID, LEN, UPPER, LOWER, TRIM, TEXT, VALUE), tanggal " +
+                        "(TODAY, DATE, YEAR, MONTH, DAY, DAYS, DATEDIF, EDATE, EOMONTH, NETWORKDAYS). Pembanding: = <> < <= > >=.\n" +
                         "Bila angka di tabel diubah, hasilnya ikut berubah. Angka boleh ber-Rp, ber-satuan (kg), atau persen.",
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant,

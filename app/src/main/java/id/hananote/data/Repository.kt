@@ -20,6 +20,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
+import id.hananote.sheet.SheetException
+import id.hananote.sheet.SheetFiles
+import id.hananote.sheet.SheetLayout
 import id.hananote.word.WImage
 import id.hananote.word.WordException
 import id.hananote.word.WordFiles
@@ -575,6 +578,59 @@ class Repository private constructor(context: Context) {
             throw e
         }
     }
+
+    /**
+     * Lembar kerja Excel (.xlsx, juga salinan dari Google Sheets) atau CSV → catatan baru: satu halaman per sheet
+     * dengan tabel yang bisa diedit dan rumusnya tetap dihitung. Nama sheet disimpan untuk disimpan kembali ke Excel.
+     */
+    fun createNoteFromSheet(context: Context, bookId: String, uri: Uri, title: String = ""): Note {
+        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+            val bos = java.io.ByteArrayOutputStream()
+            val buf = ByteArray(64 * 1024)
+            var total = 0L
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                total += n
+                if (total > 60L * 1024 * 1024) throw SheetException("Lembar kerja terlalu besar (lebih dari 60 MB).")
+                bos.write(buf, 0, n)
+            }
+            bos.toByteArray()
+        } ?: throw SheetException("Berkas tidak bisa dibuka.")
+        val src = displayName(context, uri)
+            ?: uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.')?.takeIf { it.isNotBlank() }
+        val book = SheetFiles.read(bytes, src ?: "Lembar kerja")
+        val id = UUID.randomUUID().toString()
+        val dir = File(notesRoot, id).apply { mkdirs() }
+        try {
+            val pages = SheetLayout.layout(book)
+            for (p in pages) PageIO.write(File(dir, "${p.meta.id}.bin"), p.content)
+            synchronized(lock) { writePages(id, pages.map { it.meta }) }
+            val sheets = org.json.JSONArray()
+            for ((i, p) in pages.withIndex()) sheets.put(JSONObject().put("page", p.meta.id).put("name", book.sheets[i].name))
+            writeAtomic(
+                File(dir, SHEET_INFO),
+                JSONObject().put("source", src.orEmpty()).put("sheets", sheets)
+                    .put("clipped", book.sheets.any { it.clipped }).put("frozen", book.sheets.sumOf { it.frozen }).toString(),
+            )
+            return synchronized(lock) {
+                val now = System.currentTimeMillis()
+                val note = Note(id, bookId, title.ifBlank { src ?: "Lembar kerja" }, now, now, pages.size, order = topNoteOrder(bookId))
+                _notes.value = _notes.value + note
+                saveNotes()
+                touchBook(bookId, now)
+                widgetsChanged()
+                note
+            }
+        } catch (e: Throwable) {
+            dir.deleteRecursively()
+            throw e
+        }
+    }
+
+    /** Catatan ini dibuka dari lembar kerja: nama berkas dan nama sheet tiap halaman (null bila bukan). */
+    fun sheetInfo(noteId: String): JSONObject? =
+        File(File(notesRoot, noteId), SHEET_INFO).takeIf { it.exists() }?.let { runCatching { JSONObject(it.readText()) }.getOrNull() }
 
     /** Gambar dari dokumen Word disimpan di folder catatan; null bila bukan gambar yang bisa ditampilkan. */
     private fun saveWordImage(dir: File, im: WImage): WordLayout.Saved? {
@@ -1594,6 +1650,7 @@ class Repository private constructor(context: Context) {
 
         /** Keterangan dokumen Word asal (batas kertas, font) di folder catatan yang dibuka dari Word. */
         const val WORD_INFO = "word.json"
+        const val SHEET_INFO = "sheet.json"
 
         /** Nama berkas yang boleh ada di dalam folder catatan. */
         private val SAFE_NAME = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,120}")
