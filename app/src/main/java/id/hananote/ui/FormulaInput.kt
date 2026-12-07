@@ -102,7 +102,7 @@ fun FormulaAssist(c: EditorController, value: TextFieldValue) {
     val text = value.text
     val caret = value.selection.start
     val scheme = MaterialTheme.colorScheme
-    val preview = remember(text, TableFormulas.bookVersion) { c.formulaPreview(text) }
+    val preview = remember(text, TableFormulas.bookVersion) { if (TableFormulas.isFormula(text)) c.formulaPreview(text) else "" }
     val word = remember(text, caret) { FormulaCatalog.wordAt(text, caret) }
     val suggestions = remember(text, caret) { word?.let { FormulaCatalog.suggest(text.substring(it.first, it.last + 1)) } ?: emptyList() }
     val call = remember(text, caret) { FormulaCatalog.callAt(text, caret) }

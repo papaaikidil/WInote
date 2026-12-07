@@ -100,7 +100,7 @@ object FormulaCatalog {
 
     /** Kata (nama fungsi) yang sedang diketik tepat sebelum [caret], beserta posisinya; null bila bukan. */
     fun wordAt(text: String, caret: Int): IntRange? {
-        if (caret <= 0 || caret > text.length || !TableFormulas.isFormula(text)) return null
+        if (caret <= 0 || caret > text.length || !text.trimStart().startsWith("=")) return null
         if (inString(text, caret)) return null
         var s = caret
         while (s > 0 && (text[s - 1].isLetter() || text[s - 1] == '.' || text[s - 1] == '_')) s--
@@ -154,7 +154,7 @@ object FormulaCatalog {
      * kursor tepat di ujungnya).
      */
     fun wantsRef(text: String, caret: Int, lastRef: IntRange?): Boolean {
-        if (!TableFormulas.isFormula(text) || inString(text, caret)) return false
+        if (!text.trimStart().startsWith("=") || inString(text, caret)) return false
         if (lastRef != null && lastRef.last + 1 == caret && lastRef.last < text.length) return true
         var k = caret - 1
         while (k >= 0 && text[k] == ' ') k--

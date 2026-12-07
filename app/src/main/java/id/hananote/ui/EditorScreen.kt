@@ -3857,7 +3857,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
         val old = typeValue ?: return
         if (!insertingRef && new.text != old.text) {
             lastRefRange = null
-            if (cellRange != null && typeKind == TypeKind.CELL && TableFormulas.isFormula(new.text)) clearCellRange()
+            if (cellRange != null && typeKind == TypeKind.CELL && new.text.trimStart().startsWith("=")) clearCellRange()
         }
         caretGoalX = Float.NaN
         if (typeKind == TypeKind.CELL && new.text.length == old.text.length + 1 && new.text.count { it == '\t' } > old.text.count { it == '\t' }) {
@@ -9634,7 +9634,7 @@ private fun InlineEditing(c: EditorController, fonts: List<FontEntry>, addedFont
         }
     }
     // Mengetik rumus di sel tabel: sel-sel yang dipakai diwarnai di tabel.
-    val formula = value?.text?.takeIf { c.typeKind == TypeKind.CELL && TableFormulas.isFormula(it) }
+    val formula = value?.text?.takeIf { c.typeKind == TypeKind.CELL && it.trimStart().startsWith("=") }
     LaunchedEffect(formula) { c.syncFormulaRefs(formula) }
     val anchor = c.floatAnchor ?: return
     val map = c.mapState

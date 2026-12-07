@@ -160,9 +160,7 @@ lihat hal2-ikut-berubah
 # ---- 7. HP
 adb shell wm size 1080x2400; adb shell wm density 420; sleep 6
 SIZE=$(adb shell wm size | tail -1 | sed 's/.*: //' | tr -d '\r'); W=${SIZE%x*}; H=${SIZE#*x}
-perintah sel:4:0 3
-pelan '=SUM'
-perintah ketuk-sel:1:1 2
+perintah uji-ketuk-rumus 5
 lihat hp-rumus
 adb shell wm size reset; adb shell wm density reset
 adb logcat -d -b crash > $OUT/crash.txt 2>&1
