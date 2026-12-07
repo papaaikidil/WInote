@@ -1,0 +1,5 @@
+catatan excel: 85883c62-4c73-44da-87a4-9cbfb8ac641f
+{"source":"contoh","sheets":[{"page":"9a0711e2-f651-4e48-9c0b-c0eb05681a35","name":"Penjualan"},{"page":"a5f62b79-fc8d-4f69-8419-d85a189a371d","name":"Sheet2"}],"clipped":false,"frozen":1}
+OK
+-rw-r--r-- 1 runner runner 3806 Dec  7 01:25 uji-hasil/ekspor.xlsx
+selesai
