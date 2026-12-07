@@ -12,8 +12,11 @@ import id.hananote.data.TableStyle
 import id.hananote.data.TextItem
 import id.hananote.ink.InkRenderer
 import id.hananote.word.WordLayout
+import android.graphics.Paint
+import android.text.TextPaint
 import java.util.UUID
 import kotlin.math.max
+import kotlin.math.min
 
 /**
  * Lembar kerja → halaman WInote: satu halaman per sheet, berisi nama sheet dan satu tabel utuh (tidak dipecah,
@@ -70,18 +73,34 @@ object SheetLayout {
         content.texts.add(title)
         val top = MARGIN + TITLE * 2.2f
         // Huruf 10 poin sedikit lebih lebar dari Calibri 11 di Excel: kolom dilebarkan supaya isinya tetap muat.
-        val widths = s.colWidths.map { (it * 1.12f).coerceAtLeast(14f) }
-        val tw = widths.sum()
+        val widths = s.colWidths.map { (it * 1.12f).coerceAtLeast(14f) }.toMutableList()
         val merges = s.merges.map { CellSpan(it[0], it[1], it[2], it[3]) }
-        // Baris pertama tebal semua = baris judul.
+        // Baris pertama yang sebagian besar tebal = baris judul.
         val firstRow = (0 until s.cols).filter { s.cells[it].isNotBlank() }
-        val header = s.rows > 1 && firstRow.isNotEmpty() && firstRow.all { s.bold[it] }
+        val header = s.rows > 1 && firstRow.isNotEmpty() && firstRow.count { s.bold[it] } * 5 >= firstRow.size * 3
         val fills = s.fills.mapIndexed { k, f -> if (f == 0 && header && k < s.cols) HEADER_FILL else f }
         val style = TableStyle(borders = TableBorders.ALL, lineWidth = 0.5f)
-        val probe = TableItem(
-            MARGIN, top, tw, s.rows * 20f, s.rows, s.cols, LINE, widths.toFloatArray(), null, header, s.cells,
+        fun table(rowSizes: FloatArray?, h: Float) = TableItem(
+            MARGIN, top, widths.sum(), h, s.rows, s.cols, LINE, widths.toFloatArray(), rowSizes, header, s.cells,
             TEXT, FontRegistry.DEFAULT, Align.LEFT, style, fills, merges,
         )
+        // Kolom dilebarkan secukupnya supaya angka, tanggal, dan teks pendek tidak terpotong ke baris kedua
+        // (Excel menampilkannya satu baris); teks panjang tetap dibungkus mulai lebar 220 poin.
+        val first = table(null, s.rows * 20f)
+        val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = TEXT
+            typeface = FontRegistry.typeface(FontRegistry.DEFAULT)
+        }
+        val padW = InkRenderer.cellPad(first) * 2f + 3f
+        for (sp in first.spans()) {
+            if (sp.cs != 1) continue
+            val text = first.shownCell(sp.r, sp.c)
+            if (text.isEmpty()) continue
+            val w = text.split('\n').maxOf { paint.measureText(it) } + padW
+            widths[sp.c] = max(widths[sp.c], min(w, 220f))
+        }
+        val tw = widths.sum()
+        val probe = table(null, s.rows * 20f)
         val pad = InkRenderer.cellPad(probe)
         val minRow = TEXT * 1.35f + pad * 2f
         val need = FloatArray(s.rows) { max(minRow, (s.rowHeights.getOrNull(it) ?: 0f) * 1.05f) }
@@ -92,11 +111,8 @@ object SheetLayout {
             need[sp.r] = max(need[sp.r], h)
         }
         val th = need.sum()
-        val table = TableItem(
-            MARGIN, top, tw, th, s.rows, s.cols, LINE, widths.toFloatArray(), need, header, s.cells,
-            TEXT, FontRegistry.DEFAULT, Align.LEFT, style, fills, merges,
-        )
-        content.items.add(table)
+        val tbl = table(need, th)
+        content.items.add(tbl)
         val w = max(595f, tw + MARGIN * 2f)
         val h = max(842f, top + th + MARGIN)
         return WordLayout.Page(PageMeta(UUID.randomUUID().toString(), w, h, PaperTemplate.BLANK, 0xFFFFFFFF.toInt()), content)
