@@ -1185,19 +1185,18 @@ class Repository private constructor(context: Context) {
         val out = ArrayList<SearchHit>()
         for (note in _notes.value.sortedByDescending { it.updated }) {
             val bookTitle = books[note.bookId]?.title.orEmpty()
-            val inTitle = note.title.indexOf(q, ignoreCase = true)
-            if (inTitle >= 0) out.add(SearchHit(note, bookTitle, -1, note.title, inTitle, q.length))
+            TextFold.first(note.title, q)?.let { out.add(SearchHit(note, bookTitle, -1, note.title, it.start, it.length)) }
             for ((i, p) in loadPages(note.id).withIndex()) {
                 val text = searchableText(note.id, p.id)
-                val at = text.indexOf(q, ignoreCase = true)
-                if (at < 0) continue
+                val m = TextFold.first(text, q) ?: continue
+                val at = m.start
                 val from = (at - 48).coerceAtLeast(0)
-                val to = (at + q.length + 72).coerceAtMost(text.length)
+                val to = (m.end + 72).coerceAtMost(text.length)
                 var snippet = text.substring(from, to).replace('\n', ' ')
                 var start = at - from
                 if (from > 0) { snippet = "…$snippet"; start += 1 }
                 if (to < text.length) snippet = "$snippet…"
-                out.add(SearchHit(note, bookTitle, i, snippet, start, q.length))
+                out.add(SearchHit(note, bookTitle, i, snippet, start, m.length))
                 if (out.size >= limit) return out
             }
             if (out.size >= limit) break
@@ -1206,7 +1205,7 @@ class Repository private constructor(context: Context) {
     }
 
     /** Halaman yang indeksnya belum ada, tertinggal, atau tulisan tangannya belum terbaca. */
-    fun pagesNeedingIndex(handwritingReady: Boolean): List<Pair<String, PageMeta>> {
+    fun pagesNeedingIndex(handwritingReady: Boolean, redoHandwriting: Boolean = false): List<Pair<String, PageMeta>> {
         val out = ArrayList<Pair<String, PageMeta>>()
         for (note in _notes.value) {
             for (p in loadPages(note.id)) {
@@ -1217,7 +1216,9 @@ class Repository private constructor(context: Context) {
                     idx.lastModified() + 1500 < bin.lastModified() ||
                     (handwritingReady && runCatching { idx.bufferedReader().use { it.readLine() } }.getOrNull() == PageText.PARTIAL) ||
                     // Indeks lama tanpa letak baris tulisan tangan (dibutuhkan cari di dalam catatan).
-                    (handwritingReady && !linesFile(note.id, p.id).exists())
+                    (handwritingReady && !linesFile(note.id, p.id).exists()) ||
+                    // Bahasa tulisan berganti: halaman yang punya tulisan tangan terbaca dibaca ulang.
+                    (redoHandwriting && linesFile(note.id, p.id).length() > 0)
                 if (needs) out.add(note.id to p)
             }
         }

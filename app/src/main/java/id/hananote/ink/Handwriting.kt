@@ -16,6 +16,7 @@ import id.hananote.data.PageMeta
 import id.hananote.data.PaperSize
 import id.hananote.data.PaperTemplate
 import id.hananote.data.Stroke
+import id.hananote.data.TextFold
 import com.google.mlkit.nl.languageid.LanguageIdentification
 import com.google.mlkit.nl.languageid.LanguageIdentificationOptions
 import com.google.mlkit.nl.languageid.LanguageIdentifier
@@ -78,8 +79,11 @@ class RuledLines(val first: Float, val gap: Float) {
 /** Bahasa tulisan tangan yang dibaca. */
 enum class InkLanguage(val label: String) {
     AUTO("Otomatis (Indonesia + Inggris)"),
+    /** Seperti otomatis, ditambah baris yang ditulis dari kanan ke kiri dibaca sebagai huruf Arab. */
+    AUTO_AR("Otomatis + Arab (Indonesia, Inggris, Arab)"),
     ID("Bahasa Indonesia"),
     EN("Bahasa Inggris"),
+    AR("Bahasa Arab"),
 }
 
 /**
@@ -98,6 +102,10 @@ object Handwriting {
 
     private const val TAG_ID = "id"
     private const val TAG_EN = "en-US"
+    private const val TAG_AR = "ar"
+
+    /** Kamus Arab belum terunduh, padahal barisnya ditulis dengan huruf Arab. */
+    class MissingModel(val tag: String) : Exception("Kamus tulisan tangan '$tag' belum terunduh")
 
     @Volatile var language: InkLanguage = InkLanguage.AUTO
 
@@ -119,9 +127,30 @@ object Handwriting {
 
     private fun tags(lang: InkLanguage = language): List<String> = when (lang) {
         InkLanguage.AUTO -> listOf(TAG_ID, TAG_EN)
+        InkLanguage.AUTO_AR -> listOf(TAG_ID, TAG_AR, TAG_EN)
         InkLanguage.ID -> listOf(TAG_ID)
         InkLanguage.EN -> listOf(TAG_EN)
+        InkLanguage.AR -> listOf(TAG_AR)
     }
+
+    /** Kamus yang harus ada sebelum mulai membaca; sisanya (Inggris pada mode otomatis) diunduh di latar. */
+    private fun required(lang: InkLanguage = language): List<String> = when (lang) {
+        InkLanguage.AUTO -> listOf(TAG_ID)
+        InkLanguage.AUTO_AR -> listOf(TAG_ID, TAG_AR)
+        else -> tags(lang)
+    }
+
+    /** Bahasa ini ikut membaca huruf Arab. */
+    fun readsArabic(lang: InkLanguage = language) = lang == InkLanguage.AR || lang == InkLanguage.AUTO_AR
+
+    private fun nameOf(tag: String) = when (tag) {
+        TAG_ID -> "bahasa Indonesia"
+        TAG_EN -> "bahasa Inggris"
+        else -> "bahasa Arab (sekitar 20 MB)"
+    }
+
+    /** Nama kamus yang masih harus diunduh, untuk pesan ke pengguna; kosong bila semua sudah ada. */
+    suspend fun missingNames(): String = required().filter { !downloaded(it) }.joinToString(" dan ") { nameOf(it) }
 
     /** Kamus yang sudah pasti terunduh, supaya tidak ditanyakan berulang kali. */
     private val readyTags = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
@@ -136,20 +165,21 @@ object Handwriting {
     }
 
     /**
-     * Kamus utama sudah siap. Pada mode otomatis kamus utamanya Indonesia; kamus Inggris dipakai
-     * begitu tersedia, jadi menulis tetap bisa walau kamus Inggris belum terunduh.
+     * Kamus utama sudah siap. Pada mode otomatis kamus utamanya Indonesia (ditambah Arab pada mode otomatis + Arab);
+     * kamus Inggris dipakai begitu tersedia, jadi menulis tetap bisa walau kamus Inggris belum terunduh.
      */
-    suspend fun isReady(): Boolean = downloaded(tags()[0])
+    suspend fun isReady(): Boolean = required().all { downloaded(it) }
 
     suspend fun download(wifiOnly: Boolean = false) {
         val conditions = DownloadConditions.Builder().apply { if (wifiOnly) requireWifi() }.build()
-        val list = tags()
-        val first = list[0]
-        if (!downloaded(first)) {
-            RemoteModelManager.getInstance().download(model(first), conditions).awaitResult()
-            readyTags.add(first)
+        val need = required()
+        for (tag in need) {
+            if (!downloaded(tag)) {
+                RemoteModelManager.getInstance().download(model(tag), conditions).awaitResult()
+                readyTags.add(tag)
+            }
         }
-        for (tag in list.drop(1)) downloadInBackground(tag, wifiOnly)
+        for (tag in tags() - need.toSet()) downloadInBackground(tag, wifiOnly)
     }
 
     /** Unduh kamus tambahan tanpa membuat penulis menunggu. */
@@ -174,6 +204,11 @@ object Handwriting {
      * pengenal menganggapnya kata baru; tanpa spasi berarti lanjutan kata sebelumnya.
      */
     suspend fun recognizeAll(line: InkLine, preContext: String): List<String> {
+        val lang = language
+        val arabic = lang == InkLanguage.AR || (lang == InkLanguage.AUTO_AR && looksRightToLeft(line))
+        // Konteks hanya dari teks berhuruf sama: kalimat Latin tidak membantu menebak kata Arab, dan sebaliknya.
+        val tail = preContext.takeLast(20)
+        val pre = if (TextFold.hasArabic(tail) == arabic) preContext else ""
         // Bidang tulis setinggi satu baris, garis dasar di sekitar tiga perempat tingginya.
         val top = line.baseline - line.lineHeight * 0.72f
         val timed = line.strokes.all { it.times?.size == it.size }
@@ -190,11 +225,14 @@ object Handwriting {
         }
         val ink = builder.build()
         val context = RecognitionContext.builder()
-            .setPreContext(preContext.takeLast(20))
+            .setPreContext(pre.takeLast(20))
             .setWritingArea(WritingArea(line.areaWidth.coerceAtLeast(1f), line.lineHeight.coerceAtLeast(1f)))
             .build()
-        val lang = language
-        if (lang != InkLanguage.AUTO) return read(tags(lang)[0], ink, context).texts
+        if (arabic) {
+            if (!downloaded(TAG_AR)) throw MissingModel(TAG_AR)
+            return read(TAG_AR, ink, context).texts
+        }
+        if (lang == InkLanguage.ID || lang == InkLanguage.EN) return read(tags(lang)[0], ink, context).texts
         if (!downloaded(TAG_EN)) {
             // Kamus Inggris belum ada: baca dengan kamus Indonesia dulu, kamus Inggris diunduh di latar.
             if (!extraDownloadStarted) {
@@ -211,7 +249,7 @@ object Handwriting {
         val idR = pair.first
         val enR = pair.second
         if (idR == null || enR == null) return (idR ?: enR)?.texts ?: emptyList()
-        val chosen = if (preferEnglish(idR, enR, preContext)) enR to idR else idR to enR
+        val chosen = if (preferEnglish(idR, enR, pre)) enR to idR else idR to enR
         // Pilihan utama dulu, lalu dua tebakan teratas dari bahasa lainnya sebagai pilihan lain.
         return (chosen.first.texts + chosen.second.texts.take(2)).distinctBy { it.trim() }.take(6)
     }
@@ -244,6 +282,49 @@ object Handwriting {
             ((si - se) / max(1f, max(abs(si), abs(se)))).coerceIn(-1f, 1f)
         } else 0f
         return langVote * 0.6f + scoreVote * 0.4f > 0.12f
+    }
+
+    /**
+     * Baris ini ditulis dari kanan ke kiri (huruf Arab). Dinilai dari goresan besar saja, karena titik dan harakat
+     * biasa ditambahkan belakangan: goresan berikutnya yang berada di kiri goresan sebelumnya, dan goresan bersambung
+     * yang berjalan dari kanan ke kiri. Baris yang meragukan dianggap tulisan Latin.
+     */
+    fun looksRightToLeft(line: InkLine): Boolean = directionVotes(line.strokes, line.xHeight).let { (rtl, ltr) ->
+        rtl >= 2 && rtl >= ltr * 2
+    }
+
+    /** Suara arah tulis: (kanan ke kiri, kiri ke kanan). [unitHint] = perkiraan tinggi huruf kecil. */
+    fun directionVotes(strokes: List<Stroke>, unitHint: Float): Pair<Int, Int> {
+        val boxes = strokes.filter { it.size > 0 }.map { s ->
+            var l = s.xs[0]; var t = s.ys[0]; var r = l; var b = t
+            for (i in 1 until s.size) {
+                l = min(l, s.xs[i]); r = max(r, s.xs[i]); t = min(t, s.ys[i]); b = max(b, s.ys[i])
+            }
+            s to RectF(l, t, r, b)
+        }
+        if (boxes.isEmpty()) return 0 to 0
+        val heights = boxes.map { it.second.height() }.sorted()
+        val unit = max(max(unitHint, heights[heights.size / 2] * 0.5f), 2f)
+        var rtl = 0
+        var ltr = 0
+        var prev: RectF? = null
+        for ((s, b) in boxes) {
+            // Titik, harakat, dan coretan kecil diabaikan.
+            if (b.height() < unit * 0.5f && b.width() < unit * 0.9f) continue
+            if (b.width() > unit * 1.2f) {
+                // Goresan panjang yang bersambung (satu kata utuh) bernilai dua suara.
+                val dx = s.xs[s.size - 1] - s.xs[0]
+                val weight = if (abs(dx) > unit * 2.2f) 2 else 1
+                if (dx < -unit * 0.8f) rtl += weight else if (dx > unit * 0.8f) ltr += weight
+            }
+            val p = prev
+            if (p != null) {
+                val step = b.centerX() - p.centerX()
+                if (step < -unit * 0.4f) rtl++ else if (step > unit * 0.4f) ltr++
+            }
+            prev = b
+        }
+        return rtl to ltr
     }
 
     /**

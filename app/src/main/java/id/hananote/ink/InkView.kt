@@ -818,10 +818,32 @@ class InkView(context: Context) : View(context) {
             val l = InkRenderer.layoutFor(t)
             val last = l.lineCount - 1
             if (last < 0) continue
+            // Teks berhuruf Arab bersambung ke kiri, bukan ke kanan (lihat textOnLineRtl).
+            if (l.getParagraphDirection(last) == Layout.DIR_RIGHT_TO_LEFT) continue
             val tb = t.y + l.getLineBaseline(last)
             val endX = t.x + l.getLineRight(last)
             val tol = max(tolerance, t.size * 0.6f)
             if (abs(tb - baseline) <= tol && left >= t.x - t.size && left - endX < max(t.size * 5f, tol * 2f)) return t
+        }
+        return null
+    }
+
+    /**
+     * Teks berhuruf Arab di garis yang sama, tepat di kanan tulisan baru yang ujung kanannya [right]: huruf Arab
+     * ditulis dari kanan ke kiri, jadi tulisan baru menyambung di ujung kiri teks itu.
+     */
+    fun textOnLineRtl(baseline: Float, tolerance: Float, right: Float, exclude: Collection<TextItem>): TextItem? {
+        for (i in texts.indices.reversed()) {
+            val t = texts[i]
+            if (t in exclude) continue
+            val l = InkRenderer.layoutFor(t)
+            val last = l.lineCount - 1
+            if (last < 0) continue
+            if (l.getParagraphDirection(last) != Layout.DIR_RIGHT_TO_LEFT) continue
+            val tb = t.y + l.getLineBaseline(last)
+            val startX = t.x + l.getLineLeft(last)
+            val tol = max(tolerance, t.size * 0.6f)
+            if (abs(tb - baseline) <= tol && right <= t.x + t.width + t.size && startX - right < max(t.size * 5f, tol * 2f)) return t
         }
         return null
     }
@@ -831,6 +853,13 @@ class InkView(context: Context) : View(context) {
         val l = InkRenderer.layoutFor(t)
         val last = l.lineCount - 1
         return if (last < 0) t.x else t.x + l.getLineRight(last)
+    }
+
+    /** Ujung kiri baris terakhir sebuah teks (tempat teks Arab berlanjut). */
+    fun textStartX(t: TextItem): Float {
+        val l = InkRenderer.layoutFor(t)
+        val last = l.lineCount - 1
+        return if (last < 0) t.x else t.x + l.getLineLeft(last)
     }
 
     /** Teks ketik di baris tepat di atas (kalimat sebelumnya), untuk konteks membaca. */

@@ -67,10 +67,17 @@ object PageIndexer {
     /** Lengkapi indeks semua halaman yang belum punya atau sudah tertinggal. */
     suspend fun indexMissing(repo: Repository) {
         val ready = runCatching { Handwriting.isReady() }.getOrDefault(false)
-        val todo = repo.pagesNeedingIndex(ready)
+        // Pembacaan huruf Arab baru dinyalakan (atau dimatikan): tulisan tangan lama dibaca ulang, supaya tulisan
+        // Arab yang dulu terbaca sebagai huruf Latin ikut bisa dicari.
+        val arabic = Handwriting.readsArabic()
+        val redo = ready && repo.prefs.getBoolean(PREF_ARABIC, false) != arabic
+        val todo = repo.pagesNeedingIndex(ready, redo)
         for ((noteId, page) in todo) {
             val content = withContext(repo.writeDispatcher) { PageIO.read(repo.pageFile(noteId, page.id)) }
             lock.withLock { indexLocked(repo, noteId, page, content) }
         }
+        if (redo) repo.prefs.edit().putBoolean(PREF_ARABIC, arabic).apply()
     }
+
+    private const val PREF_ARABIC = "index_reads_arabic"
 }

@@ -286,6 +286,7 @@ import id.hananote.data.HighlighterColors
 import id.hananote.data.InkColors
 import id.hananote.data.WatercolorColors
 import id.hananote.data.PageContent
+import id.hananote.data.TextFold
 import id.hananote.data.TextItem
 import id.hananote.ink.Handwriting
 import id.hananote.ink.ImageCache
@@ -1229,7 +1230,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
         convertJob = main.launch {
             try {
                 if (!Handwriting.isReady()) {
-                    convert = ConvertState.Working("Mengunduh kamus tulisan tangan bahasa Indonesia. Hanya sekali dan perlu internet; setelah itu bisa dipakai offline.")
+                    convert = ConvertState.Working("Mengunduh kamus tulisan tangan ${Handwriting.missingNames()}. Hanya sekali dan perlu internet; setelah itu bisa dipakai offline.")
                     try {
                         Handwriting.download()
                     } catch (e: CancellationException) {
@@ -1305,8 +1306,18 @@ class EditorController(private val repo: Repository, val noteId: String) {
         val size = sizes[sizes.size / 2]
         val left = parts.minOf { it.first.box.left }
         val right = parts.maxOf { it.first.box.right }
-        val x = left.coerceIn(0f, maxOf(0f, pg.width - size * 3f))
-        val width = (right - x + size).coerceIn(size * 6f, maxOf(size * 6f, pg.width - x - 8f))
+        val x: Float
+        val width: Float
+        if (TextFold.startsRightToLeft(sb)) {
+            // Huruf Arab dirata kanan: ujung kanan teks tepat di ujung kanan tulisan tangannya.
+            val edge = (right + size * 0.3f).coerceIn(size * 3f, pg.width)
+            val w = (edge - left + size).coerceIn(size * 6f, maxOf(size * 6f, edge - 8f))
+            x = (edge - w).coerceAtLeast(0f)
+            width = edge - x
+        } else {
+            x = left.coerceIn(0f, maxOf(0f, pg.width - size * 3f))
+            width = (right - x + size).coerceIn(size * 6f, maxOf(size * 6f, pg.width - x - 8f))
+        }
         val first = parts.first().first
         val item = textOnBaseline(x, first.baseline, width, sb.toString(), size, first.color, lastFont)
         v.clearSelection()
@@ -1750,7 +1761,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
             main.launch {
                 val ready = runCatching { Handwriting.isReady() }.getOrDefault(false)
                 if (!ready) {
-                    notice = "Mengunduh kamus tulisan tangan (sekali saja, perlu internet)…"
+                    notice = "Mengunduh kamus tulisan tangan ${Handwriting.missingNames()} (sekali saja, perlu internet)…"
                     val ok = runCatching { Handwriting.download() }.isSuccess
                     notice = if (ok) "Kamus siap. Silakan menulis." else "Kamus belum bisa diunduh. Sambungkan internet, lalu coba lagi."
                 }
@@ -1810,7 +1821,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
         try {
             if (!Handwriting.isReady()) {
                 // Kamus belum ada: tulisan dibiarkan sebagai coretan.
-                notice = "Kamus tulisan tangan belum terunduh. Sambungkan internet sebentar."
+                notice = "Kamus tulisan tangan ${Handwriting.missingNames()} belum terunduh. Sambungkan internet sebentar."
                 runCatching { Handwriting.download() }
                 return
             }
@@ -1823,9 +1834,13 @@ class EditorController(private val repo: Repository, val noteId: String) {
             val add = ArrayList<TextItem>()
             var before = ""
             for (line in lines) {
-                // Teks yang sudah ada di garis yang sama dipakai sebagai konteks dan disambung.
+                // Teks yang sudah ada di garis yang sama dipakai sebagai konteks dan disambung. Huruf Arab ditulis
+                // dari kanan ke kiri, jadi teks sambungannya ada di sebelah kanan tulisan baru.
                 val tolerance = ruled?.gap?.times(0.5f) ?: (line.lineHeight * 0.45f)
-                val target = v.textOnLine(line.baseline, tolerance, line.box.left, removeTexts)
+                val rtlGuess = Handwriting.language == InkLanguage.AR ||
+                    (Handwriting.language == InkLanguage.AUTO_AR && Handwriting.looksRightToLeft(line))
+                var target = if (rtlGuess) v.textOnLineRtl(line.baseline, tolerance, line.box.right, removeTexts)
+                else v.textOnLine(line.baseline, tolerance, line.box.left, removeTexts)
                 val pre = when {
                     target != null -> target.text
                     before.isNotEmpty() -> "$before "
@@ -1834,10 +1849,13 @@ class EditorController(private val repo: Repository, val noteId: String) {
                 val ranked = Handwriting.rank(Handwriting.recognizeAll(line, pre), pre)
                 val best = ranked.firstOrNull() ?: continue
                 val candidates = ranked.map { it.trim() }
+                val rtl = TextFold.startsRightToLeft(best)
+                if (target != null && rtl != rtlGuess) target = null
                 remove.addAll(line.strokes)
                 if (target != null) {
                     removeTexts.add(target)
-                    val gapEm = (line.box.left - v.textEndX(target)) / target.size
+                    val gapEm = if (rtl) (v.textStartX(target) - line.box.right) / target.size
+                    else (line.box.left - v.textEndX(target)) / target.size
                     val prefix = target.text + Handwriting.joiner(target.text, best, gapEm)
                     val options = candidates.map { caps(prefix, it) }
                     val joined = target.withText(prefix + options[0])
@@ -1846,8 +1864,17 @@ class EditorController(private val repo: Repository, val noteId: String) {
                     before = joined.text
                 } else {
                     val size = lastTextSize.coerceIn(9f, 48f)
-                    val x = line.box.left.coerceIn(0f, maxOf(0f, pg.width - size * 3f))
-                    val width = (pg.width - x - 8f).coerceAtLeast(size * 3f)
+                    val x: Float
+                    val width: Float
+                    if (rtl) {
+                        // Kotak dari tepi kiri halaman sampai ujung kanan tulisan; teks Arab dirata kanan di dalamnya.
+                        val edge = (line.box.right + size * 0.2f).coerceIn(size * 3f, pg.width)
+                        x = minOf(8f, edge - size * 3f).coerceAtLeast(0f)
+                        width = edge - x
+                    } else {
+                        x = line.box.left.coerceIn(0f, maxOf(0f, pg.width - size * 3f))
+                        width = (pg.width - x - 8f).coerceAtLeast(size * 3f)
+                    }
                     val options = candidates.map { caps(pre, it) }
                     val item = textOnBaseline(x, line.baseline, width, options[0], size, line.color, lastFont)
                     add.add(item)
@@ -2086,7 +2113,11 @@ class EditorController(private val repo: Repository, val noteId: String) {
         private set
 
     /** Bahasa suara mengikuti bahasa tulisan: Inggris bila dipilih, selain itu Indonesia. */
-    private fun voiceLanguage(): String = if (Handwriting.language == InkLanguage.EN) "en-US" else "id-ID"
+    private fun voiceLanguage(): String = when (Handwriting.language) {
+        InkLanguage.EN -> "en-US"
+        InkLanguage.AR -> "ar-SA"
+        else -> "id-ID"
+    }
 
     /** Dikte: buka jendelanya dulu; mendengarkan baru dimulai saat tombol Mulai diketuk. */
     fun startDictation(@Suppress("UNUSED_PARAMETER") context: Context) {
@@ -2671,6 +2702,54 @@ class EditorController(private val repo: Repository, val noteId: String) {
                 val n = cmd.removePrefix("pilih-sel:").split(':').map { it.toInt() }
                 v.selectCellRange(CellSpan(n[0], n[1], n[2] - n[0] + 1, n[3] - n[1] + 1))
             }
+            // Tulisan tangan Arab: bahasa tulisan, goresan contoh dari files/<berkas> (JSON [[x,y,x,y,…],…] dalam
+            // poin halaman, urut menulis) yang langsung terpilih, ubah jadi teks, dan cari.
+            cmd.startsWith("bahasa-tulisan:") -> runCatching { InkLanguage.valueOf(cmd.substringAfter(':')) }.getOrNull()?.let { chooseInkLanguage(it) }
+            cmd.startsWith("tulis-goresan:") -> {
+                val f = File(v.context.filesDir, cmd.substringAfter(':'))
+                val arr = runCatching { org.json.JSONArray(f.readText()) }.getOrNull() ?: return
+                var t = SystemClock.uptimeMillis()
+                val list = ArrayList<Stroke>()
+                for (k in 0 until arr.length()) {
+                    val a = arr.getJSONArray(k)
+                    val n = a.length() / 2
+                    if (n == 0) continue
+                    val xs = FloatArray(n) { a.getDouble(it * 2).toFloat() }
+                    val ys = FloatArray(n) { a.getDouble(it * 2 + 1).toFloat() }
+                    val st = Stroke(Tool.PEN, 0xFF1A1C21.toInt(), 2.4f, xs, ys, FloatArray(n) { 0.6f })
+                    st.bounds.set(xs.min(), ys.min(), xs.max(), ys.max())
+                    st.times = LongArray(n) { t + it * 8L }
+                    t += n * 8L + 180L
+                    list.add(st)
+                }
+                v.paste(InkClipboard.Content(list, emptyList(), emptyList()), 0f)
+            }
+            cmd == "jadi-teks" -> startConvert()
+            cmd == "lepas-pilihan" -> v.clearSelection()
+            cmd == "teks-halaman" -> {
+                val out = StringBuilder()
+                for (t in v.contentSnapshot().texts) out.append("${t.x} ${t.y} ${t.width} ${t.size}\t${t.text}\n")
+                File(v.context.filesDir, "uji-teks.txt").writeText(out.toString())
+            }
+            cmd.startsWith("uji-cari:") -> {
+                val q = runCatching { File(v.context.filesDir, cmd.substringAfter(':')).readText().trim() }.getOrNull() ?: return
+                val meta = page
+                val content = v.contentSnapshot()
+                main.launch {
+                    PageIndexer.index(repo, noteId, meta, content)
+                    val out = StringBuilder()
+                    out.append("indeks:\n").append(repo.readLines(noteId, meta.id).joinToString("\n") { "${it.first} ${it.second}" }).append('\n')
+                    val hits = withContext(Dispatchers.IO) { repo.search(q) }
+                    out.append("pustaka: ${hits.size}\n")
+                    for (h in hits) out.append("  hal ${h.pageIndex}: ${h.snippet} [${h.matchStart},${h.matchLength}]\n")
+                    openSearch()
+                    setSearch(q)
+                    delay(1500)
+                    out.append("catatan: ${searchHits.size}\n")
+                    for (h in searchHits) out.append("  ${h.pageIndex} ${h.rect} ${h.snippet}\n")
+                    File(v.context.filesDir, "uji-cari.txt").writeText(out.toString())
+                }
+            }
             cmd.startsWith("penjelasan:") -> {
                 val id = cmd.substringAfter(':').toIntOrNull() ?: return
                 val m = (v.selectedItem() as? MindMapItem) ?: return
@@ -2848,7 +2927,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
                 notice = "Bahasa tulisan: ${l.label}."
                 return@launch
             }
-            notice = "Mengunduh kamus tulisan tangan (sekali saja, perlu internet)…"
+            notice = "Mengunduh kamus tulisan tangan ${Handwriting.missingNames()} (sekali saja, perlu internet)…"
             val ok = runCatching { Handwriting.download() }.isSuccess
             notice = if (ok) "Kamus siap. Bahasa tulisan: ${l.label}." else "Kamus belum bisa diunduh. Sambungkan internet, lalu coba lagi."
         }
@@ -9097,7 +9176,8 @@ private fun InkLanguageDialog(current: InkLanguage, onDismiss: () -> Unit, onPic
                 }
                 Text(
                     "Otomatis membaca tiap baris dengan kamus Indonesia dan Inggris, lalu memakai yang paling cocok. " +
-                        "Kamus diunduh sekali (perlu internet), setelah itu bekerja tanpa internet.",
+                        "Otomatis + Arab juga mengenali baris yang ditulis dari kanan ke kiri sebagai huruf Arab. " +
+                        "Kamus diunduh sekali (perlu internet; kamus Arab sekitar 20 MB), setelah itu bekerja tanpa internet.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

@@ -8,6 +8,7 @@ import id.hananote.data.MindMapItem
 import id.hananote.data.PageContent
 import id.hananote.data.StickyItem
 import id.hananote.data.TableItem
+import id.hananote.data.TextFold
 import id.hananote.data.TextItem
 
 /** Satu kata yang ketemu saat mencari di dalam catatan: halaman ke-[pageIndex], kotaknya dalam satuan halaman. */
@@ -19,17 +20,8 @@ class NoteHit(val pageIndex: Int, val pageId: String, val rect: RectF, val snipp
  */
 object NoteSearch {
 
-    /** Semua posisi [q] di [text], tanpa membedakan huruf besar-kecil. */
-    fun occurrences(text: String, q: String): List<Int> {
-        if (q.isEmpty() || text.length < q.length) return emptyList()
-        val out = ArrayList<Int>()
-        var at = text.indexOf(q, 0, ignoreCase = true)
-        while (at >= 0) {
-            out.add(at)
-            at = text.indexOf(q, at + q.length, ignoreCase = true)
-        }
-        return out
-    }
+    /** Semua letak [q] di [text], tanpa membedakan huruf besar-kecil (dan harakat untuk tulisan Arab). */
+    fun occurrences(text: String, q: String): List<TextFold.Match> = TextFold.find(text, q)
 
     /** Cuplikan teks di sekitar kata yang ketemu, untuk daftar hasil. */
     fun snippet(text: String, at: Int, len: Int): String {
@@ -61,7 +53,7 @@ object NoteSearch {
             if (found.isEmpty()) continue
             InkRenderer.itemBounds(item, box)
             // Satu sorotan untuk bendanya, walau katanya muncul beberapa kali di dalamnya.
-            out.add(NoteHit(page, pageId, RectF(box), snippet(text, found[0], q.length)))
+            out.add(NoteHit(page, pageId, RectF(box), snippet(text, found[0].start, found[0].length)))
         }
     }
 
@@ -71,8 +63,9 @@ object NoteSearch {
         val layout = InkRenderer.layoutFor(t)
         // Cari di teks yang benar-benar digambar (poin dan penomoran bisa menambah tanda di awal baris).
         val shown = layout.text.toString()
-        for (at in occurrences(shown, q)) {
-            val end = at + q.length
+        for (m in occurrences(shown, q)) {
+            val at = m.start
+            val end = m.end
             val l0 = layout.getLineForOffset(at)
             val l1 = layout.getLineForOffset((end - 1).coerceAtLeast(at))
             for (ln in l0..l1) {
@@ -85,7 +78,7 @@ object NoteSearch {
                     t.x + maxOf(x0, x1), t.y + layout.getLineBottom(ln),
                 )
                 if (r.width() < 1f) r.right = r.left + t.size * 0.4f
-                out.add(NoteHit(page, pageId, r, snippet(shown, at, q.length)))
+                out.add(NoteHit(page, pageId, r, snippet(shown, at, m.length)))
             }
         }
     }
@@ -97,16 +90,20 @@ object NoteSearch {
     fun inHandwriting(lines: List<Pair<RectF, String>>, q: String, page: Int, pageId: String, out: MutableList<NoteHit>) {
         for ((box, text) in lines) {
             if (text.isEmpty()) continue
-            for (at in occurrences(text, q)) {
+            // Tulisan Arab mengalir dari kanan: huruf pertamanya di ujung kanan kotak baris.
+            val rtl = TextFold.startsRightToLeft(text)
+            for (m in occurrences(text, q)) {
+                val at = m.start
                 val f0 = at.toFloat() / text.length
-                val f1 = (at + q.length).toFloat() / text.length
+                val f1 = m.end.toFloat() / text.length
                 val w = box.width()
-                val r = RectF(box.left + w * f0, box.top, box.left + w * f1, box.bottom)
+                val r = if (rtl) RectF(box.right - w * f1, box.top, box.right - w * f0, box.bottom)
+                else RectF(box.left + w * f0, box.top, box.left + w * f1, box.bottom)
                 // Perkiraan: diberi sedikit kelonggaran supaya kata tulisan tangan tetap tercakup.
                 val slack = w * 0.03f
                 r.left = (r.left - slack).coerceAtLeast(box.left)
                 r.right = (r.right + slack).coerceAtMost(box.right)
-                out.add(NoteHit(page, pageId, r, snippet(text, at, q.length)))
+                out.add(NoteHit(page, pageId, r, snippet(text, at, m.length)))
             }
         }
     }
@@ -131,14 +128,15 @@ object NoteSearch {
             shown.append(chars[i])
         }
         val text = shown.toString()
-        for (at in occurrences(text, q)) {
+        for (m in occurrences(text, q)) {
+            val at = m.start
             var a = at
-            while (a < at + q.length && orig[a] < 0) a++
-            var z = at + q.length - 1
+            while (a < m.end && orig[a] < 0) a++
+            var z = m.end - 1
             while (z > a && orig[z] < 0) z--
             if (orig[a] < 0 || orig[z] < 0) continue
             val rects = layer.rects(orig[a], orig[z])
-            for (r in rects) out.add(NoteHit(page, pageId, RectF(r), snippet(text, at, q.length)))
+            for (r in rects) out.add(NoteHit(page, pageId, RectF(r), snippet(text, at, m.length)))
         }
     }
 }

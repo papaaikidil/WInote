@@ -151,7 +151,7 @@ fun NoteSearchBar(c: EditorController, modifier: Modifier = Modifier) {
 /** Cuplikan dengan kata yang dicari ditebalkan. */
 private fun marked(text: String, q: String): AnnotatedString = buildAnnotatedString {
     append(text)
-    for (at in NoteSearch.occurrences(text, q)) addStyle(SpanStyle(fontWeight = FontWeight.Bold), at, at + q.length)
+    for (m in NoteSearch.occurrences(text, q)) addStyle(SpanStyle(fontWeight = FontWeight.Bold), m.start, m.end)
 }
 
 /**
