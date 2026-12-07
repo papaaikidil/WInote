@@ -470,13 +470,25 @@ class TableItem(
     /** Ada sel berumus (diawali "="). */
     val hasFormulas: Boolean by lazy { this.cells.any { TableFormulas.isFormula(it) } }
 
+    /** Ada rumus yang memakai tabel di halaman lain ('Stok'!B5): hasilnya ikut berubah bila tabel itu berubah. */
+    private val usesOtherTables: Boolean by lazy { hasFormulas && this.cells.any { TableFormulas.isFormula(it) && it.contains('!') } }
+    @Volatile private var shownCache: List<String>? = null
+    @Volatile private var shownVersion = -1
+
     /** Isi sel yang tampil: hasil rumus untuk sel berumus, isi sel itu sendiri untuk yang lain. */
-    val shown: List<String> by lazy {
-        if (!hasFormulas) this.cells else TableFormulas.evaluate(rows, cols, this.cells) { r, c ->
-            val s = spanAt(r, c)
-            intArrayOf(s.r, s.c, s.rs, s.cs)
+    val shown: List<String>
+        get() {
+            if (!hasFormulas) return this.cells
+            val ver = if (usesOtherTables) TableFormulas.bookVersion else 0
+            shownCache?.let { if (shownVersion == ver) return it }
+            val out = TableFormulas.evaluate(rows, cols, this.cells) { r, c ->
+                val s = spanAt(r, c)
+                intArrayOf(s.r, s.c, s.rs, s.cs)
+            }
+            shownCache = out
+            shownVersion = ver
+            return out
         }
-    }
 
     /** Isi sel ([r], [c]) yang tampil (lihat [shown]). */
     fun shownCell(r: Int, c: Int): String = shown.getOrNull(r * cols + c) ?: ""

@@ -43,7 +43,7 @@ object SheetLayout {
         val sheets = ArrayList<XSheet>()
         for ((meta, content) in parts) {
             val tables = content.items.filterIsInstance<TableItem>().sortedWith(compareBy({ it.y }, { it.x }))
-            val base = names[meta.id]?.takeIf { it.isNotBlank() } ?: "Hal ${pageNumber(meta)}"
+            val base = names[meta.id]?.takeIf { it.isNotBlank() } ?: "Hal${pageNumber(meta)}"
             tables.forEachIndexed { k, t -> sheets.add(sheetOf(t, if (tables.size > 1) "$base (${k + 1})" else base)) }
         }
         return XBook(sheets)

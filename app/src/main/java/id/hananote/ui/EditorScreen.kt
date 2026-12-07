@@ -267,6 +267,7 @@ import id.hananote.data.CellSpan
 import id.hananote.data.TableItem
 import id.hananote.data.CardLook
 import id.hananote.data.TableFormulas
+import id.hananote.data.FormulaCatalog
 import id.hananote.data.TableFillColors
 import id.hananote.data.TableFillNames
 import id.hananote.data.TableStyle
@@ -831,8 +832,10 @@ class EditorController(private val repo: Repository, val noteId: String) {
         view = v
         v.readOnly = readMode
         v.laser = if (laserOn) laserTrail else null
+        TableFormulas.book = formulaBook
         v.onStrokesChanged = {
-            v.page?.let { dirtyPages.add(it.id); indexDirty.add(it.id); scheduleThumb(it.id) }
+            v.page?.let { dirtyPages.add(it.id); indexDirty.add(it.id); scheduleThumb(it.id); bookCache.remove(it.id) }
+            TableFormulas.bookVersion++
             scheduleSave()
             presentationFollow(changed = true)
             if (animView) refreshAnimInfo()
@@ -913,8 +916,10 @@ class EditorController(private val repo: Repository, val noteId: String) {
             if (editingText != null) finishEditing(commit = true)
         }
         v.onTextTapped = { t, at -> startEditing(t, at) }
-        v.onCellTapped = { t, r, cc -> editCell(t, r, cc) }
-        v.onCellRange = { id, box ->
+        v.onCellTapped = { t, r, cc -> cellTapped(t, r, cc) }
+        v.onCellRange = onRange@{ id, box ->
+            // Mengetik rumus: menyeret melewati beberapa sel menyisipkan rentangnya (seperti WPS/Excel).
+            if (box != null && formulaRangeTap(id, box)) return@onRange
             cellRange = if (box == null) null else v.tableById(id)?.let { t -> CellRangePick(id, box, t.rows, t.cols, t.cellsIn(box).size) }
             if (box != null && !prefs.getBoolean("hint_cell_range", false)) {
                 prefs.edit().putBoolean("hint_cell_range", true).apply()
@@ -1081,6 +1086,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
     }
 
     fun close() {
+        if (TableFormulas.book === formulaBook) TableFormulas.book = null
         stopPresentation()
         InkRenderer.PageNumbers.clear(this)
         PdfText.release()
@@ -2635,6 +2641,14 @@ class EditorController(private val repo: Repository, val noteId: String) {
             // Buka catatan lain di samping.
             cmd.startsWith("samping:") -> openSide(cmd.removePrefix("samping:"))
             // Ketik di sel baris:kolom tabel terakhir.
+            // Uji rumus ala WPS: ketuk sel r:c tabel yang sedang diketik, buka panel rumus, pindah halaman.
+            cmd.startsWith("ketuk-sel:") -> {
+                val (r, c) = cmd.removePrefix("ketuk-sel:").split(':').map { it.toInt() }
+                val t = v.typingCell()?.first ?: v.contentSnapshot().items.lastOrNull { it is TableItem } as? TableItem ?: return
+                cellTapped(t, r, c)
+            }
+            cmd.startsWith("panel-rumus:") -> openFormulaPanel(cmd.removePrefix("panel-rumus:").toIntOrNull() ?: 0)
+            cmd.startsWith("ke-halaman:") -> { finishEditing(commit = true); showPage((cmd.removePrefix("ke-halaman:").toIntOrNull() ?: 1) - 1) }
             cmd.startsWith("sel:") -> {
                 val (r, c) = cmd.removePrefix("sel:").split(':').map { it.toInt() }
                 val t = v.contentSnapshot().items.lastOrNull { it is TableItem } as? TableItem ?: return
@@ -3524,6 +3538,189 @@ class EditorController(private val repo: Repository, val noteId: String) {
     // ---------- rumus di sel tabel ----------
 
     /** Sel yang sedang diberi rumus lewat jendela Rumus. */
+
+    // ---------- mengetik rumus ala WPS: ketuk sel untuk alamat, saran fungsi, tabel di halaman lain ----------
+
+    /** Panel rumus yang terbuka: 0 tidak ada, 1 daftar fungsi, 2 sel di halaman lain. */
+    var formulaPanel by mutableIntStateOf(0)
+    /** Rentang teks alamat yang terakhir disisipkan dengan mengetuk sel (diganti bila sel lain diketuk). */
+    private var lastRefRange: IntRange? = null
+    private var insertingRef = false
+
+    /** Sel diketuk: saat mengetik rumus alamatnya disisipkan; selain itu pindah mengetik ke sel itu. */
+    fun cellTapped(t: TableItem, r: Int, cc: Int) {
+        val value = typeValue
+        val cur = view?.typingCell()
+        if (typeKind == TypeKind.CELL && value != null && cur != null && cur.first.id == t.id &&
+            FormulaCatalog.wantsRef(value.text, value.selection.start, lastRefRange)
+        ) {
+            val own = t.spanAt(cur.second, cur.third)
+            val hit = t.spanAt(r, cc)
+            if (!(own.r == hit.r && own.c == hit.c)) {
+                insertRef(TableFormulas.cellName(hit.r, hit.c))
+                return
+            }
+        }
+        editCell(t, r, cc)
+    }
+
+    /** Beberapa sel diseret saat mengetik rumus: rentangnya disisipkan. true bila sudah ditangani. */
+    private fun formulaRangeTap(tableId: Long, box: CellSpan): Boolean {
+        val value = typeValue ?: return false
+        val cur = view?.typingCell() ?: return false
+        if (typeKind != TypeKind.CELL || cur.first.id != tableId) return false
+        if (!FormulaCatalog.wantsRef(value.text, value.selection.start, lastRefRange)) return false
+        insertRef(TableFormulas.cellName(box.r, box.c) + ":" + TableFormulas.cellName(box.r + box.rs - 1, box.c + box.cs - 1))
+        return true
+    }
+
+    /** Sisipkan alamat [ref] di kursor (mengganti alamat hasil ketukan sebelumnya bila kursor tepat sesudahnya). */
+    fun insertRef(ref: String) {
+        val value = typeValue ?: return
+        val last = lastRefRange
+        val caret = value.selection.start
+        val from = if (last != null && last.last + 1 == caret && last.last < value.text.length) last.first else value.selection.min
+        val to = if (last != null && last.last + 1 == caret && last.last < value.text.length) caret else value.selection.max
+        val text = value.text.substring(0, from) + ref + value.text.substring(to)
+        insertingRef = true
+        try {
+            onTypeInput(TextFieldValue(text, TextRange(from + ref.length)))
+        } finally {
+            insertingRef = false
+        }
+        lastRefRange = from until from + ref.length
+    }
+
+    /** Sisipkan [s] di kursor; kursor mundur [back] huruf sesudahnya (misalnya di antara tanda kutip). */
+    fun formulaInsert(s: String, back: Int = 0) {
+        val value = typeValue ?: return
+        val from = value.selection.min
+        val text = value.text.substring(0, from) + s + value.text.substring(value.selection.max)
+        onTypeInput(TextFieldValue(text, TextRange(from + s.length - back)))
+    }
+
+    /** Ganti kata yang sedang diketik ([word]) dengan nama fungsi dan kurung buka. */
+    fun formulaComplete(word: IntRange?, fn: FormulaCatalog.Fn) {
+        val value = typeValue ?: return
+        val from = word?.first ?: value.selection.min
+        val to = word?.let { it.last + 1 } ?: value.selection.max
+        val ins = fn.name + if (fn.args.isEmpty()) "()" else "("
+        val text = value.text.substring(0, from) + ins + value.text.substring(to)
+        onTypeInput(TextFieldValue(text, TextRange(from + ins.length)))
+    }
+
+    /** Hasil rumus yang sedang diketik di selnya (pratinjau). */
+    fun formulaPreview(text: String): String {
+        val (t, r, cc) = view?.typingCell() ?: return ""
+        return runCatching { t.previewFormula(r, cc, text) }.getOrDefault("")
+    }
+
+    /** Warnai sel-sel yang dipakai rumus [text] di tabelnya (null = tidak sedang mengetik rumus). */
+    fun syncFormulaRefs(text: String?) {
+        val v = view ?: return
+        if (text == null) {
+            v.formulaRefs = emptyList()
+            return
+        }
+        val here = v.page?.let { sheetNameOf(it) }
+        v.formulaRefs = TableFormulas.references(text).mapIndexedNotNull { k, ref ->
+            if (ref.sheet != null && !ref.sheet.equals(here, ignoreCase = true)) null
+            else intArrayOf(ref.r0, ref.c0, ref.r1, ref.c1, REF_COLORS[k % REF_COLORS.size])
+        }
+    }
+
+    fun openFormulaPanel(which: Int) {
+        formulaPanel = which
+        if (which == 2) loadSheetChoices()
+    }
+
+    fun closeFormulaPanel() {
+        formulaPanel = 0
+        sheetTable = null
+        showKeyboard()
+    }
+
+    // ---- tabel di halaman lain
+
+    /** Halaman yang berisi tabel, untuk dipilih saat mengetik rumus. */
+    class SheetChoice(val name: String, val pageId: String, val number: Int, val current: Boolean)
+
+    var sheetChoices by mutableStateOf<List<SheetChoice>?>(null)
+        private set
+    /** Tabel halaman yang sedang dilihat di panel "sel di halaman lain". */
+    var sheetTable by mutableStateOf<Pair<SheetChoice, TableItem>?>(null)
+
+    /** Isi halaman yang dibaca khusus untuk rumus antarhalaman (halaman yang sedang tidak dimuat). */
+    private val bookCache = java.util.concurrent.ConcurrentHashMap<String, PageContent>()
+
+    private val sheetNamesById: Map<String, String> by lazy {
+        val out = HashMap<String, String>()
+        repo.sheetInfo(noteId)?.optJSONArray("sheets")?.let { a ->
+            for (k in 0 until a.length()) a.optJSONObject(k)?.let { out[it.optString("page")] = it.optString("name") }
+        }
+        out
+    }
+
+    /** Nama halaman untuk rumus: nama sheet (catatan dari Excel), selain itu Hal1, Hal2, … */
+    fun sheetNameOf(meta: PageMeta): String =
+        sheetNamesById[meta.id]?.takeIf { it.isNotBlank() } ?: "Hal${pages.indexOfFirst { it.id == meta.id } + 1}"
+
+    private fun pageOfSheet(name: String): PageMeta? {
+        val n = name.trim()
+        sheetNamesById.entries.firstOrNull { it.value.equals(n, ignoreCase = true) }?.let { e ->
+            pages.firstOrNull { it.id == e.key }?.let { return it }
+        }
+        Regex("""(?i)hal\s*(\d+)""").matchEntire(n)?.let { m -> return pages.getOrNull(m.groupValues[1].toInt() - 1) }
+        return null
+    }
+
+    private fun contentForBook(meta: PageMeta): PageContent? {
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) pageContent[meta.id]?.let { return it }
+        bookCache[meta.id]?.let { return it }
+        return runCatching { repo.loadContent(noteId, meta.id) }.getOrNull()?.also { bookCache[meta.id] = it }
+    }
+
+    private fun firstTable(content: PageContent): TableItem? =
+        content.items.filterIsInstance<TableItem>().minWithOrNull(compareBy({ it.y }, { it.x }))
+
+    private val formulaBook = object : TableFormulas.Book {
+        override fun table(name: String): TableFormulas.BookTable? {
+            val meta = pageOfSheet(name) ?: return null
+            val t = contentForBook(meta)?.let { firstTable(it) } ?: return null
+            return TableFormulas.BookTable(t.rows, t.cols, t.cells) { r, c -> t.spanAt(r, c).let { sp -> intArrayOf(sp.r, sp.c, sp.rs, sp.cs) } }
+        }
+    }
+
+    private fun loadSheetChoices() {
+        sheetChoices = null
+        val here = view?.page?.id
+        val all = pages.toList()
+        val names = all.associate { it.id to sheetNameOf(it) }
+        main.launch {
+            val list = withContext(Dispatchers.IO) {
+                all.mapIndexedNotNull { i, m ->
+                    val ct = (if (m.id == here) null else bookCache[m.id]) ?: runCatching { repo.loadContent(noteId, m.id) }.getOrNull()?.also {
+                        if (m.id != here) bookCache[m.id] = it
+                    }
+                    if (ct == null || firstTable(ct) == null) null else SheetChoice(names[m.id] ?: "Hal${i + 1}", m.id, i + 1, m.id == here)
+                }
+            }
+            sheetChoices = list
+        }
+    }
+
+    fun openSheet(ch: SheetChoice) {
+        val meta = pages.firstOrNull { it.id == ch.pageId } ?: return
+        val t = (if (ch.current) view?.page?.let { pageContent[it.id] } else contentForBook(meta))?.let { firstTable(it) } ?: return
+        sheetTable = ch to t
+    }
+
+    /** Alamat dari panel halaman lain: [ref] di halaman [ch] (tanpa awalan bila halaman ini sendiri). */
+    fun insertSheetRef(ch: SheetChoice, ref: String) {
+        formulaInsert(if (ch.current) ref else TableFormulas.sheetRef(ch.name) + ref)
+        lastRefRange = null
+    }
+
     var formulaPick by mutableStateOf<FormulaPick?>(null)
 
     /** Buka jendela Rumus untuk sel yang sedang diketik (ketikannya diselesaikan dulu). */
@@ -3630,6 +3827,10 @@ class EditorController(private val repo: Repository, val noteId: String) {
     /** Ketikan dari keyboard. */
     fun onTypeInput(new: TextFieldValue) {
         val old = typeValue ?: return
+        if (!insertingRef && new.text != old.text) {
+            lastRefRange = null
+            if (cellRange != null && typeKind == TypeKind.CELL && TableFormulas.isFormula(new.text)) clearCellRange()
+        }
         caretGoalX = Float.NaN
         if (typeKind == TypeKind.CELL && new.text.length == old.text.length + 1 && new.text.count { it == '\t' } > old.text.count { it == '\t' }) {
             // Tab di sel tabel (keyboard fisik): pindah ke sel berikutnya, seperti di pengolah kata.
@@ -3755,7 +3956,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
 
     /** Keyboard ditutup: ketikan selesai (mind map tetap terbuka untuk disunting). */
     fun onKeyboardHidden() {
-        if (pickingFont) return
+        if (pickingFont || formulaPanel != 0) return
         if (sizeEntry != null) {
             commitSizeEntry()
             return
@@ -5785,6 +5986,8 @@ fun EditorScreen(
     c.cellFillPick?.let {
         ColorPickerDialog(0xFFDEEAF6.toInt(), onDismiss = { c.cellFillPick = null }) { col -> c.applyCellFillPick(col) }
     }
+    if (c.formulaPanel == 1) FunctionPickerDialog(c)
+    if (c.formulaPanel == 2) SheetPickerDialog(c)
     c.formulaPick?.let { pick ->
         FormulaDialog(pick, preview = { c.previewFormula(it) }, onDismiss = { c.formulaPick = null }) { c.applyFormula(it) }
     }
@@ -9402,11 +9605,18 @@ private fun InlineEditing(c: EditorController, fonts: List<FontEntry>, addedFont
             c.setNewTextFont(addedFont)
         }
     }
+    // Mengetik rumus di sel tabel: sel-sel yang dipakai diwarnai di tabel.
+    val formula = value?.text?.takeIf { c.typeKind == TypeKind.CELL && TableFormulas.isFormula(it) }
+    LaunchedEffect(formula) { c.syncFormulaRefs(formula) }
     val anchor = c.floatAnchor ?: return
     val map = c.mapState
     when {
         // Di mode Teks pada tablet, pilihan gaya ada di pita atas; bilah melayang tidak perlu.
-        value != null && c.typeKind != TypeKind.NODE -> if (!ribbon) FloatingBar(anchor, top) { TextTypeBar(c, value, fonts, onAddFont) }
+        value != null && c.typeKind != TypeKind.NODE -> {
+            val assist: (@Composable () -> Unit)? = if (formula != null) ({ FormulaAssist(c, value) }) else null
+            if (!ribbon) FloatingBar(anchor, top, assist) { TextTypeBar(c, value, fonts, onAddFont) }
+            else if (assist != null) FloatingBar(anchor, top, assist, null)
+        }
         map != null -> FloatingBar(anchor, top) { MindMapBar(c, map) }
     }
 }
@@ -9546,7 +9756,7 @@ private class DockTop(val l: Int, val t: Int, val r: Int, val b: Int, val top: I
 }
 
 @Composable
-private fun FloatingBar(anchor: android.graphics.RectF, top: Dp, content: @Composable () -> Unit) {
+private fun FloatingBar(anchor: android.graphics.RectF, top: Dp, extra: (@Composable () -> Unit)? = null, content: (@Composable () -> Unit)?) {
     val density = LocalDensity.current
     val gap = with(density) { 10.dp.roundToPx() }
     val topPx = with(density) { top.roundToPx() }
@@ -9555,11 +9765,16 @@ private fun FloatingBar(anchor: android.graphics.RectF, top: Dp, content: @Compo
     }
     // Tidak mengambil fokus, jadi keyboard tetap terbuka saat tombolnya diketuk.
     Popup(popupPositionProvider = provider, properties = PopupProperties(focusable = false)) {
-        Surface(shape = RoundedCornerShape(28.dp), tonalElevation = 6.dp, shadowElevation = glassShadow(10.dp), border = glassBorder()) {
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) { content() }
+        Surface(shape = RoundedCornerShape(if (extra != null) 22.dp else 28.dp), tonalElevation = 6.dp, shadowElevation = glassShadow(10.dp), border = glassBorder()) {
+            Column {
+                if (content != null) {
+                    Row(
+                        Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) { content() }
+                }
+                if (extra != null) extra()
+            }
         }
     }
 }

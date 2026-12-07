@@ -192,13 +192,40 @@ object TableFormulas {
     /** Isian fungsi: satu nilai, rentang sel, atau daftar sel searah (ATAS/KIRI/...). */
     private sealed class Arg
     private class One(val v: V) : Arg()
-    private class Area(val r0: Int, val c0: Int, val r1: Int, val c1: Int) : Arg() {
+    private class Area(val e: Engine, val r0: Int, val c0: Int, val r1: Int, val c1: Int) : Arg() {
         val h: Int get() = r1 - r0 + 1
         val w: Int get() = c1 - c0 + 1
     }
     private class Many(val vs: List<V>) : Arg()
 
     private class Fail(val code: String) : Exception(code, null, false, false)
+
+    /** Tabel lain dalam satu catatan, untuk rumus seperti 'Stok'!B5 atau Hal2!A1:A9. */
+    interface Book {
+        /** Tabel bernama [name] (nama sheet/halaman, huruf besar/kecil sama saja), atau null. */
+        fun table(name: String): BookTable?
+    }
+
+    class BookTable(val rows: Int, val cols: Int, val cells: List<String>, val span: (Int, Int) -> IntArray)
+
+    /** Catatan yang sedang dibuka; null = rumus hanya bisa memakai sel di tabelnya sendiri. */
+    @Volatile var book: Book? = null
+
+    /** Naik setiap ada tabel di catatan yang berubah, supaya hasil rumus antarhalaman dihitung ulang. */
+    @Volatile var bookVersion: Int = 0
+
+    /** Mesin hitung tabel-tabel lain yang dipakai dalam satu kali hitung. */
+    private class Ctx(val book: Book?) {
+        private val engines = HashMap<String, Engine?>()
+        fun engine(name: String): Engine? {
+            val key = name.trim().lowercase()
+            if (engines.containsKey(key)) return engines[key]
+            val t = runCatching { book?.table(name.trim()) }.getOrNull()
+            val e = t?.let { Engine(it.rows, it.cols, it.cells, it.span, this) }
+            engines[key] = e
+            return e
+        }
+    }
 
     const val TRUE_TEXT = "BENAR"
     const val FALSE_TEXT = "SALAH"
@@ -216,7 +243,7 @@ object TableFormulas {
      */
     private fun evaluate(rows: Int, cols: Int, cells: List<String>, span: (Int, Int) -> IntArray, rawOnSyntax: Boolean): List<String> {
         if (cells.none { isFormula(it) }) return cells
-        val e = Engine(rows, cols, cells, span)
+        val e = Engine(rows, cols, cells, span, Ctx(book))
         return List(rows * cols) { k ->
             if (!isFormula(cells[k])) cells[k] else when (val v = e.valueAt(k)) {
                 is N -> format(v.n)
@@ -237,7 +264,7 @@ object TableFormulas {
         return evaluate(rows, cols, next, span, rawOnSyntax = false)[k]
     }
 
-    private class Engine(val rows: Int, val cols: Int, val cells: List<String>, val span: (Int, Int) -> IntArray) {
+    private class Engine(val rows: Int, val cols: Int, val cells: List<String>, val span: (Int, Int) -> IntArray, val ctx: Ctx) {
         private val state = IntArray(cells.size)
         private val memo = arrayOfNulls<V>(cells.size)
 
@@ -395,8 +422,16 @@ object TableFormulas {
                 ch == '"' || ch == '“' || ch == '”' -> return S(string())
                 ch.isDigit() || ch == '.' || ch == ',' -> return N(number())
                 ch == '#' -> throw Fail(ERR_REF)
-                ch.isLetter() -> {
+                ch == '\'' || ch.isLetter() || ch == '_' -> {
                     val save = i
+                    sheet()?.let { ext ->
+                        val (r, c) = ref() ?: throw Fail(ERR_REF)
+                        if (r !in 0 until ext.rows || c !in 0 until ext.cols) throw Fail(ERR_REF)
+                        val v = ext.valueAt(ext.anchor(r, c))
+                        if (v is E) throw Fail(v.code)
+                        return v
+                    }
+                    i = save
                     ref()?.let { (r, c) -> return cellScalar(r, c) }
                     i = save
                     val name = name()
@@ -469,8 +504,20 @@ object TableFormulas {
             return r to colIndex(letters)
         }
 
+        /**
+         * Awalan tabel lain: Nama! atau 'Nama dengan spasi'! → mesin hitung tabel itu (galat #SEL? bila tidak ada);
+         * null tanpa memajukan posisi bila tidak ada awalan.
+         */
+        fun sheet(): Engine? {
+            ws()
+            val end = sheetPrefixEnd(src, i) ?: return null
+            val name = sheetName(src.substring(i, end - 1))
+            i = end
+            return eng.ctx.engine(name) ?: throw Fail(ERR_REF)
+        }
+
         /** Kolom utuh "A:A" atau "B:D" (semua baris tabel), atau null tanpa memajukan posisi. */
-        fun colRange(): Area? {
+        fun colRange(e: Engine = eng): Area? {
             ws()
             var j = i
             fun letters(): String? {
@@ -486,9 +533,9 @@ object TableFormulas {
             if (j < src.length && (src[j].isLetterOrDigit() || src[j] == '(')) return null
             val ca = colIndex(a)
             val cb = colIndex(b)
-            if (maxOf(ca, cb) >= eng.cols) throw Fail(ERR_REF)
+            if (maxOf(ca, cb) >= e.cols) throw Fail(ERR_REF)
             i = j
-            return Area(0, minOf(ca, cb), eng.rows - 1, maxOf(ca, cb))
+            return Area(e, 0, minOf(ca, cb), e.rows - 1, maxOf(ca, cb))
         }
 
         fun name(): String {
@@ -518,6 +565,26 @@ object TableFormulas {
         fun arg(): Arg {
             ws()
             val save = i
+            if (peek().let { it == '\'' || it.isLetter() || it == '_' }) {
+                val ext = try {
+                    sheet()
+                } catch (f: Fail) {
+                    skipArg()
+                    return One(E(f.code))
+                }
+                if (ext != null) {
+                    val afterSheet = i
+                    colRange(ext)?.let { return it }
+                    i = afterSheet
+                    val a = ref()
+                    if (a != null && peek() == ':') {
+                        i++
+                        val b = ref()
+                        if (b != null && peek().let { it == ')' || it == ';' || it == ',' }) return area(a, b, ext)
+                    }
+                }
+                i = save
+            }
             if (peek().isLetter() || peek() == '$') {
                 val n = name()
                 val dir = when (n) {
@@ -573,13 +640,13 @@ object TableFormulas {
             }
         }
 
-        fun area(a: Pair<Int, Int>, b: Pair<Int, Int>): Area {
+        fun area(a: Pair<Int, Int>, b: Pair<Int, Int>, e: Engine = eng): Area {
             val r0 = minOf(a.first, b.first)
             val r1 = maxOf(a.first, b.first)
             val c0 = minOf(a.second, b.second)
             val c1 = maxOf(a.second, b.second)
-            if (r0 < 0 || c0 < 0 || r1 >= eng.rows || c1 >= eng.cols) throw Fail(ERR_REF)
-            return Area(r0, c0, r1, c1)
+            if (r0 < 0 || c0 < 0 || r1 >= e.rows || c1 >= e.cols) throw Fail(ERR_REF)
+            return Area(e, r0, c0, r1, c1)
         }
 
         fun direction(dir: Int): List<V> {
@@ -604,12 +671,13 @@ object TableFormulas {
             is One -> listOf(a.v)
             is Many -> a.vs
             is Area -> {
+                val e = a.e
                 val seen = HashSet<Int>()
                 val out = ArrayList<V>()
                 for (r in a.r0..a.r1) for (c in a.c0..a.c1) {
-                    val k = eng.anchor(r, c)
-                    if (k == self || !seen.add(k)) continue
-                    out.add(eng.valueAt(k))
+                    val k = e.anchor(r, c)
+                    if ((e === eng && k == self) || !seen.add(k)) continue
+                    out.add(e.valueAt(k))
                 }
                 out
             }
@@ -617,11 +685,12 @@ object TableFormulas {
 
         /** Nilai sel ke-[dr],[dc] di dalam rentang menurut letaknya (sel tertutup gabungan = kosong). */
         fun at(a: Area, dr: Int, dc: Int): V {
+            val e = a.e
             val r = a.r0 + dr
             val c = a.c0 + dc
-            val k = r * eng.cols + c
-            if (k == self || eng.anchor(r, c) != k) return Z
-            return eng.valueAt(k)
+            val k = r * e.cols + c
+            if ((e === eng && k == self) || e.anchor(r, c) != k) return Z
+            return e.valueAt(k)
         }
 
         /** Nilai-nilai menurut letak, baris demi baris (untuk fungsi bersyarat dan pencarian). */
@@ -1335,9 +1404,27 @@ object TableFormulas {
         var i = 0
         while (i < s.length) {
             val ch = s[i]
+            if (ch == '"') {
+                val e = endOfString(s, i) ?: s.length
+                out.append(s, i, e)
+                i = e
+                continue
+            }
             val prev = if (i > 0) s[i - 1] else ' '
             val afterTimes = (prev == 'x' || prev == 'X') && i >= 2 && (s[i - 2].isDigit() || s[i - 2] == ')')
             val prevOk = !(prev.isLetterOrDigit() || prev == '_' || prev == '$') || afterTimes
+            // Alamat di tabel lain ('Stok'!B5) tidak ikut bergeser.
+            val pre = if (prevOk) sheetPrefixEnd(s, i) else null
+            if (pre != null) {
+                var j: Int = pre
+                readRef(s, j)?.let { a ->
+                    j = a.end
+                    if (j < s.length && s[j] == ':') readRef(s, j + 1)?.let { b -> j = b.end }
+                }
+                out.append(s, i, j)
+                i = j
+                continue
+            }
             if ((ch.isLetter() || ch == '$') && prevOk) {
                 val a = readRef(s, i)
                 if (a != null) {
@@ -1400,6 +1487,95 @@ object TableFormulas {
 
     // ---------------------------------------------------------------- tukar dengan Excel
 
+    /**
+     * Akhir awalan tabel lain ("Nama!" atau "'Nama spasi'!") yang dimulai di [s][[i]] (sesudah tanda seru),
+     * atau null bila bukan awalan.
+     */
+    fun sheetPrefixEnd(s: String, i: Int): Int? {
+        if (i >= s.length) return null
+        if (s[i] == '\'') {
+            var j = i + 1
+            while (j < s.length) {
+                if (s[j] == '\'') {
+                    if (j + 1 < s.length && s[j + 1] == '\'') { j += 2; continue }
+                    break
+                }
+                j++
+            }
+            if (j + 1 >= s.length || s[j + 1] != '!' || j == i + 1) return null
+            return j + 2
+        }
+        if (!(s[i].isLetter() || s[i] == '_')) return null
+        var j = i
+        while (j < s.length && (s[j].isLetterOrDigit() || s[j] == '_' || s[j] == '.')) j++
+        if (j >= s.length || s[j] != '!' || (j + 1 < s.length && s[j + 1] == '=')) return null
+        return j + 1
+    }
+
+    /** Nama tabel dari awalan tanpa tanda seru: tanda kutip tunggal dibuang. */
+    private fun sheetName(prefix: String): String =
+        if (prefix.startsWith("'") && prefix.endsWith("'") && prefix.length >= 2) prefix.substring(1, prefix.length - 1).replace("''", "'")
+        else prefix
+
+    /** Awalan untuk merujuk tabel bernama [name]: Juli! atau 'Stok Gudang'!. */
+    fun sheetRef(name: String): String =
+        if (name.isNotEmpty() && (name[0].isLetter() || name[0] == '_') && name.all { it.isLetterOrDigit() || it == '_' || it == '.' } &&
+            !Regex("""[A-Za-z]{1,3}\d+""").matches(name)) "$name!"
+        else "'" + name.replace("'", "''") + "'!"
+
+    /** Alamat dalam rumus, untuk diwarnai: posisi teks, nama tabel lain (null = tabel ini), dan sel/rentangnya. */
+    class RefSpan(val start: Int, val end: Int, val sheet: String?, val r0: Int, val c0: Int, val r1: Int, val c1: Int)
+
+    /** Semua alamat sel/rentang di [formula] (dengan atau tanpa awalan tabel lain); teks dalam kutip dilewati. */
+    fun references(formula: String): List<RefSpan> {
+        val out = ArrayList<RefSpan>()
+        val s = formula
+        var i = 0
+        while (i < s.length) {
+            val ch = s[i]
+            if (ch == '"' || ch == '“') {
+                i = endOfString(s, i) ?: s.length
+                continue
+            }
+            val prev = if (i > 0) s[i - 1] else ' '
+            val afterTimes = (prev == 'x' || prev == 'X') && i >= 2 && (s[i - 2].isDigit() || s[i - 2] == ')')
+            if (!(ch.isLetter() || ch == '$' || ch == '\'' || ch == '_') || ((prev.isLetterOrDigit() || prev == '_' || prev == '.') && !afterTimes)) {
+                i++
+                continue
+            }
+            val start = i
+            var sheet: String? = null
+            var j = i
+            sheetPrefixEnd(s, i)?.let { e ->
+                sheet = sheetName(s.substring(i, e - 1))
+                j = e
+            }
+            val a = readRef(s, j)
+            if (a != null) {
+                var k = a.end
+                var b: RefText? = null
+                if (k < s.length && s[k] == ':') b = readRef(s, k + 1)
+                if (b != null) k = b.end
+                val bb = b ?: a
+                out.add(RefSpan(start, k, sheet, minOf(a.row, bb.row), minOf(a.col, bb.col), maxOf(a.row, bb.row), maxOf(a.col, bb.col)))
+                i = k
+                continue
+            }
+            // Kolom utuh "A:C".
+            val cm = Regex("""\$?([A-Za-z]{1,3}):\$?([A-Za-z]{1,3})(?![A-Za-z0-9(])""").find(s.substring(j))
+            if (cm != null && cm.range.first == 0) {
+                val ca = colIndex(cm.groupValues[1])
+                val cb = colIndex(cm.groupValues[2])
+                out.add(RefSpan(start, j + cm.range.last + 1, sheet, 0, minOf(ca, cb), Int.MAX_VALUE, maxOf(ca, cb)))
+                i = j + cm.range.last + 1
+                continue
+            }
+            while (j < s.length && (s[j].isLetterOrDigit() || s[j] == '_' || s[j] == '.' || s[j] == '$')) j++
+            i = maxOf(j, i + 1)
+        }
+        return out
+    }
+
     private val REF_RX = Regex("""\$?[A-Za-z]{1,3}\$?\d+""")
     private val COL_RX = Regex("""\$?[A-Za-z]{1,3}""")
 
@@ -1437,7 +1613,12 @@ object TableFormulas {
                     out.append(s, i, j)
                     i = j
                 }
-                ch == '!' || ch == '[' || ch == '{' || ch == '\'' || ch == '#' || ch == ';' -> return null
+                ch == '\'' -> {
+                    val e = sheetPrefixEnd(s, i) ?: return null
+                    out.append(s, i, e)
+                    i = e
+                }
+                ch == '!' || ch == '[' || ch == '{' || ch == '#' || ch == ';' -> return null
                 ch == ',' -> { out.append(';'); i++ }
                 ch.isDigit() || (ch == '.' && i + 1 < s.length && s[i + 1].isDigit()) -> {
                     var j = i
@@ -1450,6 +1631,11 @@ object TableFormulas {
                     val v = s.substring(i, j).toDoubleOrNull() ?: return null
                     out.append(plainDecimal(v).replace('.', ','))
                     i = j
+                }
+                (ch.isLetter() || ch == '_') && sheetPrefixEnd(s, i) != null -> {
+                    val e = sheetPrefixEnd(s, i)!!
+                    out.append(s, i, e)
+                    i = e
                 }
                 ch.isLetter() || ch == '_' || ch == '$' -> {
                     var j = i
@@ -1529,6 +1715,13 @@ object TableFormulas {
                     i++
                     lastValue = false
                 }
+                (ch == '\'' || ch.isLetter() || ch == '_') && sheetPrefixEnd(s, i) != null -> {
+                    val e = sheetPrefixEnd(s, i)!!
+                    out.append(s, i, e)
+                    i = e
+                    lastValue = false
+                    lastRef = false
+                }
                 ch.isLetter() || ch == '$' -> {
                     val r = readRef(s, i)
                     if (r != null) {
@@ -1596,6 +1789,12 @@ object TableFormulas {
                 continue
             }
             val prev = if (i > 0) s[i - 1] else ' '
+            val pre = if (!(prev.isLetterOrDigit() || prev == '_' || prev == '.')) sheetPrefixEnd(s, i) else null
+            if (pre != null) {
+                out.append(s, i, pre)
+                i = pre
+                continue
+            }
             if ((ch.isLetter() || ch == '$') && !(prev.isLetterOrDigit() || prev == '_' || prev == '.')) {
                 val r = readRef(s, i)
                 if (r != null) {

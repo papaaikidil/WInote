@@ -3738,6 +3738,7 @@ class InkView(context: Context) : View(context) {
             val t = cellTable()
             if (t != null) {
                 drawCellHandles(canvas, t)
+                if (formulaRefs.isNotEmpty()) drawFormulaRefs(canvas, t)
                 val b = cellRange
                 // Bilah alat melayang di atas seluruh tabel (atau di bawah sel bila tidak muat), jadi tidak
                 // menutupi baris lain dan pegangan kolom. Bila tepi atas tabel sudah di luar layar, di dekat selnya.
@@ -4252,6 +4253,39 @@ class InkView(context: Context) : View(context) {
     }
 
     /** Kotak sel yang dipilih: diberi warna samar dan garis tepi. */
+    /** Sel-sel yang dipakai rumus yang sedang diketik: [r0, c0, r1, c1, warna] (seperti WPS/Excel). */
+    var formulaRefs: List<IntArray> = emptyList()
+        set(value) {
+            if (field.size == value.size && field.indices.all { field[it].contentEquals(value[it]) }) return
+            field = value
+            invalidate()
+        }
+
+    private fun drawFormulaRefs(canvas: Canvas, t: TableItem) {
+        canvas.save()
+        canvas.concat(viewMatrix)
+        for (ref in formulaRefs) {
+            val r0 = ref[0].coerceIn(0, t.rows - 1)
+            val c0 = ref[1].coerceIn(0, t.cols - 1)
+            val r1 = ref[2].coerceIn(0, t.rows - 1)
+            val c1 = ref[3].coerceIn(0, t.cols - 1)
+            if (ref[0] >= t.rows || ref[1] >= t.cols) continue
+            val l = t.x + t.colEdge(c0)
+            val r = t.x + t.colEdge(c1 + 1)
+            val top = t.y + t.rowEdge(r0)
+            val bottom = t.y + t.rowEdge(r1 + 1)
+            typePaint.pathEffect = null
+            typePaint.style = Paint.Style.FILL
+            typePaint.color = InkRenderer.withAlpha(ref[4], 0.12f)
+            canvas.drawRect(l, top, r, bottom, typePaint)
+            typePaint.style = Paint.Style.STROKE
+            typePaint.strokeWidth = 2f * density / scale
+            typePaint.color = ref[4]
+            canvas.drawRect(l, top, r, bottom, typePaint)
+        }
+        canvas.restore()
+    }
+
     private fun drawCellRange(canvas: Canvas, t: TableItem, b: CellSpan) {
         canvas.save()
         canvas.concat(viewMatrix)
