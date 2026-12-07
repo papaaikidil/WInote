@@ -1811,3 +1811,10 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
   dari menu di satu perangkat ikut hilang di perangkat lain. Menambah atau menghapus stiker memicu sinkron
   beberapa detik kemudian.
 - Di awan, tiap stiker tersimpan sebagai `k-<nama berkas>` di folder data aplikasi WInote.
+
+## Perubahan 0.1.171: Pesan "Video tersimpan" ringkas di HP
+
+- Sesudah merekam video presentasi, pesannya kini satu kapsul kecil di pojok bawah: ikon centang, "Video
+  tersimpan" dan di bawahnya "Galeri › Movies/WInote" dengan huruf kecil, tombol **Bagikan** berikon, dan tombol
+  tutup. Lebarnya paling besar 380 dp; teks panjang dipotong, tombolnya tidak pernah terjepit (dulu di HP tulisan
+  "Bagikan" turun per huruf dan pesannya memakan sepertiga layar). Toast ganda dihapus.
