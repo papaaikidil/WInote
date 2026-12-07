@@ -1803,3 +1803,11 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
   tanpa isi), **Garis** (warna, tebal, tanpa garis, panah untuk garis), dan **Teks** (menulis di dalam bentuk).
 - Definisi bentuk preset diambil dari Apache POI (`presetShapeDefinitions.xml`, Apache License 2.0), disimpan
   di `app/src/main/assets/geom/preset-shapes.xml`.
+
+## Perubahan 0.1.170: Stiker gambar ikut sinkron Google Drive
+
+- Stiker gambar di menu **Sisipkan → Stiker** sekarang ikut sinkron dengan akun Google Drive yang sama, seperti
+  catatan, sampul, dan font. Stiker yang ditambah di tablet muncul di HP (dan sebaliknya); stiker yang dihapus
+  dari menu di satu perangkat ikut hilang di perangkat lain. Menambah atau menghapus stiker memicu sinkron
+  beberapa detik kemudian.
+- Di awan, tiap stiker tersimpan sebagai `k-<nama berkas>` di folder data aplikasi WInote.
