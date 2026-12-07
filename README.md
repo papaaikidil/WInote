@@ -1759,3 +1759,21 @@ Dicek di layar seukuran HP (1080 × 2400, 420 dpi), lalu yang kurang diperbaiki:
   - hasil rumus langsung tampil di bilah (dengan penjelasan bila salah).
   - Bilah rumus selalu di atas; sel yang diketik digeser ke bawah bilah bila tertutup.
 - Perbaikan: sel yang sedang diketik tetap menampilkan rumusnya saat halaman digeser.
+
+## Perubahan 0.1.168: Tulisan tangan Arab jadi teks dan bisa dicari
+
+- **Bahasa tulisan baru** (grup **Tulisan** → **Bahasa**, atau menu ⋮ → **Bahasa tulisan**):
+  - **Otomatis + Arab**: tulisan Indonesia dan Inggris tetap dibaca seperti biasa, dan baris yang ditulis dari kanan
+    ke kiri dikenali sebagai huruf Arab lalu dibaca dengan kamus Arab.
+  - **Bahasa Arab**: semua tulisan dibaca sebagai huruf Arab.
+  Pengenalnya ML Kit Digital Ink Recognition (mesin yang sama dengan Gboard). Kamus Arab sekitar 20 MB, diunduh
+  sekali saat bahasa ini dipilih (perlu internet), setelah itu bekerja tanpa internet.
+- **Alurnya sama seperti tulisan Latin**: tulis dengan pena, lingkari dengan laso, ketuk **Jadi teks**. Teks Arab
+  hasilnya dirata kanan, ujung kanannya tepat di tempat tulisan tangannya dimulai, dan duduk di garis tulisannya.
+  Teks otomatis juga bisa dipakai; kata Arab berikutnya menyambung ke kiri teks Arab di baris yang sama.
+- **Cari di catatan** dan pencarian di pustaka menemukan tulisan tangan Arab yang masih berupa coretan, dan teks Arab
+  ketik. Pencarian tidak membedakan harakat, tatwil, bentuk alif (أ إ آ ٱ), ta marbutah dan ha (ة/ه), alif maqsurah
+  dan ya (ى/ي), hamzah di atas wau/ya, serta angka Arab (٣) dan angka biasa (3). Kotak sorotan di tulisan tangan Arab
+  dihitung dari kanan.
+- Saat pembacaan huruf Arab dinyalakan, tulisan tangan di catatan lama dibaca ulang di latar (saat membuka Cari),
+  supaya tulisan Arab lama yang dulu terbaca sebagai huruf Latin ikut bisa dicari.

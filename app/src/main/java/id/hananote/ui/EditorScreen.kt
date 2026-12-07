@@ -691,7 +691,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
     val fonts get() = repo.fonts
     val stickers get() = repo.stickers
 
-    /** Bahasa tulisan tangan yang dibaca: otomatis, Indonesia, atau Inggris. */
+    /** Bahasa tulisan tangan yang dibaca: otomatis, otomatis + Arab, Indonesia, Inggris, atau Arab. */
     var inkLanguage by mutableStateOf(Handwriting.language)
         private set
 
