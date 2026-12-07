@@ -233,6 +233,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -5697,7 +5698,10 @@ fun EditorScreen(
         }
         if (!c.readMode && c.mode == InputMode.PDF && c.pdfSel != null) PdfActionBar(c, Modifier.align(Alignment.TopCenter).padding(top = 10.dp))
         (c.convert as? ConvertState.Working)?.let { ConvertProgress(c, it.message, Modifier.align(Alignment.TopCenter).padding(top = 72.dp)) }
-        InlineEditing(c, fonts, addedFont, addFont, ribbon = isTablet && !c.focusMode && c.mode == InputMode.TYPE)
+        InlineEditing(
+            c, fonts, addedFont, addFont, ribbon = isTablet && !c.focusMode && c.mode == InputMode.TYPE,
+            top = if (c.focusMode && isTablet) 80.dp else 10.dp,
+        )
         }
     }
     // Fitur suara butuh izin mikrofon; aksinya ditunda sampai izin diberikan.
@@ -9384,7 +9388,7 @@ private fun AutoTextChip(c: EditorController, modifier: Modifier) {
  * yang sedang disunting.
  */
 @Composable
-private fun InlineEditing(c: EditorController, fonts: List<FontEntry>, addedFont: String?, onAddFont: () -> Unit, ribbon: Boolean) {
+private fun InlineEditing(c: EditorController, fonts: List<FontEntry>, addedFont: String?, onAddFont: () -> Unit, ribbon: Boolean, top: Dp) {
     val value = c.typeValue
     if (value != null) HiddenTypeField(c, value)
     LaunchedEffect(addedFont) {
@@ -9402,8 +9406,8 @@ private fun InlineEditing(c: EditorController, fonts: List<FontEntry>, addedFont
     val map = c.mapState
     when {
         // Di mode Teks pada tablet, pilihan gaya ada di pita atas; bilah melayang tidak perlu.
-        value != null && c.typeKind != TypeKind.NODE -> if (!ribbon) FloatingBar(anchor) { TextTypeBar(c, value, fonts, onAddFont) }
-        map != null -> FloatingBar(anchor) { MindMapBar(c, map) }
+        value != null && c.typeKind != TypeKind.NODE -> if (!ribbon) FloatingBar(anchor, top) { TextTypeBar(c, value, fonts, onAddFont) }
+        map != null -> FloatingBar(anchor, top) { MindMapBar(c, map) }
     }
 }
 
@@ -9524,25 +9528,30 @@ private fun StraightenChip(c: EditorController, modifier: Modifier) {
     }
 }
 
-/** Letak bilah alat melayang: di atas kotak [l],[t],[r],[b] (satuan piksel kanvas), atau di bawahnya. */
-private class NearRect(val l: Int, val t: Int, val r: Int, val b: Int, val gap: Int) : PopupPositionProvider {
+/**
+ * Bilah alat mengetik selalu di bagian atas layar (di bawah bilah aplikasi), tidak menempel di dekat kursor, supaya
+ * tidak menutupi yang sedang diketik. Hanya bila yang diketik ([l], [t], [r], [b]) tepat di bawah tempat itu, bilah
+ * pindah ke bawahnya.
+ */
+private class DockTop(val l: Int, val t: Int, val r: Int, val b: Int, val top: Int, val gap: Int) : PopupPositionProvider {
     override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
         val w = popupContentSize.width
         val h = popupContentSize.height
-        var px = anchorBounds.left + (l + r) / 2 - w / 2
-        var py = anchorBounds.top + t - h - gap
-        if (py < anchorBounds.top) py = anchorBounds.top + b + gap
+        val px = (anchorBounds.left + (anchorBounds.width - w) / 2).coerceIn(0, maxOf(0, windowSize.width - w))
+        var py = anchorBounds.top + top
+        if (t < top + h + gap && b > top - gap) py = anchorBounds.top + b + gap
         py = py.coerceIn(anchorBounds.top, maxOf(anchorBounds.top, anchorBounds.bottom - h))
-        px = px.coerceIn(0, maxOf(0, windowSize.width - w))
         return IntOffset(px, py)
     }
 }
 
 @Composable
-private fun FloatingBar(anchor: android.graphics.RectF, content: @Composable () -> Unit) {
-    val gap = with(LocalDensity.current) { 14.dp.roundToPx() }
-    val provider = remember(anchor) {
-        NearRect(anchor.left.roundToInt(), anchor.top.roundToInt(), anchor.right.roundToInt(), anchor.bottom.roundToInt(), gap)
+private fun FloatingBar(anchor: android.graphics.RectF, top: Dp, content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    val gap = with(density) { 10.dp.roundToPx() }
+    val topPx = with(density) { top.roundToPx() }
+    val provider = remember(anchor, topPx) {
+        DockTop(anchor.left.roundToInt(), anchor.top.roundToInt(), anchor.right.roundToInt(), anchor.bottom.roundToInt(), topPx, gap)
     }
     // Tidak mengambil fokus, jadi keyboard tetap terbuka saat tombolnya diketuk.
     Popup(popupPositionProvider = provider, properties = PopupProperties(focusable = false)) {
