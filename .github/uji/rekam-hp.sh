@@ -98,6 +98,7 @@ pena() { # garis pena dari (x0,y0) ke (x1,y1) dalam 12 langkah
   sleep 1
 }
 
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell wm size 1080x2400; adb shell wm density 420; sleep 6
 W=1080; H=2400
 adb shell am start -W -n $PKG/id.hananote.MainActivity -a id.hananote.action.NEW_NOTE >/dev/null 2>&1
