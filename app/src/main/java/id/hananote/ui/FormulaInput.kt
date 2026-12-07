@@ -22,7 +22,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Functions
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -133,58 +132,56 @@ fun FormulaAssist(c: EditorController, value: TextFieldValue) {
                 )
             }
         }
-        if (suggestions.isNotEmpty()) {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+            if (suggestions.isNotEmpty()) {
                 for (fn in suggestions) {
-                    AssistChip(
-                        onClick = { c.formulaComplete(word, fn) },
-                        label = {
-                            Column {
-                                Text(fn.name, fontWeight = FontWeight.SemiBold)
-                                Text(fn.desc, style = MaterialTheme.typography.labelSmall, maxLines = 1, color = scheme.onSurfaceVariant)
+                    Column(
+                        Modifier
+                            .padding(horizontal = 3.dp, vertical = 2.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(scheme.secondaryContainer)
+                            .clickable { c.formulaComplete(word, fn) }
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                    ) {
+                        Text(fn.name, style = MaterialTheme.typography.labelLarge, color = scheme.onSecondaryContainer)
+                        Text(fn.desc, style = MaterialTheme.typography.labelSmall, maxLines = 1, color = scheme.onSecondaryContainer.copy(alpha = 0.75f))
+                    }
+                }
+            } else {
+                if (call != null) {
+                    val (fn, arg) = call
+                    Text(
+                        buildAnnotatedString {
+                            append(fn.name + "(")
+                            val cur = when {
+                                arg < fn.args.size && fn.args[arg] != "…" -> arg
+                                fn.args.lastOrNull() == "…" -> fn.args.size - 2
+                                else -> fn.args.lastIndex
                             }
+                            fn.args.forEachIndexed { k, a ->
+                                if (k > 0) append("; ")
+                                if (k == cur) withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = scheme.primary)) { append(a) } else append(a)
+                            }
+                            append(")")
                         },
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .padding(horizontal = 6.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(scheme.surfaceVariant)
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
                     )
                 }
-            }
-        } else if (call != null) {
-            val (fn, arg) = call
-            Text(
-                buildAnnotatedString {
-                    append(fn.name + "(")
-                    val cur = when {
-                        arg < fn.args.size && fn.args[arg] != "…" -> arg
-                        fn.args.lastOrNull() == "…" -> fn.args.size - 2
-                        else -> fn.args.lastIndex
+                TextButton(onClick = { c.openFormulaPanel(2) }) {
+                    Icon(Icons.Filled.TableChart, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Sel di halaman lain")
+                }
+                for ((label, ins, back) in FormulaSymbols) {
+                    TextButton(onClick = { c.formulaInsert(ins, back) }, modifier = Modifier.semantics { contentDescription = "Sisipkan $label" }) {
+                        Text(label, style = MaterialTheme.typography.titleMedium)
                     }
-                    fn.args.forEachIndexed { k, a ->
-                        if (k > 0) append("; ")
-                        if (k == cur) withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = scheme.primary)) { append(a) } else append(a)
-                    }
-                    append(")  ")
-                    withStyle(SpanStyle(color = scheme.onSurfaceVariant)) { append(fn.desc) }
-                },
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 2,
-                modifier = Modifier.padding(horizontal = 12.dp),
-            )
-        } else {
-            Text(
-                "Ketuk sel untuk memasukkan alamatnya, seret untuk rentang. Isian fungsi dipisah ;",
-                style = MaterialTheme.typography.labelSmall,
-                color = scheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 12.dp),
-            )
-        }
-        Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { c.openFormulaPanel(2) }) {
-                Icon(Icons.Filled.TableChart, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("Sel di halaman lain")
-            }
-            for ((label, ins, back) in FormulaSymbols) {
-                TextButton(onClick = { c.formulaInsert(ins, back) }, modifier = Modifier.semantics { contentDescription = "Sisipkan $label" }) {
-                    Text(label, style = MaterialTheme.typography.titleMedium)
                 }
             }
         }

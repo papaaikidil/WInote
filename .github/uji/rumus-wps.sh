@@ -103,26 +103,31 @@ sleep 9
 perintah tabel-rumus 5
 perintah halaman-baru 5
 perintah tabel-rumus 5
+pelan() { local s="$1"; for ((k=0; k<${#s}; k++)); do adb shell input text "'${s:$k:1}'"; sleep 1.2; done; sleep 1; }
+# Pemanasan (APK uji belum dioptimalkan): ketik sebentar lalu batal.
+perintah sel:4:0 3
+pelan 'xy'
+adb shell input keyevent 67; adb shell input keyevent 67; sleep 2
 # ---- 1. Rumus antarhalaman diketik langsung
 perintah sel:4:3 3
-ketik '=Hal1'
+pelan '=Hal1'
 lihat antarhalaman-ketik-1
-ketik '!D2+1'
+pelan '!D2+1'
 lihat antarhalaman-ketik
 adb shell "run-as $PKG sh -c 'cat files/crash/* 2>/dev/null'" < /dev/null > $OUT/app-crash-1.txt
 adb logcat -d | grep -iE "AndroidRuntime|ANR in|FATAL|hananote" | tail -80 > $OUT/log-1.txt
 # ---- 2. Ketuk sel menyisipkan alamat
 perintah sel:4:1 3
-ketik '='
+pelan '='
 perintah ketuk-sel:1:1 2
 perintah ketuk-sel:2:1 2
 lihat ketuk-ganti
-ketik '+'
+pelan '+'
 perintah ketuk-sel:3:1 2
 lihat ketuk-dua-alamat
 # ---- 3. Saran fungsi
 perintah sel:4:2 3
-ketik '=SU'
+pelan '=SU'
 lihat saran-fungsi
 # ---- 4. fx
 perintah panel-rumus:1 3
@@ -152,7 +157,7 @@ lihat hal2-ikut-berubah
 adb shell wm size 1080x2400; adb shell wm density 420; sleep 6
 SIZE=$(adb shell wm size | tail -1 | sed 's/.*: //' | tr -d '\r'); W=${SIZE%x*}; H=${SIZE#*x}
 perintah sel:4:0 3
-ketik '=SUM('
+pelan '=SUM'
 perintah ketuk-sel:1:1 2
 lihat hp-rumus
 adb shell wm size reset; adb shell wm density reset

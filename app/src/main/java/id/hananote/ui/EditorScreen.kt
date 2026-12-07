@@ -212,6 +212,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.zIndex
 import androidx.compose.foundation.gestures.ScrollableState
@@ -3626,6 +3627,22 @@ class EditorController(private val repo: Repository, val noteId: String) {
         v.formulaRefs = TableFormulas.references(text).mapIndexedNotNull { k, ref ->
             if (ref.sheet != null && !ref.sheet.equals(here, ignoreCase = true)) null
             else intArrayOf(ref.r0, ref.c0, ref.r1, ref.c1, REF_COLORS[k % REF_COLORS.size])
+        }
+    }
+
+    /** Sel yang sedang diketik digeser supaya tidak tertutup bilah rumus setinggi [topInsetPx] dari atas. */
+    fun keepTypingVisible(topInsetPx: Float) {
+        val v = view ?: return
+        val (t, r, cc) = v.typingCell() ?: return
+        val sp = t.spanAt(r, cc)
+        v.reveal(
+            android.graphics.RectF(t.x + t.colEdge(sp.c), t.y + t.rowEdge(sp.r), t.x + t.colEdge(sp.c + sp.cs), t.y + t.rowEdge(sp.r + sp.rs)),
+            topInsetPx,
+        )
+        if (!prefs.getBoolean("hint_formula_tap", false)) {
+            prefs.edit().putBoolean("hint_formula_tap", true).apply()
+            notice = "Mengetik rumus: ketuk sel untuk memasukkan alamatnya, seret beberapa sel untuk rentang. " +
+                "fx = daftar fungsi; Sel di halaman lain = alamat dari tabel halaman lain."
         }
     }
 
@@ -9613,9 +9630,10 @@ private fun InlineEditing(c: EditorController, fonts: List<FontEntry>, addedFont
     when {
         // Di mode Teks pada tablet, pilihan gaya ada di pita atas; bilah melayang tidak perlu.
         value != null && c.typeKind != TypeKind.NODE -> {
-            val assist: (@Composable () -> Unit)? = if (formula != null) ({ FormulaAssist(c, value) }) else null
-            if (!ribbon) FloatingBar(anchor, top, assist) { TextTypeBar(c, value, fonts, onAddFont) }
-            else if (assist != null) FloatingBar(anchor, top, assist, null)
+            // Mengetik rumus: bilah rumus saja (lebih pendek), selnya digeser ke bawah bilah bila tertutup.
+            if (formula != null) {
+                FloatingBar(anchor, top, extra = { FormulaAssist(c, value) }, content = null, keepBelow = { c.keepTypingVisible(it) })
+            } else if (!ribbon) FloatingBar(anchor, top) { TextTypeBar(c, value, fonts, onAddFont) }
         }
         map != null -> FloatingBar(anchor, top) { MindMapBar(c, map) }
     }
@@ -9743,7 +9761,7 @@ private fun StraightenChip(c: EditorController, modifier: Modifier) {
  * tidak menutupi yang sedang diketik. Hanya bila yang diketik ([l], [t], [r], [b]) tepat di bawah tempat itu, bilah
  * pindah ke bawahnya.
  */
-private class DockTop(val l: Int, val t: Int, val r: Int, val b: Int, val top: Int, val gap: Int) : PopupPositionProvider {
+private class DockTop(val l: Int, val t: Int, val r: Int, val b: Int, val top: Int, val gap: Int, val moveBelow: Boolean = true) : PopupPositionProvider {
     override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
         val w = popupContentSize.width
         val h = popupContentSize.height
@@ -9751,23 +9769,40 @@ private class DockTop(val l: Int, val t: Int, val r: Int, val b: Int, val top: I
         var py = anchorBounds.top + top
         // Bagian bawah yang diketik (sel/baris kursor; bagian atasnya bisa berupa ruang pegangan tabel) tertutup bilah?
         val tail = maxOf(t, b - minOf(b - t, gap * 6))
-        if (tail < top + h + gap && b > top - gap) py = anchorBounds.top + b + gap
+        if (moveBelow && tail < top + h + gap && b > top - gap) py = anchorBounds.top + b + gap
         py = py.coerceIn(anchorBounds.top, maxOf(anchorBounds.top, anchorBounds.bottom - h))
         return IntOffset(px, py)
     }
 }
 
 @Composable
-private fun FloatingBar(anchor: android.graphics.RectF, top: Dp, extra: (@Composable () -> Unit)? = null, content: (@Composable () -> Unit)?) {
+private fun FloatingBar(
+    anchor: android.graphics.RectF,
+    top: Dp,
+    extra: (@Composable () -> Unit)? = null,
+    keepBelow: ((Float) -> Unit)? = null,
+    content: (@Composable () -> Unit)?,
+) {
     val density = LocalDensity.current
     val gap = with(density) { 10.dp.roundToPx() }
     val topPx = with(density) { top.roundToPx() }
-    val provider = remember(anchor, topPx) {
-        DockTop(anchor.left.roundToInt(), anchor.top.roundToInt(), anchor.right.roundToInt(), anchor.bottom.roundToInt(), topPx, gap)
+    val provider = remember(anchor, topPx, keepBelow != null) {
+        DockTop(anchor.left.roundToInt(), anchor.top.roundToInt(), anchor.right.roundToInt(), anchor.bottom.roundToInt(), topPx, gap, keepBelow == null)
+    }
+    // Bilah selalu di atas; yang diketik digeser ke bawah bilah bila tertutup.
+    var barHeight by remember { mutableIntStateOf(0) }
+    if (keepBelow != null && barHeight > 0) {
+        LaunchedEffect(barHeight, anchor.bottom.roundToInt() / 8) { keepBelow((topPx + barHeight + gap).toFloat()) }
     }
     // Tidak mengambil fokus, jadi keyboard tetap terbuka saat tombolnya diketuk.
     Popup(popupPositionProvider = provider, properties = PopupProperties(focusable = false)) {
-        Surface(shape = RoundedCornerShape(if (extra != null) 22.dp else 28.dp), tonalElevation = 6.dp, shadowElevation = glassShadow(10.dp), border = glassBorder()) {
+        Surface(
+            shape = RoundedCornerShape(if (extra != null) 22.dp else 28.dp),
+            tonalElevation = 6.dp,
+            shadowElevation = glassShadow(10.dp),
+            border = glassBorder(),
+            modifier = Modifier.onSizeChanged { barHeight = it.height },
+        ) {
             Column {
                 if (content != null) {
                     Row(
