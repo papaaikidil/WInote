@@ -1740,3 +1740,22 @@ Dicek di layar seukuran HP (1080 × 2400, 420 dpi), lalu yang kurang diperbaiki:
   dan lainnya) sekarang selalu muncul di bagian atas layar, di bawah bilah aplikasi, tidak lagi menempel di dekat
   kursor yang sering menutupi tulisan. Bila yang diketik tepat di bawah tempat itu (baris paling atas), bilah pindah
   ke bawahnya. Berlaku di tablet dan HP.
+
+## Perubahan 0.1.167: Rumus antarhalaman dan mengetik rumus ala WPS
+
+- **Rumus memakai tabel di halaman lain** (seperti antar-sheet di WPS/Excel): `=Hal1!D2*2`,
+  `=SUM('Stok Gudang'!C2:C20)`, `=VLOOKUP("Daun";Harga!A:C;3;FALSE)`. Catatan dari Excel memakai nama sheet
+  aslinya; catatan biasa memakai Hal1, Hal2, … (nomor halaman). Yang dipakai tabel paling atas di halaman itu.
+  Hasilnya ikut berubah bila tabel di halaman itu diubah, dan tetap jadi rumus antar-sheet saat disimpan ke Excel
+  (dan sebaliknya, rumus antar-sheet dari Excel tetap hidup).
+- **Mengetik rumus ala WPS** (ketik `=` di sel tabel):
+  - ketuk sel untuk memasukkan alamatnya; ketuk sel lain untuk menggantinya; seret beberapa sel untuk rentang;
+  - alamat di rumus berwarna, dan sel yang dipakai diberi kotak warna yang sama di tabel;
+  - saran nama fungsi saat mengetik huruf (juga nama Indonesia: JIKA → IF), petunjuk isian di dalam kurung dengan
+    isian yang sedang diketik ditebalkan;
+  - **fx**: daftar semua fungsi per golongan dengan pencarian;
+  - tombol tanda `( ) ; : + − × ÷ = < > & " % $`;
+  - **Sel di halaman lain**: pilih halaman, lalu ketuk sel, rentang (Rentang menyala), atau huruf kolom;
+  - hasil rumus langsung tampil di bilah (dengan penjelasan bila salah).
+  - Bilah rumus selalu di atas; sel yang diketik digeser ke bawah bilah bila tertutup.
+- Perbaikan: sel yang sedang diketik tetap menampilkan rumusnya saat halaman digeser.
