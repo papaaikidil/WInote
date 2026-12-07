@@ -9749,7 +9749,9 @@ private class DockTop(val l: Int, val t: Int, val r: Int, val b: Int, val top: I
         val h = popupContentSize.height
         val px = (anchorBounds.left + (anchorBounds.width - w) / 2).coerceIn(0, maxOf(0, windowSize.width - w))
         var py = anchorBounds.top + top
-        if (t < top + h + gap && b > top - gap) py = anchorBounds.top + b + gap
+        // Bagian bawah yang diketik (sel/baris kursor; bagian atasnya bisa berupa ruang pegangan tabel) tertutup bilah?
+        val tail = maxOf(t, b - minOf(b - t, gap * 6))
+        if (tail < top + h + gap && b > top - gap) py = anchorBounds.top + b + gap
         py = py.coerceIn(anchorBounds.top, maxOf(anchorBounds.top, anchorBounds.bottom - h))
         return IntOffset(px, py)
     }

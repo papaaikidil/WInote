@@ -105,8 +105,12 @@ perintah halaman-baru 5
 perintah tabel-rumus 5
 # ---- 1. Rumus antarhalaman diketik langsung
 perintah sel:4:3 3
-ketik '=Hal1!D2+1'
+ketik '=Hal1'
+lihat antarhalaman-ketik-1
+ketik '!D2+1'
 lihat antarhalaman-ketik
+adb shell "run-as $PKG sh -c 'cat files/crash/* 2>/dev/null'" < /dev/null > $OUT/app-crash-1.txt
+adb logcat -d | grep -iE "AndroidRuntime|ANR in|FATAL|hananote" | tail -80 > $OUT/log-1.txt
 # ---- 2. Ketuk sel menyisipkan alamat
 perintah sel:4:1 3
 ketik '='
@@ -153,4 +157,5 @@ perintah ketuk-sel:1:1 2
 lihat hp-rumus
 adb shell wm size reset; adb shell wm density reset
 adb logcat -d -b crash > $OUT/crash.txt 2>&1
+adb shell "run-as $PKG sh -c 'cat files/crash/* 2>/dev/null'" < /dev/null > $OUT/app-crash.txt
 echo selesai | tee -a $OUT/hasil.txt
