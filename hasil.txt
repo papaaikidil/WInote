@@ -1,0 +1,24 @@
+=== perangkat A ===
+=== perangkat A ===
+sinkron A : 1 terkirim | ada 0, awan 0, belum 0
+-- awan:
+ 16
+253 b-dfe7450e-cea0-4813-a7b2-bba94d28e100.json
+2869 k-stk_uji1.png
+-- stiker A:
+stk_uji1.png
+=== perangkat B ===
+sinkron B : 1 diterima | ada 0, awan 0, belum 0
+-- stiker B:
+stk_uji1.png
+=== perangkat B ===
+sinkron B : 1 terkirim | ada 1, awan 1, belum 0
+-- awan:
+ 24
+253 b-dfe7450e-cea0-4813-a7b2-bba94d28e100.json
+2118 c-cb124c35-0963-4ba0-9ec5-ad77734b6652.zip
+338 n-cb124c35-0963-4ba0-9ec5-ad77734b6652.json
+=== perangkat A ===
+sinkron A : 1 diterima | ada 1, awan 1, belum 0
+-- stiker A:
+selesai

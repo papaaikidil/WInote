@@ -1,0 +1,19 @@
+12-07 15:02:45.801  5708  6144 I WInoteSync: selesai: 1 terkirim, ada 0, awan 0, belum 0
+12-07 15:02:45.803  5927  5963 E gs.intelligence: No package ID ff found for ID 0xffffffff.
+12-07 15:02:45.803  5927  5963 E gs.intelligence: No package ID ff found for ID 0xffffffff.
+12-07 15:02:45.803  5927  5963 E gs.intelligence: No package ID ff found for ID 0xffffffff.
+--
+12-07 15:03:07.547  6196  6318 I WInoteSync: selesai: 1 diterima, ada 0, awan 0, belum 0
+12-07 15:03:07.676   518   518 W NotificationHistory: Attempted to add notif for locked/gone/disabled user 0
+12-07 15:03:07.689  1742  2092 W AiAiEcho: SmartspaceNotificationPredictor no parser can handle this notification or notification is invalid
+12-07 15:03:07.694  1742  2092 W AiAiEcho: SmartspaceNotificationPredictor no parser can handle this notification or notification is invalid
+--
+12-07 15:03:58.847  6743  7144 I WInoteSync: selesai: 1 terkirim, ada 1, awan 1, belum 0
+12-07 15:03:58.849  1907  2972 W TimedProcessReaper: Scheduling killing of process to refresh configuration
+12-07 15:03:58.862  1907  1907 I A       : Refusing EXCLUSIVE task 21, it is already pending. Try again in 359 seconds.
+12-07 15:03:58.874  6998  6998 I PhenotypeBackgroundRecv: Skipping com.google.android.apps.search.fedora.device#com.google.android.googlequicksearchbox which doesn't use ProcessStable flags.
+--
+12-07 15:04:20.920  7214  7503 I WInoteSync: selesai: 1 diterima, ada 1, awan 1, belum 0
+12-07 15:04:20.981  6998  7122 I PhenotypeBackgroundRecv: Successfully updated snapshot for com.google.android.libraries.consentverifier#com.google.android.googlequicksearchbox
+12-07 15:04:21.056  7150  7150 W CardCollectorJobService: refreshJob, cancel job.
+12-07 15:04:21.056  7150  7150 W BatteryWidgetPhenotypeCommitListener: Phenotype flag updated = true
