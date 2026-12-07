@@ -1607,7 +1607,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
     fun insertShape(name: String) {
         val v = view ?: return
         CrashLog.note("sisip bentuk $name")
-        val base = minOf(page.width * 0.28f, v.visibleWidth() * 0.32f).coerceAtLeast(70f)
+        val base = minOf(page.width * 0.18f, v.visibleWidth() * 0.22f).coerceAtLeast(60f)
         val square = name in SQUARE_SHAPES
         val isLine = name == "line"
         val w = if (square) base else base * 1.5f

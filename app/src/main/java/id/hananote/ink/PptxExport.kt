@@ -350,7 +350,9 @@ object PptxExport {
                 val runs = if (bold && textCell.isNotEmpty()) TextRuns.of(intArrayOf(0, textCell.length, TextRuns.BOLD)) else TextRuns.EMPTY
                 val fillC = t.cellFills.getOrNull(r * t.cols + cc) ?: 0
                 sb.append("<a:tc$attrs><a:txBody><a:bodyPr/><a:lstStyle/>")
-                sb.append(paragraphs(textCell, runs, t.textSize, 0xFF1F2430.toInt(), t.font, t.align, 0f))
+                // Huruf putih di sel berwarna gelap (mis. baris judul biru), hitam di sel terang.
+                val dark = fillC != 0 && ((fillC shr 16 and 0xFF) * 299 + (fillC shr 8 and 0xFF) * 587 + (fillC and 0xFF) * 114) / 1000 < 140
+                sb.append(paragraphs(textCell, runs, t.textSize, if (dark) 0xFFFFFFFF.toInt() else 0xFF1F2430.toInt(), t.font, t.align, 0f))
                 sb.append("</a:txBody><a:tcPr marL=\"${emu(InkRenderer.cellPad(t))}\" marR=\"${emu(InkRenderer.cellPad(t))}\" marT=\"45720\" marB=\"45720\">")
                 sb.append(border)
                 sb.append(if (fillC != 0) "<a:solidFill>${color(fillC or 0xFF000000.toInt())}</a:solidFill>" else "<a:noFill/>")
