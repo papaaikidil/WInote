@@ -1061,6 +1061,43 @@ class FrameItem(
     }
 }
 
+/**
+ * Bentuk ala PowerPoint/DeckCraft: jalur bentuk [geom] (187 bentuk preset atau bentuk bebas) berisi warna atau
+ * gradasi [fill], bergaris tepi [line] setebal [lineWidth] poin ([dash] 0 utuh, 1 putus-putus, 2 titik-titik) dengan
+ * ujung panah [head] (awal jalur) dan [tail] (akhir jalur), lihat [LineEnd]. Warna 0 = tanpa garis.
+ */
+class ShapeItem(
+    x: Float,
+    y: Float,
+    w: Float,
+    h: Float,
+    rotation: Float = 0f,
+    val geom: ShapeGeom,
+    val fill: ShapeFill,
+    val line: Int,
+    val lineWidth: Float,
+    val dash: Int = 0,
+    val head: Int = LineEnd.NONE,
+    val tail: Int = LineEnd.NONE,
+    val flipH: Boolean = false,
+    val flipV: Boolean = false,
+    val shadow: Boolean = false,
+) : PageItem(x, y, w, h, rotation) {
+    override fun copyAt(x: Float, y: Float, w: Float, h: Float, rotation: Float) =
+        ShapeItem(x, y, w, h, rotation, geom, fill, line, lineWidth, dash, head, tail, flipH, flipV, shadow)
+
+    fun withFill(f: ShapeFill) = ShapeItem(x, y, w, h, rotation, geom, f, line, lineWidth, dash, head, tail, flipH, flipV, shadow).keepFrom(this)
+    fun withLine(color: Int, width: Float = lineWidth, dash: Int = this.dash) =
+        ShapeItem(x, y, w, h, rotation, geom, fill, color, width, dash, head, tail, flipH, flipV, shadow).keepFrom(this)
+    fun withEnds(head: Int, tail: Int) =
+        ShapeItem(x, y, w, h, rotation, geom, fill, line, lineWidth, dash, head, tail, flipH, flipV, shadow).keepFrom(this)
+    fun withGeom(g: ShapeGeom) = ShapeItem(x, y, w, h, rotation, g, fill, line, lineWidth, dash, head, tail, flipH, flipV, shadow).keepFrom(this)
+
+    override val kindLabel get() = if (geom.isLine) "Garis" else "Bentuk"
+    override val canRotate get() = true
+}
+
+
 /** Satu ide di mind map. [x], [y] pusatnya dalam satuan peta; [parent] -1 untuk ide utama. */
 /**
  * Satu ide mind map. [note] dan [image]: kartu penjelasan yang muncul saat mind map dipresentasikan

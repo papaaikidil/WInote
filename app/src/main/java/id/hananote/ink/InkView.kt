@@ -105,6 +105,12 @@ data class SelectionInfo(
     /** Bentuk dan lebar tepi pudar bingkai yang dipilih. */
     val frameShape: id.hananote.data.FrameShape? = null,
     val frameFeather: Float = 0f,
+    /** Ada bentuk (ShapeItem) di pilihan: warna isi dan garisnya (bentuk pertama). */
+    val shape: Boolean = false,
+    val shapeFill: Int = 0,
+    val shapeLine: Int = 0,
+    val shapeLineWidth: Float = 0f,
+    val shapeIsLine: Boolean = false,
     /** Ada yang terkunci di pilihan: tidak bisa digeser, diubah ukurannya, atau diputar sampai kuncinya dibuka. */
     val locked: Boolean = false,
 )
@@ -1656,6 +1662,11 @@ class InkView(context: Context) : View(context) {
                 frameFilled = (item as? FrameItem)?.filled == true,
                 frameShape = (item as? FrameItem)?.shape,
                 frameFeather = (item as? FrameItem)?.feather ?: 0f,
+                shape = item is id.hananote.data.ShapeItem,
+                shapeFill = (item as? id.hananote.data.ShapeItem)?.fill?.takeIf { !it.isNone }?.mainColor ?: 0,
+                shapeLine = (item as? id.hananote.data.ShapeItem)?.line ?: 0,
+                shapeLineWidth = (item as? id.hananote.data.ShapeItem)?.lineWidth ?: 0f,
+                shapeIsLine = (item as? id.hananote.data.ShapeItem)?.geom?.isLine == true,
             )
             text != null -> SelectionInfo(
                 "Teks", null, text.text, align = text.align, grouped = grouped, arrangeable = true,
@@ -1668,8 +1679,13 @@ class InkView(context: Context) : View(context) {
                     selStrokes.isEmpty() -> "$n objek"
                     else -> "$n objek + tulisan"
                 }
+                val firstShape = selItems.firstOrNull { it is id.hananote.data.ShapeItem } as? id.hananote.data.ShapeItem
                 SelectionInfo(
                     kind, null, null, multi = true, grouped = grouped, arrangeable = arrangeable,
+                    shape = firstShape != null,
+                    shapeFill = firstShape?.fill?.takeIf { !it.isNone }?.mainColor ?: 0,
+                    shapeLine = firstShape?.line ?: 0,
+                    shapeLineWidth = firstShape?.lineWidth ?: 0f,
                     rotatable = selectionRotatable(),
                     recolor = selStrokes.isNotEmpty() || selTexts.isNotEmpty() || selItems.any { it is TapeItem }, ink = ink,
                 )
@@ -7677,6 +7693,35 @@ class InkView(context: Context) : View(context) {
         val swapI = HashMap<PageItem, PageItem>()
         ri.forEachIndexed { k, (_, old) -> swapI[old] = ni[k] }
         selectObjects(selItems.map { swapI[it] ?: it }, selTexts.map { swapT[it] ?: it }, selStrokes.map { swapS[it] ?: it }, expand = false)
+    }
+
+    /**
+     * Ubah rupa bentuk-bentuk terpilih: warna isi ([fill]; 0 = tanpa isi), warna garis ([line]; 0 = tanpa garis),
+     * tebal garis, atau ujung panah. Parameter null tidak diubah.
+     */
+    fun restyleShapes(fill: Int? = null, line: Int? = null, width: Float? = null, ends: Pair<Int, Int>? = null) {
+        val sel = selItems.filterIsInstance<id.hananote.data.ShapeItem>().toHashSet()
+        if (sel.isEmpty()) return
+        val ri = ArrayList<Pair<Int, PageItem>>()
+        val ni = ArrayList<PageItem>()
+        val niAt = ArrayList<Int>()
+        for (i in items.indices.reversed()) {
+            val it = items[i]
+            if (it !is id.hananote.data.ShapeItem || it !in sel) continue
+            var n: id.hananote.data.ShapeItem = it
+            if (fill != null) n = n.withFill(if (fill == 0) id.hananote.data.ShapeFill.EMPTY else id.hananote.data.ShapeFill.solid(fill))
+            if (line != null) n = n.withLine(line, if (line != 0 && n.lineWidth <= 0f) 1.5f else n.lineWidth)
+            if (width != null) n = n.withLine(if (n.line == 0) 0xFF1A1C21.toInt() else n.line, width)
+            if (ends != null) n = n.withEnds(ends.first, ends.second)
+            items[i] = n
+            ri.add(i to it); ni.add(n); niAt.add(i)
+        }
+        if (ri.isEmpty()) return
+        pushUndo(Change(removedItems = ri, addedItems = ni, addedItemsAt = niAt))
+        contentChanged()
+        val swapI = HashMap<PageItem, PageItem>()
+        ri.forEachIndexed { k, (_, old) -> swapI[old] = ni[k] }
+        selectObjects(selItems.map { swapI[it] ?: it }, selTexts, selStrokes, expand = false)
     }
 
     private fun transformStroke(s: Stroke, m: Matrix, widthScale: Float): Stroke {

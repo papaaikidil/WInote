@@ -23,6 +23,9 @@ import org.json.JSONObject
 import id.hananote.sheet.SheetException
 import id.hananote.sheet.SheetFiles
 import id.hananote.sheet.SheetLayout
+import id.hananote.slide.PptxLayout
+import id.hananote.slide.PptxReader
+import id.hananote.slide.SlideException
 import id.hananote.word.WImage
 import id.hananote.word.WordException
 import id.hananote.word.WordFiles
@@ -631,6 +634,65 @@ class Repository private constructor(context: Context) {
     /** Catatan ini dibuka dari lembar kerja: nama berkas dan nama sheet tiap halaman (null bila bukan). */
     fun sheetInfo(noteId: String): JSONObject? =
         File(File(notesRoot, noteId), SHEET_INFO).takeIf { it.exists() }?.let { runCatching { JSONObject(it.readText()) }.getOrNull() }
+
+    /**
+     * Catatan baru dari presentasi PowerPoint (.pptx): satu halaman per slide, seukuran slide. Catatan pembicara dan
+     * nama berkas disimpan di pptx.json untuk disimpan kembali ke PowerPoint.
+     */
+    fun createNoteFromPptx(context: Context, bookId: String, uri: Uri, title: String = ""): Note {
+        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+            val bos = java.io.ByteArrayOutputStream()
+            val buf = ByteArray(64 * 1024)
+            var total = 0L
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                total += n
+                if (total > 200L * 1024 * 1024) throw SlideException("Presentasi terlalu besar (lebih dari 200 MB).")
+                bos.write(buf, 0, n)
+            }
+            bos.toByteArray()
+        } ?: throw SlideException("Berkas tidak bisa dibuka.")
+        if (bytes.size >= 8 && bytes[0] == 0xD0.toByte() && bytes[1] == 0xCF.toByte()) {
+            throw SlideException("Ini presentasi PowerPoint lama (.ppt). Simpan dulu sebagai .pptx di PowerPoint/WPS, lalu buka lagi.")
+        }
+        val deck = PptxReader.read(bytes)
+        val id = UUID.randomUUID().toString()
+        val dir = File(notesRoot, id).apply { mkdirs() }
+        try {
+            val res = PptxLayout.layout(deck) { b, ext -> saveWordImage(dir, WImage(b, ext, 0f, 0f)) }
+            val pages = res.pages
+            for (p in pages) PageIO.write(File(dir, "${p.meta.id}.bin"), p.content)
+            synchronized(lock) { writePages(id, pages.map { it.meta }) }
+            val src = displayName(context, uri)
+                ?: uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.')?.takeIf { it.isNotBlank() }
+            val notes = JSONObject()
+            for ((i, p) in pages.withIndex()) res.notes.getOrNull(i)?.takeIf { it.isNotBlank() }?.let { notes.put(p.meta.id, it) }
+            val skipped = JSONObject()
+            for ((k, v) in deck.skipped) skipped.put(k, v)
+            writeAtomic(
+                File(dir, PPTX_INFO),
+                JSONObject().put("source", src.orEmpty()).put("w", deck.width.toDouble()).put("h", deck.height.toDouble())
+                    .put("notes", notes).put("skipped", skipped).toString(),
+            )
+            return synchronized(lock) {
+                val now = System.currentTimeMillis()
+                val note = Note(id, bookId, title.ifBlank { src ?: "Presentasi" }, now, now, pages.size, order = topNoteOrder(bookId))
+                _notes.value = _notes.value + note
+                saveNotes()
+                touchBook(bookId, now)
+                widgetsChanged()
+                note
+            }
+        } catch (e: Throwable) {
+            dir.deleteRecursively()
+            throw e
+        }
+    }
+
+    /** Catatan ini dibuka dari presentasi PowerPoint: nama berkas, catatan pembicara, isi yang dilewati (null bila bukan). */
+    fun pptxInfo(noteId: String): JSONObject? =
+        File(File(notesRoot, noteId), PPTX_INFO).takeIf { it.exists() }?.let { runCatching { JSONObject(it.readText()) }.getOrNull() }
 
     /** Gambar dari dokumen Word disimpan di folder catatan; null bila bukan gambar yang bisa ditampilkan. */
     private fun saveWordImage(dir: File, im: WImage): WordLayout.Saved? {
@@ -1652,6 +1714,7 @@ class Repository private constructor(context: Context) {
         /** Keterangan dokumen Word asal (batas kertas, font) di folder catatan yang dibuka dari Word. */
         const val WORD_INFO = "word.json"
         const val SHEET_INFO = "sheet.json"
+        const val PPTX_INFO = "pptx.json"
 
         /** Nama berkas yang boleh ada di dalam folder catatan. */
         private val SAFE_NAME = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,120}")
@@ -1720,6 +1783,7 @@ object PageIO {
     private const val ITEM_TAPE = 8
     private const val ITEM_COVER = 9
     private const val ITEM_FRAME = 10
+    private const val ITEM_SHAPE = 11
 
     private fun DataOutputStream.writeStr(s: String) {
         val b = s.toByteArray(Charsets.UTF_8)
@@ -1781,6 +1845,7 @@ object PageIO {
                     is TapeItem -> ITEM_TAPE
                     is CoverItem -> ITEM_COVER
                     is FrameItem -> ITEM_FRAME
+                    is ShapeItem -> ITEM_SHAPE
                 }
                 // Isi tiap benda diawali panjangnya, jadi versi lama bisa melewati jenis benda yang belum dikenalnya.
                 buf.reset()
@@ -2021,6 +2086,26 @@ object PageIO {
             }
             is AudioItem -> { out.writeStr(it.file); out.writeLong(it.durationMs) }
             is CoverItem -> out.writeInt(it.color)
+            is ShapeItem -> {
+                val g = it.geom
+                out.writeStr(g.preset); out.writeStr(g.adj)
+                for (v in g.textRect) out.writeFloat(v)
+                out.writeInt(g.paths.size)
+                for (p in g.paths) {
+                    out.writeByte((if (p.fill) 1 else 0) or (if (p.stroke) 2 else 0))
+                    out.writeByte(p.shade)
+                    out.writeInt(p.ops.size); out.write(p.ops)
+                    out.writeInt(p.pts.size); for (v in p.pts) out.writeFloat(v)
+                }
+                val f = it.fill
+                out.writeByte(f.kind)
+                out.writeInt(f.colors.size)
+                for (k in f.colors.indices) { out.writeInt(f.colors[k]); out.writeFloat(f.stops.getOrElse(k) { 0f }) }
+                out.writeFloat(f.angle)
+                out.writeInt(it.line); out.writeFloat(it.lineWidth)
+                out.writeByte(it.dash); out.writeByte(it.head); out.writeByte(it.tail)
+                out.writeByte((if (it.flipH) 1 else 0) or (if (it.flipV) 2 else 0) or (if (it.shadow) 4 else 0))
+            }
             is FrameItem -> {
                 out.writeByte(it.shape.ordinal)
                 out.writeStr(it.file)
@@ -2257,6 +2342,40 @@ object PageIO {
             }
             ITEM_AUDIO -> { val f = inp.readStr(); AudioItem(x, y, w, h, f, inp.readLong()) }
             ITEM_COVER -> CoverItem(x, y, w, h, inp.readInt())
+            ITEM_SHAPE -> {
+                val preset = inp.readStr()
+                val adj = inp.readStr()
+                val tr = FloatArray(4) { inp.readFloat() }
+                val np = inp.readInt()
+                if (np < 0 || np > 200) throw java.io.IOException("bentuk rusak")
+                val paths = List(np) {
+                    val flags = inp.readByte().toInt()
+                    val shade = inp.readByte().toInt()
+                    val no = inp.readInt()
+                    if (no < 0 || no > 100_000) throw java.io.IOException("bentuk rusak")
+                    val ops = ByteArray(no).also { b -> inp.readFully(b) }
+                    val nf = inp.readInt()
+                    if (nf < 0 || nf > 600_000) throw java.io.IOException("bentuk rusak")
+                    ShapePath(ops, FloatArray(nf) { inp.readFloat() }, flags and 1 != 0, flags and 2 != 0, shade)
+                }
+                val kind = inp.readByte().toInt()
+                val nc = inp.readInt()
+                if (nc < 0 || nc > 64) throw java.io.IOException("bentuk rusak")
+                val cols = IntArray(nc)
+                val stops = FloatArray(nc)
+                for (k in 0 until nc) { cols[k] = inp.readInt(); stops[k] = inp.readFloat() }
+                val ang = inp.readFloat()
+                val line = inp.readInt()
+                val lw = inp.readFloat().takeIf { it.isFinite() }?.coerceIn(0f, 200f) ?: 0f
+                val dash = inp.readByte().toInt()
+                val head = inp.readByte().toInt()
+                val tail = inp.readByte().toInt()
+                val fl = inp.readByte().toInt()
+                ShapeItem(
+                    x, y, w, h, rot, ShapeGeom(preset, adj, paths, tr), ShapeFill(kind, cols, stops, ang), line, lw, dash, head, tail,
+                    fl and 1 != 0, fl and 2 != 0, fl and 4 != 0,
+                )
+            }
             ITEM_FRAME -> {
                 val shape = FrameShape.entries.getOrElse(inp.readByte().toInt()) { FrameShape.RECT }
                 val file = inp.readStr()

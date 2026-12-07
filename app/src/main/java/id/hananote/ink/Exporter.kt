@@ -30,6 +30,7 @@ enum class ExportFormat(val label: String, val ext: String, val mime: String) {
     PDF("PDF", "pdf", "application/pdf"),
     DOCX("Word (.docx)", "docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
     XLSX("Excel (.xlsx)", "xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+    PPTX("PowerPoint (.pptx)", "pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation"),
 }
 
 /**

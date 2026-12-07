@@ -1076,6 +1076,7 @@ object InkRenderer {
             }
             is MindMapItem -> MindMapRenderer.drawItem(c, item)
             is FrameItem -> Frames.draw(c, item, paint, imageDir, scale)
+            is id.hananote.data.ShapeItem -> ShapeArt.draw(c, item, paint)
             is AudioItem -> drawAudio(c, item, paint, playing = false)
             is TableItem -> {
                 drawTableFills(c, item, paint)

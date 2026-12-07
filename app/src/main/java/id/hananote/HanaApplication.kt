@@ -9,5 +9,8 @@ class HanaApplication : Application() {
         super.onCreate()
         CrashLog.install(this)
         id.hananote.data.Repository.applyTestRoots(this)
+        // Rumus 187 bentuk preset PowerPoint, dibaca saat pertama kali dibutuhkan.
+        val am = assets
+        id.hananote.slide.PresetGeometry.source = { am.open("geom/preset-shapes.xml") }
     }
 }

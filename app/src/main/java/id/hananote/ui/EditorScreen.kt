@@ -287,6 +287,11 @@ import id.hananote.data.InkColors
 import id.hananote.data.WatercolorColors
 import id.hananote.data.PageContent
 import id.hananote.data.TextFold
+import id.hananote.ink.ShapeArt
+import id.hananote.ink.PptxExport
+import id.hananote.data.LineEnd
+import id.hananote.data.ShapeFill
+import id.hananote.data.ShapeItem
 import id.hananote.data.TextItem
 import id.hananote.ink.Handwriting
 import id.hananote.ink.ImageCache
@@ -455,6 +460,8 @@ class EditorController(private val repo: Repository, val noteId: String) {
     val fromWord: Boolean by lazy { repo.wordInfo(noteId) != null }
     /** Catatan ini dibuka dari lembar kerja (Excel/CSV): ekspor bawaannya kembali ke Excel. */
     val fromSheet: Boolean by lazy { repo.sheetInfo(noteId) != null }
+    /** Catatan ini dibuka dari presentasi PowerPoint: ekspor bawaannya kembali ke .pptx. */
+    val fromPptx: Boolean by lazy { repo.pptxInfo(noteId) != null }
 
     private val prefs = repo.prefs
 
@@ -1596,6 +1603,61 @@ class EditorController(private val repo: Repository, val noteId: String) {
 
     fun selectedFrame(): FrameItem? = view?.selectedItem() as? FrameItem
 
+    /** Bentuk baru (Sisipkan → Bentuk) di tengah layar, langsung terpilih. */
+    fun insertShape(name: String) {
+        val v = view ?: return
+        CrashLog.note("sisip bentuk $name")
+        val base = minOf(page.width * 0.28f, v.visibleWidth() * 0.32f).coerceAtLeast(70f)
+        val square = name in SQUARE_SHAPES
+        val isLine = name == "line"
+        val w = if (square) base else base * 1.5f
+        val h = if (isLine) 0.5f else base
+        val g = ShapeArt.preset(name, w, maxOf(h, 1f))
+        place({ x, y ->
+            if (isLine) ShapeItem(x, y, w, h, 0f, g, ShapeFill.EMPTY, 0xFF1F2430.toInt(), 2f, tail = LineEnd.TRIANGLE)
+            else ShapeItem(x, y, w, h, 0f, g, ShapeFill.solid(lastShapeFill), 0, 0f)
+        }, w, h)
+        notice = if (isLine) "Garis siap. Ubah warna, tebal, dan panahnya lewat “Garis”."
+        else "Bentuk siap. Ubah warnanya lewat Isi dan Garis, atau ketuk “Teks” untuk menulis di dalamnya."
+    }
+
+    /** Warna isi bentuk terakhir yang dipilih, dipakai untuk bentuk baru. */
+    private var lastShapeFill = 0xFF2F6FD8.toInt()
+
+    fun restyleShapes(fill: Int? = null, line: Int? = null, width: Float? = null, ends: Pair<Int, Int>? = null) {
+        CrashLog.note("ubah rupa bentuk")
+        if (fill != null && fill != 0) lastShapeFill = fill
+        view?.restyleShapes(fill, line, width, ends)
+    }
+
+    /** Ketik teks di dalam bentuk terpilih: teks yang sudah ada disunting, atau kotak teks baru di tengah bentuk. */
+    fun textInShape() {
+        val v = view ?: return
+        val sh = v.selectedItem() as? ShapeItem ?: return
+        val inside = v.contentSnapshot().texts.firstOrNull { t ->
+            sh.group != 0L && t.group == sh.group && t.x >= sh.x - 4f && t.x <= sh.x + sh.w && t.y >= sh.y - 4f && t.y <= sh.y + sh.h
+        }
+        if (inside != null) { startEditing(inside); return }
+        finishEditing(commit = true)
+        v.endMapSession()
+        val tr = sh.geom.textRect
+        val l = sh.x + tr[0] * sh.w + 4f
+        val r = sh.x + tr[2] * sh.w - 4f
+        val size = minOf(lastTextSize * 1.1f, sh.h * 0.3f).coerceAtLeast(8f)
+        val fillC = sh.fill.takeIf { !it.isNone }?.mainColor
+        val dark = fillC != null && ((fillC shr 16 and 0xFF) * 0.299 + (fillC shr 8 and 0xFF) * 0.587 + (fillC and 0xFF) * 0.114) < 150
+        if (sh.group == 0L) sh.group = PageItem.newId()
+        val item = TextItem(l, sh.cy - size * 0.68f, maxOf(r - l, size * 3f), "", size, if (dark) 0xFFFFFFFF.toInt() else 0xFF1F2430.toInt(), lastFont, Align.CENTER)
+        item.group = sh.group
+        if (v.beginNewText(item)) {
+            typeKind = TypeKind.TEXT
+            applyTypeValue(TextFieldValue("", TextRange(0)))
+            editSession++
+            editSuggestions = emptyList()
+            keyboardTick++
+        }
+    }
+
     /** Bingkai baru di tengah layar, langsung terpilih supaya bisa diisi atau digeser. */
     fun insertFrame(shape: FrameShape, feather: Float) {
         val v = view ?: return
@@ -2724,6 +2786,12 @@ class EditorController(private val repo: Repository, val noteId: String) {
                 }
                 v.paste(InkClipboard.Content(list, emptyList(), emptyList()), 0f)
             }
+            // Bentuk ala PowerPoint dan presentasi.
+            cmd.startsWith("sisip-bentuk:") -> insertShape(cmd.substringAfter(':'))
+            cmd.startsWith("isi-bentuk:") -> cmd.substringAfter(':').toLongOrNull(16)?.let { restyleShapes(fill = it.toInt()) }
+            cmd.startsWith("garis-bentuk:") -> cmd.substringAfter(':').toLongOrNull(16)?.let { restyleShapes(line = it.toInt(), width = 3f) }
+            cmd == "teks-bentuk" -> textInShape()
+            cmd == "putar-slide" -> startSlideShow(v.context)
             cmd == "jadi-teks" -> startConvert()
             cmd == "lepas-pilihan" -> v.clearSelection()
             cmd == "teks-halaman" -> {
@@ -3046,6 +3114,17 @@ class EditorController(private val repo: Repository, val noteId: String) {
                         val f = File(dir, name)
                         withContext(Dispatchers.Default) {
                             Exporter.writePdf(parts, imageDir, f) { i -> exportBusy = "Menyusun PDF: halaman ${i + 1} dari ${targets.size}…" }
+                        }
+                        files.add(f)
+                    }
+                    format == ExportFormat.PPTX -> {
+                        // Satu slide per halaman: teks, gambar, bentuk, dan tabel tetap bisa diedit di PowerPoint.
+                        val parts = ArrayList<Pair<PageMeta, PageContent>>()
+                        for (meta in targets) parts.add(meta to contentOf(meta))
+                        val info = withContext(Dispatchers.IO) { repo.pptxInfo(noteId) }
+                        val f = File(dir, "$base.pptx")
+                        withContext(Dispatchers.Default) {
+                            PptxExport.write(title, parts, imageDir, info, f) { i -> exportBusy = "Menyusun PowerPoint: slide ${i + 1} dari ${targets.size}…" }
                         }
                         files.add(f)
                     }
@@ -5770,6 +5849,7 @@ private sealed interface EditorDialog {
     data object InsertTable : EditorDialog
     data object InsertSticker : EditorDialog
     data object InsertFrame : EditorDialog
+    data object InsertShape : EditorDialog
     data object Anim : EditorDialog
     data object Transition : EditorDialog
     data object SideNote : EditorDialog
@@ -5913,6 +5993,7 @@ fun EditorScreen(
     val saveJpg = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.JPG.mime)) { c.saveExportTo(context, it) }
     val saveDocx = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.DOCX.mime)) { c.saveExportTo(context, it) }
     val saveXlsx = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.XLSX.mime)) { c.saveExportTo(context, it) }
+    val savePptx = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.PPTX.mime)) { c.saveExportTo(context, it) }
     val savePdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.PDF.mime)) { c.saveExportTo(context, it) }
     val saveFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { c.saveExportToFolder(context, it) }
     val exportJob = c.exportReady
@@ -5937,6 +6018,7 @@ fun EditorScreen(
                     ExportFormat.JPG -> saveJpg
                     ExportFormat.DOCX -> saveDocx
                     ExportFormat.XLSX -> saveXlsx
+                    ExportFormat.PPTX -> savePptx
                     ExportFormat.PDF -> savePdf
                 }
                 runCatching { launcher.launch(job.files[0].name) }.onFailure {
@@ -6032,6 +6114,7 @@ fun EditorScreen(
     val insert = InsertActions(
         image = { pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
         frame = { dialog = EditorDialog.InsertFrame },
+        shape = { dialog = EditorDialog.InsertShape },
         frameImage = { pickFrameImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
         link = { dialog = EditorDialog.InsertLink },
         sticker = { dialog = EditorDialog.InsertSticker },
@@ -6156,6 +6239,10 @@ fun EditorScreen(
             dialog = null
             c.insertFrame(shape, f)
         }
+        EditorDialog.InsertShape -> ShapePickerDialog(onDismiss = { dialog = null }) { n ->
+            dialog = null
+            c.insertShape(n)
+        }
         EditorDialog.FrameShapePick -> {
             val f = c.selectedFrame()
             if (f == null) {
@@ -6260,6 +6347,8 @@ private class InsertActions(
     val image: () -> Unit,
     /** Pemilih bingkai foto. */
     val frame: () -> Unit,
+    /** Pemilih bentuk ala PowerPoint. */
+    val shape: () -> Unit,
     /** Pilih gambar untuk mengisi bingkai terpilih. */
     val frameImage: () -> Unit,
     val link: () -> Unit,
@@ -6538,6 +6627,12 @@ private fun FeatureBar(c: EditorController, insert: InsertActions, onDialog: (Ed
     }
 }
 
+/** Bentuk yang disisipkan sama lebar dan tinggi. */
+private val SQUARE_SHAPES = setOf(
+    "ellipse", "star5", "star8", "heart", "sun", "smileyFace", "donut", "plus", "octagon", "hexagon", "pentagon", "pie",
+    "blockArc", "teardrop", "cloud", "diamond", "frame", "moon", "can", "cube", "lightningBolt", "triangle", "rtTriangle",
+)
+
 /** Tombol-tombol satu kelompok fitur. */
 @Composable
 private fun FeatureGroupButtons(c: EditorController, group: String?, insert: InsertActions, onDialog: (EditorDialog) -> Unit) {
@@ -6547,6 +6642,7 @@ private fun FeatureGroupButtons(c: EditorController, group: String?, insert: Ins
             FeatureButton(Icons.Filled.CheckBox, "Centang", onClick = { c.newText(TextLists.BOX) })
             FeatureButton(Icons.Filled.Image, "Gambar", onClick = insert.image)
             FeatureButton(Icons.Filled.FilterFrames, "Bingkai", onClick = insert.frame)
+            FeatureButton(Icons.Filled.Category, "Bentuk", onClick = insert.shape)
             FeatureButton(Icons.Filled.DocumentScanner, "Pindai", onClick = insert.scan)
             FeatureButton(Icons.Filled.EmojiEmotions, "Stiker", onClick = insert.sticker)
             FeatureButton(Icons.Filled.Mood, "Emoji", onClick = insert.emoji)
@@ -8234,6 +8330,16 @@ private fun SelectionBar(c: EditorController, onDialog: (EditorDialog) -> Unit, 
                     Text(sel.anim?.let { "Animasi ${it.order}" } ?: if (sel.hasAnim) "Animasi" else "+ Animasi")
                 }
             }
+            if (sel.shape) {
+                ShapeStyleButtons(
+                    sel.shapeFill, sel.shapeLine, sel.shapeLineWidth, sel.shapeIsLine,
+                    onFill = { c.restyleShapes(fill = it) },
+                    onLine = { c.restyleShapes(line = it) },
+                    onWidth = { c.restyleShapes(width = it) },
+                    onEnds = { h, t -> c.restyleShapes(ends = h to t) },
+                    onText = if (!sel.multi && !sel.shapeIsLine) ({ c.textInShape() }) else null,
+                )
+            }
             if (sel.frame) {
                 TextButton(onClick = insert.frameImage) { Text(if (sel.frameFilled) "Ganti gambar" else "Isi gambar") }
                 if (sel.frameFilled) {
@@ -8433,6 +8539,11 @@ private fun InsertMenu(insert: InsertActions, labeled: Boolean) {
                 text = { Text("Bingkai foto") },
                 leadingIcon = { Icon(Icons.Filled.FilterFrames, null) },
                 onClick = { open = false; insert.frame() },
+            )
+            DropdownMenuItem(
+                text = { Text("Bentuk") },
+                leadingIcon = { Icon(Icons.Filled.Category, null) },
+                onClick = { open = false; insert.shape() },
             )
             DropdownMenuItem(
                 text = { Text("Link website") },
@@ -9045,8 +9156,10 @@ private fun MiniCalendar(month: YearMonth, picked: LocalDate, today: LocalDate, 
 private fun ExportDialog(c: EditorController, onDismiss: () -> Unit) {
     val context = LocalContext.current
     // Catatan dari dokumen Word: bawaannya kembali ke Word, semua halaman, seperti halaman.
-    var format by rememberSaveable { mutableStateOf(if (c.fromWord) ExportFormat.DOCX else if (c.fromSheet) ExportFormat.XLSX else ExportFormat.PNG) }
-    var all by rememberSaveable { mutableStateOf(c.fromWord || c.fromSheet) }
+    var format by rememberSaveable {
+        mutableStateOf(if (c.fromWord) ExportFormat.DOCX else if (c.fromSheet) ExportFormat.XLSX else if (c.fromPptx) ExportFormat.PPTX else ExportFormat.PNG)
+    }
+    var all by rememberSaveable { mutableStateOf(c.fromWord || c.fromSheet || c.fromPptx) }
     var doc by rememberSaveable { mutableStateOf(if (c.fromWord) DocContent.LAYOUT else DocContent.BOTH) }
     // Pilih halaman tertentu (mis. "1-3, 5"): mengambil sebagian halaman jadi berkas baru.
     var picking by rememberSaveable { mutableStateOf(false) }
@@ -9107,6 +9220,13 @@ private fun ExportDialog(c: EditorController, onDismiss: () -> Unit) {
                                 DocContent.PAGES -> "Tiap halaman jadi gambar utuh di dokumen Word, persis seperti di layar."
                                 DocContent.TEXT -> "Teks ketik dan tulisan tangan dibaca jadi teks biasa yang bisa diedit. Gambar dan coretan tidak ikut."
                             },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else if (format == ExportFormat.PPTX) {
+                        Text(
+                            "Satu slide PowerPoint per halaman. Teks ketik, gambar, bentuk, tabel, latar, transisi, dan animasi " +
+                                "masuk tetap bisa diedit; tulisan tangan dan stiker ikut sebagai gambar di atas slide.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

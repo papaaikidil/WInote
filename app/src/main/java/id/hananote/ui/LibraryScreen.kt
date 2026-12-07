@@ -84,6 +84,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.TableChart
+import androidx.compose.material.icons.filled.Slideshow
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.foundation.layout.heightIn
@@ -193,6 +194,13 @@ private val WORD_TYPES = arrayOf(
     "application/vnd.ms-word.document.macroEnabled.12",
 )
 
+/** Presentasi PowerPoint (.pptx, juga .ppt lama yang diberi tahu supaya disimpan ulang). */
+private val PPTX_TYPES = arrayOf(
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "application/vnd.openxmlformats-officedocument.presentationml.slideshow",
+    "application/vnd.ms-powerpoint",
+)
+
 /** Jenis lembar kerja yang bisa dibuka (.xlsx, .csv; .xls lama diberi tahu supaya disimpan ulang). */
 private val SHEET_TYPES = arrayOf(
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -211,6 +219,7 @@ private class LibActions(
     val importPdf: (bookId: String) -> Unit,
     val importWord: (bookId: String) -> Unit,
     val importSheet: (bookId: String) -> Unit,
+    val importPptx: (bookId: String) -> Unit,
     val scanDoc: (bookId: String) -> Unit,
     val pinBook: (Book, Boolean) -> Unit,
     val pinNote: (Note, Boolean) -> Unit,
@@ -332,6 +341,23 @@ fun LibraryScreen(
             }
         }
     }
+    // Presentasi PowerPoint: jadi catatan baru, satu halaman per slide, bisa diedit dan diputar.
+    var pptxBusy by remember { mutableStateOf(false) }
+    val pickPptx = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val book = pdfBook
+        if (uri != null && book != null) {
+            pptxBusy = true
+            scope.launch {
+                val res = withContext(Dispatchers.IO) { runCatching { repo.createNoteFromPptx(context.applicationContext, book, uri) } }
+                pptxBusy = false
+                res.onSuccess { onOpenNote(it) }.onFailure { e ->
+                    CrashLog.note("buka presentasi gagal: ${e.javaClass.simpleName}: ${e.message}")
+                    wordError = (e as? id.hananote.slide.SlideException)?.message
+                        ?: if (e is OutOfMemoryError) "Presentasi terlalu besar untuk dibuka." else "Presentasi ini tidak bisa dibuka."
+                }
+            }
+        }
+    }
     // Pindai dokumen: hasil PDF-nya langsung jadi catatan baru di buku yang dipilih.
     var scanError by remember { mutableStateOf<String?>(null) }
     val scanner = rememberDocScanner(
@@ -374,6 +400,10 @@ fun LibraryScreen(
                 pdfBook = book
                 runCatching { pickSheet.launch(SHEET_TYPES) }
             },
+            importPptx = { book ->
+                pdfBook = book
+                runCatching { pickPptx.launch(PPTX_TYPES) }
+            },
             scanDoc = { book ->
                 pdfBook = book
                 scanner()
@@ -394,6 +424,20 @@ fun LibraryScreen(
                     CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
                     Spacer(Modifier.width(14.dp))
                     Text("Menyiapkan halaman…")
+                }
+            },
+            confirmButton = {},
+        )
+    }
+    if (pptxBusy) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("Membuka presentasi") },
+            text = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
+                    Spacer(Modifier.width(14.dp))
+                    Text("Menyusun slide…")
                 }
             },
             confirmButton = {},
@@ -1271,6 +1315,7 @@ private fun LibraryDialogs(
             onPdf = { actions.importPdf(dialog.bookId); onDismiss() },
             onWord = { actions.importWord(dialog.bookId); onDismiss() },
             onSheet = { actions.importSheet(dialog.bookId); onDismiss() },
+            onPptx = { actions.importPptx(dialog.bookId); onDismiss() },
             onScan = { actions.scanDoc(dialog.bookId); onDismiss() },
         ) { title, w, h, template, color ->
             val n = repo.createNote(dialog.bookId, title, w, h, template, color)
@@ -1622,6 +1667,7 @@ private fun NewNoteDialog(
     onPdf: () -> Unit,
     onWord: () -> Unit,
     onSheet: () -> Unit,
+    onPptx: () -> Unit,
     onScan: () -> Unit,
     onCreate: (String, Float, Float, PaperTemplate, Int) -> Unit,
 ) {
@@ -1669,6 +1715,11 @@ private fun NewNoteDialog(
                     Icon(Icons.Filled.TableChart, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
                     Text("Buka Excel / Google Sheets / CSV…")
+                }
+                OutlinedButton(onClick = onPptx, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Filled.Slideshow, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Buka PowerPoint / Google Slides…")
                 }
                 OutlinedButton(onClick = onScan, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Filled.DocumentScanner, contentDescription = null)
