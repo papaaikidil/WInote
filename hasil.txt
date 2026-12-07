@@ -1,0 +1,3 @@
+biasa: 0
+rumus: 0
+selesai
