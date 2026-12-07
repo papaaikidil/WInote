@@ -26,6 +26,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import androidx.input.motionprediction.MotionEventPredictor
 import id.hananote.data.FrameItem
+import id.hananote.data.ShapeFill
 import id.hananote.data.ImageItem
 import id.hananote.data.InputMode
 import id.hananote.data.LinkItem
@@ -7709,7 +7710,7 @@ class InkView(context: Context) : View(context) {
             val it = items[i]
             if (it !is id.hananote.data.ShapeItem || it !in sel) continue
             var n: id.hananote.data.ShapeItem = it
-            if (fill != null) n = n.withFill(if (fill == 0) id.hananote.data.ShapeFill.EMPTY else id.hananote.data.ShapeFill.solid(fill))
+            if (fill != null) n = n.withFill(if (fill == 0) ShapeFill.EMPTY else ShapeFill.solid(fill))
             if (line != null) n = n.withLine(line, if (line != 0 && n.lineWidth <= 0f) 1.5f else n.lineWidth)
             if (width != null) n = n.withLine(if (n.line == 0) 0xFF1A1C21.toInt() else n.line, width)
             if (ends != null) n = n.withEnds(ends.first, ends.second)
