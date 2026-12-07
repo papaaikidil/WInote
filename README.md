@@ -1777,3 +1777,29 @@ Dicek di layar seukuran HP (1080 × 2400, 420 dpi), lalu yang kurang diperbaiki:
   dihitung dari kanan.
 - Saat pembacaan huruf Arab dinyalakan, tulisan tangan di catatan lama dibaca ulang di latar (saat membuka Cari),
   supaya tulisan Arab lama yang dulu terbaca sebagai huruf Latin ikut bisa dicari.
+
+## Perubahan 0.1.169: Buka, edit, dan simpan PowerPoint; bentuk ala PowerPoint
+
+Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), ditulis ulang untuk WInote.
+
+- **Buka PowerPoint / Google Slides (.pptx)**: rak → Catatan baru → **Buka PowerPoint / Google Slides…**, atau "Buka
+  dengan WInote" dari WhatsApp/pengelola berkas. Satu halaman per slide, seukuran slide.
+  - Teks bisa diedit, lengkap dengan ukuran, warna, font, tebal/miring/garis bawah/coret, perataan, butir, dan
+    penomoran. Gaya diwariskan dari master dan tata letak seperti di PowerPoint.
+  - Bentuk: 187 bentuk bawaan PowerPoint (definisi standar ECMA-376) dan bentuk bebas, dengan isi warna/gradasi,
+    garis, putus-putus, dan ujung panah. Teks di dalam bentuk dikelompokkan dengan bentuknya.
+  - Gambar (dengan potongan, putaran, balik), tabel (sel gabungan, warna gaya tabel), grafik kolom/batang/garis/
+    area/pai/donat (digambar dari angkanya), SmartArt, kelompok, latar warna/gradasi/gambar, dan hiasan master
+    (dikunci di lapisan bawah).
+  - Transisi slide dan animasi masuk (muncul, memudar, terbang dari empat arah, usap, zoom, putar) ikut ke **Putar
+    slide**, langkah per ketukan.
+  - Belum: .ppt lama (simpan dulu sebagai .pptx), video, efek keluar/penekanan, teks miring/tegak di bentuk yang
+    diputar (teksnya tampil mendatar).
+- **Simpan ke PowerPoint**: Ekspor → **PowerPoint (.pptx)** (bawaan untuk catatan dari PowerPoint). Teks, gambar,
+  bentuk, tabel, latar, transisi, dan animasi masuk tetap bisa diedit di PowerPoint/Google Slides/WPS; tulisan
+  tangan dan stiker ikut sebagai gambar di atas slide.
+- **Sisipkan → Bentuk**: 48 bentuk pilihan (kotak, kotak tumpul, lingkaran, panah, chevron, bintang, awan, balon
+  kata, diagram alur, tabung, kubus, garis berpanah, …). Saat bentuk dipilih, bilahnya berisi **Isi** (warna atau
+  tanpa isi), **Garis** (warna, tebal, tanpa garis, panah untuk garis), dan **Teks** (menulis di dalam bentuk).
+- Definisi bentuk preset diambil dari Apache POI (`presetShapeDefinitions.xml`, Apache License 2.0), disimpan
+  di `app/src/main/assets/geom/preset-shapes.xml`.

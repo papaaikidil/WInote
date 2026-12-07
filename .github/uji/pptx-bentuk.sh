@@ -100,9 +100,9 @@ pena() { # garis pena dari (x0,y0) ke (x1,y1) dalam 12 langkah
 
 adb shell am start -W -n $PKG/id.hananote.MainActivity -a id.hananote.action.NEW_NOTE >/dev/null 2>&1
 sleep 9
-tap_node "Bentuk" 4
+adb shell input tap 627 325; sleep 4
 lihat pemilih-bentuk
-balik 2
+adb shell input keyevent 4; sleep 2
 perintah sisip-bentuk:rightArrow 4
 lihat panah-baru
 adb shell "run-as $PKG sh -c 'cat files/crash/* 2>/dev/null'" < /dev/null > $OUT/app-crash.txt
