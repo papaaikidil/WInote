@@ -1733,3 +1733,10 @@ Dicek di layar seukuran HP (1080 × 2400, 420 dpi), lalu yang kurang diperbaiki:
 - **Simpan ke Excel**: Ekspor → **Excel (.xlsx)**: tiap tabel jadi satu sheet (nama sheet asli untuk catatan dari
   Excel), rumus tetap rumus Excel, angka tetap angka dengan formatnya. Catatan dari Excel memakai format ini secara
   bawaan.
+
+## Perubahan 0.1.166: Bilah mengetik di atas layar
+
+- Bilah alat saat mengetik di sel tabel, teks, dan mind map (‹ ›, + Baris, Gabung & pisah, Warna sel, Rumus, huruf,
+  dan lainnya) sekarang selalu muncul di bagian atas layar, di bawah bilah aplikasi, tidak lagi menempel di dekat
+  kursor yang sering menutupi tulisan. Bila yang diketik tepat di bawah tempat itu (baris paling atas), bilah pindah
+  ke bawahnya. Berlaku di tablet dan HP.
