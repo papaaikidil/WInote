@@ -24,6 +24,13 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
@@ -277,16 +284,14 @@ class ShowRecorder(private val activity: ComponentActivity) {
             Toast.makeText(activity, "Rekaman terlalu pendek atau gagal disimpan.", Toast.LENGTH_LONG).show()
             return
         }
-        val app = activity.applicationContext
         val name = "${safeName(title)}-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())}.mp4"
         Thread {
-            val (msg, uri) = runCatching { store(f, name) }.getOrElse { "Video gagal disimpan: ${it.message}" to null }
+            val (msg, uri) = runCatching { store(f, name) }.getOrElse { "Video gagal disimpan\n${it.message.orEmpty()}" to null }
             f.delete()
             main.post {
                 state = State.IDLE
                 savedUri = uri
                 saved = msg
-                Toast.makeText(app, msg, Toast.LENGTH_LONG).show()
                 main.postDelayed({ if (saved == msg) saved = null }, 8000L)
             }
         }.start()
@@ -306,12 +311,12 @@ class ShowRecorder(private val activity: ComponentActivity) {
             values.clear()
             values.put(MediaStore.MediaColumns.IS_PENDING, 0)
             resolver.update(uri, values, null, null)
-            return "Video tersimpan di Galeri › Movies/WInote" to uri
+            return "Video tersimpan\nGaleri › Movies/WInote" to uri
         }
         val dir = activity.applicationContext.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: error("Penyimpanan tidak tersedia")
         val out = File(dir, name)
         f.copyTo(out, overwrite = true)
-        return "Video tersimpan di ${out.absolutePath}" to null
+        return "Video tersimpan\n${out.absolutePath}" to null
     }
 
     fun share() {
@@ -361,13 +366,37 @@ class ShowRecorder(private val activity: ComponentActivity) {
             }
             val msg = saved
             AnimatedVisibility(st == State.IDLE && msg != null, enter = fadeIn(), exit = fadeOut()) {
+                // Ringkas untuk layar HP: ikon, dua baris pendek (judul + tempat simpan), Bagikan, tutup. Teks yang
+                // terlalu panjang dipotong, tombolnya tidak pernah terjepit.
+                val lines = (msg ?: "").split('\n', limit = 2)
+                val ok = savedUri != null || lines[0].startsWith("Video tersimpan")
                 Row(
-                    Modifier.background(ComposeColor(0xE616171A), RoundedCornerShape(50)).padding(start = 16.dp, end = 4.dp),
+                    Modifier.widthIn(max = 380.dp)
+                        .background(ComposeColor(0xE616171A), RoundedCornerShape(18.dp))
+                        .padding(start = 12.dp, top = 4.dp, bottom = 4.dp, end = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(msg ?: "", color = ComposeColor.White, style = MaterialTheme.typography.labelLarge)
-                    if (savedUri != null) TextButton(onClick = { share() }) { Text("Bagikan") }
-                    IconButton(onClick = { dismissSaved() }) { Icon(Icons.Filled.Close, contentDescription = "Tutup pesan", tint = ComposeColor.White) }
+                    Icon(
+                        if (ok) Icons.Filled.CheckCircle else Icons.Filled.ErrorOutline, contentDescription = null,
+                        tint = if (ok) ComposeColor(0xFF5BD08A) else ComposeColor(0xFFFF6B6B), modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f, fill = false).padding(vertical = 4.dp)) {
+                        Text(lines[0], color = ComposeColor.White, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (lines.size > 1 && lines[1].isNotBlank()) {
+                            Text(lines[1], color = ComposeColor(0xFFB8BCC6), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    if (savedUri != null) {
+                        TextButton(onClick = { share() }, contentPadding = PaddingValues(horizontal = 10.dp)) {
+                            Icon(Icons.Filled.Share, contentDescription = null, tint = ComposeColor(0xFF9CC2FF), modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Bagikan", color = ComposeColor(0xFF9CC2FF), style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
+                        }
+                    }
+                    IconButton(onClick = { dismissSaved() }, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Filled.Close, contentDescription = "Tutup pesan", tint = ComposeColor(0xFFDADCE2), modifier = Modifier.size(18.dp))
+                    }
                 }
             }
         }
