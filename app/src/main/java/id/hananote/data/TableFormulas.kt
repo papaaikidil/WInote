@@ -1716,8 +1716,9 @@ object TableFormulas {
                     lastValue = false
                 }
                 (ch == '\'' || ch.isLetter() || ch == '_') && sheetPrefixEnd(s, i) != null -> {
+                    // Nama ditulis ulang cara Excel (berkutip bila perlu, mis. 'Hal1'! karena HAL1 juga alamat sel).
                     val e = sheetPrefixEnd(s, i)!!
-                    out.append(s, i, e)
+                    out.append(sheetRef(sheetName(s.substring(i, e - 1))))
                     i = e
                     lastValue = false
                     lastRef = false
