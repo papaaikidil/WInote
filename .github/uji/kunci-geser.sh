@@ -130,14 +130,15 @@ tampil "sesudah seret terkunci"
 ada "Buka kunci"
 perintah lepas-pilihan 2
 tampil "tanpa pilihan"
-adb shell input tap $CX $CY; sleep 2
+tap_node "Pilih" 2
+adb shell input tap $CX $((CY - 100)); sleep 2
 tampil "diketuk lagi (harus terpilih)"
 lihat diketuk-lagi
 ada "Buka kunci"
 # Buka kunci lalu seret: gambar yang berpindah.
 tap_node "Buka kunci" 3 || perintah buka-kunci 3
 tampil "terbuka"
-adb shell input swipe $CX $CY $((CX + 200)) $((CY + 100)) 700; sleep 2
+adb shell input swipe $CX $((CY - 100)) $((CX + 200)) $((CY + 0)) 700; sleep 2
 tampil "sesudah seret terbuka"
 lihat seret-terbuka
 adb shell "run-as $PKG sh -c 'cat files/crash/* 2>/dev/null'" < /dev/null > $OUT/app-crash.txt
