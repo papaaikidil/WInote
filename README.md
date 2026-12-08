@@ -1881,3 +1881,10 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 - **Font yang dihapus muncul lagi.** Sinkron Google Drive mengunduh kembali font yang sudah dihapus di perangkat ini.
   Sekarang font yang dihapus ikut dihapus di Google Drive dan di perangkat lain, seperti stiker. Font yang terlanjur
   kembali sebelum versi ini perlu dihapus sekali lagi.
+
+## Perbaikan 0.1.175: Jendela tenggat tertutup sendiri
+
+- Saat mengatur tenggat (memilih kalender Google, mengetik jam), jendelanya tertutup sendiri. Penyebabnya: keyboard
+  turun ketika daftar kalender dibuka, dan WInote menganggap ketikan sudah selesai. Sekarang selama jendela tenggat
+  terbuka, ketikan tidak diakhiri; keyboard muncul lagi sesudah jendela ditutup.
+- Daftar kalender menampilkan nama kalender dan akunnya di dua baris.

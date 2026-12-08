@@ -169,8 +169,12 @@ ketik1 "Kirim laporan"
 tap_node "Daftar centang" 2
 tap_node "Tenggat" 3
 lihat dialog-tenggat
-tap_node "09" 2
-lihat jam-diketuk
+sleep 3
+echo "jendela masih terbuka 3 detik sesudah keyboard turun: $(find_node Simpan | grep -q . && echo ya || echo TIDAK)" | tee -a $OUT/hasil.txt
+# Gulir isi jendela ke bawah sampai pilihan Google Calendar tampil.
+adb shell input swipe $((W*50/100)) $((H*62/100)) $((W*50/100)) $((H*15/100)) 600; sleep 2
+adb shell input swipe $((W*50/100)) $((H*62/100)) $((W*50/100)) $((H*15/100)) 600; sleep 2
+lihat jendela-digulir
 p=$(saklar_di "Masukkan ke Google Calendar"); echo "saklar kalender: $p" | tee -a $OUT/hasil.txt
 [ -n "$p" ] && adb shell input tap $p; sleep 2
 lihat kalender-nyala
