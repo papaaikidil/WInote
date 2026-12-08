@@ -1788,6 +1788,9 @@ class InkView(context: Context) : View(context) {
         }
     }
 
+    /** Uji: geseran dan perbesaran halaman sekarang. */
+    fun viewStateForTest(): String = "tx=$tx ty=$ty scale=$scale"
+
     /** Ada yang terkunci di pilihan sekarang. */
     fun selectionLocked(): Boolean = selItems.any { it.locked } || selTexts.any { it.locked } || selStrokes.any { it.locked }
 
@@ -5500,6 +5503,18 @@ class InkView(context: Context) : View(context) {
             Mode.SELECT -> {
                 val i = e.findPointerIndex(activePointer)
                 if (i < 0) return
+                // Yang terkunci tidak bisa digeser: jari yang menggeser di atasnya menggeser kertas (objek tetap
+                // terpilih). Pena tetap diberi tahu bahwa objeknya terkunci.
+                if (activeIsFinger && lasso == null && !dragging && dragCorner < 0 && selectionLocked()) {
+                    val pp = toPage(e.getX(i), e.getY(i))
+                    if (hypot(pp.x - dragStartX, pp.y - dragStartY) * scale >= touchSlop) {
+                        disarmLongPress()
+                        widthPreview = null
+                        dragTo.set(dragFrom)
+                        startPan(e, i)
+                        return
+                    }
+                }
                 selectMove(e.getX(i), e.getY(i))
             }
             Mode.RULER -> rulerMove(e)

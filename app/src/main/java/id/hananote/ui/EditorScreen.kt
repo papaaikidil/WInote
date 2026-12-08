@@ -3170,6 +3170,10 @@ class EditorController(private val repo: Repository, val noteId: String) {
                 File(v.context.filesDir, "uji-klip.txt").writeText(out.toString())
             }
             cmd == "pilih-semua-tulisan" -> v.selectAllInk()
+            cmd == "tampilan" -> {
+                val it = v.selectedItem()
+                File(v.context.filesDir, "uji-tampilan.txt").writeText("${v.viewStateForTest()} dipilih=${it != null} item=${it?.x},${it?.y} terkunci=${v.selectionLocked()}\n")
+            }
             // Uji: seolah pemindai selesai dengan PDF files/<pdf> dan gambar files/<a>,<b>.
             cmd.startsWith("hasil-pindai:") -> {
                 val parts = cmd.substringAfter(':').split(',')
