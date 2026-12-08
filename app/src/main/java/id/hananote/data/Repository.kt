@@ -898,7 +898,7 @@ class Repository private constructor(context: Context) {
         val dir = File(notesRoot, noteId).apply { mkdirs() }
         PageIO.write(File(dir, "$pageId.bin"), content)
         // Tenggat daftar centang mungkin berubah: periksa ulang pengingat dan kalender sebentar lagi.
-        Reminders.poke(appContext)
+        Reminders.pageSaved(appContext, noteId, pageId, content)
     }
 
     fun copyPageStrokes(noteId: String, fromPageId: String, toPageId: String) {

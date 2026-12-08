@@ -376,6 +376,10 @@ import id.hananote.voice.Dictation
 import id.hananote.voice.VoiceRecorder
 import id.hananote.data.DeadlineText
 import id.hananote.data.AudioMark
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.material.icons.filled.Groups
 import id.hananote.data.Reminders
 import androidx.compose.material.icons.filled.Alarm
@@ -6962,9 +6966,10 @@ private fun MeetingBar(c: EditorController, m: EditorController.MeetingRec, modi
         shadowElevation = 6.dp,
     ) {
         Row(Modifier.padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            val blink by androidx.compose.animation.core.rememberInfiniteTransition(label = "rekam").animateFloat(
-                1f, 0.25f,
-                androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(700), androidx.compose.animation.core.RepeatMode.Reverse),
+            val blink by rememberInfiniteTransition(label = "rekam").animateFloat(
+                initialValue = 1f,
+                targetValue = 0.25f,
+                animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse),
                 label = "kedip",
             )
             Box(Modifier.size(10.dp).clip(CircleShape).background(Color(0xFFD64545).copy(alpha = if (m.paused) 0.35f else blink)))

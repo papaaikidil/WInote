@@ -83,6 +83,19 @@ object Reminders {
         }
     }
 
+    /** Halaman yang pada pemeriksaan terakhir memuat tenggat. */
+    @Volatile private var pagesWithDeadlines: Set<String> = emptySet()
+
+    /**
+     * Halaman disimpan: periksa ulang hanya bila halaman itu memuat (atau tadinya memuat) tenggat, supaya menulis
+     * biasa tidak memicu pemeriksaan semua catatan.
+     */
+    fun pageSaved(ctx: Context, noteId: String, pageId: String, content: PageContent) {
+        val has = content.texts.any { it.text.indexOf(DeadlineText.MARK) >= 0 } ||
+            content.items.any { it is StickyItem && it.text.indexOf(DeadlineText.MARK) >= 0 }
+        if (has || "$noteId/$pageId" in pagesWithDeadlines) poke(ctx)
+    }
+
     /** Waktu tenggat (tanpa jam: awal hari itu), waktu setempat. */
     fun dueMillis(d: DeadlineText.Due): Long = Calendar.getInstance().apply {
         clear()
@@ -165,6 +178,7 @@ object Reminders {
                 out.addAll(list)
             }
         }
+        pagesWithDeadlines = out.mapTo(HashSet()) { "${it.noteId}/${it.pageId}" }
         if (changed || next.length() != pages.length()) {
             root.put("pages", next)
             runCatching { f.writeText(root.toString()) }

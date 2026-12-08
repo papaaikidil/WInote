@@ -243,12 +243,12 @@ class InkView(context: Context) : View(context) {
         canvas.save()
         canvas.concat(viewMatrix)
         val pad = 4f * density / scale
-        markPaint.color = 0x33FFC83D
-        markPaint.style = Paint.Style.FILL
-        canvas.drawRoundRect(r.left - pad, r.top - pad, r.right + pad, r.bottom + pad, 6f * density / scale, 6f * density / scale, markPaint)
+        playMarkPaint.color = 0x33FFC83D
+        playMarkPaint.style = Paint.Style.FILL
+        canvas.drawRoundRect(r.left - pad, r.top - pad, r.right + pad, r.bottom + pad, 6f * density / scale, 6f * density / scale, playMarkPaint)
         canvas.restore()
     }
-    private val markPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val playMarkPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     /** Tandai rekaman yang sedang diputar beserta kemajuannya (0..1), atau null bila tidak ada. */
     fun setPlayback(file: String?, progress: Float) {
