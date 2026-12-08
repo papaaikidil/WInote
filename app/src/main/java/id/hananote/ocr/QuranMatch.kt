@@ -104,7 +104,7 @@ object QuranMatch {
         val verses = sortedSetOf<Int>()
         for (t in texts) for (chunk in chunks(t)) {
             val hit = align(d, chunk) ?: continue
-            for (v in versesIn(d, hit.first, hit.second)) verses.add(v)
+            for (v in versesIn(d, hit)) verses.add(v)
         }
         if (verses.isEmpty()) return null
         return format(d, verses.toList())
@@ -125,8 +125,11 @@ object QuranMatch {
         return out
     }
 
-    /** Letak [awal, akhir) di mushaf (huruf dasar) yang paling cocok dengan [text], atau null. */
-    private fun align(d: Data, text: String): Pair<Int, Int>? {
+    /** Kecocokan: [s, e) di mushaf (huruf dasar); [same] = huruf mushaf ke-(s+i) cocok dengan huruf bacaan. */
+    private class Hit(val s: Int, val e: Int, val same: BooleanArray)
+
+    /** Letak di mushaf (huruf dasar) yang paling cocok dengan [text], atau null. */
+    private fun align(d: Data, text: String): Hit? {
         val q = StringBuilder().also { fold(text, it) }.toString().toCharArray()
         val l = q.size
         if (l < 12) return null
@@ -161,7 +164,7 @@ object QuranMatch {
             if (best >= 0) picks.add(best)
         }
         val margin = max(60, l / 3)
-        var result: Pair<Int, Int>? = null
+        var result: Hit? = null
         var bestScore = 0
         var h = IntArray(0)
         for (b in picks) {
@@ -192,13 +195,15 @@ object QuranMatch {
                 }
             }
             if (top <= bestScore) continue
-            // Telusur balik ke awal kecocokan.
+            // Telusur balik ke awal kecocokan, sambil menandai huruf mushaf yang cocok.
             var i = ti
             var j = tj
+            val same = BooleanArray(tj)
             while (i > 0 && j > 0 && h[i * w + j] > 0) {
                 val v = h[i * w + j]
+                val eq = q[i - 1] == d.f[lo + j - 1]
                 when {
-                    v == h[(i - 1) * w + j - 1] + (if (q[i - 1] == d.f[lo + j - 1]) 10 else -5) -> { i--; j-- }
+                    v == h[(i - 1) * w + j - 1] + (if (eq) 10 else -5) -> { if (eq) same[j - 1] = true; i--; j-- }
                     v == h[(i - 1) * w + j] - 6 -> i--
                     else -> j--
                 }
@@ -207,25 +212,43 @@ object QuranMatch {
             val e = lo + tj
             // Cukup yakin: skor ≥ 200 (±20 huruf cocok), rata-rata ≥ 2,5 per huruf mushaf yang dilalui, dan rentangnya
             // wajar dibanding panjang bacaan.
-            if (top >= 200 && top >= 2.5f * (e - s) && e - s <= 2 * l + 60) { bestScore = top; result = s to e }
+            if (top >= 200 && top >= 2.5f * (e - s) && e - s <= 2 * l + 60) {
+                bestScore = top
+                result = Hit(s, e, same.copyOfRange(j, tj))
+            }
         }
         return result
     }
 
-    /** Ayat yang tercakup: tumpang tindih ≥ 50% ayat atau ≥ 25 huruf. */
-    private fun versesIn(d: Data, s: Int, e: Int): List<Int> {
+    /**
+     * Ayat yang tercakup. Ayat di ujung kecocokan hanya diambil bila jelas terbaca (≥ 60% hurufnya cocok, atau ≥ 20
+     * huruf), karena di ujung, huruf bacaan yang bukan ayat bisa kebetulan mirip; ayat di antaranya selalu diambil.
+     */
+    private fun versesIn(d: Data, hit: Hit): List<Int> {
+        val s = hit.s
+        val e = hit.e
         var lo = 0
         var hi = d.sura.size - 1
         while (lo < hi) { val m = (lo + hi + 1) / 2; if (d.start[m] <= s) lo = m else hi = m - 1 }
-        val out = ArrayList<Int>()
-        var v = max(0, lo - 1)
+        val touched = ArrayList<Int>()
+        val strong = ArrayList<Boolean>()
+        var v = lo
         while (v < d.sura.size && d.start[v] < e) {
-            val len = d.start[v + 1] - d.start[v]
-            val ov = min(d.start[v + 1], e) - max(d.start[v], s)
-            if (ov > 0 && (ov >= 0.5f * len || ov >= 25)) out.add(v)
+            val a = max(d.start[v], s)
+            val b = min(d.start[v + 1], e)
+            if (b > a) {
+                var same = 0
+                for (p in a until b) if (hit.same[p - s]) same++
+                val len = d.start[v + 1] - d.start[v]
+                touched.add(v)
+                strong.add(same >= 0.6f * len || same >= 20)
+            }
             v++
         }
-        return out
+        if (touched.size == 1) return touched // kecocokan sudah diterima; satu baris di tengah ayat panjang
+        val first = strong.indexOf(true)
+        if (first < 0) return emptyList()
+        return touched.subList(first, strong.lastIndexOf(true) + 1)
     }
 
     private fun arabicDigits(n: Int) = n.toString().map { (it - '0' + 0x0660).toChar() }.joinToString("")

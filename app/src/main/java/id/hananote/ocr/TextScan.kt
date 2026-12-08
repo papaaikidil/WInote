@@ -180,7 +180,7 @@ object TextScan {
     /**
      * Satu pita baris: diskalakan agar jarak antarbaris ±150 piksel. Dibaca sebagai blok (harakat yang terbaca
      * sebagai baris sendiri bisa dibuang); bila kurang yakin, dicoba sebagai satu baris lalu sebagai blok di ukuran
-     * 110. Dari baris-baris yang dikenali Tesseract, yang terbanyak hurufnya × keyakinannya dipakai, ditambah baris lain
+     * 110, dan bila masih kosong, sebagai satu baris di ukuran 80 dan 55. Dari baris-baris yang dikenali Tesseract, yang terbanyak hurufnya × keyakinannya dipakai, ditambah baris lain
      * yang sama panjang dan yakin (bila satu pita ternyata berisi dua baris).
      */
     private fun readBand(api: TessBaseAPI, src: Bitmap, b: Band, pitch: Int, index: Int): String {
@@ -196,7 +196,10 @@ object TextScan {
         var bestConf = 0f
         val block = TessBaseAPI.PageSegMode.PSM_SINGLE_BLOCK
         val line = TessBaseAPI.PageSegMode.PSM_SINGLE_LINE
-        for ((target, psm) in listOf(150 to block, 150 to line, 110 to block)) {
+        // Ukuran kecil hanya bila belum ada yang terbaca: Tesseract di Android kadang tidak membaca baris besar sama
+        // sekali (gambar yang sama terbaca di ukuran kecil).
+        for ((target, psm) in listOf(150 to block, 150 to line, 110 to block, 80 to line, 55 to line)) {
+            if (target < 110 && best.isNotEmpty()) break
             api.pageSegMode = psm
             val k = minOf(target.toFloat() / pitch, 5000f / crop.width(), 4f).coerceAtLeast(0.25f)
             val w = max(1, (crop.width() * k).roundToInt())
