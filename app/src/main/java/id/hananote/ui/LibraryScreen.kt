@@ -61,6 +61,8 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.Alarm
+import id.hananote.data.Reminders
 import androidx.compose.material.icons.filled.Update
 import id.hananote.data.notesOrder
 import id.hananote.data.shelfOrder
@@ -188,6 +190,8 @@ private sealed interface LibDialog {
     data object Trash : LibDialog
     /** Mengunci catatan butuh kunci layar HP. */
     data object ScreenLock : LibDialog
+    /** Semua tugas bertenggat yang belum selesai. */
+    data object Deadlines : LibDialog
 }
 
 /** Aksi yang dipakai kartu buku dan kartu catatan. */
@@ -560,6 +564,7 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
                 title = { Text("WInote", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) },
                 actions = {
                     IconButton(onClick = actions.search) { Icon(Icons.Filled.Search, contentDescription = "Cari catatan") }
+                    DeadlineButton { actions.show(LibDialog.Deadlines) }
                     SyncButton { actions.show(LibDialog.Sync) }
                     IconButton(onClick = { actions.show(LibDialog.Backup) }) { Icon(Icons.Filled.Backup, contentDescription = "Cadangan") }
                     TrashButton(repo) { actions.show(LibDialog.Trash) }
@@ -1380,7 +1385,72 @@ private fun LibraryDialogs(
         }
         LibDialog.Trash -> TrashDialog(repo, onDismiss)
         LibDialog.ScreenLock -> ScreenLockDialog(onDismiss)
+        LibDialog.Deadlines -> DeadlinesDialog(repo, onDismiss) { e ->
+            onDismiss()
+            repo.note(e.noteId)?.let { n ->
+                repo.prefs.edit().putInt("page_${n.id}", e.pageIndex).apply()
+                actions.openNote(n)
+            }
+        }
     }
+}
+
+/** Tombol Tenggat di rak: hanya tampil bila ada tugas bertenggat yang belum selesai. */
+@Composable
+private fun DeadlineButton(onClick: () -> Unit) {
+    val open by Reminders.open.collectAsState()
+    if (open.isEmpty()) return
+    val late = open.count { Reminders.remindAt(it.due) < System.currentTimeMillis() }
+    IconButton(onClick = onClick) {
+        BadgedBox(badge = { if (late > 0) Badge { Text("$late") } }) {
+            Icon(Icons.Filled.Alarm, contentDescription = if (late > 0) "Tenggat, $late terlewat" else "Tenggat")
+        }
+    }
+}
+
+/** Daftar semua tugas bertenggat yang belum dicentang, dari yang paling dekat. */
+@Composable
+private fun DeadlinesDialog(repo: Repository, onDismiss: () -> Unit, onOpen: (Reminders.Entry) -> Unit) {
+    val open by Reminders.open.collectAsState()
+    val notes by repo.notes.collectAsState()
+    val now = System.currentTimeMillis()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Filled.Alarm, contentDescription = null) },
+        title = { Text("Tenggat") },
+        text = {
+            if (open.isEmpty()) {
+                Text("Tidak ada tugas bertenggat. Ketik daftar centang, lalu ketuk ikon jam di bilah teks untuk memberi tenggat.")
+            } else {
+                androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 460.dp)) {
+                    items(open.size) { i ->
+                        val e = open[i]
+                        val note = notes.firstOrNull { it.id == e.noteId }
+                        val late = Reminders.remindAt(e.due) < now
+                        Column(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { onOpen(e) }
+                                .padding(horizontal = 6.dp, vertical = 8.dp),
+                        ) {
+                            Text(
+                                if (note?.locked == true) "Tugas di catatan terkunci" else e.text.ifBlank { "Tugas" },
+                                style = MaterialTheme.typography.bodyLarge,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                (if (late) "Terlewat · " else "") + Reminders.label(e.due) + (note?.title?.let { " · $it" } ?: ""),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (late) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Tutup") } },
+    )
 }
 
 /** Mengunci catatan memakai kunci layar HP; bila belum ada, arahkan ke Pengaturan. */

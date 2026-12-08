@@ -358,6 +358,8 @@ class MainActivity : ComponentActivity() {
         preferHighRefreshRate()
         val repo = Repository.get(applicationContext)
         Sync.init(applicationContext)
+        // Pengingat tenggat: pasang alarm berikutnya (juga sesudah aplikasi diperbarui).
+        id.hananote.data.Reminders.poke(applicationContext, 4_000L)
         if (savedInstanceState == null) {
             handleTestIntent(intent)
             if (!handleFileIntent(intent)) handleWidgetIntent(intent)

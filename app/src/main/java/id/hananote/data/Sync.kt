@@ -198,6 +198,8 @@ object Sync {
             }
             retry = s.failed > 0
             Log.i("WInoteSync", "selesai: $text, ada ${s.local}, awan ${s.remote}, belum ${s.pending}")
+            // Catatan dari perangkat lain bisa membawa tenggat baru.
+            Reminders.poke(app, 1_000L)
         } catch (e: SyncAuthException) {
             _state.update { it.copy(needsSignIn = true, error = e.message) }
             Log.w("WInoteSync", "izin: ${e.message}")

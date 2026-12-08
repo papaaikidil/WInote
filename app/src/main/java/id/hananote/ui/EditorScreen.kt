@@ -374,6 +374,9 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PostAdd
 import id.hananote.voice.Dictation
 import id.hananote.voice.VoiceRecorder
+import id.hananote.data.DeadlineText
+import id.hananote.data.Reminders
+import androidx.compose.material.icons.filled.Alarm
 import id.hananote.voice.FileTranscriber
 import android.media.MediaPlayer
 import androidx.compose.runtime.mutableLongStateOf
@@ -2785,6 +2788,21 @@ class EditorController(private val repo: Repository, val noteId: String) {
                 val t = v.contentSnapshot().items.lastOrNull { it is TableItem } as? TableItem ?: return
                 editCell(t, r, c)
             }
+            // Tenggat untuk baris yang sedang diketik: tenggat:<menit dari sekarang>; kalender-tenggat = tenggat ke kalender HP.
+            cmd.startsWith("tenggat:") -> {
+                val min = cmd.removePrefix("tenggat:").toIntOrNull() ?: return
+                val k = java.util.Calendar.getInstance().apply { add(java.util.Calendar.MINUTE, min) }
+                typeDeadline(
+                    DeadlineText.Due(
+                        k.get(java.util.Calendar.YEAR), k.get(java.util.Calendar.MONTH) + 1, k.get(java.util.Calendar.DAY_OF_MONTH),
+                        k.get(java.util.Calendar.HOUR_OF_DAY), k.get(java.util.Calendar.MINUTE),
+                    ),
+                )
+            }
+            cmd == "kalender-tenggat" -> {
+                repo.prefs.edit().putBoolean(Reminders.PREF_CAL_ON, true).apply()
+                Reminders.poke(v.context, 500L)
+            }
             // Garis sel terpilih: buka dialog, atau terapkan langsung garis-sel:<tepi>:<warna hex>:<tebal>.
             cmd == "buka-garis" -> openTableLook()
             cmd.startsWith("garis-sel:") -> {
@@ -4283,6 +4301,15 @@ class EditorController(private val repo: Repository, val noteId: String) {
             TypeKind.NODE -> return
         }
         typeStyleTick++
+    }
+
+    /** Pasang, ganti, atau hapus tenggat tugas di baris kursor. */
+    fun typeDeadline(due: DeadlineText.Due?) {
+        val cur = typeValue ?: return
+        if (typeKind != TypeKind.TEXT && typeKind != TypeKind.STICKY) return
+        val (next, at) = DeadlineText.setAt(cur.text, cur.selection.min, due)
+        replaceTyping(TextFieldValue(next, TextRange(at)))
+        showKeyboard()
     }
 
     fun typeList(k: TextLists.Kind) {
@@ -10347,6 +10374,19 @@ private fun TextTypeBar(c: EditorController, value: TextFieldValue, fonts: List<
         }
         AlignButtons(style.align, onPick = { c.typeAlign(it) })
         ListButtons(TextLists.kindAt(value.text, value.selection.min, value.selection.max), onPick = { c.typeList(it) })
+        if (c.typeKind == TypeKind.TEXT || c.typeKind == TypeKind.STICKY) {
+            // Tenggat untuk tugas di baris kursor (pengingat + Google Calendar).
+            var deadline by remember { mutableStateOf(false) }
+            val due = DeadlineText.dueAt(value.text, value.selection.min)
+            IconButton(
+                onClick = { deadline = true },
+                modifier = Modifier.size(40.dp).clip(RoundedCornerShape(10.dp))
+                    .background(if (due != null) MaterialTheme.colorScheme.primaryContainer else Color.Transparent),
+            ) {
+                Icon(Icons.Filled.Alarm, contentDescription = "Tenggat", tint = if (due != null) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (deadline) DeadlineDialog(due, onDismiss = { deadline = false }) { d -> deadline = false; c.typeDeadline(d) }
+        }
         BarDivider()
     }
     val a = value.selection.min

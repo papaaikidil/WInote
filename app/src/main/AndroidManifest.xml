@@ -10,6 +10,13 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Untuk rekam suara dan dikte. Hanya dipakai saat tombol suara diketuk. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Pengingat tenggat daftar centang tepat pada jamnya, juga sesudah HP dinyalakan ulang. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <!-- Tenggat ke Google Calendar (kalender akun Google di HP). Hanya bila dinyalakan di jendela Tenggat. -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
     <!-- Face Paint: kamera depan untuk menemukan wajah (diolah di perangkat). -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera.front" android:required="false" />
@@ -168,6 +175,22 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|density|uiMode|navigation"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.Goresan" />
+
+        <!-- Alarm tenggat dan tombol Selesai di notifikasinya. -->
+        <receiver
+            android:name=".data.ReminderReceiver"
+            android:exported="false" />
+        <!-- HP menyala ulang, aplikasi diperbarui, atau jam/zona waktu diubah: pasang ulang alarm tenggat. -->
+        <receiver
+            android:name=".data.ReminderBootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"
