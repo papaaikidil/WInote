@@ -1,0 +1,52 @@
+== papan klip sistem
+-- isi papan klip (salin kotak teks):
+label=WInote:221374668049 ours=true
+mime=[text/plain]
+text=Halo dari WInote
+baris kedua
+uri=null
+-- isi papan klip (salin tulisan tangan):
+label=WInote:235185493865 ours=true
+mime=[image/png]
+text=null
+uri=content://id.hananote.app.files/papan_klip/salinan-1796748190620.png
+gambar=602x164
+-- isi papan klip (salin gambar):
+label=WInote:244846598544 ours=true
+mime=[image/png]
+text=null
+uri=content://id.hananote.app.files/papan_klip/salinan-1796748200531.png
+gambar=940x717
+-- teks di halaman (setelah tempel teks luar):
+89.29137 178.73857 416.6929 18.0	Halo dari WInote
+baris kedua
+89.29137 178.73857 416.6929 18.0	Teks dari aplikasi lain, sampai ke WInote.
+files/hana/covers:
+total 16
+drwx------ 2 u0_a174 u0_a174 4096 2026-12-08 16:42 .
+drwx------ 6 u0_a174 u0_a174 4096 2026-12-08 16:43 ..
+
+files/hana/fonts:
+total 16
+drwx------ 2 u0_a174 u0_a174 4096 2026-12-08 16:42 .
+drwx------ 6 u0_a174 u0_a174 4096 2026-12-08 16:43 ..
+
+files/hana/notes:
+total 24
+drwx------ 3 u0_a174 u0_a174 4096 2026-12-08 16:42 .
+drwx------ 6 u0_a174 u0_a174 4096 2026-12-08 16:43 ..
+drwx------ 2 u0_a174 u0_a174 4096 2026-12-08 16:43 adb4deed-05eb-4687-8f62-352050138ff0
+
+files/hana/stickers:
+total 16
+drwx------ 2 u0_a174 u0_a174 4096 2026-12-08 16:42 .
+drwx------ 6 u0_a174 u0_a174 4096 2026-12-08 16:43 ..
+-- teks di halaman (salin lalu tempel di WInote):
+89.29137 178.73857 416.6929 18.0	Halo dari WInote
+baris kedua
+89.29137 178.73857 416.6929 18.0	Teks dari aplikasi lain, sampai ke WInote.
+89.29137 178.73857 416.6929 18.0	Halo dari WInote
+baris kedua
+103.29137 192.73857 416.6929 18.0	Halo dari WInote
+baris kedua
+selesai
