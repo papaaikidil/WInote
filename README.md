@@ -1818,3 +1818,38 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
   tersimpan" dan di bawahnya "Galeri › Movies/WInote" dengan huruf kecil, tombol **Bagikan** berikon, dan tombol
   tutup. Lebarnya paling besar 380 dp; teks panjang dipotong, tombolnya tidak pernah terjepit (dulu di HP tulisan
   "Bagikan" turun per huruf dan pesannya memakan sepertiga layar). Toast ganda dihapus.
+
+## Perubahan 0.1.172: Garis sel, rumus Word, kunci catatan, catatan cepat, tenggat, rekam rapat
+
+- **Garis untuk sel terpilih saja.** Pilih beberapa sel (atau ketik di satu sel), lalu **Garis & warna**: di atas
+  dialognya ada pilihan "n sel terpilih" atau "Seluruh tabel". Untuk sel terpilih bisa dipilih tepi luar
+  (Atas/Bawah/Kiri/Kanan), garis dalam (mendatar/tegak), tebal, dan warnanya; tepi yang tidak dipilih dihilangkan.
+  "Kembalikan garis sel ini ke garis tabel" menghapus pengaturan khususnya. Ikut tersimpan, tersinkron, dan terbawa
+  saat diekspor ke Word dan PowerPoint.
+- **Rumus tabel ke dan dari Word sebagai rumus.** Rumus di tabel WInote diekspor menjadi field rumus Word
+  (`=SUM(ABOVE)`, `=B2*C2`, `=ROUND(A1,2)`, …) beserta hasilnya, jadi di Word bisa diperbarui dengan F9. Sebaliknya,
+  field rumus di tabel dokumen Word (.docx dan .doc) masuk ke WInote sebagai rumus yang dihitung ulang. Rumus yang
+  tidak dikenal Word (misalnya VLOOKUP) tetap dikirim sebagai angka hasilnya.
+- **Kunci catatan.** Tahan catatan di rak › **Kunci catatan**. Catatan dibuka dengan sidik jari, wajah, atau
+  PIN/pola HP (kunci layar HP sendiri; WInote tidak menyimpan sandi). Gambar kecilnya, isinya di pencarian, dan
+  isinya di widget disembunyikan; pratinjau di daftar aplikasi terbaru juga ditutup (Android 13 ke atas). Terkunci
+  lagi begitu ditutup atau aplikasi ditinggal lebih dari 1 menit. Status kunci ikut tersinkron. Bila HP belum memakai
+  kunci layar, WInote mengarahkan ke Pengaturan.
+- **Catatan cepat dari layar utama.** Tahan ikon WInote › **Catatan cepat** langsung membuka catatan baru di buku yang
+  terakhir dipakai. Pintasan itu bisa diseret ke layar utama menjadi ikon sendiri.
+- **Tenggat di daftar centang.** Saat mengetik, ketuk ikon jam di bilah teks: pilih tanggal (dan jam bila perlu).
+  Tenggatnya ditulis di ujung baris tugas, misalnya "☐ Kirim laporan ⏰ 14 Des 2026 09.00" (baris biasa otomatis
+  dijadikan kotak centang). Notifikasi muncul pada jamnya (tanpa jam: pukul 08.00) dengan tombol **Selesai** yang
+  mencentang tugasnya. Ikon jam di rak membuka daftar semua tenggat yang belum selesai, yang terlewat diberi tanda.
+- **Tenggat ke Google Calendar.** Di jendela tenggat nyalakan "Masukkan ke Google Calendar" dan pilih kalendernya.
+  Tiap tenggat menjadi acara di kalender akun Google di HP (otomatis tersinkron ke Google Calendar): ikut berubah bila
+  tanggalnya diubah, diberi ✓ bila dicentang, dan dihapus bila tenggatnya dihapus. Tugas di catatan terkunci masuk
+  tanpa isi teksnya.
+- **Rekam rapat.** Suara › **Rekam rapat** merekam tanpa jendela yang menghalangi; bilah kecil di pojok kanan atas
+  menunjukkan waktunya (Jeda/Selesai). Tiap tulisan tangan yang ditulis selama merekam mencatat detik rekamannya.
+  Sesudah selesai, rekamannya ditempel di halaman. Saat diputar, tulisan yang ditulis pada detik itu disorot, dan
+  mengetuk tulisan (dengan pena atau jari) melompat ke saat tulisan itu ditulis. Bisa juga: pilih tulisan ›
+  **Dengar saat ditulis**.
+  Yang tersambung baru tulisan tangan; teks yang diketik selama merekam belum.
+- Diuji di emulator tablet Android 13. Belum diuji di HP/tablet asli: sidik jari/wajah sungguhan, notifikasi saat HP
+  tidur lama, dan sinkron Google Calendar dengan akun Google asli.

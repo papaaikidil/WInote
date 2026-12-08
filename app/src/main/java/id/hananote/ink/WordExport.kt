@@ -186,6 +186,46 @@ object WordExport {
 
     // ---------------- paragraf ----------------
 
+    /** Angka polos yang pasti dibaca sama oleh Word, LibreOffice, dan WPS (tanpa satuan, Rp, atau titik ribuan). */
+    private val PLAIN_NUMBER = Regex("""^-?\d+(\.\d+)?$""")
+
+    /**
+     * Rumus hanya dikirim sebagai rumus bila sel yang dirujuknya berisi angka polos. Sel seperti "50 kg" atau
+     * "Rp3.000" dihitung 0 oleh Word/LibreOffice saat diperbarui, jadi rumusnya dikirim sebagai hasilnya saja.
+     */
+    private fun wordCanCompute(t: TableItem, formula: String, r: Int, c: Int): Boolean {
+        fun shown(rr: Int, cc: Int): String {
+            val sp = t.spanAt(rr, cc)
+            return t.shown.getOrElse(sp.r * t.cols + sp.c) { "" }.trim()
+        }
+        fun plain(v: String) = v.isEmpty() || PLAIN_NUMBER.matches(v)
+        for (ref in TableFormulas.references(formula)) {
+            if (ref.sheet != null) return false
+            for (rr in ref.r0..minOf(ref.r1, t.rows - 1)) for (cc in ref.c0..minOf(ref.c1, t.cols - 1)) {
+                if (rr == r && cc == c) continue
+                if (!plain(shown(rr, cc))) return false
+            }
+        }
+        // ABOVE/BELOW/LEFT/RIGHT: Word berhenti di sel teks pertama; sesudahnya tidak boleh ada angka lagi.
+        for ((word, d) in listOf("ABOVE" to (-1 to 0), "BELOW" to (1 to 0), "LEFT" to (0 to -1), "RIGHT" to (0 to 1))) {
+            if (!Regex("""\b$word\b""").containsMatchIn(formula)) continue
+            var rr = r + d.first
+            var cc = c + d.second
+            var stopped = false
+            while (rr in 0 until t.rows && cc in 0 until t.cols) {
+                val v = shown(rr, cc)
+                if (stopped) {
+                    if (v.isNotEmpty() && TableFormulas.parseNumber(v) != null) return false
+                } else if (!plain(v)) {
+                    stopped = true
+                }
+                rr += d.first
+                cc += d.second
+            }
+        }
+        return true
+    }
+
     private fun hex(c: Int) = "%06X".format(c and 0xFFFFFF)
 
     private fun esc(s: String): String {
@@ -363,7 +403,7 @@ object WordExport {
                 // Rumus yang dikenal Word ikut sebagai rumus (kolom isian { =SUM(ABOVE) }) dengan hasilnya sekarang.
                 val raw = if (continuing) "" else t.cell(sp.r, sp.c)
                 val wordFormula = if (raw.trimStart().startsWith("=") && !text.contains('\n')) {
-                    TableFormulas.toWord(raw, sp.r, sp.c, t.rows, t.cols)
+                    TableFormulas.toWord(raw, sp.r, sp.c, t.rows, t.cols)?.takeIf { wordCanCompute(t, it, sp.r, sp.c) }
                 } else null
                 if (wordFormula != null) {
                     sb.append("<w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\"/><w:jc w:val=\"${jc(t.align)}\"/></w:pPr>")

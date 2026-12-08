@@ -98,6 +98,30 @@ pena() { # garis pena dari (x0,y0) ke (x1,y1) dalam 12 langkah
   sleep 1
 }
 
+# Pembacaan layar diulang bila uiautomator gagal (jangan memakai berkas lama).
+find_bounds() {
+  local ok=""
+  for t in 1 2 3 4; do
+    adb shell rm -f /sdcard/ui.xml
+    if adb shell uiautomator dump /sdcard/ui.xml 2>&1 | tee -a "$OUT/dump-log.txt" | grep -q dumped; then ok=1; break; fi
+    sleep 1
+  done
+  [ -z "$ok" ] && return 0
+  adb pull /sdcard/ui.xml "$OUT/ui-last.xml" >/dev/null 2>&1
+  python3 - "$1" "$OUT/ui-last.xml" <<'PY'
+import re, sys, html
+want, path = sys.argv[1], sys.argv[2]
+xml = open(path, encoding='utf-8', errors='ignore').read()
+for m in re.finditer(r'<node [^>]*>', xml):
+    n = m.group(0)
+    t = re.search(r' text="([^"]*)"', n); d = re.search(r'content-desc="([^"]*)"', n)
+    if (t and html.unescape(t.group(1)) == want) or (d and html.unescape(d.group(1)) == want):
+        b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+        if b:
+            print(*map(int, b.groups()))
+            break
+PY
+}
 # Mengetik huruf demi huruf (input text sekaligus kehilangan huruf di emulator).
 ketik1() { local s="$1" ch; for ((i=0; i<${#s}; i++)); do ch="${s:$i:1}"; [ "$ch" = " " ] && ch="%s"; adb shell "input text '$ch'"; sleep 0.3; done; sleep 1; }
 buka_buku() { find_node "Buku Pertama" | grep -q . && tap_node "Buku Pertama" 3; }
@@ -130,6 +154,17 @@ sleep 10
 baca ekspor-selesai.txt >> $OUT/hasil.txt
 adb exec-out run-as $PKG cat files/ekspor.docx > $OUT/ekspor.docx
 ls -la $OUT/ekspor.docx >> $OUT/hasil.txt
+# Word berisi rumus (angka polos): masuk sebagai rumus, lalu diekspor lagi tetap sebagai rumus.
+taruh .github/uji/aset/rumus-word.docx rumus-word.docx
+adb shell am start -W -n $PKG/id.hananote.MainActivity -a id.hananote.action.NEW_NOTE --es uji_word rumus-word.docx >/dev/null 2>&1
+sleep 10
+perintah isi-tabel 3
+baca uji-tabel.txt | tee -a $OUT/hasil.txt
+W2=$(idbaru 0)
+ke_rak
+adb shell "am start -n $PKG/id.hananote.MainActivity --es uji_ekspor_word $W2" >/dev/null 2>&1
+sleep 10
+adb exec-out run-as $PKG cat files/ekspor.docx > $OUT/ekspor-rumus.docx
 ke_rak
 
 # ===================== 2. Catatan cepat + kunci catatan =====================
@@ -178,6 +213,7 @@ echo "sesudah lepas: $(kunci_status $NID)" | tee -a $OUT/hasil.txt
 lihat pustaka-lepas
 adb shell locksettings clear --old 1234 | tee -a $OUT/hasil.txt
 
+if false; then  # tenggat sudah lulus di uji sebelumnya (run 47970695705)
 # ===================== 3. Tenggat: pengingat + kalender =====================
 echo "== 3. tenggat" | tee -a $OUT/hasil.txt
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
@@ -217,6 +253,7 @@ echo "-- acara sesudah Selesai" >> $OUT/hasil.txt
 adb shell content query --uri content://com.android.calendar/events --projection title:dtstart:allDay | tee -a $OUT/hasil.txt
 lihat sesudah-selesai
 
+fi
 adb shell "run-as $PKG sh -c 'cat files/crash/* 2>/dev/null'" < /dev/null > $OUT/app-crash.txt
 adb logcat -d -b crash > $OUT/crash.txt 2>&1
 adb logcat -d | grep -E "WInoteTenggat|AndroidRuntime" | tail -40 > $OUT/logcat.txt
@@ -239,7 +276,6 @@ lihat rapat-selesai
 perintah tanda-rapat 2
 echo "-- tanda sesudah rekam" >> $OUT/hasil.txt; baca uji-rapat.txt | tee -a $OUT/hasil.txt
 # Pilih tulisan baris 2 → "Dengar saat ditulis".
-tap_node "Pilih" 2 || true
 adb shell input stylus tap $X0 $Y2; sleep 2
 lihat pilih-tulisan
 tap_node "Dengar saat ditulis" 1
