@@ -42,7 +42,7 @@ fun rememberDocScanner(onPdf: (Uri, Int) -> Unit, onError: (String) -> Unit, onR
             val options = GmsDocumentScannerOptions.Builder()
                 .setGalleryImportAllowed(true)
                 .setPageLimit(50)
-                .setResultFormats(*(if (onResult != null) intArrayOf(GmsDocumentScannerOptions.RESULT_FORMAT_PDF, GmsDocumentScannerOptions.RESULT_FORMAT_JPEG) else intArrayOf(GmsDocumentScannerOptions.RESULT_FORMAT_PDF)))
+                .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_PDF, *(if (onResult != null) intArrayOf(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG) else intArrayOf()))
                 .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
                 .build()
             GmsDocumentScanning.getClient(options).getStartScanIntent(activity)
