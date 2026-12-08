@@ -102,8 +102,11 @@ internal fun TextScanDialog(
                 if (images.isEmpty()) { error = "Gambarnya tidak bisa dibuka."; return@launch }
                 val parts = ArrayList<String>()
                 images.forEachIndexed { i, bmp ->
-                    working = if (images.size > 1) "Membaca teks halaman ${i + 1} dari ${images.size}…" else "Membaca teks…"
-                    parts.add(TextScan.tidy(TextScan.recognize(ctx.applicationContext, bmp, script)))
+                    val page = if (images.size > 1) "halaman ${i + 1} dari ${images.size}, " else ""
+                    working = "Membaca teks…"
+                    parts.add(TextScan.tidy(TextScan.recognize(ctx.applicationContext, bmp, script) { k, n ->
+                        working = "Membaca ${page}baris $k dari $n…"
+                    }))
                     bmp.recycle()
                 }
                 val all = parts.filter { it.isNotBlank() }.joinToString("\n\n")
