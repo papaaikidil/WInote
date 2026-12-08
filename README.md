@@ -1906,3 +1906,19 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
   Tesseract sering melewatkan baris Arab.
 - Batasan: harakat belum tentu terbaca; tulisan tangan Arab dan halaman dua kolom belum didukung (potong per kolom
   di pemindai). Diuji di emulator dengan gambar teks cetak; belum diuji dengan foto kitab sungguhan.
+
+## Perubahan 0.1.177: Pindai ayat Al-Qur'an
+
+- Pindai teks punya pilihan baru **Ayat Al-Qur'an**. Hasil bacaan gambar mushaf dicocokkan dengan teks Al-Qur'an,
+  lalu yang tampil (dan disisipkan) adalah ayat yang persis dalam rasm Utsmani, **lengkap dengan harakat**, tanda
+  waqaf, nomor ayat ﴿٢٥٥﴾, dan nama surat, misalnya *(QS. Al-Baqarah [2]: 255)*. Bacaan Tesseract yang belum
+  sempurna (huruf salah, kata tergabung, baris terlewat) tetap dikenali ayatnya. Beberapa ayat, beberapa surat, atau
+  beberapa foto sekaligus juga bisa; basmalah di awal surat ditaruh di baris sendiri.
+- Pilihan **Pakai teks mushaf** bisa dimatikan untuk melihat bacaan aslinya. Bila ayatnya tidak dikenali, yang tampil
+  bacaan apa adanya dengan keterangan.
+- Teks Al-Qur'an dari **Tanzil Project** ([tanzil.net](https://tanzil.net), CC BY 3.0), disertakan apa adanya
+  (Uthmani dan Simple Clean, dengan catatan hak ciptanya) di `assets/quran/`, jadi pencocokan tidak butuh internet.
+- Pembacaan huruf Arab diperbaiki untuk semua pilihan: jarak antarbaris dicari dari pola tinta halaman, jadi harakat
+  dan tanda waqaf di sela baris tidak lagi membuat baris tergabung atau terpotong; tiap baris diperbesar sampai
+  ukuran yang pas (gambar kecil seperti tangkapan layar 750 piksel ikut diperbesar); baris harakat yang terbaca
+  terpisah dibuang.

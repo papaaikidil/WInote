@@ -152,14 +152,13 @@ object TextScan {
             val lines = found.lines
             if (lines.isEmpty()) return ""
             log("${lines.size} baris, jarak ${found.pitch}")
-            api.pageSegMode = TessBaseAPI.PageSegMode.PSM_SINGLE_BLOCK
             val out = StringBuilder()
             val gaps = lines.zipWithNext { p, q -> q.ink.top - p.ink.bottom }.sorted()
             val medGap = gaps.getOrNull(gaps.size / 2) ?: 0
             var prev: Band? = null
             lines.forEachIndexed { i, ln ->
                 onLine(i + 1, lines.size)
-                val text = readBand(api, bitmap, ln, found.pitch)
+                val text = readBand(api, bitmap, ln, found.pitch, i)
                 if (text.isBlank()) return@forEachIndexed
                 val p = prev
                 if (p != null && out.isNotEmpty()) {
@@ -176,11 +175,12 @@ object TextScan {
     }
 
     /**
-     * Satu pita baris: diskalakan agar jarak antarbaris ±150 piksel (lalu 110 bila kurang yakin). Dari baris-baris
-     * yang dikenali Tesseract di dalam potongan, yang terbanyak hurufnya × keyakinannya dipakai, ditambah baris lain
+     * Satu pita baris: diskalakan agar jarak antarbaris ±150 piksel. Dibaca sebagai blok (harakat yang terbaca
+     * sebagai baris sendiri bisa dibuang); bila kurang yakin, dicoba sebagai satu baris lalu sebagai blok di ukuran
+     * 110. Dari baris-baris yang dikenali Tesseract, yang terbanyak hurufnya × keyakinannya dipakai, ditambah baris lain
      * yang sama panjang dan yakin (bila satu pita ternyata berisi dua baris).
      */
-    private fun readBand(api: TessBaseAPI, src: Bitmap, b: Band, pitch: Int): String {
+    private fun readBand(api: TessBaseAPI, src: Bitmap, b: Band, pitch: Int, index: Int): String {
         val padY = (pitch * 0.2f).roundToInt()
         val padX = (pitch * 0.5f).roundToInt()
         val crop = android.graphics.Rect(
@@ -191,7 +191,10 @@ object TextScan {
         var best = ""
         var bestScore = 0f
         var bestConf = 0f
-        for (target in intArrayOf(150, 110)) {
+        val block = TessBaseAPI.PageSegMode.PSM_SINGLE_BLOCK
+        val line = TessBaseAPI.PageSegMode.PSM_SINGLE_LINE
+        for ((target, psm) in listOf(150 to block, 150 to line, 110 to block)) {
+            api.pageSegMode = psm
             val k = minOf(target.toFloat() / pitch, 5000f / crop.width(), 4f).coerceAtLeast(0.25f)
             val w = max(1, (crop.width() * k).roundToInt())
             val hh = max(1, (crop.height() * k).roundToInt())
@@ -216,7 +219,9 @@ object TextScan {
             }
             api.clear()
             img.recycle()
-            val top = lines.maxByOrNull { it.second * it.third } ?: continue
+            val top = lines.maxByOrNull { it.second * it.third }
+            log("baris ${index + 1} ukuran $target ${if (psm == block) "blok" else "baris"}: ${lines.size} baris, yakin ${top?.second?.roundToInt()}, ${top?.third} huruf")
+            if (top == null) continue
             val keep = lines.filter { it === top || (it.third >= top.third * 0.5f && it.second >= 50f) }
             val score = keep.sumOf { (it.second * it.third).toDouble() }.toFloat()
             if (score > bestScore) {

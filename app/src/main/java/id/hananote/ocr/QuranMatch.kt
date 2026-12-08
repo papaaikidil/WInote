@@ -212,7 +212,7 @@ object QuranMatch {
         return result
     }
 
-    /** Ayat yang tercakup: tumpang tindih ≥ 40% ayat atau ≥ 25 huruf. */
+    /** Ayat yang tercakup: tumpang tindih ≥ 50% ayat atau ≥ 25 huruf. */
     private fun versesIn(d: Data, s: Int, e: Int): List<Int> {
         var lo = 0
         var hi = d.sura.size - 1
@@ -222,7 +222,7 @@ object QuranMatch {
         while (v < d.sura.size && d.start[v] < e) {
             val len = d.start[v + 1] - d.start[v]
             val ov = min(d.start[v + 1], e) - max(d.start[v], s)
-            if (ov > 0 && (ov >= 0.4f * len || ov >= 25)) out.add(v)
+            if (ov > 0 && (ov >= 0.5f * len || ov >= 25)) out.add(v)
             v++
         }
         return out
