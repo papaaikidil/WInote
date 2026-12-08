@@ -344,6 +344,17 @@ object TableBorders {
     const val NONE = 0
 }
 
+/** Satu sisi garis sel yang diatur sendiri: warna dan tebal (poin); tebal 0 = sisi ini tanpa garis. */
+data class CellEdge(val color: Int, val width: Float)
+
+/**
+ * Garis tepi satu sel yang diatur sendiri (Garis & warna untuk sel terpilih, seperti Batas di Word). Sisi null
+ * mengikuti garis tabel.
+ */
+data class CellLines(val top: CellEdge? = null, val bottom: CellEdge? = null, val left: CellEdge? = null, val right: CellEdge? = null) {
+    val isEmpty: Boolean get() = top == null && bottom == null && left == null && right == null
+}
+
 /**
  * Tampilan garis dan warna tabel (seperti Batas dan Bayangan di Word).
  * [borders] garis yang tampil ([TableBorders]); [lineWidth] tebal garis dalam poin, 0 = bawaan (tepi 1,2 pt,
@@ -404,6 +415,8 @@ class TableItem(
     cellFills: List<Int>? = null,
     /** Sel gabungan (lihat [CellSpan]); sel yang tidak disebut di sini sel biasa 1 × 1. */
     merges: List<CellSpan>? = null,
+    /** Garis tepi sel yang diatur sendiri (rows × cols; null = ikut garis tabel). */
+    cellLines: List<CellLines?>? = null,
 ) : PageItem(x, y, w, h, 0f) {
     val colFrac: FloatArray = normalized(colSizes, cols)
     val rowFrac: FloatArray = normalized(rowSizes, rows)
@@ -417,6 +430,13 @@ class TableItem(
         cellFills.size == rows * cols -> cellFills
         else -> List(rows * cols) { cellFills.getOrNull(it) ?: 0 }
     }
+    val cellLines: List<CellLines?> = when {
+        cellLines == null || cellLines.isEmpty() -> List(rows * cols) { null }
+        cellLines.size == rows * cols -> cellLines.map { it?.takeIf { l -> !l.isEmpty } }
+        else -> List(rows * cols) { cellLines.getOrNull(it)?.takeIf { l -> !l.isEmpty } }
+    }
+    val hasCellLines: Boolean get() = cellLines.any { it != null }
+    fun cellLine(r: Int, c: Int): CellLines? = cellLines.getOrNull(r * cols + c)
 
     /** Sel gabungan yang sah: di dalam tabel, lebih dari satu sel, dan tidak saling bertumpuk. */
     val merges: List<CellSpan> = run {
@@ -506,12 +526,12 @@ class TableItem(
         colSizes: FloatArray = colFrac, rowSizes: FloatArray = rowFrac, header: Boolean = this.header,
         cells: List<String> = this.cells, textSize: Float = this.textSize, font: String = this.font,
         align: Align = this.align, style: TableStyle = this.style, fills: List<Int> = cellFills,
-        merges: List<CellSpan> = this.merges,
+        merges: List<CellSpan> = this.merges, lines: List<CellLines?> = cellLines,
     ): TableItem =
-        TableItem(x, y, w, h, rows, cols, color, colSizes, rowSizes, header, cells, textSize, font, align, style, fills, merges).keepFrom(this)
+        TableItem(x, y, w, h, rows, cols, color, colSizes, rowSizes, header, cells, textSize, font, align, style, fills, merges, lines).keepFrom(this)
 
     override fun copyAt(x: Float, y: Float, w: Float, h: Float, rotation: Float) =
-        TableItem(x, y, w, h, rows, cols, color, colFrac, rowFrac, header, cells, textSize, font, align, style, cellFills, merges)
+        TableItem(x, y, w, h, rows, cols, color, colFrac, rowFrac, header, cells, textSize, font, align, style, cellFills, merges, cellLines)
 
     /** Susunan baru: jumlah baris/kolom, ukurannya, dan tinggi tabel. Posisi dan lebar tetap; isi sel tetap di tempatnya. */
     fun withLayout(rows: Int, cols: Int, colSizes: FloatArray, rowSizes: FloatArray, header: Boolean, height: Float): TableItem {
@@ -528,6 +548,7 @@ class TableItem(
         return rebuilt(
             h = height, rows = rows, cols = cols, colSizes = colSizes, rowSizes = rowSizes, header = header,
             cells = moved({ r, c -> cell(r, c) }, ""), fills = moved({ r, c -> cellFill(r, c) }, 0), merges = kept,
+            lines = moved({ r, c -> cellLine(r, c) }, null),
         )
     }
 
@@ -560,7 +581,72 @@ class TableItem(
 
     /** Garis, tebal garis, dan warna diganti. [color] warna garis. */
     fun withStyle(style: TableStyle, color: Int = this.color, header: Boolean = this.header, clearCellFills: Boolean = false): TableItem =
-        rebuilt(style = style, color = color, header = header, fills = if (clearCellFills) List(rows * cols) { 0 } else cellFills)
+        rebuilt(
+            style = style, color = color, header = header, fills = if (clearCellFills) List(rows * cols) { 0 } else cellFills,
+            lines = if (clearCellFills) List(rows * cols) { null } else cellLines,
+        )
+
+    /** Semua garis sel sendiri diganti sekaligus (rows × cols). */
+    fun withCellLinesAll(lines: List<CellLines?>): TableItem = rebuilt(lines = lines)
+
+    /**
+     * Garis sel-sel di kotak [box] diatur sendiri, seperti Batas di Word untuk sel terpilih. [edges] garis yang
+     * tampil ([TableBorders]: TOP/BOTTOM/LEFT/RIGHT = tepi luar kotak, INSIDE_H/INSIDE_V = garis di dalamnya); garis
+     * lain di kotak itu dihilangkan. [edge] null = semua garis di kotak kembali mengikuti tabel.
+     */
+    fun withCellLines(box: CellSpan, edges: Int, edge: CellEdge?): TableItem {
+        val next = cellLines.toMutableList()
+        fun put(r: Int, c: Int, f: (CellLines) -> CellLines) {
+            if (r !in 0 until rows || c !in 0 until cols) return
+            val k = r * cols + c
+            next[k] = f(next[k] ?: CellLines()).takeIf { !it.isEmpty }
+        }
+        val none = edge?.copy(width = 0f)
+        for (sp in spans()) {
+            if (!box.contains(sp.r, sp.c)) continue
+            fun pick(outer: Boolean, outerFlag: Int, innerFlag: Int): CellEdge? = when {
+                edge == null -> null
+                outer -> if (edges and outerFlag != 0) edge else none
+                else -> if (edges and innerFlag != 0) edge else none
+            }
+            val top = pick(sp.r == box.r, TableBorders.TOP, TableBorders.INSIDE_H)
+            val bottom = pick(sp.lastRow == box.lastRow, TableBorders.BOTTOM, TableBorders.INSIDE_H)
+            val left = pick(sp.c == box.c, TableBorders.LEFT, TableBorders.INSIDE_V)
+            val right = pick(sp.lastCol == box.lastCol, TableBorders.RIGHT, TableBorders.INSIDE_V)
+            put(sp.r, sp.c) { CellLines(top, bottom, left, right) }
+        }
+        // Sisi sel tetangga yang menempel pada tepi kotak dikosongkan, supaya garis kotak ini yang tampil.
+        for (sp in spans()) {
+            if (box.contains(sp.r, sp.c)) continue
+            val overlapsCols = sp.c <= box.lastCol && sp.lastCol >= box.c
+            val overlapsRows = sp.r <= box.lastRow && sp.lastRow >= box.r
+            if (overlapsCols && sp.lastRow == box.r - 1) put(sp.r, sp.c) { it.copy(bottom = null) }
+            if (overlapsCols && sp.r == box.lastRow + 1) put(sp.r, sp.c) { it.copy(top = null) }
+            if (overlapsRows && sp.lastCol == box.c - 1) put(sp.r, sp.c) { it.copy(right = null) }
+            if (overlapsRows && sp.c == box.lastCol + 1) put(sp.r, sp.c) { it.copy(left = null) }
+        }
+        return rebuilt(lines = next)
+    }
+
+    /**
+     * Garis ruas di antara sel-sel yang diatur sendiri (null = ikut tabel). Ruas mendatar di atas baris [r] kolom
+     * [c] ([horizontal]), atau ruas tegak di kiri kolom [c] baris [r].
+     */
+    fun edgeOverride(horizontal: Boolean, r: Int, c: Int): CellEdge? {
+        if (!hasCellLines) return null
+        val a: CellEdge?
+        val b: CellEdge?
+        if (horizontal) {
+            a = if (r > 0) spanAt(r - 1, c).let { s -> cellLine(s.r, s.c)?.bottom?.takeIf { s.lastRow == r - 1 } } else null
+            b = if (r < rows) spanAt(r, c).let { s -> cellLine(s.r, s.c)?.top?.takeIf { s.r == r } } else null
+        } else {
+            a = if (c > 0) spanAt(r, c - 1).let { s -> cellLine(s.r, s.c)?.right?.takeIf { s.lastCol == c - 1 } } else null
+            b = if (c < cols) spanAt(r, c).let { s -> cellLine(s.r, s.c)?.left?.takeIf { s.c == c } } else null
+        }
+        if (a == null) return b
+        if (b == null) return a
+        return if (b.width >= a.width) b else a
+    }
 
     /** Semua warna isi sel diganti sekaligus (rows × cols). */
     fun withCellFills(fills: List<Int>): TableItem = rebuilt(fills = fills)
@@ -618,6 +704,7 @@ class TableItem(
         for (i in 0 until rows) if (i !in a..b) heights.add(rowEdge(i + 1) - rowEdge(i))
         val src = cells.toMutableList()
         val srcFills = cellFills.toMutableList()
+        val srcLines = cellLines.toMutableList()
         val nextMerges = ArrayList<CellSpan>()
         for (m in merges) {
             val kept = (m.r..m.lastRow).filter { it !in a..b }
@@ -626,24 +713,27 @@ class TableItem(
             if (first != m.r) {
                 src[first * cols + m.c] = cell(m.r, m.c)
                 srcFills[first * cols + m.c] = cellFill(m.r, m.c)
+                srcLines[first * cols + m.c] = cellLine(m.r, m.c)
             }
             val nr = if (first < a) first else first - gone
             nextMerges.add(CellSpan(nr, m.c, kept.size, m.cs))
         }
         val nextCells = ArrayList<String>()
         val nextFills = ArrayList<Int>()
+        val nextLines = ArrayList<CellLines?>()
         for (i in 0 until rows) {
             if (i in a..b) continue
             for (c in 0 until cols) {
                 nextCells.add(src[i * cols + c])
                 nextFills.add(srcFills[i * cols + c])
+                nextLines.add(srcLines[i * cols + c])
             }
         }
         val keptRows = (0 until rows).filter { it !in a..b }
         val shifted = TableFormulas.shift(nextCells, rowsAxis = true, at = a, delta = -gone) { k -> keptRows[k / cols] }
         return rebuilt(
             h = heights.sum(), rows = rows - gone, rowSizes = heights.toFloatArray(), cells = shifted,
-            fills = nextFills, merges = nextMerges.filter { it.merged },
+            fills = nextFills, merges = nextMerges.filter { it.merged }, lines = nextLines,
         )
     }
 
@@ -661,6 +751,7 @@ class TableItem(
         for (j in 0 until cols) if (j !in a..b) widths.add(colEdge(j + 1) - colEdge(j))
         val src = cells.toMutableList()
         val srcFills = cellFills.toMutableList()
+        val srcLines = cellLines.toMutableList()
         val nextMerges = ArrayList<CellSpan>()
         for (m in merges) {
             val kept = (m.c..m.lastCol).filter { it !in a..b }
@@ -669,23 +760,26 @@ class TableItem(
             if (first != m.c) {
                 src[m.r * cols + first] = cell(m.r, m.c)
                 srcFills[m.r * cols + first] = cellFill(m.r, m.c)
+                srcLines[m.r * cols + first] = cellLine(m.r, m.c)
             }
             val nc = if (first < a) first else first - gone
             nextMerges.add(CellSpan(m.r, nc, m.rs, kept.size))
         }
         val nextCells = ArrayList<String>()
         val nextFills = ArrayList<Int>()
+        val nextLines = ArrayList<CellLines?>()
         for (r in 0 until rows) for (j in 0 until cols) {
             if (j in a..b) continue
             nextCells.add(src[r * cols + j])
             nextFills.add(srcFills[r * cols + j])
+            nextLines.add(srcLines[r * cols + j])
         }
         val keptCols = (0 until cols).filter { it !in a..b }
         val newCols = cols - gone
         val shifted = TableFormulas.shift(nextCells, rowsAxis = false, at = a, delta = -gone) { k -> keptCols[k % newCols] }
         return rebuilt(
             w = widths.sum(), cols = newCols, colSizes = widths.toFloatArray(), cells = shifted,
-            fills = nextFills, merges = nextMerges.filter { it.merged },
+            fills = nextFills, merges = nextMerges.filter { it.merged }, lines = nextLines,
         )
     }
 
@@ -710,14 +804,20 @@ class TableItem(
         }
         val nextCells = cells.toMutableList()
         val nextFills = cellFills.toMutableList()
+        val nextLines = cellLines.toMutableList()
+        // Garis sel gabungan: sisi atas/kiri dari sel kiri atas, sisi bawah/kanan dari sel kanan bawah.
+        val tl = cellLine(top, left)
+        val br = spanAt(bottom, right).let { cellLine(it.r, it.c) }
         for (rr in top..bottom) for (cc in left..right) {
             nextCells[rr * cols + cc] = ""
             nextFills[rr * cols + cc] = 0
+            nextLines[rr * cols + cc] = null
         }
         nextCells[top * cols + left] = texts.joinToString("\n")
         nextFills[top * cols + left] = fill
+        nextLines[top * cols + left] = CellLines(tl?.top, br?.bottom, tl?.left, br?.right).takeIf { !it.isEmpty }
         val nextMerges = merges.filterNot { m -> box.contains(m.r, m.c) } + box
-        return rebuilt(cells = nextCells, fills = nextFills, merges = nextMerges)
+        return rebuilt(cells = nextCells, fills = nextFills, merges = nextMerges, lines = nextLines)
     }
 
     /**
@@ -768,6 +868,7 @@ class TableItem(
         fun nj(j: Int) = if (j <= c) j else j + k - 1
         val nextCells = ArrayList<String>(rows * newCols)
         val nextFills = ArrayList<Int>(rows * newCols)
+        val nextLines = ArrayList<CellLines?>(rows * newCols)
         for (rr in 0 until rows) for (j in 0 until newCols) {
             val oj = when {
                 j <= c -> j
@@ -776,6 +877,7 @@ class TableItem(
             }
             nextCells.add(if (oj >= 0) cell(rr, oj) else "")
             nextFills.add(if (oj >= 0) cellFill(rr, oj) else cellFill(rr, c))
+            nextLines.add(if (oj >= 0) cellLine(rr, oj) else null)
         }
         val nextMerges = ArrayList<CellSpan>()
         val widened = BooleanArray(rows)
@@ -796,7 +898,7 @@ class TableItem(
         }
         return TableItem(
             x, y, w, h, rows, newCols, color, widths.toFloatArray(), rowFrac, header, shifted, textSize, font, align,
-            style, nextFills, nextMerges,
+            style, nextFills, nextMerges, nextLines,
         ).keepFrom(this)
     }
 
@@ -814,6 +916,7 @@ class TableItem(
         fun ni(i: Int) = if (i <= r) i else i + k - 1
         val nextCells = ArrayList<String>(newRows * cols)
         val nextFills = ArrayList<Int>(newRows * cols)
+        val nextLines = ArrayList<CellLines?>(newRows * cols)
         for (i in 0 until newRows) for (cc in 0 until cols) {
             val oi = when {
                 i <= r -> i
@@ -822,6 +925,7 @@ class TableItem(
             }
             nextCells.add(if (oi >= 0) cell(oi, cc) else "")
             nextFills.add(if (oi >= 0) cellFill(oi, cc) else cellFill(r, cc))
+            nextLines.add(if (oi >= 0) cellLine(oi, cc) else null)
         }
         val nextMerges = ArrayList<CellSpan>()
         val widened = BooleanArray(cols)
@@ -842,7 +946,7 @@ class TableItem(
         }
         return TableItem(
             x, y, w, h + heights[r] * (k - 1), newRows, cols, color, colFrac, heights.toFloatArray(), header, shifted,
-            textSize, font, align, style, nextFills, nextMerges,
+            textSize, font, align, style, nextFills, nextMerges, nextLines,
         ).keepFrom(this)
     }
 
@@ -863,7 +967,16 @@ class TableItem(
         heights.add(at, newH)
         val next = ArrayList<String>()
         val fills = ArrayList<Int>()
+        val lines = ArrayList<CellLines?>()
         for (r in 0 until rows + 1) for (c in 0 until cols) {
+            // Baris baru ikut garis baris di atasnya.
+            lines.add(
+                when {
+                    r < at -> cellLine(r, c)
+                    r == at -> if (at > 0) cellLine(at - 1, c) else null
+                    else -> cellLine(r - 1, c)
+                }
+            )
             next.add(
                 when {
                     r < at -> cell(r, c)
@@ -892,7 +1005,7 @@ class TableItem(
             val i = k / cols
             if (i < at) i else if (i == at) -1 else i - 1
         }
-        return rebuilt(h = h + newH, rows = rows + 1, rowSizes = heights.toFloatArray(), cells = shifted, fills = fills, merges = nextMerges)
+        return rebuilt(h = h + newH, rows = rows + 1, rowSizes = heights.toFloatArray(), cells = shifted, fills = fills, merges = nextMerges, lines = lines)
     }
 
     /** Jarak tepi kiri kolom [i] (0..cols) dari tepi kiri tabel. */

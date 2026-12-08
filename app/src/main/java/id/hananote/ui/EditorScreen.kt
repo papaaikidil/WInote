@@ -287,6 +287,7 @@ import id.hananote.data.InkColors
 import id.hananote.data.WatercolorColors
 import id.hananote.data.PageContent
 import id.hananote.data.TextFold
+import id.hananote.data.CellEdge
 import id.hananote.ink.ShapeArt
 import id.hananote.ink.PptxExport
 import id.hananote.data.LineEnd
@@ -2042,8 +2043,33 @@ class EditorController(private val repo: Repository, val noteId: String) {
     /** Tabel yang garis dan warnanya diatur: tabel yang selnya sedang diketik, atau tabel yang dipilih. */
     fun tableForStyle(): TableItem? = view?.typingCell()?.first ?: selectedTable()
 
+    /** Sel yang garisnya bisa diatur sendiri saat dialog Garis & warna dibuka: sel terpilih, atau sel yang diketik. */
+    var tableLookBox by mutableStateOf<CellSpan?>(null)
+
     fun openTableLook() {
-        tableLook = tableForStyle()
+        val v = view
+        val range = v?.cellRange()
+        val typing = v?.typingCell()
+        tableLookBox = when {
+            range != null -> range.second
+            typing != null -> typing.first.spanAt(typing.second, typing.third)
+            else -> null
+        }
+        tableLook = range?.first ?: tableForStyle()
+    }
+
+    /** Garis sel-sel terpilih diatur sendiri ([edge] null = kembali ikut garis tabel). */
+    fun applyCellLines(edges: Int, edge: CellEdge?) {
+        val v = view ?: return
+        val target = tableLook ?: return
+        val box = tableLookBox ?: return
+        tableLook = null
+        CrashLog.note("garis sel terpilih: $edges ${edge?.width}")
+        if (!v.restyleTable(target.id) { it.withCellLines(box, edges, edge) }) {
+            notice = "Tabelnya sudah tidak ada di halaman ini."
+            return
+        }
+        typeStyleTick++
     }
 
     /** Terapkan garis, tebal garis, dan warna tabel (bisa diurungkan). */
@@ -2758,6 +2784,20 @@ class EditorController(private val repo: Repository, val noteId: String) {
                 val (r, c) = cmd.removePrefix("sel:").split(':').map { it.toInt() }
                 val t = v.contentSnapshot().items.lastOrNull { it is TableItem } as? TableItem ?: return
                 editCell(t, r, c)
+            }
+            // Garis sel terpilih: buka dialog, atau terapkan langsung garis-sel:<tepi>:<warna hex>:<tebal>.
+            cmd == "buka-garis" -> openTableLook()
+            cmd.startsWith("garis-sel:") -> {
+                val p = cmd.removePrefix("garis-sel:").split(':')
+                openTableLook()
+                applyCellLines(p[0].toInt(), CellEdge(p[1].toLong(16).toInt(), p[2].toFloat()))
+            }
+            // Isi mentah (rumus) tabel terakhir di halaman → files/uji-tabel.txt.
+            cmd == "isi-tabel" -> {
+                val t = v.contentSnapshot().items.lastOrNull { it is TableItem } as? TableItem ?: return
+                val out = StringBuilder()
+                for (r in 0 until t.rows) out.append((0 until t.cols).joinToString(" | ") { c -> t.cell(r, c) + " → " + t.shownCell(r, c) }).append('\n')
+                File(v.context.filesDir, "uji-tabel.txt").writeText(out.toString())
             }
             // Pilih sel r0:c0:r1:c1 tabel yang selnya sedang diketik.
             cmd.startsWith("pilih-sel:") -> {
@@ -6182,7 +6222,10 @@ fun EditorScreen(
         FormulaDialog(pick, preview = { c.previewFormula(it) }, onDismiss = { c.formulaPick = null }) { c.applyFormula(it) }
     }
     c.tableLook?.let { t ->
-        TableStyleDialog(t, onDismiss = { c.tableLook = null }) { style, color, header, clear ->
+        TableStyleDialog(
+            t, onDismiss = { c.tableLook = null }, cells = c.tableLookBox,
+            onApplyCells = { edges, edge -> c.applyCellLines(edges, edge) },
+        ) { style, color, header, clear ->
             c.applyTableStyle(style, color, header, clear)
         }
     }

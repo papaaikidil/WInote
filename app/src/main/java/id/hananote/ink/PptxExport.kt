@@ -354,7 +354,19 @@ object PptxExport {
                 val dark = fillC != 0 && ((fillC shr 16 and 0xFF) * 299 + (fillC shr 8 and 0xFF) * 587 + (fillC and 0xFF) * 114) / 1000 < 140
                 sb.append(paragraphs(textCell, runs, t.textSize, if (dark) 0xFFFFFFFF.toInt() else 0xFF1F2430.toInt(), t.font, t.align, 0f))
                 sb.append("</a:txBody><a:tcPr marL=\"${emu(InkRenderer.cellPad(t))}\" marR=\"${emu(InkRenderer.cellPad(t))}\" marT=\"45720\" marB=\"45720\">")
-                sb.append(border)
+                if (t.hasCellLines) {
+                    // Garis sel yang diatur sendiri menggantikan garis tabel di sisi itu.
+                    fun side(tag: String, e: id.hananote.data.CellEdge?, def: String): String = when {
+                        e == null -> def
+                        e.width <= 0f -> "<a:$tag w=\"0\"><a:noFill/></a:$tag>"
+                        else -> "<a:$tag w=\"${emu(e.width)}\"><a:solidFill>${color(e.color or 0xFF000000.toInt())}</a:solidFill></a:$tag>"
+                    }
+                    val sp0 = t.spanAt(r, cc)
+                    sb.append(side("lnL", t.edgeOverride(false, r, cc), "<a:lnL w=\"$lw\">$line</a:lnL>"))
+                    sb.append(side("lnR", t.edgeOverride(false, r, sp0.lastCol + 1).takeIf { sp0.c == cc }, "<a:lnR w=\"$lw\">$line</a:lnR>"))
+                    sb.append(side("lnT", t.edgeOverride(true, r, cc), "<a:lnT w=\"$lw\">$line</a:lnT>"))
+                    sb.append(side("lnB", t.edgeOverride(true, sp0.lastRow + 1, cc).takeIf { sp0.r == r }, "<a:lnB w=\"$lw\">$line</a:lnB>"))
+                } else sb.append(border)
                 sb.append(if (fillC != 0) "<a:solidFill>${color(fillC or 0xFF000000.toInt())}</a:solidFill>" else "<a:noFill/>")
                 sb.append("</a:tcPr></a:tc>")
             }

@@ -5,6 +5,7 @@ import android.text.TextPaint
 import id.hananote.data.Align
 import id.hananote.data.CellSpan
 import id.hananote.data.FontRegistry
+import id.hananote.data.TableFormulas
 import id.hananote.data.ImageItem
 import id.hananote.data.PageContent
 import id.hananote.data.PageMeta
@@ -323,7 +324,8 @@ object WordLayout {
                             }
                         }
                     }
-                    texts[r][c] = sb.toString().trimEnd('\n')
+                    // Rumus tabel Word ({ =SUM(ABOVE) }) tetap jadi rumus yang dihitung WInote.
+                    texts[r][c] = cell.formula.takeIf { it.isNotEmpty() }?.let { TableFormulas.fromWord(it) } ?: sb.toString().trimEnd('\n')
                     if (cell.fill != 0) for (k in c until c + span) fills[r][k] = cell.fill
                     if (span > 1 || cell.vMerge == 1) {
                         merges.add(CellSpan(r, c, 1, span))

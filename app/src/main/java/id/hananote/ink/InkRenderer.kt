@@ -954,6 +954,7 @@ object InkRenderer {
     /** Garis tabel sesuai pilihan garis yang tampil dan tebalnya. */
     private fun drawTableLines(c: Canvas, t: TableItem, paint: Paint) {
         val st = t.style
+        if (t.hasCellLines) { drawTableEdges(c, t, paint); return }
         if (st.borders == TableBorders.NONE) return
         val l = t.x
         val top = t.y
@@ -981,6 +982,38 @@ object InkRenderer {
             if (st.has(TableBorders.BOTTOM)) c.drawLine(l, b, r, b, paint)
             if (st.has(TableBorders.LEFT)) c.drawLine(l, top, l, b, paint)
             if (st.has(TableBorders.RIGHT)) c.drawLine(r, top, r, b, paint)
+        }
+        paint.strokeCap = Paint.Cap.BUTT
+    }
+
+    /** Garis tabel ruas demi ruas: garis sel yang diatur sendiri menggantikan garis tabel di ruas itu. */
+    private fun drawTableEdges(c: Canvas, t: TableItem, paint: Paint) {
+        val st = t.style
+        paint.style = Paint.Style.STROKE
+        paint.strokeCap = Paint.Cap.SQUARE
+        for (r in 0..t.rows) for (col in 0 until t.cols) {
+            if (r in 1 until t.rows && t.hasMerges && t.spanAt(r - 1, col) == t.spanAt(r, col)) continue
+            val ov = t.edgeOverride(true, r, col)
+            val flag = when (r) { 0 -> TableBorders.TOP; t.rows -> TableBorders.BOTTOM; else -> TableBorders.INSIDE_H }
+            val color = ov?.color ?: t.color
+            val width = ov?.width ?: if (!st.has(flag)) 0f else if (r == 0 || r == t.rows) st.outerWidth else st.innerWidth
+            if (width <= 0f) continue
+            paint.color = color
+            paint.strokeWidth = width
+            val yy = t.y + t.rowEdge(r)
+            c.drawLine(t.x + t.colEdge(col), yy, t.x + t.colEdge(col + 1), yy, paint)
+        }
+        for (r in 0 until t.rows) for (col in 0..t.cols) {
+            if (col in 1 until t.cols && t.hasMerges && t.spanAt(r, col - 1) == t.spanAt(r, col)) continue
+            val ov = t.edgeOverride(false, r, col)
+            val flag = when (col) { 0 -> TableBorders.LEFT; t.cols -> TableBorders.RIGHT; else -> TableBorders.INSIDE_V }
+            val color = ov?.color ?: t.color
+            val width = ov?.width ?: if (!st.has(flag)) 0f else if (col == 0 || col == t.cols) st.outerWidth else st.innerWidth
+            if (width <= 0f) continue
+            paint.color = color
+            paint.strokeWidth = width
+            val xx = t.x + t.colEdge(col)
+            c.drawLine(xx, t.y + t.rowEdge(r), xx, t.y + t.rowEdge(r + 1), paint)
         }
         paint.strokeCap = Paint.Cap.BUTT
     }

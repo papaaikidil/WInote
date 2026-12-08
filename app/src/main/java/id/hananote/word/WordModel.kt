@@ -54,7 +54,8 @@ class WPara(
 }
 
 /** Sel tabel. [span] lebar dalam kolom grid; [vMerge] 0 = biasa, 1 = awal gabungan ke bawah, 2 = lanjutan dari atas. */
-class WCell(val paras: List<WPara>, val span: Int = 1, val vMerge: Int = 0, val fill: Int = 0)
+/** Sel tabel. [formula] rumus kolom isian Word di sel itu (mis. "=SUM(ABOVE)"), kosong bila tidak ada. */
+class WCell(val paras: List<WPara>, val span: Int = 1, val vMerge: Int = 0, val fill: Int = 0, val formula: String = "")
 
 /** Baris tabel. [height] tinggi minimum (0 = otomatis); [skip] kolom grid kosong di depan baris. */
 class WRow(val cells: List<WCell>, val height: Float = 0f, val skip: Int = 0)

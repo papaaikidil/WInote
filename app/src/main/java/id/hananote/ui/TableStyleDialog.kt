@@ -1,5 +1,9 @@
 package id.hananote.ui
 
+import androidx.compose.material3.FilterChip
+
+import id.hananote.data.CellEdge
+
 import android.graphics.Paint
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -106,8 +110,14 @@ private val BorderEdges = listOf(
 fun TableStyleDialog(
     table: TableItem,
     onDismiss: () -> Unit,
+    /** Sel-sel yang sedang dipilih/diketik (null bila tidak ada): garisnya bisa diatur sendiri. */
+    cells: CellSpan? = null,
+    onApplyCells: (edges: Int, edge: CellEdge?) -> Unit = { _, _ -> },
     onApply: (style: TableStyle, color: Int, header: Boolean, clearCellFills: Boolean) -> Unit,
 ) {
+    // Untuk sel terpilih saja (bawaan bila ada sel terpilih), atau untuk seluruh tabel.
+    var forCells by remember { mutableStateOf(cells != null) }
+    var cellBorders by remember { mutableIntStateOf(TableBorders.ALL) }
     var borders by remember { mutableIntStateOf(table.style.borders) }
     var lineWidth by remember { mutableFloatStateOf(table.style.lineWidth) }
     var lineColor by remember { mutableIntStateOf(table.color) }
@@ -120,15 +130,38 @@ fun TableStyleDialog(
     var picking by remember { mutableIntStateOf(0) }
 
     val style = TableStyle(borders, lineWidth, fill, headerFill, banded)
+    val cellEdge = CellEdge(lineColor, if (lineWidth > 0f) lineWidth else table.style.innerWidth)
+    val box = cells?.takeIf { forCells }
+    val nCells = cells?.let { table.cellsIn(it).size } ?: 0
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Garis & warna tabel") },
+        title = { Text(if (box != null) "Garis sel terpilih" else "Garis & warna tabel") },
         text = {
             Column(
                 Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                if (cells != null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = forCells, onClick = { forCells = true }, label = { Text(if (nCells == 1) "Sel ini" else "$nCells sel terpilih") })
+                        FilterChip(selected = !forCells, onClick = { forCells = false }, label = { Text("Seluruh tabel") })
+                    }
+                }
+                if (box != null) {
+                    TablePreview(table.withCellLines(box, cellBorders, cellEdge))
+                    SectionTitle("Garis yang tampil di sel terpilih")
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                        BorderPresets.forEach { (icon, label, value) ->
+                            BorderToggle(icon, label, selected = cellBorders == value) { cellBorders = value }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                        BorderEdges.forEach { (icon, label, edge) ->
+                            BorderToggle(icon, label, selected = cellBorders and edge == edge) { cellBorders = cellBorders xor edge }
+                        }
+                    }
+                } else {
                 TablePreview(table.withStyle(style, lineColor, header, clearFills))
 
                 SectionTitle("Garis yang tampil")
@@ -141,6 +174,8 @@ fun TableStyleDialog(
                     BorderEdges.forEach { (icon, label, edge) ->
                         BorderToggle(icon, label, selected = borders and edge == edge) { borders = borders xor edge }
                     }
+                }
+
                 }
 
                 SectionTitle("Tebal garis")
@@ -159,6 +194,15 @@ fun TableStyleDialog(
                     CustomColorDot(onClick = { picking = 1 }, size = 24.dp)
                 }
 
+                if (box != null) {
+                    TextButton(onClick = { onApplyCells(TableBorders.ALL, null) }) { Text("Kembalikan garis sel ini ke garis tabel") }
+                    Text(
+                        "Atas/Bawah/Kiri/Kanan = tepi luar sel-sel terpilih; Dalam = garis di antara sel-sel itu. Garis yang tidak " +
+                            "dipilih dihilangkan. Warna isi sel: tombol Warna sel.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
                 SectionTitle("Warna isi sel")
                 Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                     NoFillDot(onClick = { fill = 0 }, selected = fill == 0, description = "Isi sel tanpa warna")
@@ -191,13 +235,17 @@ fun TableStyleDialog(
                 SwitchRow("Baris selang-seling (baris isi berganti warna)", banded) { banded = it }
                 Text(
                     "Garis yang dimatikan tetap tampil putus-putus samar saat menyunting supaya sel mudah ditemukan; " +
-                        "garis itu tidak ikut diekspor atau dicetak. Warna satu sel saja: ketuk dua kali selnya, lalu Warna sel.",
+                        "garis itu tidak ikut diekspor atau dicetak. Garis atau warna sel tertentu saja: pilih selnya dulu " +
+                        "(seret di atas sel), lalu Garis & warna atau Warna sel.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                }
             }
         },
-        confirmButton = { TextButton(onClick = { onApply(style, lineColor, header, clearFills) }) { Text("Terapkan") } },
+        confirmButton = {
+            TextButton(onClick = { if (box != null) onApplyCells(cellBorders, cellEdge) else onApply(style, lineColor, header, clearFills) }) { Text("Terapkan") }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
     )
 

@@ -600,14 +600,16 @@ object DocReader {
                 when {
                     // Akhir baris tabel (tanda baris).
                     inCell && pap.itap <= 1 && pap.ttp -> {
-                        if (cellParas.isNotEmpty()) { cells.add(WCell(cellParas)); cellParas = ArrayList() }
+                        if (cellParas.isNotEmpty()) { cells.add(WCell(cellParas, formula = cellFormula.orEmpty())); cellParas = ArrayList() }
+                        cellFormula = null
                         rows.add(pap to cells)
                         cells = ArrayList()
                     }
                     inCell && pap.itap <= 1 -> {
                         cellParas.add(para)
                         if (ch == '\u0007') {
-                            cells.add(WCell(cellParas))
+                            cells.add(WCell(cellParas, formula = cellFormula.orEmpty()))
+                            cellFormula = null
                             cellParas = ArrayList()
                         }
                     }
@@ -669,6 +671,10 @@ object DocReader {
 
         private data class ParaResult(val para: WPara, val broke: Boolean, val fields: ArrayList<Boolean>)
 
+        /** Kode kolom isian yang sedang dibaca, dan rumus tabel terakhir ({ =SUM(ABOVE) }) untuk sel berikutnya. */
+        private val fieldInstr = StringBuilder()
+        private var cellFormula: String? = null
+
         /** Paragraf dari huruf [a, markAt) (tanda akhir di [markAt]). */
         private fun paragraph(
             text: String, fcs: IntArray, a: Int, markAt: Int, pap: Pap, fieldsIn: ArrayList<Boolean>, chpAt: (Int, Pap) -> Chp,
@@ -692,10 +698,16 @@ object DocReader {
                 val ch = text[k]
                 val c = chpAt(fcs[k], pap)
                 when (ch.code) {
-                    0x13 -> { flush(); fields.add(false); continue }
-                    0x14 -> { flush(); if (fields.isNotEmpty()) fields[fields.size - 1] = true; continue }
+                    0x13 -> { flush(); if (fields.isEmpty()) fieldInstr.setLength(0); fields.add(false); continue }
+                    0x14 -> {
+                        flush()
+                        if (fields.size == 1) fieldInstr.toString().trim().takeIf { it.startsWith("=") }?.let { cellFormula = it }
+                        if (fields.isNotEmpty()) fields[fields.size - 1] = true
+                        continue
+                    }
                     0x15 -> { flush(); if (fields.isNotEmpty()) fields.removeAt(fields.size - 1); continue }
                 }
+                if (fields.size == 1 && !fields[0] && fieldInstr.length < 400) fieldInstr.append(ch)
                 if (!fields.all { it } || c.hidden) continue
                 if (c.spec || ch.code < 0x20 && ch != '\t' && ch != '\u000B') {
                     when (ch.code) {
@@ -834,10 +846,10 @@ object DocReader {
                     val fill = pap.shades?.getOrNull(k) ?: 0
                     if (horz >= 2 && row.isNotEmpty()) {
                         val prev = row.removeAt(row.size - 1)
-                        row.add(WCell(prev.paras + cell.paras.filter { it.text.isNotBlank() }, prev.span + (to - from), prev.vMerge, prev.fill))
+                        row.add(WCell(prev.paras + cell.paras.filter { it.text.isNotBlank() }, prev.span + (to - from), prev.vMerge, prev.fill, prev.formula))
                         continue
                     }
-                    row.add(WCell(cell.paras, to - from, when (vert) { 3 -> 1; 1 -> 2; else -> 0 }, fill))
+                    row.add(WCell(cell.paras, to - from, when (vert) { 3 -> 1; 1 -> 2; else -> 0 }, fill, cell.formula))
                 }
                 if (row.isNotEmpty()) out.add(WRow(row, kotlin.math.abs(pap.rowHeight) / 20f, skip))
             }

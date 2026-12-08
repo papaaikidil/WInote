@@ -1600,7 +1600,7 @@ object TableFormulas {
      * ("=SUM(A1:A3)*1,5", isian dipisah ;). Null bila memakai hal yang tidak bisa dihitung WInote (sheet lain,
      * nama rentang, fungsi lain), supaya yang dipakai hasil terakhirnya saja.
      */
-    fun fromExcel(formula: String): String? {
+    fun fromExcel(formula: String, allowDirections: Boolean = false): String? {
         val s = formula.trim().removePrefix("=")
         if (s.isEmpty()) return null
         val out = StringBuilder("=")
@@ -1652,6 +1652,7 @@ object TableFormulas {
                         REF_RX.matches(word) -> out.append(word.uppercase())
                         word.uppercase() == "TRUE" || word.uppercase() == "FALSE" -> out.append(word.uppercase())
                         COL_RX.matches(word) && ((k < s.length && s[k] == ':') || (i > 0 && s[i - 1] == ':')) -> out.append(word.uppercase())
+                        allowDirections && word.uppercase() in setOf("ABOVE", "BELOW", "LEFT", "RIGHT") -> out.append(word.uppercase())
                         else -> return null
                     }
                     i = j
@@ -1666,7 +1667,36 @@ object TableFormulas {
      * Rumus WInote di sel ([row], [col]) tabel [rows] × [cols] → rumus Excel tanpa "=" (isian dipisah koma, titik
      * desimal, nama Indonesia dan ATAS/KIRI/... diganti). Null bila tidak bisa ditulis sebagai rumus Excel.
      */
-    fun toExcel(formula: String, row: Int, col: Int, rows: Int, cols: Int): String? {
+    fun toExcel(formula: String, row: Int, col: Int, rows: Int, cols: Int): String? = convertOut(formula, row, col, rows, cols, forWord = false)
+
+    /** Fungsi yang dikenal rumus tabel Word (kolom isian { = … }). */
+    private val WORD_FUNCTIONS = setOf(
+        "ABS", "AND", "AVERAGE", "COUNT", "DEFINED", "FALSE", "IF", "INT", "MAX", "MIN", "MOD", "NOT", "OR", "PRODUCT",
+        "ROUND", "SIGN", "SUM", "TRUE",
+    )
+
+    /**
+     * Rumus WInote → rumus tabel Word tanpa "=" (mis. "SUM(ABOVE)", "B2*C2", "ROUND(A1,2)"). Null bila memakai hal
+     * yang tidak dikenal Word (fungsi lain, teks, halaman lain); sel itu lalu diekspor sebagai hasilnya saja.
+     */
+    fun toWord(formula: String, row: Int, col: Int, rows: Int, cols: Int): String? = convertOut(formula, row, col, rows, cols, forWord = true)
+
+    /**
+     * Rumus tabel Word dari kolom isian (=SUM(ABOVE) \# "#,##0") → rumus WInote ("=SUM(ABOVE)"). Pemisah ; (Word
+     * berbahasa Indonesia) juga dikenali. Null bila tidak bisa dihitung WInote.
+     */
+    fun fromWord(instr: String): String? {
+        var s = instr.trim()
+        val sw = s.indexOf('\\')
+        if (sw >= 0) s = s.substring(0, sw).trim()
+        if (!s.startsWith("=")) return null
+        s = s.removePrefix("=").trim()
+        if (s.isEmpty()) return null
+        if (s.contains(';')) s = s.replace(',', '.').replace(';', ',')
+        return fromExcel(s, allowDirections = true)
+    }
+
+    private fun convertOut(formula: String, row: Int, col: Int, rows: Int, cols: Int, forWord: Boolean): String? {
         val s = formula.trimStart().removePrefix("=")
         val out = StringBuilder()
         var i = 0
@@ -1684,6 +1714,7 @@ object TableFormulas {
             lastRef = false
             when {
                 ch == '"' || ch == '“' || ch == '”' -> {
+                    if (forWord) return null
                     val j = endOfString(s, i) ?: return null
                     out.append('"').append(s.substring(i + 1, j - 1)).append('"')
                     i = j
@@ -1717,6 +1748,7 @@ object TableFormulas {
                 }
                 (ch == '\'' || ch.isLetter() || ch == '_') && sheetPrefixEnd(s, i) != null -> {
                     // Nama ditulis ulang cara Excel (berkutip bila perlu, mis. 'Hal1'! karena HAL1 juga alamat sel).
+                    if (forWord) return null
                     val e = sheetPrefixEnd(s, i)!!
                     out.append(sheetRef(sheetName(s.substring(i, e - 1))))
                     i = e
@@ -1743,12 +1775,14 @@ object TableFormulas {
                         k < s.length && s[k] == '(' -> {
                             val name = canonical(word)
                             if (name !in FUNCTIONS) return null
-                            out.append(if (name in XLFN) "_xlfn.$name" else name)
+                            if (forWord && name !in WORD_FUNCTIONS) return null
+                            out.append(if (name in XLFN && !forWord) "_xlfn.$name" else name)
                             lastValue = false
                         }
                         up in setOf("ATAS", "ABOVE", "BAWAH", "BELOW", "KIRI", "LEFT", "KANAN", "RIGHT") -> {
                             val d = when (up) { "ATAS", "ABOVE" -> 0; "BAWAH", "BELOW" -> 1; "KIRI", "LEFT" -> 2; else -> 3 }
-                            out.append(dirRange(d) ?: return null)
+                            if (forWord) out.append(arrayOf("ABOVE", "BELOW", "LEFT", "RIGHT")[d])
+                            else out.append(dirRange(d) ?: return null)
                             lastValue = true
                         }
                         up == "TRUE" || up == "BENAR" -> { out.append("TRUE"); lastValue = true }

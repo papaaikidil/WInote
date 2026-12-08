@@ -700,10 +700,10 @@ object DocxReader {
                         // Gabung mendatar gaya lama (hMerge): sel lanjutan menambah lebar sel sebelumnya.
                         if (tcPr?.w("hMerge")?.attr("val").let { it != null && it != "restart" } && cells.isNotEmpty()) {
                             val prev = cells.removeAt(cells.size - 1)
-                            cells.add(WCell(prev.paras, prev.span + span, prev.vMerge, prev.fill))
+                            cells.add(WCell(prev.paras, prev.span + span, prev.vMerge, prev.fill, prev.formula))
                             continue
                         }
-                        cells.add(WCell(ps, span, vm, fill))
+                        cells.add(WCell(ps, span, vm, fill, fieldFormula(tc)))
                     }
                     if (cells.isNotEmpty()) rows.add(WRow(cells, height, skip))
                 }
@@ -716,6 +716,25 @@ object DocxReader {
                 bordersEl.kids().any { b -> b.attr("val").let { it.isNotEmpty() && it != "none" && it != "nil" } }
             } else cellBorders
             return WTable(grid, rows, borders || cellBorders, indent, align)
+        }
+
+        /** Rumus kolom isian di sel ({ =SUM(ABOVE) }), sederhana (fldSimple) atau lengkap (fldChar + instrText). */
+        private fun fieldFormula(tc: Element): String {
+            val instrs = ArrayList<String>()
+            for (f in tc.descendants("fldSimple")) instrs.add(f.attr("instr"))
+            var cur: StringBuilder? = null
+            for (r in tc.descendants("r")) {
+                for (k in r.kids()) {
+                    when (k.localName) {
+                        "fldChar" -> when (k.attr("fldCharType")) {
+                            "begin" -> cur = StringBuilder()
+                            else -> { cur?.let { instrs.add(it.toString()) }; cur = null }
+                        }
+                        "instrText" -> cur?.append(k.textContent ?: "")
+                    }
+                }
+            }
+            return instrs.map { it.trim() }.firstOrNull { it.startsWith("=") }.orEmpty()
         }
 
         private fun rowsOf(t: Element): List<Element> {

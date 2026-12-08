@@ -14,6 +14,7 @@ import id.hananote.data.PageContent
 import id.hananote.data.PageItem
 import id.hananote.data.PageMeta
 import id.hananote.data.TableBorders
+import id.hananote.data.TableFormulas
 import id.hananote.data.TableItem
 import id.hananote.data.TextItem
 import id.hananote.data.TextLists
@@ -336,6 +337,21 @@ object WordExport {
                 if (sp.cs > 1) sb.append("<w:gridSpan w:val=\"${sp.cs}\"/>")
                 val continuing = sp.r != r
                 if (sp.rs > 1) sb.append(if (continuing) "<w:vMerge/>" else "<w:vMerge w:val=\"restart\"/>")
+                if (t.hasCellLines) {
+                    // Garis sel yang diatur sendiri.
+                    val sides = listOf(
+                        "top" to t.edgeOverride(true, sp.r, sp.c), "left" to t.edgeOverride(false, sp.r, sp.c),
+                        "bottom" to t.edgeOverride(true, sp.lastRow + 1, sp.c), "right" to t.edgeOverride(false, sp.r, sp.lastCol + 1),
+                    ).filter { it.second != null }
+                    if (sides.isNotEmpty()) {
+                        sb.append("<w:tcBorders>")
+                        for ((name, e) in sides) {
+                            if (e!!.width <= 0f) sb.append("<w:$name w:val=\"nil\"/>")
+                            else sb.append("<w:$name w:val=\"single\" w:sz=\"${(e.width * 8f).roundToInt().coerceIn(2, 96)}\" w:space=\"0\" w:color=\"${hex(e.color)}\"/>")
+                        }
+                        sb.append("</w:tcBorders>")
+                    }
+                }
                 val fill = t.cellFills.getOrElse(sp.r * t.cols + sp.c) { 0 }.takeIf { it != 0 }
                     ?: if (t.header && sp.r == 0) (if (st.headerFill != 0) st.headerFill else blend(t.color, 0.12f)) else null
                     ?: st.fill.takeIf { it != 0 }
@@ -344,7 +360,17 @@ object WordExport {
                 sb.append("<w:vAlign w:val=\"center\"/></w:tcPr>")
                 val text = if (continuing) "" else t.shown.getOrElse(sp.r * t.cols + sp.c) { "" }
                 val bold = if (t.header && sp.r == 0) TextRuns.BOLD else 0
-                for (line in text.split('\n')) {
+                // Rumus yang dikenal Word ikut sebagai rumus (kolom isian { =SUM(ABOVE) }) dengan hasilnya sekarang.
+                val raw = if (continuing) "" else t.cell(sp.r, sp.c)
+                val wordFormula = if (raw.trimStart().startsWith("=") && !text.contains('\n')) {
+                    TableFormulas.toWord(raw, sp.r, sp.c, t.rows, t.cols)
+                } else null
+                if (wordFormula != null) {
+                    sb.append("<w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\"/><w:jc w:val=\"${jc(t.align)}\"/></w:pPr>")
+                    sb.append("<w:fldSimple w:instr=\" =${esc(wordFormula)} \">")
+                    sb.append(runXml(text.ifEmpty { "0" }, bold, t.textSize, 0xFF23242B.toInt(), font))
+                    sb.append("</w:fldSimple></w:p>")
+                } else for (line in text.split('\n')) {
                     sb.append("<w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\"/><w:jc w:val=\"${jc(t.align)}\"/></w:pPr>")
                     sb.append(runXml(line, bold, t.textSize, 0xFF23242B.toInt(), font))
                     sb.append("</w:p>")

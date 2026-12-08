@@ -2039,7 +2039,7 @@ object PageIO {
 
     private fun writeTableLook(out: DataOutputStream, t: TableItem) {
         val st = t.style
-        if (st == TableStyle() && !t.hasCellFills && !t.hasMerges) return
+        if (st == TableStyle() && !t.hasCellFills && !t.hasMerges && !t.hasCellLines) return
         out.writeInt(TABLE_LOOK)
         out.writeInt(st.borders)
         out.writeFloat(st.lineWidth)
@@ -2056,6 +2056,16 @@ object PageIO {
             out.writeInt(m.c)
             out.writeInt(m.rs)
             out.writeInt(m.cs)
+        }
+        // Garis sel yang diatur sendiri (sejak 0.1.172): versi sebelumnya berhenti membaca di atas.
+        val lines = if (t.hasCellLines) t.cellLines else emptyList()
+        out.writeInt(lines.size)
+        for (l in lines) {
+            val sides = listOf(l?.top, l?.bottom, l?.left, l?.right)
+            var mask = 0
+            sides.forEachIndexed { i, e -> if (e != null) mask = mask or (1 shl i) }
+            out.writeByte(mask)
+            for (e in sides) if (e != null) { out.writeInt(e.color); out.writeFloat(e.width) }
         }
     }
 
@@ -2076,6 +2086,24 @@ object PageIO {
             val m = d.readInt()
             if (m in 1..10_000 && d.available() >= m * 16) {
                 styled = styled.withMerges(List(m) { CellSpan(d.readInt(), d.readInt(), d.readInt(), d.readInt()) })
+            }
+            if (m in 0..10_000 && d.available() >= 4) {
+                val n2 = d.readInt()
+                if (n2 == t.rows * t.cols) {
+                    val lines = ArrayList<CellLines?>(n2)
+                    for (k in 0 until n2) {
+                        val mask = d.readByte().toInt()
+                        fun side(i: Int): CellEdge? = if (mask and (1 shl i) != 0) {
+                            CellEdge(d.readInt(), d.readFloat().takeIf { it.isFinite() }?.coerceIn(0f, 24f) ?: 0f)
+                        } else null
+                        val top = side(0)
+                        val bottom = side(1)
+                        val left = side(2)
+                        val right = side(3)
+                        lines.add(CellLines(top, bottom, left, right).takeIf { !it.isEmpty })
+                    }
+                    styled = styled.withCellLinesAll(lines)
+                }
             }
         }
         return styled
