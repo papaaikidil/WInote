@@ -1,0 +1,8 @@
+OK-rw-r--r-- 1 runner runner 3106 Dec  8 01:40 uji-hasil/ekspor.docx
+== isi tabel dari Word
+Bulan → Bulan | Liter → Liter | Omzet → Omzet
+Oktober → Oktober | 120 → 120 | 84000000 → 84000000
+November → November | 135 → 135 | 94500000 → 94500000
+Desember → Desember | 150 → 150 | 105000000 → 105000000
+Jumlah → Jumlah | =SUM(ABOVE) → 405 | =SUM(C2:C4) → 283.500.000
+selesai
