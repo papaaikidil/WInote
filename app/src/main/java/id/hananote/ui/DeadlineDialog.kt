@@ -169,7 +169,14 @@ internal fun DeadlineDialog(initial: DeadlineText.Due?, onDismiss: () -> Unit, o
                     DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                         cals.forEach { cal ->
                             DropdownMenuItem(
-                                text = { Text(cal.name + if (cal.account != cal.name) "\n${cal.account}" else "") },
+                                text = {
+                                    Column {
+                                        Text(cal.name)
+                                        if (cal.account != cal.name) {
+                                            Text(cal.account, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                },
                                 onClick = {
                                     open = false
                                     calId = cal.id

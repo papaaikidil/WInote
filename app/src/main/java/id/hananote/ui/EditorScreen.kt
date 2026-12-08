@@ -4338,7 +4338,8 @@ class EditorController(private val repo: Repository, val noteId: String) {
 
     /** Keyboard ditutup: ketikan selesai (mind map tetap terbuka untuk disunting). */
     fun onKeyboardHidden() {
-        if (pickingFont || formulaPanel != 0) return
+        // Jendela tenggat terbuka: keyboard tertutup karena jendela itu (jam, pilihan kalender), ketikan belum selesai.
+        if (pickingFont || formulaPanel != 0 || deadlineOpen) return
         if (sizeEntry != null) {
             commitSizeEntry()
             return
@@ -4440,6 +4441,9 @@ class EditorController(private val repo: Repository, val noteId: String) {
         }
         typeStyleTick++
     }
+
+    /** Jendela tenggat sedang terbuka (ketikan tidak diakhiri walau keyboard tertutup). */
+    var deadlineOpen by mutableStateOf(false)
 
     /** Pasang, ganti, atau hapus tenggat tugas di baris kursor. */
     fun typeDeadline(due: DeadlineText.Due?) {
@@ -10552,16 +10556,17 @@ private fun TextTypeBar(c: EditorController, value: TextFieldValue, fonts: List<
         ListButtons(TextLists.kindAt(value.text, value.selection.min, value.selection.max), onPick = { c.typeList(it) })
         if (c.typeKind == TypeKind.TEXT || c.typeKind == TypeKind.STICKY) {
             // Tenggat untuk tugas di baris kursor (pengingat + Google Calendar).
-            var deadline by remember { mutableStateOf(false) }
             val due = DeadlineText.dueAt(value.text, value.selection.min)
             IconButton(
-                onClick = { deadline = true },
+                onClick = { c.deadlineOpen = true },
                 modifier = Modifier.size(40.dp).clip(RoundedCornerShape(10.dp))
                     .background(if (due != null) MaterialTheme.colorScheme.primaryContainer else Color.Transparent),
             ) {
                 Icon(Icons.Filled.Alarm, contentDescription = "Tenggat", tint = if (due != null) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (deadline) DeadlineDialog(due, onDismiss = { deadline = false }) { d -> deadline = false; c.typeDeadline(d) }
+            if (c.deadlineOpen) {
+                DeadlineDialog(due, onDismiss = { c.deadlineOpen = false; c.showKeyboard() }) { d -> c.deadlineOpen = false; c.typeDeadline(d) }
+            }
         }
         BarDivider()
     }
