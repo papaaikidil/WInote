@@ -1970,3 +1970,11 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 - Pena yang menyeret objek terkunci tetap tidak memindahkannya dan memberi pemberitahuan seperti sebelumnya.
 - Diuji di emulator: geser jari di atas gambar terkunci menggeser halaman (objek tidak berpindah, tetap terpilih),
   ketuk memilihnya lagi, dan sesudah Buka kunci seretan memindahkan gambar.
+
+
+## Perubahan 0.1.182: Pindai lewat Google menggantikan mode Arab
+
+- Pilihan "Huruf Arab" dan "Arab + Latin" (Tesseract) tidak ditawarkan lagi. Gantinya **Google (internet)**: gambar dikirim ke Gemini (Google) dan teksnya (Arab cetak/tulisan tangan, campuran Arab + Latin, harakat bila ada) dikembalikan.
+- Kunci API milik pengguna sendiri (gratis di aistudio.google.com/apikey), diisi di dialog Pindai teks dan hanya disimpan di HP. Tidak ada kunci di kode, repo, atau APK.
+- "Huruf Latin" (ML Kit) dan "Ayat Al-Qur'an" (dicocokkan dengan teks Tanzil) tetap bekerja tanpa internet.
+- Diuji di emulator dengan jawaban Google tiruan (tanpa kunci asli).
