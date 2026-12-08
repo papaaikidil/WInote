@@ -376,6 +376,8 @@ import id.hananote.voice.Dictation
 import id.hananote.voice.VoiceRecorder
 import id.hananote.data.DeadlineText
 import id.hananote.data.AudioMark
+import id.hananote.ocr.TextScan
+import androidx.compose.material.icons.filled.TextSnippet
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -2922,6 +2924,12 @@ class EditorController(private val repo: Repository, val noteId: String) {
             }
             // Rekam rapat: mulai/selesai, tanda rekaman tiap goresan dan posisi putar → files/uji-rapat.txt.
             cmd == "rapat-mulai" -> startMeeting(v.context)
+            // Pindai teks dari berkas di folder aplikasi: pindai-teks:<LATIN|ARABIC|MIXED>:<berkas>.
+            cmd.startsWith("pindai-teks:") -> {
+                val parts = cmd.split(':')
+                val script = runCatching { TextScan.Script.valueOf(parts[1]) }.getOrNull() ?: return
+                scanRequest = File(v.context.filesDir, parts.getOrElse(2) { "" }) to script
+            }
             cmd == "rapat-selesai" -> finishMeeting()
             // Dengar dari saat goresan ke-<i> ditulis (seperti "Dengar saat ditulis").
             cmd.startsWith("dengar:") -> {
@@ -3529,6 +3537,33 @@ class EditorController(private val repo: Repository, val noteId: String) {
     fun bookTitle(bookId: String): String = repo.books.value.firstOrNull { it.id == bookId }?.title.orEmpty()
     fun pagesOf(otherNote: String): List<PageMeta> = repo.loadPages(otherNote)
     fun selectedImage(): ImageItem? = view?.selectedItem() as? ImageItem
+
+    /** Berkas gambar yang dipilih di halaman (untuk Ambil teks). */
+    fun selectedImageFile(): File? = selectedImage()?.let { File(repo.noteDir(noteId), it.file) }?.takeIf { it.exists() }
+
+    /** Uji: buka Pindai teks dan langsung baca gambar ini. */
+    var scanRequest by mutableStateOf<Pair<File, TextScan.Script>?>(null)
+
+    /** Teks hasil pindaian: satu kotak teks selebar halaman, di bawah isi halaman (atau di tengah layar). */
+    fun insertScannedText(text: String) {
+        val v = view ?: return
+        val clean = text.trim()
+        if (clean.isEmpty()) return
+        val size = lastTextSize.coerceIn(10f, 28f)
+        val w = page.width * 0.84f
+        val x = page.width * 0.08f
+        val snap = v.contentSnapshot()
+        var bottom = -1f
+        for (st in snap.strokes) bottom = maxOf(bottom, st.bounds.bottom)
+        for (t in snap.texts) bottom = maxOf(bottom, t.y + t.size * 1.6f * (t.text.count { it == '\n' } + 1))
+        for (it in snap.items) bottom = maxOf(bottom, it.y + it.h)
+        val y = if (bottom in 0f..(page.height - size * 4f)) bottom + size else centered(v, w, size * 1.4f).second
+        mode = InputMode.SELECT
+        autoSelect = true
+        v.inputMode = InputMode.SELECT
+        v.addText(TextItem(x, y, w, clean, size, colorOf(Tool.PEN), lastFont), selectIt = true)
+        notice = "Teks hasil pindaian disisipkan. Ketuk dua kali untuk menyunting."
+    }
     fun imageDir(): File = repo.noteDir(noteId)
 
     /** Putar gambar atau stiker 90° searah jarum jam, beserta tulisan di atasnya. */
@@ -6050,6 +6085,8 @@ private fun CanvasMenuPopup(c: EditorController, menu: CanvasMenu) {
 }
 
 private sealed interface EditorDialog {
+    /** Pindai teks (Latin/Arab); [auto] dan [script] untuk uji: langsung membaca gambar itu. */
+    data class ScanText(val auto: File? = null, val script: TextScan.Script? = null) : EditorDialog
     data object Paper : EditorDialog
     data object Rename : EditorDialog
     data object CustomColor : EditorDialog
@@ -6151,6 +6188,10 @@ fun EditorScreen(
     }
     val accent = MaterialTheme.colorScheme.primary.toArgb()
     var dialog by remember { mutableStateOf<EditorDialog?>(null) }
+    // Uji: perintah pindai-teks membuka Pindai teks dan langsung membaca gambarnya.
+    LaunchedEffect(c.scanRequest) {
+        c.scanRequest?.let { (f, sc) -> dialog = EditorDialog.ScanText(f, sc); c.scanRequest = null }
+    }
     var sheet by remember { mutableStateOf<EditorSheet?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val notice = c.notice
@@ -6332,6 +6373,7 @@ fun EditorScreen(
         emoji = { dialog = EditorDialog.Emoji },
         pdf = { runCatching { pickPdf.launch(arrayOf("application/pdf")) } },
         scan = scanDoc,
+        scanText = { dialog = EditorDialog.ScanText() },
         table = { dialog = EditorDialog.InsertTable },
         text = { c.newText() },
         date = { dialog = EditorDialog.InsertDate },
@@ -6475,6 +6517,13 @@ fun EditorScreen(
             confirm = "Bersihkan",
             onDismiss = { dialog = null },
         ) { c.clearPage(); dialog = null }
+        is EditorDialog.ScanText -> TextScanDialog(
+            selectedImage = c.selectedImageFile(),
+            onDismiss = { dialog = null },
+            onInsert = { t -> dialog = null; c.insertScannedText(t) },
+            autoImage = d.auto,
+            autoScript = d.script,
+        )
         is EditorDialog.DeletePage -> ConfirmDialog(
             title = "Hapus halaman ${d.index + 1}?",
             message = "Halaman ini beserta isinya akan dihapus permanen.",
@@ -6571,6 +6620,8 @@ private class InsertActions(
     val emoji: () -> Unit,
     val pdf: () -> Unit,
     val scan: () -> Unit,
+    /** Pindai teks dari kamera/foto (huruf Latin atau Arab). */
+    val scanText: () -> Unit,
     val table: () -> Unit,
     val text: () -> Unit,
     val date: () -> Unit,
@@ -6861,6 +6912,7 @@ private fun FeatureGroupButtons(c: EditorController, group: String?, insert: Ins
             FeatureButton(Icons.Filled.FilterFrames, "Bingkai", onClick = insert.frame)
             FeatureButton(Icons.Filled.Category, "Bentuk", onClick = insert.shape)
             FeatureButton(Icons.Filled.DocumentScanner, "Pindai", onClick = insert.scan)
+            FeatureButton(Icons.Filled.TextSnippet, "Pindai teks", onClick = insert.scanText)
             FeatureButton(Icons.Filled.EmojiEmotions, "Stiker", onClick = insert.sticker)
             FeatureButton(Icons.Filled.Mood, "Emoji", onClick = insert.emoji)
             val clip by InkClipboard.clip.collectAsState()
@@ -8688,6 +8740,7 @@ private fun SelectionBar(c: EditorController, onDialog: (EditorDialog) -> Unit, 
                 TextButton(onClick = { onDialog(EditorDialog.ImageShadow) }) { Text("Bayangan") }
                 TextButton(onClick = { c.startRemoveBackground(context) }) { Text("Hapus latar") }
                 TextButton(onClick = { c.saveImageAsSticker() }) { Text("Jadikan stiker") }
+                TextButton(onClick = { onDialog(EditorDialog.ScanText()) }) { Text("Ambil teks") }
             }
             if (sel.multi && !sel.grouped) {
                 TextButton(onClick = { c.groupSelection() }) { Text("Kelompokkan") }
@@ -8824,6 +8877,11 @@ private fun InsertMenu(insert: InsertActions, labeled: Boolean) {
                 text = { Text("Pindai dokumen") },
                 leadingIcon = { Icon(Icons.Filled.DocumentScanner, null) },
                 onClick = { open = false; insert.scan() },
+            )
+            DropdownMenuItem(
+                text = { Text("Pindai teks (Latin/Arab)") },
+                leadingIcon = { Icon(Icons.Filled.TextSnippet, null) },
+                onClick = { open = false; insert.scanText() },
             )
             DropdownMenuItem(
                 text = { Text("Tabel") },

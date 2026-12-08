@@ -115,4 +115,7 @@ dependencies {
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     // Pindai dokumen dengan kamera (pemindai ML Kit lewat Layanan Google Play): hasilnya PDF jadi halaman catatan.
     implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0")
+    // Pindai teks: huruf Latin dengan ML Kit (model ikut di APK), huruf Arab dengan Tesseract (kamus diunduh sekali).
+    implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
 }

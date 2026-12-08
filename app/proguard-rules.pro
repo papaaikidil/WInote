@@ -26,3 +26,7 @@
 -keep class com.tom_roush.harmony.** { *; }
 -dontwarn com.tom_roush.**
 -dontwarn com.gemalto.jp2.**
+
+# Tesseract (pindai teks Arab): kelas JNI dipanggil dari kode native.
+-keep class com.googlecode.tesseract.android.** { *; }
+-keep class com.googlecode.leptonica.android.** { *; }
