@@ -1,0 +1,11 @@
+== objek terkunci: geseran jari menggeser kertas
+-- tampilan (gambar terpilih): tx=302.33325 ty=40.0 scale=2.8379014 dipilih=true item=148.81892,79.72441 terkunci=false
+-- tampilan (terkunci): tx=302.33325 ty=40.0 scale=2.8379014 dipilih=true item=148.81892,79.72441 terkunci=true
+-- tampilan (sesudah seret terkunci): tx=302.33325 ty=-370.71423 scale=2.8379014 dipilih=true item=148.81892,79.72441 terkunci=true
+ADA: Buka kunci
+-- tampilan (tanpa pilihan): tx=302.33325 ty=-370.71423 scale=2.8379014 dipilih=false item=null,null terkunci=false
+-- tampilan (diketuk lagi (harus terpilih)): tx=302.33325 ty=-370.71423 scale=2.8379014 dipilih=true item=148.81892,79.72441 terkunci=true
+ADA: Buka kunci
+-- tampilan (terbuka): tx=302.33325 ty=-370.71423 scale=2.8379014 dipilih=true item=148.81892,79.72441 terkunci=false
+-- tampilan (sesudah seret terbuka): tx=302.33325 ty=-370.71423 scale=2.8379014 dipilih=true item=166.0349,88.33238 terkunci=false
+selesai
