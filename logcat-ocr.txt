@@ -1,0 +1,4 @@
+12-08 13:22:34.093  4896  5036 I Tesseract(native): Initialized Tesseract API with language=ara
+12-08 13:22:34.189  4896  5036 I WInoteOcr: 3 baris
+12-08 13:23:23.281  4896  5033 I Tesseract(native): Initialized Tesseract API with language=ara
+12-08 13:23:23.310  4896  5033 I WInoteOcr: 3 baris

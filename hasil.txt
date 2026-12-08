@@ -1,0 +1,21 @@
+== pindai teks
+-- latin:
+Daftar belanja minggu ini:
+
+beras 5 kg, telur 2 kg, minyak goreng.
+Rapat koperasi hari Kamis jam 09.00.
+-- arab:
+بسم الله الرحمن الرحيم
+الحمد لله رب العالمين
+العلم نور والجهل ظلام
+total 12332
+drwx------ 2 u0_a174 u0_a174     4096 2026-12-08 13:22 .
+drwx------ 3 u0_a174 u0_a174     4096 2026-12-08 13:22 ..
+-rw------- 1 u0_a174 u0_a174 12603724 2026-12-08 13:22 ara.traineddata
+jendela hasil tampil: ya
+-- teks di halaman:
+47.622044 180.13858 500.03146 16.0	Daftar belanja minggu ini:
+
+beras 5 kg, telur 2 kg, minyak goreng. Rapat koperasi hari Kamis jam 09.00.
+47.622044 272.9386 500.03146 16.0	بسم الله الرحمن الرحيم الحمد لله رب العالمين العلم نور والجهل ظلام
+selesai
