@@ -1925,3 +1925,13 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 - Diuji di emulator dengan gambar Ayat Kursi dari Mas Wildan (750×750, mushaf Utsmani berharakat): bacaan mentahnya
   masih banyak salah, tetapi ayatnya dikenali sebagai Al-Baqarah 255 dan teks mushafnya tersisip utuh. Teks Arab
   biasa tetap terbaca 3/3 baris. Belum diuji dengan foto mushaf dari kamera HP.
+
+## Perubahan 0.1.178: Pindai halaman campuran Arab + Latin
+
+- Foto yang berisi tulisan Arab dan terjemahan Indonesia (mis. kutipan bertulisan tangan) sekarang terbaca: tiap baris
+  dikenali sendiri. Baris berhuruf Latin dibaca ML Kit (bersih), baris Arab dibaca Tesseract. Dulu semua baris dibaca
+  dengan kamus Arab sehingga baris Latin jadi huruf Arab acak.
+- Baris pendek seperti judul ("قرأتُ اقباس يقول") tidak lagi terlewat.
+- **Arab + Latin** tidak lagi mengunduh kamus Indonesia tambahan (±6 MB lebih hemat).
+- Diuji di emulator dengan foto kutipan dari Mas Wildan: 8 baris Latin terbaca benar, 7 baris Arab terbaca dengan
+  sebagian huruf salah (tulisan tangan Arab memang sulit bagi Tesseract). Belum diuji di HP asli.
