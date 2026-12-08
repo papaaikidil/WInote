@@ -75,7 +75,13 @@ internal fun ImageCropDialog(
         oy = oy.coerceIn(-my, my)
     }
     Dialog(onDismissRequest = onCancel, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(shape = RoundedCornerShape(24.dp), tonalElevation = 6.dp, modifier = Modifier.padding(16.dp).widthIn(max = 640.dp)) {
+        // Padat (bukan setengah bening seperti panel gaya kaca), supaya jendela di belakangnya tidak tembus.
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 6.dp,
+            modifier = Modifier.padding(16.dp).widthIn(max = 640.dp),
+        ) {
             Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(4.dp))

@@ -1854,3 +1854,21 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
   Yang tersambung baru tulisan tangan; teks yang diketik selama merekam belum.
 - Diuji di emulator tablet Android 13. Belum diuji di HP/tablet asli: sidik jari/wajah sungguhan, notifikasi saat HP
   tidur lama, dan sinkron Google Calendar dengan akun Google asli.
+
+## Perubahan 0.1.173: Latar rak dan latar buku, kunci buku, atur posisi sampul
+
+- **Latar rak.** Tampilan (ikon palet) › **Ganti latar rak…**: gradasi siap pakai (Fajar, Laut, Daun, Lavender, Senja,
+  Pasir, Kabut, Persik), warna lembut, atau gambar dari galeri. Gambar diatur posisinya dulu (geser, cubit/penggeser
+  untuk memperbesar) dan bisa diredupkan supaya tulisan tetap terbaca. Di tema gelap, warna dan gradasi otomatis
+  diredupkan.
+- **Latar isi buku.** Di dalam buku: ⋮ › **Latar isi buku…**. Tiap buku boleh punya latar sendiri; "Ikut rak" memakai
+  latar rak. Sub-buku tanpa latar sendiri memakai latar buku induknya. Latar buku dan gambarnya ikut sinkron Google
+  Drive; latar rak disimpan per perangkat.
+- **Kunci buku.** Tahan buku di rak (atau ⋮ di dalam buku) › **Kunci buku**. Buku dibuka dengan sidik jari, wajah,
+  atau PIN HP; isi dan sub-bukunya ikut terkunci, termasuk saat catatannya dibuka dari widget, pencarian, atau
+  pengingat tenggat. Sampulnya tetap tampil dengan tanda gembok. Terkunci lagi begitu buku ditinggalkan atau
+  aplikasi ditinggal lebih dari 1 menit.
+- **Atur posisi sampul.** Sesudah memilih gambar sampul, muncul jendela **Atur posisi sampul**: geser gambar dan
+  cubit (atau pakai penggeser **Perbesar**) sampai bagian yang diinginkan ada di dalam bingkai, lalu **Pakai**.
+- Diuji di emulator tablet Android 13 (latar gradasi dan gambar, atur posisi sampul dan latar, kunci buku dengan
+  PIN). Belum diuji di HP/tablet asli.
