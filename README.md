@@ -1872,3 +1872,12 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
   cubit (atau pakai penggeser **Perbesar**) sampai bagian yang diinginkan ada di dalam bingkai, lalu **Pakai**.
 - Diuji di emulator tablet Android 13 (latar gradasi dan gambar, atur posisi sampul dan latar, kunci buku dengan
   PIN). Belum diuji di HP/tablet asli.
+
+## Perbaikan 0.1.174: Buka kunci buku/catatan, font yang dihapus
+
+- **Buku atau catatan terkunci tidak terbuka sesudah sidik jari/PIN berhasil** (di 0.1.173 layar kunci tetap tampil).
+  Penyebabnya: layar tidak diberi tahu bahwa kuncinya sudah dibuka. Sekarang layar langsung berganti ke isi buku atau
+  catatannya.
+- **Font yang dihapus muncul lagi.** Sinkron Google Drive mengunduh kembali font yang sudah dihapus di perangkat ini.
+  Sekarang font yang dihapus ikut dihapus di Google Drive dan di perangkat lain, seperti stiker. Font yang terlanjur
+  kembali sebelum versi ini perlu dihapus sekali lagi.
