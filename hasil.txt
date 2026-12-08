@@ -1,0 +1,12 @@
+== latar, sampul, kunci buku
+Pin set to '1234'
+foto di: 113 551
+buku: [('Buku Pertama', False, '')]
+foto di: 113 551
+buku: [('Buku Pertama', False, 'i:bg_0f5ee383-7d81-4e63-ad7c-8120a49fcc27.jpg|35')]
+sesudah kunci: [('Buku Pertama', True, 'i:bg_0f5ee383-7d81-4e63-ad7c-8120a49fcc27.jpg|35')]
+sesudah lepas: [('Buku Pertama', True, 'i:bg_0f5ee383-7d81-4e63-ad7c-8120a49fcc27.jpg|35')]
+Lock credential cleared
+bg_0f5ee383-7d81-4e63-ad7c-8120a49fcc27.jpg
+cov_738b9a11-e6dd-42a5-8ce2-b60e57e0c69d.jpg
+selesai
