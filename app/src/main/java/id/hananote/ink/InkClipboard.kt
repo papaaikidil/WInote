@@ -28,4 +28,23 @@ object InkClipboard {
     val clip: StateFlow<Clip?> = _clip.asStateFlow()
 
     fun set(c: Clip?) { _clip.value = c }
+
+    /** Penanda salinan WInote di papan klip sistem; salinan dari aplikasi lain tidak memilikinya. */
+    @Volatile var token = ""
+
+    private const val LABEL = "WInote:"
+
+    /** Papan klip sistem berisi teks atau gambar (tidak membaca isinya, jadi tidak memicu pemberitahuan Android). */
+    fun systemHas(ctx: android.content.Context): Boolean = runCatching {
+        val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        val d = cm.primaryClipDescription
+        d != null && (d.hasMimeType("text/*") || d.hasMimeType("image/*"))
+    }.getOrDefault(false)
+
+    /** Label salinan WInote untuk papan klip sistem. */
+    fun newLabel(): String { token = System.nanoTime().toString(); return LABEL + token }
+
+    /** Isi papan klip sistem berasal dari WInote (salinan terakhir kita), bukan dari aplikasi lain. */
+    fun systemIsOurs(cm: android.content.ClipboardManager): Boolean =
+        token.isNotEmpty() && cm.primaryClipDescription?.label?.toString() == LABEL + token
 }

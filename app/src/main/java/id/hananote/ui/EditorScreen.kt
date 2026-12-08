@@ -926,7 +926,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
                 autoSelect = true
                 v.inputMode = InputMode.SELECT
             }
-            canvasMenu = if (onObject || InkClipboard.clip.value != null) CanvasMenu(vx, vy, px, py, onObject) else {
+            canvasMenu = if (onObject || InkClipboard.clip.value != null || InkClipboard.systemHas(v.context)) CanvasMenu(vx, vy, px, py, onObject) else {
                 notice = "Tahan objek untuk menyalin atau memotongnya; tahan tempat kosong untuk menempel."
                 null
             }
@@ -2004,14 +2004,121 @@ class EditorController(private val repo: Repository, val noteId: String) {
         val content = v.copySelection() ?: return
         CrashLog.note((if (cut) "potong" else "salin") + ": ${content.strokes.size} goresan, ${content.texts.size} teks, ${content.items.size} benda")
         InkClipboard.set(InkClipboard.Clip(content, repo.noteDir(noteId), page.id))
+        publishSystemClip(v.context, content)
         if (cut) v.deleteSelection()
-        notice = (if (cut) "Dipotong." else "Disalin.") + " Tahan di tempat kosong (halaman ini atau lainnya), lalu pilih Tempel."
+        notice = (if (cut) "Dipotong." else "Disalin.") + " Tahan di tempat kosong (halaman ini, catatan lain, atau aplikasi lain), lalu pilih Tempel."
+    }
+
+    /**
+     * Salinan ikut ditaruh di papan klip Android supaya bisa ditempel di aplikasi lain: kotak teks jadi teks biasa;
+     * tulisan, gambar, dan benda lain jadi gambar PNG (bila ada teks juga, keduanya dibawa). Tempel di WInote tetap
+     * memakai salinan aslinya (utuh, bisa disunting).
+     */
+    private fun publishSystemClip(ctx: Context, content: InkClipboard.Content) {
+        val app = ctx.applicationContext
+        val text = content.texts.sortedWith(compareBy({ it.y }, { it.x })).joinToString("\n\n") { it.text.trim() }.trim()
+        val hasInk = content.strokes.isNotEmpty() || content.items.isNotEmpty()
+        val label = InkClipboard.newLabel()
+        fun put(uri: Uri?) {
+            runCatching {
+                val cm = app.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                val clip = when {
+                    uri != null && text.isNotEmpty() -> android.content.ClipData(
+                        android.content.ClipDescription(label, arrayOf("text/plain", "image/png")),
+                        android.content.ClipData.Item(text, uri),
+                    )
+                    uri != null -> android.content.ClipData.newUri(app.contentResolver, label, uri)
+                    else -> android.content.ClipData.newPlainText(label, text)
+                }
+                cm.setPrimaryClip(clip)
+            }.onFailure { CrashLog.note("papan klip sistem gagal: ${it.message}") }
+        }
+        if (!hasInk) {
+            if (text.isNotEmpty()) put(null)
+            return
+        }
+        val meta = page
+        val dir = repo.noteDir(noteId)
+        main.launch {
+            val uri = withContext(Dispatchers.IO) {
+                runCatching {
+                    val box = android.graphics.RectF()
+                    val tmp = android.graphics.RectF()
+                    var first = true
+                    fun add(r: android.graphics.RectF) { if (first) { box.set(r); first = false } else box.union(r) }
+                    content.items.forEach { InkRenderer.itemBounds(it, tmp); add(tmp) }
+                    content.texts.forEach { InkRenderer.textBounds(it, tmp); add(tmp) }
+                    content.strokes.forEach { add(it.bounds) }
+                    if (first) return@runCatching null
+                    val pad = 8f
+                    box.inset(-pad, -pad)
+                    box.intersect(0f, 0f, meta.width, meta.height)
+                    val plain = meta.copy(template = PaperTemplate.BLANK, background = id.hananote.data.PageBackground.PLAIN)
+                    val target = minOf(2400, (meta.width * 3f).toInt()).coerceAtLeast(300)
+                    val full = InkRenderer.renderThumbnail(plain, PageContent(content.strokes.toMutableList(), content.texts.toMutableList(), content.items.toMutableList()), target, dir)
+                    val k = full.width / meta.width
+                    val l = (box.left * k).toInt().coerceIn(0, full.width - 1)
+                    val t = (box.top * k).toInt().coerceIn(0, full.height - 1)
+                    val w = ((box.right - box.left) * k).toInt().coerceIn(1, full.width - l)
+                    val h = ((box.bottom - box.top) * k).toInt().coerceIn(1, full.height - t)
+                    val crop = Bitmap.createBitmap(full, l, t, w, h)
+                    val out = File(File(app.cacheDir, "papan-klip").apply { mkdirs(); listFiles()?.forEach { it.delete() } }, "salinan-${System.currentTimeMillis()}.png")
+                    out.outputStream().use { crop.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    if (crop !== full) full.recycle()
+                    crop.recycle()
+                    androidx.core.content.FileProvider.getUriForFile(app, app.packageName + ".files", out)
+                }.onFailure { CrashLog.note("gambar papan klip gagal: ${it.message}") }.getOrNull()
+            }
+            put(uri)
+        }
+    }
+
+    /** Teks atau gambar dari papan klip sistem yang bukan salinan WInote sendiri; null bila tidak ada. */
+    private class ExternalClip(val text: String?, val uri: Uri?)
+
+    private fun externalClip(ctx: Context): ExternalClip? = runCatching {
+        val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        if (!cm.hasPrimaryClip() || InkClipboard.systemIsOurs(cm)) return@runCatching null
+        val d = cm.primaryClipDescription ?: return@runCatching null
+        val item = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0) ?: return@runCatching null
+        val uri = item.uri
+        val isImage = d.hasMimeType("image/*") || (uri != null && ctx.contentResolver.getType(uri)?.startsWith("image/") == true)
+        val text = (if (uri == null || !isImage) item.coerceToText(ctx)?.toString() else item.text?.toString())?.takeIf { it.isNotBlank() }
+        when {
+            text != null -> ExternalClip(text, null)
+            uri != null && isImage -> ExternalClip(null, uri)
+            else -> null
+        }
+    }.getOrNull()
+
+    /** Teks dari aplikasi lain: kotak teks baru di titik yang ditahan (atau tengah layar), langsung terpilih. */
+    private fun pasteText(text: String, atX: Float, atY: Float) {
+        val v = view ?: return
+        val clean = text.trim('\n', '\r').trimEnd()
+        if (clean.isBlank()) return
+        val size = lastTextSize.coerceIn(10f, 28f)
+        val w = minOf(page.width * 0.7f, v.visibleWidth() * 0.8f)
+        val h = size * 1.4f
+        val (cx, cy) = if (!atX.isNaN() && !atY.isNaN()) (atX - w / 2f) to atY else centered(v, w, h)
+        val x = cx.coerceIn(0f, maxOf(0f, page.width - w))
+        val y = cy.coerceIn(0f, maxOf(0f, page.height - h))
+        CrashLog.note("tempel teks dari aplikasi lain: ${clean.length} huruf")
+        mode = InputMode.SELECT
+        autoSelect = true
+        v.inputMode = InputMode.SELECT
+        v.addText(TextItem(x, y, w, clean, size, colorOf(Tool.PEN), lastFont), selectIt = true)
     }
 
     /** Tempel isi papan klip di halaman ini; gambar dan rekaman dari catatan lain ikut disalin ke catatan ini. */
     fun paste(atX: Float = Float.NaN, atY: Float = Float.NaN) {
-        val clip = InkClipboard.clip.value ?: return
         val v = view ?: return
+        // Salinan terbaru dari aplikasi lain (teks atau gambar) didahulukan.
+        externalClip(v.context)?.let { ext ->
+            if (ext.text != null) pasteText(ext.text, atX, atY)
+            else if (ext.uri != null) { CrashLog.note("tempel gambar dari aplikasi lain"); insertImage(v.context, ext.uri) }
+            return
+        }
+        val clip = InkClipboard.clip.value ?: return
         val targetDir = repo.noteDir(noteId)
         CrashLog.note("tempel" + if (clip.sourceDir != targetDir) " dari catatan lain" else "")
         main.launch {
@@ -2997,6 +3104,44 @@ class EditorController(private val repo: Repository, val noteId: String) {
             cmd == "teks-bentuk" -> textInShape()
             cmd == "putar-slide" -> startSlideShow(v.context)
             cmd == "jadi-teks" -> startConvert()
+            // Uji papan klip sistem: teks/gambar "dari aplikasi lain", isi papan klip, salin semua, tempel, kotak teks.
+            cmd.startsWith("klip-teks:") -> {
+                val t = runCatching { File(v.context.filesDir, cmd.substringAfter(':')).readText() }.getOrNull() ?: return
+                val cm = v.context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("Aplikasi lain", t))
+            }
+            cmd.startsWith("klip-gambar:") -> {
+                val src = File(v.context.filesDir, cmd.substringAfter(':'))
+                val dir = File(v.context.cacheDir, "papan-klip").apply { mkdirs() }
+                val f = File(dir, "luar.png")
+                runCatching { src.copyTo(f, overwrite = true) }
+                val uri = androidx.core.content.FileProvider.getUriForFile(v.context, v.context.packageName + ".files", f)
+                val cm = v.context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(ClipData.newUri(v.context.contentResolver, "Aplikasi lain", uri))
+            }
+            cmd == "klip-isi" -> {
+                val cm = v.context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                val out = StringBuilder()
+                val d = cm.primaryClipDescription
+                out.append("label=${d?.label} ours=${InkClipboard.systemIsOurs(cm)}\n")
+                out.append("mime=${(0 until (d?.mimeTypeCount ?: 0)).map { d!!.getMimeType(it) }}\n")
+                val item = cm.primaryClip?.getItemAt(0)
+                out.append("text=${item?.text}\n")
+                out.append("uri=${item?.uri}\n")
+                item?.uri?.let { u ->
+                    val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    runCatching { v.context.contentResolver.openInputStream(u)?.use { android.graphics.BitmapFactory.decodeStream(it, null, o) } }
+                    out.append("gambar=${o.outWidth}x${o.outHeight}\n")
+                }
+                File(v.context.filesDir, "uji-klip.txt").writeText(out.toString())
+            }
+            cmd == "pilih-semua-tulisan" -> v.selectAllInk()
+            cmd == "salin" -> copySelection()
+            cmd == "tempel" -> paste()
+            cmd.startsWith("teks-ketik:") -> {
+                val t = runCatching { File(v.context.filesDir, cmd.substringAfter(':')).readText() }.getOrNull() ?: return
+                insertText(t, lastFont, 18f, 0xFF1A1C21.toInt())
+            }
             cmd == "lepas-pilihan" -> v.clearSelection()
             cmd == "teks-halaman" -> {
                 val out = StringBuilder()
@@ -6058,6 +6203,8 @@ private class AtPoint(val x: Int, val y: Int, val gap: Int) : PopupPositionProvi
 @Composable
 private fun CanvasMenuPopup(c: EditorController, menu: CanvasMenu) {
     val clip by InkClipboard.clip.collectAsState()
+    val menuCtx = LocalContext.current
+    val systemHas = remember(menu) { InkClipboard.systemHas(menuCtx) }
     val gap = with(LocalDensity.current) { 28.dp.roundToPx() }
     Popup(
         popupPositionProvider = remember(menu) { AtPoint(menu.x.toInt(), menu.y.toInt(), gap) },
@@ -6070,8 +6217,8 @@ private fun CanvasMenuPopup(c: EditorController, menu: CanvasMenu) {
                     TextButton(onClick = { c.dismissCanvasMenu(); c.copySelection() }) { Text("Salin") }
                     TextButton(onClick = { c.dismissCanvasMenu(); c.copySelection(cut = true) }) { Text("Potong") }
                 }
-                if (clip != null) {
-                    TextButton(onClick = { c.dismissCanvasMenu(); c.paste(menu.pageX, menu.pageY) }) { Text("Tempel") }
+                if (clip != null || systemHas) {
+                    TextButton(onClick = { c.paste(menu.pageX, menu.pageY); c.dismissCanvasMenu() }) { Text("Tempel") }
                 }
                 if (menu.onObject) {
                     val locked = c.selection?.locked == true
