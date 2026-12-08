@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tekan lama ikon WInote: "Catatan cepat" langsung membuat catatan baru di buku yang terakhir dipakai. -->
+<!-- Pintasan ini juga bisa diseret ke layar utama menjadi ikon sendiri. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="catatan_cepat"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_note"
+        android:shortcutShortLabel="@string/shortcut_quick_short"
+        android:shortcutLongLabel="@string/shortcut_quick_long">
+        <intent
+            android:action="id.hananote.action.NEW_NOTE"
+            android:targetPackage="id.hananote.app"
+            android:targetClass="id.hananote.MainActivity" />
+    </shortcut>
+</shortcuts>

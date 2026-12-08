@@ -59,6 +59,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.material3.FloatingActionButton
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Update
 import id.hananote.data.notesOrder
 import id.hananote.data.shelfOrder
@@ -184,6 +186,8 @@ private sealed interface LibDialog {
     data class MoveNote(val note: Note) : LibDialog
     data class DeleteNote(val note: Note) : LibDialog
     data object Trash : LibDialog
+    /** Mengunci catatan butuh kunci layar HP. */
+    data object ScreenLock : LibDialog
 }
 
 /** Aksi yang dipakai kartu buku dan kartu catatan. */
@@ -223,6 +227,7 @@ private class LibActions(
     val scanDoc: (bookId: String) -> Unit,
     val pinBook: (Book, Boolean) -> Unit,
     val pinNote: (Note, Boolean) -> Unit,
+    val lockNote: (Note, Boolean) -> Unit,
     val reorderBooks: (List<String>) -> Unit,
     val reorderNotes: (bookId: String, ids: List<String>) -> Unit,
     val autoNoteOrder: (bookId: String) -> Unit,
@@ -410,6 +415,12 @@ fun LibraryScreen(
             },
             pinBook = { b, on -> repo.setBookPinned(b.id, on) },
             pinNote = { n, on -> repo.setNotePinned(n.id, on) },
+            lockNote = { n, on ->
+                if (on && !NoteLock.deviceSecure(context)) dialog = LibDialog.ScreenLock
+                else NoteLock.authenticate(context, if (on) "Kunci “${n.title}”" else "Lepas kunci “${n.title}”") { ok ->
+                    if (ok) repo.setNoteLocked(n.id, on)
+                }
+            },
             reorderBooks = { ids -> repo.reorderBooks(ids) },
             reorderNotes = { bookId, ids -> repo.reorderNotes(bookId, ids) },
             autoNoteOrder = { bookId -> repo.autoNoteOrder(bookId) },
@@ -1150,8 +1161,8 @@ private fun NoteCard(
     val dragging = reorder.dragKey == note.id
     val isTarget = reorder.dragging && !dragging && reorder.target == index
     val file = remember(note.id) { repo.thumbFile(note.id) }
-    val bmp by produceState<ImageBitmap?>(initialValue = null, note.id, note.updated, thumbs) {
-        value = withContext(Dispatchers.IO) {
+    val bmp by produceState<ImageBitmap?>(initialValue = null, note.id, note.updated, thumbs, note.locked) {
+        value = if (note.locked) null else withContext(Dispatchers.IO) {
             if (file.exists()) runCatching { BitmapFactory.decodeFile(file.absolutePath)?.asImageBitmap() }.getOrNull() else null
         }
     }
@@ -1173,7 +1184,9 @@ private fun NoteCard(
                 modifier = Modifier.fillMaxWidth().aspectRatio(0.78f),
             ) {
                 val b = bmp
-                if (b != null) {
+                if (note.locked) {
+                    LockedThumb()
+                } else if (b != null) {
                     val isArt = note.art.isNotEmpty()
                     Image(
                         bitmap = b,
@@ -1192,6 +1205,11 @@ private fun NoteCard(
                     text = { Text(if (note.pinned) "Lepas sematan" else "Sematkan di atas") },
                     leadingIcon = { Icon(Icons.Filled.PushPin, contentDescription = null) },
                     onClick = { menu = false; actions.pinNote(note, !note.pinned) },
+                )
+                DropdownMenuItem(
+                    text = { Text(if (note.locked) "Lepas kunci" else "Kunci catatan") },
+                    leadingIcon = { Icon(if (note.locked) Icons.Filled.LockOpen else Icons.Filled.Lock, contentDescription = null) },
+                    onClick = { menu = false; actions.lockNote(note, !note.locked) },
                 )
                 DropdownMenuItem(
                     text = { Text("Ganti nama") },
@@ -1361,6 +1379,47 @@ private fun LibraryDialogs(
             onDismiss()
         }
         LibDialog.Trash -> TrashDialog(repo, onDismiss)
+        LibDialog.ScreenLock -> ScreenLockDialog(onDismiss)
+    }
+}
+
+/** Mengunci catatan memakai kunci layar HP; bila belum ada, arahkan ke Pengaturan. */
+@Composable
+private fun ScreenLockDialog(onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Filled.Lock, contentDescription = null) },
+        title = { Text("Pasang kunci layar dulu") },
+        text = {
+            Text(
+                "Catatan dikunci dengan kunci layar HP: sidik jari, wajah, atau PIN/pola/sandi. HP ini belum memakai kunci " +
+                    "layar. Pasang dulu di Pengaturan › Keamanan, lalu kunci catatannya lagi.",
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                onDismiss()
+                runCatching {
+                    ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS))
+                }
+            }) { Text("Buka Pengaturan") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Nanti") } },
+    )
+}
+
+/** Pengganti gambar kecil catatan terkunci. */
+@Composable
+private fun LockedThumb(iconSize: Int = 34) {
+    Box(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHigh),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            Icons.Filled.Lock, contentDescription = "Terkunci",
+            tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(iconSize.dp),
+        )
     }
 }
 
@@ -1544,7 +1603,7 @@ private fun TrashThumb(repo: Repository, noteId: String) {
     val bmp by produceState<ImageBitmap?>(initialValue = null, noteId) {
         value = withContext(Dispatchers.IO) {
             val f = repo.thumbFile(noteId)
-            if (!f.exists()) null else runCatching {
+            if (!f.exists() || repo.isLocked(noteId)) null else runCatching {
                 BitmapFactory.decodeFile(f.absolutePath, BitmapFactory.Options().apply { inSampleSize = 4 })?.asImageBitmap()
             }.getOrNull()
         }

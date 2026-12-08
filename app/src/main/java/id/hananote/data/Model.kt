@@ -1461,6 +1461,8 @@ data class Note(
     val art: String = "",
     /** Nomor halaman yang dicetak di tiap halaman (lihat [PageNumberSpec]); kosong = tanpa nomor. */
     val pageNumbers: String = "",
+    /** Dikunci: dibuka dengan sidik jari/wajah atau PIN HP; isi dan gambar kecilnya disembunyikan. */
+    val locked: Boolean = false,
 )
 
 /**

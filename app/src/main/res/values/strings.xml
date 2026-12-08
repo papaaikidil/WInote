@@ -12,5 +12,7 @@
     <string name="widget_open_note">Buka catatan</string>
     <string name="widget_sample_task">Tugas hari ini</string>
     <string name="widget_sample_date">Hari ini</string>
+    <string name="shortcut_quick_short">Catatan cepat</string>
+    <string name="shortcut_quick_long">Catatan cepat baru</string>
     <string name="widget_note_pick">Ketuk untuk memilih catatan</string>
 </resources>

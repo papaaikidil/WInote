@@ -807,6 +807,22 @@ class Repository private constructor(context: Context) {
     }
 
     /** Sematkan catatan di atas bukunya, atau lepaskan. */
+    /** Kunci atau buka kunci catatan (ikut tersinkron ke perangkat lain). */
+    fun setNoteLocked(noteId: String, locked: Boolean) {
+        synchronized(lock) {
+            if (_notes.value.none { it.id == noteId && it.locked != locked }) return
+            _notes.value = _notes.value.map { if (it.id == noteId) it.copy(locked = locked) else it }
+            saveNotes()
+        }
+        runCatching { id.hananote.widget.HanaWidgets.refreshAll(appContext) }
+        Sync.request(2_000)
+    }
+
+    /** Catatan ini dikunci (juga yang sudah di Sampah). */
+    fun isLocked(noteId: String): Boolean = synchronized(lock) {
+        (_notes.value.firstOrNull { it.id == noteId } ?: _trashNotes.value.firstOrNull { it.note.id == noteId }?.note)?.locked == true
+    }
+
     fun setNotePinned(id: String, pinned: Boolean) = synchronized(lock) {
         val n = _notes.value.firstOrNull { it.id == id } ?: return@synchronized
         val first = (_notes.value.filter { it.bookId == n.bookId && it.pinned == pinned && it.id != id }.minOfOrNull { it.order } ?: 0L) - 1
@@ -1257,6 +1273,8 @@ class Repository private constructor(context: Context) {
         for (note in _notes.value.sortedByDescending { it.updated }) {
             val bookTitle = books[note.bookId]?.title.orEmpty()
             TextFold.first(note.title, q)?.let { out.add(SearchHit(note, bookTitle, -1, note.title, it.start, it.length)) }
+            // Isi catatan terkunci tidak ikut dicari; judulnya saja.
+            if (note.locked) continue
             for ((i, p) in loadPages(note.id).withIndex()) {
                 val text = searchableText(note.id, p.id)
                 val m = TextFold.first(text, q) ?: continue
@@ -1648,6 +1666,7 @@ class Repository private constructor(context: Context) {
             pinned = o.optBoolean("pinned", false),
             art = o.optString("art", ""),
             pageNumbers = o.optString("pageNumbers", ""),
+            locked = o.optBoolean("locked", false),
         )
     }.getOrNull()
 
@@ -1663,6 +1682,7 @@ class Repository private constructor(context: Context) {
             .put("order", n.order).put("pinned", n.pinned)
             .apply { if (n.art.isNotEmpty()) put("art", n.art) }
             .apply { if (n.pageNumbers.isNotEmpty()) put("pageNumbers", n.pageNumbers) }
+            .apply { if (n.locked) put("locked", true) }
 
     private fun parseBooks(f: File): List<Book> = readArray(f).mapNotNull { bookFrom(it) }
 

@@ -46,6 +46,10 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Tekan lama ikon aplikasi: Catatan cepat. -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
             <!-- "Buka dengan WInote" dan "Bagikan ke WInote" untuk dokumen Word, PDF, lembar kerja (Excel/CSV), dan presentasi PowerPoint dari aplikasi lain. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

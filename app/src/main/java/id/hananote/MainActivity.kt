@@ -29,6 +29,7 @@ import kotlinx.coroutines.launch
 import id.hananote.ink.Handwriting
 import id.hananote.ink.InkLanguage
 import id.hananote.ui.HanaApp
+import id.hananote.ui.NoteLock
 import id.hananote.ui.theme.HanaTheme
 import id.hananote.ui.theme.isDarkTheme
 import id.hananote.widget.HanaWidgets
@@ -151,12 +152,15 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         // Aplikasi tampil: ambil perubahan dari perangkat lain sekarang, lalu tiap beberapa menit.
         Sync.foreground(true)
+        // Ditinggal lebih dari satu menit: catatan terkunci yang tadi dibuka terkunci lagi.
+        NoteLock.back()
     }
 
     override fun onStop() {
         super.onStop()
         // Aplikasi ditinggalkan: kirim perubahan, dan buat cadangan otomatis bila sudah waktunya.
         Sync.foreground(false)
+        NoteLock.away()
         val app = applicationContext
         Repository.get(app).appScope.launch { Backups.maybeAuto(app) }
     }

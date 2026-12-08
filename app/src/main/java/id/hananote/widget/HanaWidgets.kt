@@ -165,6 +165,16 @@ object HanaWidgets {
             return rv
         }
         rv.setTextViewText(R.id.note_title, n.title)
+        if (n.locked) {
+            // Isi catatan terkunci tidak ditampilkan di layar utama; ketuk untuk membuka dengan sidik jari/PIN.
+            rv.setTextViewText(R.id.note_empty, "\uD83D\uDD12 Catatan ini dikunci.\nKetuk untuk membuka.")
+            rv.setViewVisibility(R.id.note_open, View.GONE)
+            rv.setViewVisibility(R.id.note_list, View.GONE)
+            rv.setViewVisibility(R.id.note_empty, View.VISIBLE)
+            rv.setOnClickPendingIntent(R.id.note_empty, openNoteIntent(context, n.id))
+            rv.setOnClickPendingIntent(R.id.note_header, openNoteIntent(context, n.id))
+            return rv
+        }
         rv.setViewVisibility(R.id.note_open, View.VISIBLE)
         rv.setViewVisibility(R.id.note_list, View.VISIBLE)
         rv.setViewVisibility(R.id.note_empty, View.GONE)
@@ -177,6 +187,7 @@ object HanaWidgets {
 
     /** Gambar kecil halaman pertama, sudut membulat dan bergaris tepi tipis; null bila belum ada. */
     fun thumbnail(repo: Repository, n: Note, maxW: Int): Bitmap? = runCatching {
+        if (n.locked) return null
         val f = repo.thumbFile(n.id)
         if (!f.exists()) return null
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -410,7 +421,7 @@ private class RecentFactory(private val context: Context) : RemoteViewsService.R
         rows = runCatching {
             val repo = Repository.get(context)
             repo.notes.value.sortedByDescending { it.updated }.take(40).map { n ->
-                Row(n, runCatching { repo.snippet(n.id) }.getOrDefault(""))
+                Row(n, if (n.locked) "\uD83D\uDD12 Terkunci" else runCatching { repo.snippet(n.id) }.getOrDefault(""))
             }
         }.getOrDefault(emptyList())
     }
@@ -499,7 +510,7 @@ private class NoteFactory(private val context: Context, private val widgetId: In
             val id = HanaWidgets.noteFor(context, widgetId)
             val note = id?.let { repo.note(it) }
             noteId = note?.id
-            if (note == null) {
+            if (note == null || note.locked) {
                 pages = emptyList()
                 rows = emptyList()
                 return
