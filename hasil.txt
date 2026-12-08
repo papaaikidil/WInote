@@ -1,0 +1,31 @@
+== kunci
+Pin set to '1234'
+buku: [('Buku Pertama', True)]
+buku terbuka sesudah PIN (catatan Isibuku tampil): ya
+catatan terbuka sesudah PIN (alat Pensil tampil): ya
+layar buku terkunci tampil: TIDAK
+buku terbuka lewat tombol Buka kunci: ya
+sesudah lepas: [('Buku Pertama', False)]
+Lock credential cleared
+== font
+=== perangkat A ===
+sinkron A : 1 terkirim | ada 0, awan 0, belum 0
+-- awan:
+ 80
+253 b-d9371eb6-8774-4e69-8661-8977b6d57b41.json
+69180 f-CutiveMono.ttf
+=== perangkat B ===
+sinkron B : 1 diterima | ada 0, awan 0, belum 0
+-- font B: CutiveMono.ttf 
+sinkron B : Semua sudah sama | ada 0, awan 0, belum 0
+-- awan:
+ 8
+253 b-d9371eb6-8774-4e69-8661-8977b6d57b41.json
+-- font B: 
+=== perangkat A ===
+sinkron A : Semua sudah sama | ada 0, awan 0, belum 0
+-- font A: 
+=== perangkat B ===
+sinkron B : Semua sudah sama | ada 0, awan 0, belum 0
+-- font B: 
+selesai
