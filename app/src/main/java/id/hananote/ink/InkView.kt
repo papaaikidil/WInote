@@ -4148,7 +4148,7 @@ class InkView(context: Context) : View(context) {
             fin.align == before.align && fin.h == before.h && fin.rows == before.rows &&
             fin.colFrac.contentEquals(before.colFrac) && fin.rowFrac.contentEquals(before.rowFrac) &&
             fin.style == before.style && fin.cellFills == before.cellFills && fin.color == before.color &&
-            fin.header == before.header && fin.merges == before.merges
+            fin.header == before.header && fin.merges == before.merges && fin.cellLines == before.cellLines
         ) {
             items[idx] = before
             refreshRegion(r)

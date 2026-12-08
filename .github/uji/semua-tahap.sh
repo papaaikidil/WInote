@@ -98,6 +98,12 @@ pena() { # garis pena dari (x0,y0) ke (x1,y1) dalam 12 langkah
   sleep 1
 }
 
+# Mengetik huruf demi huruf (input text sekaligus kehilangan huruf di emulator).
+ketik1() { local s="$1" ch; for ((i=0; i<${#s}; i++)); do ch="${s:$i:1}"; [ "$ch" = " " ] && ch="%s"; adb shell "input text '$ch'"; sleep 0.3; done; sleep 1; }
+buka_buku() { find_node "Buku Pertama" | grep -q . && tap_node "Buku Pertama" 3; }
+# Layar tetap menyala selama uji (menunggu notifikasi bisa beberapa menit).
+adb shell svc power stayon true
+adb shell settings put system screen_off_timeout 1800000
 tahan() { local p; p=$(find_node "$1"); [ -z "$p" ] && { echo "TIDAK KETEMU: $1" | tee -a $OUT/hilang.txt; return 1; }; set -- $p; adb shell input swipe $1 $2 $1 $2 1100; sleep 2; }
 ke_rak() { for k in 1 2 3 4; do find_node "WInote" | grep -q . && return 0; balik 2; done; adb shell am start -W -n $PKG/id.hananote.MainActivity >/dev/null 2>&1; sleep 3; }
 kunci_status() { baca hana/notes.json | python3 -c "import json,sys; print([n.get('locked',False) for n in json.load(sys.stdin) if n['id']=='$1'])"; }
@@ -112,7 +118,7 @@ perintah pilih-sel:1:1:2:2 3
 perintah garis-sel:15:FFD64541:2.25 4
 perintah lepas-pilihan 3
 perintah sel:4:3 3
-ketik '=SUM\(ATAS\)'
+ketik1 "=SUM(ATAS)"
 balik 2
 lihat garis-merah
 perintah isi-tabel 3
@@ -139,6 +145,7 @@ pena $((W*30/100)) $((H*45/100)) $((W*70/100)) $((H*48/100))
 pena $((W*30/100)) $((H*52/100)) $((W*60/100)) $((H*50/100))
 sleep 2
 ke_rak
+buka_buku
 lihat pustaka
 tahan "$JUDUL"
 lihat menu-catatan
@@ -150,12 +157,12 @@ sleep 2
 tahan "$JUDUL"
 tap_node "Kunci catatan" 4
 lihat minta-pin-kunci
-ketik 1234; adb shell input keyevent 66; sleep 4
+ketik1 1234; adb shell input keyevent 66; sleep 4
 echo "terkunci: $(kunci_status $NID)" | tee -a $OUT/hasil.txt
 lihat pustaka-terkunci
 tap_node "$JUDUL" 4
 lihat buka-minta-pin
-ketik 1234; adb shell input keyevent 66; sleep 4
+ketik1 1234; adb shell input keyevent 66; sleep 4
 lihat sesudah-pin
 balik 3
 tap_node "$JUDUL" 4
@@ -163,9 +170,10 @@ lihat buka-lagi
 balik 2
 lihat batal-pin
 ke_rak
+buka_buku
 tahan "$JUDUL"
 tap_node "Lepas kunci" 4
-ketik 1234; adb shell input keyevent 66; sleep 4
+ketik1 1234; adb shell input keyevent 66; sleep 4
 echo "sesudah lepas: $(kunci_status $NID)" | tee -a $OUT/hasil.txt
 lihat pustaka-lepas
 adb shell locksettings clear --old 1234 | tee -a $OUT/hasil.txt
@@ -181,7 +189,7 @@ sleep 6
 find_node "Centang" | grep -q . && tap_node "Sisipkan" 1
 tap_node "Teks" 2 || echo "TEKS TIDAK ADA"
 adb shell input tap $((W*50/100)) $((H*45/100)); sleep 2
-ketik "Kirim%slaporan"
+ketik1 "Kirim laporan"
 tap_node "Daftar centang" 2
 tap_node "Tenggat" 3
 lihat dialog-tenggat
@@ -217,6 +225,7 @@ adb shell pm grant $PKG android.permission.RECORD_AUDIO
 adb shell am start -W -n $PKG/id.hananote.MainActivity -a id.hananote.action.NEW_NOTE --es uji_nama Rapat >/dev/null 2>&1
 sleep 8
 N=$(idbaru 0)
+tap_node "Pensil" 2 || true
 perintah rapat-mulai 3
 lihat merekam
 X0=$((W*30/100)); X1=$((W*65/100))
@@ -230,7 +239,8 @@ lihat rapat-selesai
 perintah tanda-rapat 2
 echo "-- tanda sesudah rekam" >> $OUT/hasil.txt; baca uji-rapat.txt | tee -a $OUT/hasil.txt
 # Pilih tulisan baris 2 → "Dengar saat ditulis".
-adb shell input tap $X0 $Y2; sleep 2
+tap_node "Pilih" 2 || true
+adb shell input stylus tap $X0 $Y2; sleep 2
 lihat pilih-tulisan
 tap_node "Dengar saat ditulis" 1
 perintah tanda-rapat 1
