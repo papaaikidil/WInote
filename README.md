@@ -1829,7 +1829,8 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 - **Rumus tabel ke dan dari Word sebagai rumus.** Rumus di tabel WInote diekspor menjadi field rumus Word
   (`=SUM(ABOVE)`, `=B2*C2`, `=ROUND(A1,2)`, …) beserta hasilnya, jadi di Word bisa diperbarui dengan F9. Sebaliknya,
   field rumus di tabel dokumen Word (.docx dan .doc) masuk ke WInote sebagai rumus yang dihitung ulang. Rumus yang
-  tidak dikenal Word (misalnya VLOOKUP) tetap dikirim sebagai angka hasilnya.
+  tidak dikenal Word (misalnya VLOOKUP), atau yang merujuk sel berisi satuan/mata uang seperti "50 kg" dan
+  "Rp3.000" (Word dan LibreOffice menghitungnya 0), tetap dikirim sebagai angka hasilnya.
 - **Kunci catatan.** Tahan catatan di rak › **Kunci catatan**. Catatan dibuka dengan sidik jari, wajah, atau
   PIN/pola HP (kunci layar HP sendiri; WInote tidak menyimpan sandi). Gambar kecilnya, isinya di pencarian, dan
   isinya di widget disembunyikan; pratinjau di daftar aplikasi terbaru juga ditutup (Android 13 ke atas). Terkunci

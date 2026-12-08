@@ -295,6 +295,14 @@ class MainActivity : ComponentActivity() {
     private fun handleTestIntent(intent: Intent?) {
         handleExportTest(intent)
         handleWidgetTest(intent)
+        // Uji (APK debug): "uji_kunci" = kunci (atau buka bila uji_kunci_lepas) catatan itu lewat sidik jari/PIN.
+        intent?.getStringExtra("uji_kunci")?.let { id ->
+            intent.removeExtra("uji_kunci")
+            if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+                val on = !intent.getBooleanExtra("uji_kunci_lepas", false)
+                NoteLock.authenticate(this, "Uji kunci") { ok -> if (ok) Repository.get(applicationContext).setNoteLocked(id, on) }
+            }
+        }
         if (intent?.getBooleanExtra("uji_sinkron", false) != true) return
         if (Repository.testConfig(applicationContext) == null) return
         intent.removeExtra("uji_sinkron")

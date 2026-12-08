@@ -1574,9 +1574,22 @@ class EditorController(private val repo: Repository, val noteId: String) {
         return (c.x - w / 2f).coerceIn(0f, maxOf(0f, pg.width - w)) to (c.y - h / 2f).coerceIn(0f, maxOf(0f, pg.height - h))
     }
 
-    private fun place(item: (Float, Float) -> PageItem, w: Float, h: Float) {
+    private fun place(item: (Float, Float) -> PageItem, w: Float, h: Float, belowContent: Boolean = false) {
         val v = view ?: return
-        val (x, y) = centered(v, w, h)
+        var (x, y) = centered(v, w, h)
+        if (belowContent) {
+            // Di bawah isi halaman (tidak menutupi tulisan), bila masih muat; selain itu di tengah layar.
+            val snap = v.contentSnapshot()
+            var bottom = -1f
+            for (st in snap.strokes) bottom = maxOf(bottom, st.bounds.bottom)
+            for (t in snap.texts) bottom = maxOf(bottom, t.y + t.size * 1.6f)
+            for (it in snap.items) bottom = maxOf(bottom, it.y + it.h)
+            val left = snap.strokes.minOfOrNull { it.bounds.left }
+            if (bottom >= 0f && bottom + 12f + h <= page.height) {
+                y = bottom + 12f
+                if (left != null) x = left.coerceIn(0f, maxOf(0f, page.width - w))
+            }
+        }
         mode = InputMode.SELECT
         autoSelect = true
         v.inputMode = InputMode.SELECT
@@ -2522,7 +2535,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
             notice = "Rekaman terlalu pendek, jadi tidak disimpan."
             return
         }
-        place({ x, y -> AudioItem(x, y, 210f, 40f, m.file.name, ms) }, 210f, 40f)
+        place({ x, y -> AudioItem(x, y, 210f, 40f, m.file.name, ms) }, 210f, 40f, belowContent = true)
         notice = "Rekaman rapat ditempel. Putar rekamannya, lalu ketuk tulisan untuk melompat ke saat tulisan itu ditulis."
     }
 
@@ -2910,6 +2923,11 @@ class EditorController(private val repo: Repository, val noteId: String) {
             // Rekam rapat: mulai/selesai, tanda rekaman tiap goresan dan posisi putar → files/uji-rapat.txt.
             cmd == "rapat-mulai" -> startMeeting(v.context)
             cmd == "rapat-selesai" -> finishMeeting()
+            // Dengar dari saat goresan ke-<i> ditulis (seperti "Dengar saat ditulis").
+            cmd.startsWith("dengar:") -> {
+                val i = cmd.removePrefix("dengar:").toIntOrNull() ?: return
+                v.contentSnapshot().strokes.getOrNull(i)?.audio?.let { playFromMark(it) }
+            }
             cmd == "tanda-rapat" -> {
                 val out = StringBuilder()
                 v.contentSnapshot().strokes.forEachIndexed { i, st ->
