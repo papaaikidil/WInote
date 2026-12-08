@@ -553,7 +553,7 @@ fun LibraryScreen(
     val up = current?.parent?.takeIf { p -> p.isNotEmpty() && books.any { it.id == p } }
     BackHandler(enabled = current != null) { onSelectBook(up) }
     // Buku terkunci terkunci lagi begitu ditinggalkan (buku yang sedang dibuka dan induknya tetap terbuka).
-    @Suppress("UNUSED_VARIABLE") val unlocked by NoteLock.open.collectAsState()
+    val unlocked by NoteLock.open.collectAsState()
     LaunchedEffect(selectedBookId, books) { NoteLock.keepBooks(bookPath(books, selectedBookId ?: "").map { it.id }) }
     val shelfBg by repo.shelfBackdrop.collectAsState()
     // Latar: milik buku ini, atau buku induk terdekat yang punya latar, atau latar rak.
@@ -564,7 +564,7 @@ fun LibraryScreen(
         val scheme = MaterialTheme.colorScheme
         MaterialTheme(colorScheme = if (custom) scheme.copy(background = Color.Transparent) else scheme, typography = MaterialTheme.typography) {
             if (current == null) ShelfScreen(repo, shelf, counts, actions, books)
-            else if (!NoteLock.canSeeBook(repo, current.id)) LockedBookScreen(current, onBack = { onSelectBook(up) }, onUnlocked = {
+            else if (!NoteLock.canSeeBook(repo, current.id, unlocked, books)) LockedBookScreen(current, onBack = { onSelectBook(up) }, onUnlocked = {
                 NoteLock.markBooksOpen(repo.lockedBooksFor(current.id))
             })
             else BookScreen(repo, current, notes, counts[current.id] ?: 0, thumbs, actions, books, counts, onUp = { onSelectBook(up) })

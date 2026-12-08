@@ -15,6 +15,7 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import id.hananote.data.Book
 import id.hananote.data.Note
 import id.hananote.data.Repository
 
@@ -62,12 +63,15 @@ object NoteLock {
         if (next != now) _open.value = next
     }
 
-    /** Catatan boleh dilihat: kuncinya sendiri dan kunci semua bukunya sudah dibuka. */
-    fun canSee(repo: Repository, n: Note): Boolean =
-        (!n.locked || isOpen(n.id)) && repo.lockedBooksFor(n.bookId).all { isOpen(bookKey(it)) }
+    /**
+     * Catatan boleh dilihat: kuncinya sendiri dan kunci semua bukunya sudah dibuka. Di layar, berikan [open] dan
+     * [books] dari state yang diamati (collectAsState), supaya layar ikut berganti begitu kunci dibuka.
+     */
+    fun canSee(repo: Repository, n: Note, open: Set<String> = _open.value, books: List<Book> = repo.books.value): Boolean =
+        (!n.locked || n.id in open) && repo.lockedBooksFor(n.bookId, books).all { bookKey(it) in open }
 
-    fun canSeeBook(repo: Repository, bookId: String): Boolean =
-        repo.lockedBooksFor(bookId).all { isOpen(bookKey(it)) }
+    fun canSeeBook(repo: Repository, bookId: String, open: Set<String> = _open.value, books: List<Book> = repo.books.value): Boolean =
+        repo.lockedBooksFor(bookId, books).all { bookKey(it) in open }
 
     fun lockAll() { if (_open.value.isNotEmpty()) _open.value = emptySet() }
 

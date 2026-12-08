@@ -175,6 +175,8 @@ class Repository private constructor(context: Context) {
         File(fontsDir, entry.id.removePrefix("file:")).delete()
         FontRegistry.forget(entry.id)
         _fonts.value = scanFonts()
+        // Hapus juga di Google Drive (dan perangkat lain), supaya tidak terunduh kembali.
+        Sync.request(2_000)
     }
 
     fun setTheme(t: ThemeSettings) {
@@ -447,8 +449,8 @@ class Repository private constructor(context: Context) {
     }
 
     /** Buku yang dikunci di jalur [bookId] (buku itu sendiri dan buku-buku induknya). */
-    fun lockedBooksFor(bookId: String): List<String> {
-        val all = _books.value.associateBy { it.id }
+    fun lockedBooksFor(bookId: String, books: List<Book> = _books.value): List<String> {
+        val all = books.associateBy { it.id }
         val out = ArrayList<String>()
         var cur = all[bookId]
         var guard = 0

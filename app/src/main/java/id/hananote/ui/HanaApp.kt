@@ -44,11 +44,12 @@ fun HanaApp(repo: Repository, openRequest: MutableStateFlow<String?> = MutableSt
 
     // Catatan terkunci terkunci lagi begitu ditutup atau berganti ke catatan lain.
     LaunchedEffect(openNote) { NoteLock.keepOnly(openNote) }
-    @Suppress("UNUSED_VARIABLE") val unlocked by NoteLock.open.collectAsState()
+    // Dibaca langsung di pemeriksaan kunci, supaya layar berganti begitu sidik jari/PIN berhasil.
+    val unlocked by NoteLock.open.collectAsState()
     val notes by repo.notes.collectAsState()
-    @Suppress("UNUSED_VARIABLE") val books by repo.books.collectAsState()
+    val books by repo.books.collectAsState()
     val current = openNote?.let { id -> notes.firstOrNull { it.id == id } }
-    val showLocked = current != null && repo.lockedNote(current)
+    val showLocked = current != null && (current.locked || repo.lockedBooksFor(current.bookId, books).isNotEmpty())
     DisposableEffect(showLocked) {
         NoteLock.hideFromRecents(appCtx, showLocked)
         onDispose { if (showLocked) NoteLock.hideFromRecents(appCtx, false) }
@@ -62,7 +63,7 @@ fun HanaApp(repo: Repository, openRequest: MutableStateFlow<String?> = MutableSt
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         val noteId = openNote
-        if (noteId != null && current != null && current.art.isEmpty() && !NoteLock.canSee(repo, current)) {
+        if (noteId != null && current != null && current.art.isEmpty() && !NoteLock.canSee(repo, current, unlocked, books)) {
             LockedNoteScreen(current, onBack = { openNote = null }, onUnlocked = {
                 // Sudah memakai sidik jari/PIN: catatan ini dan buku-buku terkuncinya terbuka.
                 NoteLock.markBooksOpen(repo.lockedBooksFor(current.bookId))

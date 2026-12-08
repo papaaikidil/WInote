@@ -325,6 +325,8 @@ private class SyncEngine(
     private val books = HashMap<String, Rec>()
     /** Stiker gambar yang ada di sini dan di awan saat sinkron terakhir (untuk mengenali stiker yang dihapus). */
     private val stickers = HashSet<String>()
+    /** Font impor yang ada di sini dan di awan saat sinkron terakhir (untuk mengenali font yang dihapus). */
+    private val fonts = HashSet<String>()
     private var device = ""
     /** Nama perangkat seperti di Pengaturan (misalnya "Xiaomi Pad 7"), untuk judul salinan bentrok. */
     private val deviceName = runCatching {
@@ -357,6 +359,7 @@ private class SyncEngine(
             read(o.optJSONObject("notes"), notes)
             read(o.optJSONObject("books"), books)
             o.optJSONArray("stickers")?.let { a -> for (i in 0 until a.length()) stickers.add(a.optString(i)) }
+            o.optJSONArray("fonts")?.let { a -> for (i in 0 until a.length()) fonts.add(a.optString(i)) }
         }
     }
 
@@ -369,6 +372,7 @@ private class SyncEngine(
         }
         val o = JSONObject().put("device", device).put("notes", write(notes)).put("books", write(books))
             .put("stickers", org.json.JSONArray(stickers.sorted()))
+            .put("fonts", org.json.JSONArray(fonts.sorted()))
         val t = File(stateFile.parentFile, stateFile.name + ".tmp")
         t.writeText(o.toString())
         if (!t.renameTo(stateFile)) {
@@ -549,22 +553,46 @@ private class SyncEngine(
         }
     }
 
+    /**
+     * Font impor: yang baru di satu perangkat dikirim/diterima; yang dihapus di satu perangkat (sudah pernah sama di
+     * kedua sisi) ikut dihapus di sisi lain, supaya font yang dihapus tidak muncul lagi dari Google Drive.
+     */
     private fun syncFonts() {
         val pattern = Regex("[A-Za-z0-9][A-Za-z0-9 _.-]{0,120}")
-        var got = false
+        var changed = false
         val local = repo.fontsFolder.listFiles { f -> f.isFile && !f.name.endsWith(".tmp") }?.associateBy { it.name } ?: emptyMap()
+        val remote = idsWith("f-", "").filter { pattern.matches(it) }.toHashSet()
         for ((n, f) in local) {
-            if (!pattern.matches(n) || f.length() > 30L * 1024 * 1024) continue
-            if (byName["f-$n"] == null) guard("font $n") { byName["f-$n"] = store.putFile("f-$n", null, "application/octet-stream", f) }
-        }
-        for (n in idsWith("f-", "")) {
-            if (!pattern.matches(n) || local.containsKey(n)) continue
-            guard("font $n") {
-                store.getFile(byName.getValue("f-$n").id, File(repo.fontsFolder, n))
-                got = true
+            if (!pattern.matches(n) || n in remote || f.length() > 30L * 1024 * 1024) continue
+            if (n in fonts) {
+                // Pernah ada di awan, sekarang tidak: dihapus di perangkat lain.
+                f.delete()
+                fonts.remove(n)
+                changed = true
+            } else {
+                guard("font $n") {
+                    byName["f-$n"] = store.putFile("f-$n", null, "application/octet-stream", f)
+                    fonts.add(n)
+                }
             }
         }
-        if (got) repo.refreshFonts()
+        for (n in remote) {
+            if (local.containsKey(n)) { fonts.add(n); continue }
+            if (n in fonts) {
+                // Dihapus di sini sejak sinkron terakhir: hapus juga di awan.
+                guard("font $n") {
+                    byName.remove("f-$n")?.let { store.delete(it.id) }
+                    fonts.remove(n)
+                }
+            } else {
+                guard("font $n") {
+                    store.getFile(byName.getValue("f-$n").id, File(repo.fontsFolder, n))
+                    fonts.add(n)
+                    changed = true
+                }
+            }
+        }
+        if (changed) repo.refreshFonts()
     }
 
     /**
