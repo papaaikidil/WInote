@@ -1922,3 +1922,6 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
   dan tanda waqaf di sela baris tidak lagi membuat baris tergabung atau terpotong; tiap baris diperbesar sampai
   ukuran yang pas (gambar kecil seperti tangkapan layar 750 piksel ikut diperbesar); baris harakat yang terbaca
   terpisah dibuang.
+- Diuji di emulator dengan gambar Ayat Kursi dari Mas Wildan (750×750, mushaf Utsmani berharakat): bacaan mentahnya
+  masih banyak salah, tetapi ayatnya dikenali sebagai Al-Baqarah 255 dan teks mushafnya tersisip utuh. Teks Arab
+  biasa tetap terbaca 3/3 baris. Belum diuji dengan foto mushaf dari kamera HP.

@@ -204,7 +204,7 @@ internal fun TextScanDialog(
                     Text(
                         when (script) {
                             TextScan.Script.LATIN -> "Untuk tulisan Indonesia, Inggris, dan huruf Latin lain. Dibaca di HP, tanpa internet."
-                            TextScan.Script.ARABIC -> "Untuk teks Arab cetak (kitab, buku, layar). Harakat belum tentu terbaca. Kamusnya diunduh sekali, lalu dibaca di HP tanpa internet."
+                            TextScan.Script.ARABIC -> "Untuk teks Arab cetak (kitab, buku, layar). Harakat belum tentu terbaca; untuk mushaf, pilih Ayat Al-Qur'an. Kamusnya diunduh sekali, lalu dibaca di HP tanpa internet."
                             TextScan.Script.MIXED -> "Untuk halaman yang berisi teks Arab dan terjemahan/teks Latin. Lebih lambat daripada satu jenis huruf."
                             TextScan.Script.QURAN -> "Untuk mushaf atau ayat Al-Qur'an. Hasil bacaan dicocokkan dengan teks Al-Qur'an (Tanzil), jadi yang disisipkan adalah ayat yang persis, lengkap dengan harakat, beserta nama surat dan nomor ayat. Bisa tanpa internet setelah kamus Arab terunduh."
                         },
