@@ -38,7 +38,7 @@ object TextScan {
     enum class Script(val label: String, val langs: List<String>) {
         LATIN("Huruf Latin", emptyList()),
         ARABIC("Huruf Arab", listOf("ara")),
-        MIXED("Arab + Latin", listOf("ara", "ind")),
+        MIXED("Arab + Latin", listOf("ara")),
         QURAN("Ayat Al-Qur'an", listOf("ara")),
     }
 
@@ -124,7 +124,7 @@ object TextScan {
     /** Teks dari gambar. Untuk huruf Arab kamusnya harus sudah ada ([ensureData]). [onLine] = baris ke-i dari n. */
     suspend fun recognize(ctx: Context, bitmap: Bitmap, script: Script, onLine: (Int, Int) -> Unit = { _, _ -> }): String = when (script) {
         Script.LATIN -> latin(bitmap)
-        else -> withContext(Dispatchers.Default) { tesseract(ctx, bitmap, script, onLine) }
+        else -> tesseract(ctx, bitmap, script, onLine)
     }
 
     private suspend fun latin(bitmap: Bitmap): String = suspendCancellableCoroutine { cont ->
@@ -145,13 +145,13 @@ object TextScan {
      * Potongan dibaca sebagai satu blok; baris harakat yang terbaca sebagai baris tersendiri (sedikit huruf, tidak
      * yakin) dibuang, baris teksnya dipakai.
      */
-    private fun tesseract(ctx: Context, bitmap: Bitmap, script: Script, onLine: (Int, Int) -> Unit): String {
+    private suspend fun tesseract(ctx: Context, bitmap: Bitmap, script: Script, onLine: (Int, Int) -> Unit): String {
         val api = TessBaseAPI()
         try {
-            if (!api.init(dataDir(ctx).path, script.langs.joinToString("+"), TessBaseAPI.OEM_LSTM_ONLY)) {
+            if (!withContext(Dispatchers.Default) { api.init(dataDir(ctx).path, script.langs.joinToString("+"), TessBaseAPI.OEM_LSTM_ONLY) }) {
                 throw IllegalStateException("Kamus huruf Arab belum siap.")
             }
-            val found = findLines(bitmap)
+            val found = withContext(Dispatchers.Default) { findLines(bitmap) }
             val lines = found.lines
             if (lines.isEmpty()) return ""
             log("${lines.size} baris, jarak ${found.pitch}")
@@ -161,7 +161,9 @@ object TextScan {
             var prev: Band? = null
             lines.forEachIndexed { i, ln ->
                 onLine(i + 1, lines.size)
-                val text = readBand(api, bitmap, ln, found.pitch, i)
+                // Halaman campuran: baris berhuruf Latin dibaca ML Kit (kamus Arab hanya menghasilkan sampah di sana).
+                val text = (if (script != Script.QURAN) latinBand(bitmap, ln, found.pitch) else null)
+                    ?: withContext(Dispatchers.Default) { readBand(api, bitmap, ln, found.pitch, i) }
                 if (text.isBlank()) return@forEachIndexed
                 val p = prev
                 if (p != null && out.isNotEmpty()) {
@@ -249,6 +251,33 @@ object TextScan {
         return if (bestConf >= 25f) best else ""
     }
 
+    /**
+     * Baris yang berhuruf Latin: dibaca ML Kit; dianggap Latin bila hampir semua huruf hasilnya Latin dan cukup
+     * panjang (baris Arab hanya menghasilkan sedikit huruf acak). Null = bukan baris Latin.
+     */
+    private suspend fun latinBand(src: Bitmap, b: Band, pitch: Int): String? {
+        val padY = (pitch * 0.2f).roundToInt()
+        val padX = (pitch * 0.5f).roundToInt()
+        val r = android.graphics.Rect(
+            (b.ink.left - padX).coerceAtLeast(0), (b.cut.top - padY).coerceAtLeast(0),
+            (b.ink.right + padX).coerceAtMost(src.width), (b.cut.bottom + padY).coerceAtMost(src.height),
+        )
+        if (r.width() < 8 || r.height() < 8) return null
+        val crop = Bitmap.createBitmap(src, r.left, r.top, r.width(), r.height())
+        val text = try {
+            latin(crop).replace('\n', ' ').trim()
+        } catch (e: Exception) {
+            ""
+        } finally {
+            crop.recycle()
+        }
+        val letters = text.count { it.isLetter() }
+        val latinLetters = text.count { it in 'a'..'z' || it in 'A'..'Z' || it in '\u00C0'..'\u024F' }
+        val ok = letters >= 8 && latinLetters >= 0.85f * letters
+        log("baris Latin? $ok (${latinLetters}/$letters huruf): ${text.take(40)}")
+        return if (ok) text else null
+    }
+
     /** Satu baris: [cut] = batas potong (antara dua baris), [ink] = bagian yang bertinta. */
     private class Band(val cut: android.graphics.Rect, val ink: android.graphics.Rect)
 
@@ -334,7 +363,7 @@ object TextScan {
             val win = max(2, (pitch * 0.35f).roundToInt())
             val peaks = ArrayList<Int>()
             for (y in 0 until h) {
-                if (sm[y] < 0.25f * mx) continue
+                if (sm[y] < 0.12f * mx) continue
                 var isMax = true
                 for (j in max(0, y - win) until minOf(h, y + win + 1)) if (sm[j] > sm[y]) { isMax = false; break }
                 if (!isMax) continue
