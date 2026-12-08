@@ -92,7 +92,10 @@ object NoteLock {
                         override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) = done(false)
                     },
                 )
-            }.onFailure { done(false) }
+            }.onFailure { e ->
+                Toast.makeText(activity, "Sidik jari/PIN tidak bisa diminta: ${e.message ?: e.javaClass.simpleName}", Toast.LENGTH_LONG).show()
+                done(false)
+            }
             return
         }
         // Android 8–9: layar PIN/pola/sandi bawaan sistem.

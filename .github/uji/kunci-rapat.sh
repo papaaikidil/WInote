@@ -200,16 +200,15 @@ perintah rapat-selesai 3
 lihat rapat-selesai
 perintah tanda-rapat 2
 echo "-- tanda sesudah rekam" >> $OUT/hasil.txt; baca uji-rapat.txt | tee -a $OUT/hasil.txt
-# Dengar dari saat tulisan baris 2 ditulis (sama dengan tombol "Dengar saat ditulis").
-perintah dengar:1 2
+# Dengar dari saat tulisan baris 2 ditulis (sama dengan tombol "Dengar saat ditulis"), lalu ketuk pena baris 3.
+tap_node "Pensil" 1 || true
+perintah dengar:1 1
 perintah tanda-rapat 1
 echo "-- sesudah dengar baris 2" >> $OUT/hasil.txt; baca uji-rapat.txt | tail -1 | tee -a $OUT/hasil.txt
-lihat sorotan
-# Mode pena: ketukan pena di tulisan baris 3 saat rekaman diputar → lompat.
-tap_node "Pensil" 1 || true
 adb shell input stylus tap $X0 $Y3; sleep 1
 perintah tanda-rapat 1
 echo "-- sesudah ketuk pena baris 3" >> $OUT/hasil.txt; baca uji-rapat.txt | tail -1 | tee -a $OUT/hasil.txt
+lihat sorotan
 perintah tanda-rapat 1
 baca uji-rapat.txt | grep -c "^[0-9]* -" | sed 's/^/goresan tanpa tanda: /' | tee -a $OUT/hasil.txt
 # Disimpan: keluar lalu buka lagi, tandanya masih ada.
@@ -221,4 +220,5 @@ echo "-- sesudah dibuka lagi" >> $OUT/hasil.txt; baca uji-rapat.txt | tee -a $OU
 lihat dibuka-lagi
 adb shell "run-as $PKG sh -c 'cat files/crash/* 2>/dev/null'" < /dev/null > $OUT/app-crash.txt
 adb logcat -d -b crash > $OUT/crash.txt 2>&1
+adb logcat -d | grep -iE "BiometricPrompt|BiometricService|AuthController|AuthSession|SecurityException|USE_BIOMETRIC" | tail -40 > $OUT/logcat-kunci.txt
 echo selesai | tee -a $OUT/hasil.txt
