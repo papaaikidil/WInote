@@ -1,0 +1,26 @@
+== 2. kunci
+          ShortcutInfo {id=catatan_cepat, flags=0x1a4 [ImManIc-rStr]
+Pin set to '1234'
+catatan cepat: 745729b6-62cb-4c9f-a866-408be2312097
+terkunci lewat menu: [True]
+sesudah lepas: [False]
+Lock credential cleared
+== rekam rapat
+-- tanda sesudah rekam
+0 rapat_4c7d9505-62c2-4fa1-8d05-6bb2bb11019f.m4a 8179 228 75
+1 rapat_4c7d9505-62c2-4fa1-8d05-6bb2bb11019f.m4a 20068 228 139
+2 rapat_4c7d9505-62c2-4fa1-8d05-6bb2bb11019f.m4a 31555 228 202
+rekaman rapat_4c7d9505-62c2-4fa1-8d05-6bb2bb11019f.m4a 42319 ms
+putar - -1
+-- sesudah dengar baris 2
+putar rapat_4c7d9505-62c2-4fa1-8d05-6bb2bb11019f.m4a 18928
+-- sesudah ketuk pena baris 3
+putar rapat_4c7d9505-62c2-4fa1-8d05-6bb2bb11019f.m4a 31340
+goresan tanpa tanda: 0
+-- sesudah dibuka lagi
+0 rapat_4c7d9505-62c2-4fa1-8d05-6bb2bb11019f.m4a 8179 228 75
+1 rapat_4c7d9505-62c2-4fa1-8d05-6bb2bb11019f.m4a 20068 228 139
+2 rapat_4c7d9505-62c2-4fa1-8d05-6bb2bb11019f.m4a 31555 228 202
+rekaman rapat_4c7d9505-62c2-4fa1-8d05-6bb2bb11019f.m4a 42319 ms
+putar - -1
+selesai

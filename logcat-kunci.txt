@@ -1,0 +1,40 @@
+12-08 03:44:46.116   846   846 D AuthController: userId: 0 savedState: null mCurrentDialog: null newDialog: com.android.systemui.biometrics.AuthContainerView{d107e4f VFE...... .F....I. 0,0-0,0}
+12-08 03:44:46.226   514  2796 D CoreBackPreview: Window{465e2e6 u0 BiometricPrompt}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@8d96379, mPriority=0}
+12-08 03:44:46.672   846   846 W AuthController: Task stack changed, current client: id.hananote.app
+12-08 03:44:48.074   514  1893 D CoreBackPreview: Window{465e2e6 u0 BiometricPrompt}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@b19a9d6, mPriority=0}
+12-08 03:45:01.645   514  1901 D CoreBackPreview: Window{465e2e6 u0 BiometricPrompt}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@6bed7d1, mPriority=0}
+12-08 03:45:01.652   514   514 E BiometricService/AuthSession: mTokenEscrow is null
+12-08 03:45:01.656   846   846 D AuthController: onDialogDismissed: 7
+12-08 03:45:01.662   514  1901 D CoreBackPreview: Window{465e2e6 u0 BiometricPrompt}: Setting back callback null
+12-08 03:45:01.967   514  1901 W InputManager-JNI: Input channel object '465e2e6 BiometricPrompt (client)' was disposed without first being removed with the input manager!
+12-08 03:45:10.605   514   514 D BiometricService/PreAuthInfo: Package: id.hananote.app Sensor ID: 0 Modality: 2 Status: 7
+12-08 03:45:10.605   514   514 D BiometricService/PreAuthInfo: getCanAuthenticateInternal Modality: 1 AuthenticatorStatus: 1
+12-08 03:45:10.605   514   514 D BiometricService: handleAuthenticate: modality(1), status(0), preAuthInfo: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true,  requestId: 3 promptInfo.isIgnoreEnrollmentState: false
+12-08 03:45:10.606   514   514 D BiometricService: Creating authSession with authRequest: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true, 
+12-08 03:45:10.606   514   514 D BiometricService/AuthSession: Creating AuthSession with: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true, 
+12-08 03:45:10.614   846   846 D AuthController: showAuthenticationDialog, authenticators: 32768, sensorIds: , credentialAllowed: true, requireConfirmation: false, operationId: 0, requestId: 3, multiSensorConfig: 0
+12-08 03:45:10.633   846   846 D AuthController: userId: 0 savedState: null mCurrentDialog: null newDialog: com.android.systemui.biometrics.AuthContainerView{659d8ce VFE...... .F....I. 0,0-0,0}
+12-08 03:45:10.671   514   528 D CoreBackPreview: Window{8407566 u0 BiometricPrompt}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@e1dbff9, mPriority=0}
+12-08 03:45:11.381   846   846 W AuthController: Task stack changed, current client: id.hananote.app
+12-08 03:45:11.803   514  2575 D CoreBackPreview: Window{8407566 u0 BiometricPrompt}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@189ad4, mPriority=0}
+12-08 03:45:19.382   514   528 D CoreBackPreview: Window{8407566 u0 BiometricPrompt}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@6191213, mPriority=0}
+12-08 03:45:28.023   514   514 D BiometricService: onSystemEvent: 1
+12-08 03:45:28.076   846   846 D AuthController: onDialogDismissed: 3
+12-08 03:45:28.080   514  1192 D CoreBackPreview: Window{8407566 u0 BiometricPrompt}: Setting back callback null
+12-08 03:45:28.213   514   918 W InputManager-JNI: Input channel object '8407566 BiometricPrompt (client)' was disposed without first being removed with the input manager!
+12-08 03:45:29.047  1126  1126 W BcSmartspaceView: java.lang.SecurityException: No access to content://settings/secure/doze_always_on: Neither user 10154 nor current process has android.permission.INTERACT_ACROSS_USERS_FULL.
+12-08 03:45:50.409   514   514 D BiometricService/PreAuthInfo: Package: id.hananote.app Sensor ID: 0 Modality: 2 Status: 7
+12-08 03:45:50.409   514   514 D BiometricService/PreAuthInfo: getCanAuthenticateInternal Modality: 1 AuthenticatorStatus: 1
+12-08 03:45:50.409   514   514 D BiometricService: handleAuthenticate: modality(1), status(0), preAuthInfo: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true,  requestId: 4 promptInfo.isIgnoreEnrollmentState: false
+12-08 03:45:50.409   514   514 D BiometricService: Creating authSession with authRequest: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true, 
+12-08 03:45:50.409   514   514 D BiometricService/AuthSession: Creating AuthSession with: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true, 
+12-08 03:45:50.414   846   846 D AuthController: showAuthenticationDialog, authenticators: 32768, sensorIds: , credentialAllowed: true, requireConfirmation: false, operationId: 0, requestId: 4, multiSensorConfig: 0
+12-08 03:45:50.422   846   846 D AuthController: userId: 0 savedState: null mCurrentDialog: null newDialog: com.android.systemui.biometrics.AuthContainerView{4a4290 VFE...... .F....I. 0,0-0,0}
+12-08 03:45:50.443   514  1891 D CoreBackPreview: Window{c9eacd4 u0 BiometricPrompt}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@76142be, mPriority=0}
+12-08 03:45:50.699   846   846 W AuthController: Task stack changed, current client: id.hananote.app
+12-08 03:45:51.338   514  1891 D CoreBackPreview: Window{c9eacd4 u0 BiometricPrompt}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@4b96646, mPriority=0}
+12-08 03:45:56.993   514  2792 D CoreBackPreview: Window{c9eacd4 u0 BiometricPrompt}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@506cdfb, mPriority=0}
+12-08 03:45:57.002   514   514 E BiometricService/AuthSession: mTokenEscrow is null
+12-08 03:45:57.013   846   846 D AuthController: onDialogDismissed: 7
+12-08 03:45:57.014   514  2662 D CoreBackPreview: Window{c9eacd4 u0 BiometricPrompt}: Setting back callback null
+12-08 03:45:57.538   514  2794 W InputManager-JNI: Input channel object 'c9eacd4 BiometricPrompt (client)' was disposed without first being removed with the input manager!
