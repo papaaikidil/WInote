@@ -49,12 +49,14 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import id.hananote.data.CrashLog
 import id.hananote.data.Repository
+import id.hananote.ocr.CloudOcr
 import id.hananote.ocr.QuranMatch
 import id.hananote.ocr.TextScan
 import kotlinx.coroutines.Dispatchers
@@ -79,7 +81,7 @@ internal fun TextScanDialog(
     val scope = rememberCoroutineScope()
     val prefs = remember { Repository.get(ctx).prefs }
     var script by remember {
-        mutableStateOf(autoScript ?: runCatching { TextScan.Script.valueOf(prefs.getString("ocr_script", "LATIN")!!) }.getOrDefault(TextScan.Script.LATIN))
+        mutableStateOf(autoScript ?: runCatching { TextScan.Script.valueOf(prefs.getString("ocr_script", "LATIN")!!) }.getOrDefault(TextScan.Script.LATIN).let { if (it in TextScan.CHOICES) it else TextScan.Script.CLOUD })
     }
     var working by remember { mutableStateOf<String?>(null) }
     var progress by remember { mutableStateOf<Float?>(null) }
@@ -89,6 +91,7 @@ internal fun TextScanDialog(
     var join by remember { mutableStateOf(prefs.getBoolean("ocr_gabung", true)) }
     var text by remember { mutableStateOf("") }
     // Ayat Al-Qur'an: hasil bacaan dicocokkan dengan teks Tanzil; [useMushaf] = tampilkan teks mushaf (bukan bacaan).
+    var cloudKey by remember { mutableStateOf(CloudOcr.key(ctx)) }
     var quran by remember { mutableStateOf<QuranMatch.Found?>(null) }
     var quranMiss by remember { mutableStateOf(false) }
     var useMushaf by remember { mutableStateOf(true) }
@@ -97,6 +100,7 @@ internal fun TextScanDialog(
 
     fun read(load: suspend () -> List<Bitmap>) {
         error = null
+        if (script == TextScan.Script.CLOUD && !CloudOcr.hasKey(ctx)) { error = "Isi kunci API Google dulu."; return }
         prefs.edit().putString("ocr_script", script.name).apply()
         scope.launch {
             try {
@@ -146,6 +150,7 @@ internal fun TextScanDialog(
                 }
             } catch (e: Exception) {
                 error = when (e) {
+                    is CloudOcr.Error -> e.message ?: "Pindai lewat Google gagal."
                     is java.io.IOException -> "Kamus huruf Arab belum bisa diunduh. Periksa internet, lalu coba lagi."
                     else -> "Teks tidak bisa dibaca: ${e.message ?: e.javaClass.simpleName}"
                 }
@@ -197,20 +202,36 @@ internal fun TextScanDialog(
                 if (result == null) {
                     Text("Jenis huruf", style = MaterialTheme.typography.labelLarge)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextScan.Script.entries.forEach { s ->
+                        TextScan.CHOICES.forEach { s ->
                             FilterChip(selected = script == s, onClick = { script = s }, label = { Text(s.label) }, enabled = working == null)
                         }
                     }
                     Text(
                         when (script) {
                             TextScan.Script.LATIN -> "Untuk tulisan Indonesia, Inggris, dan huruf Latin lain. Dibaca di HP, tanpa internet."
-                            TextScan.Script.ARABIC -> "Untuk teks Arab cetak (kitab, buku, layar). Harakat belum tentu terbaca; untuk mushaf, pilih Ayat Al-Qur'an. Kamusnya diunduh sekali, lalu dibaca di HP tanpa internet."
-                            TextScan.Script.MIXED -> "Untuk halaman yang berisi teks Arab dan terjemahan/teks Latin. Tiap baris dikenali sendiri: baris Latin dibaca ML Kit, baris Arab dibaca Tesseract."
+                            TextScan.Script.ARABIC, TextScan.Script.MIXED, TextScan.Script.CLOUD -> "Untuk teks Arab (cetak atau tulisan tangan), halaman campuran Arab + Latin, dan tulisan yang sulit dibaca di HP. Gambar dikirim ke Google (Gemini), jadi butuh internet."
                             TextScan.Script.QURAN -> "Untuk mushaf atau ayat Al-Qur'an. Hasil bacaan dicocokkan dengan teks Al-Qur'an (Tanzil), jadi yang disisipkan adalah ayat yang persis, lengkap dengan harakat, beserta nama surat dan nomor ayat. Bisa tanpa internet setelah kamus Arab terunduh."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (script == TextScan.Script.CLOUD) {
+                        OutlinedTextField(
+                            value = cloudKey,
+                            onValueChange = { cloudKey = it; CloudOcr.saveKey(ctx, it) },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Kunci API Google") },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            enabled = working == null,
+                        )
+                        Text(
+                            "Buat kunci gratis di aistudio.google.com/apikey (ketuk di sini). Kunci hanya disimpan di HP ini. Gambar yang dipindai dikirim ke Google; jangan dipakai untuk dokumen rahasia.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.clickable { runCatching { uriHandler.openUri("https://aistudio.google.com/apikey") } },
+                        )
+                    }
                     if (working == null) {
                         Text("Ambil gambar", style = MaterialTheme.typography.labelLarge)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

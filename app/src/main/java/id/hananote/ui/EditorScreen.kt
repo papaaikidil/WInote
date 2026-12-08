@@ -3071,6 +3071,9 @@ class EditorController(private val repo: Repository, val noteId: String) {
                 val script = runCatching { TextScan.Script.valueOf(parts[1]) }.getOrNull() ?: return
                 scanRequest = File(v.context.filesDir, parts.getOrElse(2) { "" }) to script
             }
+            // Uji pindai Google: kunci dan jawaban tiruan (berkas JSON di folder aplikasi), tanpa internet.
+            cmd.startsWith("awan-kunci:") -> id.hananote.ocr.CloudOcr.saveKey(v.context, cmd.removePrefix("awan-kunci:"))
+            cmd.startsWith("awan-tiruan:") -> id.hananote.ocr.CloudOcr.uji = File(v.context.filesDir, cmd.removePrefix("awan-tiruan:")).takeIf { it.exists() }?.readText()
             cmd == "rapat-selesai" -> finishMeeting()
             // Dengar dari saat goresan ke-<i> ditulis (seperti "Dengar saat ditulis").
             cmd.startsWith("dengar:") -> {

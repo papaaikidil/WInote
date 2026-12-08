@@ -40,7 +40,11 @@ object TextScan {
         ARABIC("Huruf Arab", listOf("ara")),
         MIXED("Arab + Latin", listOf("ara")),
         QURAN("Ayat Al-Qur'an", listOf("ara")),
+        CLOUD("Google (internet)", emptyList()),
     }
+
+    /** Pilihan yang tampil di dialog. ARABIC dan MIXED (Tesseract) tidak ditawarkan lagi; diganti CLOUD. */
+    val CHOICES = listOf(Script.LATIN, Script.CLOUD, Script.QURAN)
 
     /** Perkiraan ukuran kamus (MB) untuk keterangan sebelum mengunduh. */
     private val SIZES = mapOf("ara" to 12, "ind" to 6)
@@ -124,6 +128,7 @@ object TextScan {
     /** Teks dari gambar. Untuk huruf Arab kamusnya harus sudah ada ([ensureData]). [onLine] = baris ke-i dari n. */
     suspend fun recognize(ctx: Context, bitmap: Bitmap, script: Script, onLine: (Int, Int) -> Unit = { _, _ -> }): String = when (script) {
         Script.LATIN -> latin(bitmap)
+        Script.CLOUD -> CloudOcr.recognize(ctx, bitmap)
         else -> tesseract(ctx, bitmap, script, onLine)
     }
 
