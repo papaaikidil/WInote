@@ -1949,3 +1949,15 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 - Salinan terbaru yang menang: bila terakhir menyalin di aplikasi lain, itu yang ditempel; bila terakhir menyalin di
   WInote, yang ditempel salinan utuhnya (tetap bisa disunting, bukan gambar).
 - Diuji di emulator (papan klip sistem diperiksa langsung); belum diuji dengan aplikasi lain sungguhan di HP.
+
+## Perubahan 0.1.180: Hasil pindai dokumen: halaman baru atau disisipkan
+
+- Sisipkan › **Pindai** (kamera) tidak lagi langsung membuat halaman baru. Setelah memindai, WInote bertanya:
+  **Halaman baru** (tiap lembar jadi satu halaman, bisa ditulisi di atasnya, seperti sebelumnya),
+  **Sisipkan di halaman ini** (lembar jadi gambar di halaman yang sedang terbuka, bisa digeser/diubah ukurannya), atau
+  **Batal**.
+- Satu lembar disisipkan seperti gambar biasa. Beberapa lembar ditumpuk ke bawah di tengah halaman dan diperkecil
+  bila tidak muat.
+- Pindai dari rak (membuat catatan baru) tidak berubah.
+- Diuji di emulator dengan hasil pindaian tiruan (pemindai kamera Google tidak bisa dijalankan di emulator); belum
+  diuji dengan kamera sungguhan.
