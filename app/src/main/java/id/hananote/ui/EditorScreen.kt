@@ -2025,7 +2025,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
                 val clip = when {
                     uri != null && text.isNotEmpty() -> android.content.ClipData(
                         android.content.ClipDescription(label, arrayOf("text/plain", "image/png")),
-                        android.content.ClipData.Item(text, uri),
+                        android.content.ClipData.Item(text, null, uri),
                     )
                     uri != null -> android.content.ClipData.newUri(app.contentResolver, label, uri)
                     else -> android.content.ClipData.newPlainText(label, text)
