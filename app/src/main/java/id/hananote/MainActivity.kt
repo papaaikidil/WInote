@@ -140,6 +140,11 @@ class MainActivity : ComponentActivity() {
                 } else {
                     runCatching { repo.createQuickNote() }.getOrNull()
                 }
+                // Uji (APK debug): beri nama catatan barunya.
+                val name = intent.getStringExtra("uji_nama")
+                if (n != null && name != null && (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+                    repo.renameNote(n.id, name)
+                }
                 if (n != null) openRequest.value = n.id
             }
             else -> return
