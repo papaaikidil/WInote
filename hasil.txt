@@ -1,0 +1,8 @@
+== pindai dokumen: pilihan halaman baru / sisipkan
+dialog pilihan tampil: ya
+-- halaman setelah sisipkan:
+[{"id":"2b667b98-0d07-4220-b3d6-57961f2ab58f","w":595.2755737304688,"h":841.8897705078125,"t":"LINED","c":-1}]
+-- halaman setelah halaman baru:
+[{"id":"2b667b98-0d07-4220-b3d6-57961f2ab58f","w":595.2755737304688,"h":841.8897705078125,"t":"LINED","c":-1},{"id":"d8825dba-6370-43f4-a647-055fc724e289","w":1400,"h":414,"t":"BLANK","c":-1,"bg":"pdf:doc_15d1c654-3c87-45b8-a0db-7371c456ce99.pdf#0"}]
+dialog tertutup setelah Batal: ya
+selesai
