@@ -82,7 +82,8 @@ internal fun TextScanDialog(
     var progress by remember { mutableStateOf<Float?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var raw by remember { mutableStateOf<String?>(null) }
-    var join by remember { mutableStateOf(true) }
+    // Pilihan gabung baris diingat (teks Arab berupa bait/ayat sering lebih baik tetap per baris).
+    var join by remember { mutableStateOf(prefs.getBoolean("ocr_gabung", true)) }
     var text by remember { mutableStateOf("") }
     val clipboard = LocalClipboardManager.current
 
@@ -213,7 +214,11 @@ internal fun TextScanDialog(
                 if (result != null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Gabung baris jadi paragraf", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                        Switch(checked = join, onCheckedChange = { join = it; text = if (it) TextScan.joinLines(result) else result })
+                        Switch(checked = join, onCheckedChange = {
+                            join = it
+                            prefs.edit().putBoolean("ocr_gabung", it).apply()
+                            text = if (it) TextScan.joinLines(result) else result
+                        })
                     }
                     OutlinedTextField(
                         value = text,

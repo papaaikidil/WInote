@@ -1890,3 +1890,19 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 - Daftar kalender menampilkan nama kalender dan akunnya di dua baris.
 - Di tablet mendatar, jendela tenggat dibagi dua: kalender di kiri, jam dan Google Calendar di kanan, jadi semuanya
   terlihat tanpa menggulir. Di HP tetap satu kolom.
+
+## Perubahan 0.1.176: Pindai teks huruf Latin dan Arab
+
+- **Sisipkan › Pindai teks** (HP: menu Sisipkan › Pindai teks). Pilih jenis huruf: **Huruf Latin**, **Huruf Arab**, atau
+  **Arab + Latin**, lalu ambil gambar dari **Kamera** (pemindai dokumen: tepi kertas dikenali dan diluruskan, bisa
+  beberapa halaman), **Foto dari galeri** (sampai 10 foto), atau **Gambar terpilih** di halaman. Gambar di halaman juga
+  bisa langsung dibaca: pilih gambarnya › **Ambil teks**.
+- Hasilnya tampil dulu dan bisa diperbaiki, lalu **Salin** atau **Sisipkan ke halaman** sebagai teks ketik (teks Arab
+  otomatis rata kanan). Pilihan **Gabung baris jadi paragraf** diingat.
+- Semua dibaca di perangkat; gambar tidak dikirim ke mana pun. Huruf Latin memakai ML Kit (ikut di aplikasi). Huruf
+  Arab memakai Tesseract dengan kamus `tessdata_best` (±12 MB, ditambah ±6 MB untuk Arab + Latin) yang diunduh sekali
+  saat pertama dipakai.
+- Untuk huruf Arab, WInote mencari letak baris sendiri lalu membaca tiap baris di beberapa ukuran, karena pencari baris
+  Tesseract sering melewatkan baris Arab.
+- Batasan: harakat belum tentu terbaca; tulisan tangan Arab dan halaman dua kolom belum didukung (potong per kolom
+  di pemindai). Diuji di emulator dengan gambar teks cetak; belum diuji dengan foto kitab sungguhan.
