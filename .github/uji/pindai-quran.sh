@@ -168,8 +168,12 @@ echo "-- arab kursi:" | tee -a $OUT/hasil.txt; baca uji-ocr.txt | tee -a $OUT/ha
 tap_node "Tutup" 2
 # 3. Teks Arab biasa tetap terbaca semua barisnya; dua baris pertamanya Al-Fatihah 1–2, baris ketiga bukan ayat.
 adb shell "run-as $PKG rm -f files/uji-ocr.txt" < /dev/null
+adb shell "run-as $PKG sh -c 'rm -f files/uji-pita/*'" < /dev/null
 perintah pindai-teks:ARABIC:ocr-arab.png 4
 tunggu_ocr 45
+mkdir -p $OUT/pita
+for f in $(adb shell "run-as $PKG ls files/uji-pita" < /dev/null | tr -d '\r'); do adb exec-out run-as $PKG cat files/uji-pita/$f > $OUT/pita/$f; done
+ls -la $OUT/pita | tee -a $OUT/hasil.txt
 echo "-- arab biasa:" | tee -a $OUT/hasil.txt; baca uji-ocr.txt | tee -a $OUT/hasil.txt; echo | tee -a $OUT/hasil.txt
 tap_node "Tutup" 2
 adb shell "run-as $PKG rm -f files/uji-ocr.txt files/uji-quran.txt" < /dev/null

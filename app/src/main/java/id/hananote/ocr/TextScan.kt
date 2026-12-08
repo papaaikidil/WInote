@@ -32,6 +32,9 @@ import kotlin.math.roundToInt
 object TextScan {
     private const val TAG = "WInoteOcr"
 
+    /** Uji: potongan baris yang dibaca disimpan di sini. */
+    @Volatile var debugDir: File? = null
+
     enum class Script(val label: String, val langs: List<String>) {
         LATIN("Huruf Latin", emptyList()),
         ARABIC("Huruf Arab", listOf("ara")),
@@ -203,8 +206,12 @@ object TextScan {
                 drawColor(Color.WHITE)
                 drawBitmap(src, crop, android.graphics.Rect(0, 0, w, hh), Paint(Paint.FILTER_BITMAP_FLAG))
             }
+            debugDir?.let { d ->
+                runCatching { File(d, "pita-${index + 1}-$target-${if (psm == block) "blok" else "baris"}.png").outputStream().use { img.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+            }
             api.setImage(img)
-            api.getUTF8Text()
+            val full = api.getUTF8Text().orEmpty().trim()
+            val mean = api.meanConfidence()
             val lines = ArrayList<Triple<String, Float, Int>>()
             api.resultIterator?.let { ri ->
                 try {
@@ -217,10 +224,14 @@ object TextScan {
                     ri.delete()
                 }
             }
+            // Bila penelusur baris tidak memberi apa-apa padahal ada teks, pakai teks utuhnya.
+            if (lines.isEmpty() && full.isNotEmpty()) {
+                full.split('\n').map { it.trim() }.filter { it.isNotEmpty() }.forEach { t -> lines.add(Triple(t, mean.toFloat(), t.count { c -> c.isLetter() })) }
+            }
             api.clear()
             img.recycle()
             val top = lines.maxByOrNull { it.second * it.third }
-            log("baris ${index + 1} ukuran $target ${if (psm == block) "blok" else "baris"}: ${lines.size} baris, yakin ${top?.second?.roundToInt()}, ${top?.third} huruf")
+            log("baris ${index + 1} [${crop.left},${crop.top},${crop.right},${crop.bottom}] ×${"%.2f".format(k)} ${if (psm == block) "blok" else "baris"}: ${full.length} huruf utuh (yakin $mean), ${lines.size} baris, terbaik yakin ${top?.second?.roundToInt()}, ${top?.third} huruf")
             if (top == null) continue
             val keep = lines.filter { it === top || (it.third >= top.third * 0.5f && it.second >= 50f) }
             val score = keep.sumOf { (it.second * it.third).toDouble() }.toFloat()

@@ -159,8 +159,11 @@ internal fun TextScanDialog(
     fun fromUris(uris: List<Uri>) = read { uris.mapNotNull { TextScan.loadBitmap(ctx, it) } }
     fun fromFile(f: File) = read { listOfNotNull(TextScan.loadBitmap(ctx, Uri.fromFile(f))) }
 
-    // Uji otomatis: langsung baca gambar yang diberikan.
-    LaunchedEffect(autoImage) { autoImage?.let { fromFile(it) } }
+    // Uji otomatis: langsung baca gambar yang diberikan (potongan baris disimpan di files/uji-pita).
+    LaunchedEffect(autoImage) {
+        TextScan.debugDir = autoImage?.let { File(ctx.filesDir, "uji-pita").apply { mkdirs() } }
+        autoImage?.let { fromFile(it) }
+    }
 
     val scanner = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
         if (r.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
