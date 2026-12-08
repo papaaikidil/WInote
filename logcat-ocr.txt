@@ -1,0 +1,80 @@
+12-08 15:54:20.606  5125  5176 I WInoteOcr: baris 3 [0,153,620,223] ×3.75 blok: 66 huruf utuh (yakin 56), 2 baris, terbaik yakin 95, 36 huruf
+12-08 15:54:25.537  5125  5125 I WInoteOcr: baris Latin? false (0/0 huruf): 
+12-08 15:54:26.401  5125  5176 I WInoteOcr: baris 4 [14,207,621,278] ×3.75 blok: 43 huruf utuh (yakin 78), 1 baris, terbaik yakin 38, 31 huruf
+12-08 15:54:27.536  5125  5176 I WInoteOcr: baris 4 [14,207,621,278] ×3.75 baris: 40 huruf utuh (yakin 65), 1 baris, terbaik yakin 65, 29 huruf
+12-08 15:54:28.324  5125  5176 I WInoteOcr: baris 4 [14,207,621,278] ×2.75 blok: 43 huruf utuh (yakin 78), 1 baris, terbaik yakin 48, 30 huruf
+12-08 15:54:32.218  5125  5125 I WInoteOcr: baris Latin? false (0/0 huruf): 
+12-08 15:54:32.558  5125  5176 I WInoteOcr: baris 5 [18,262,616,332] ×3.75 blok: 0 huruf utuh (yakin 0), 0 baris, terbaik yakin null, null huruf
+12-08 15:54:33.590  5125  5176 I WInoteOcr: baris 5 [18,262,616,332] ×3.75 baris: 39 huruf utuh (yakin 65), 1 baris, terbaik yakin 96, 25 huruf
+12-08 15:54:41.344  5125  5125 I WInoteOcr: baris Latin? false (0/0 huruf): 
+12-08 15:54:43.220  5125  5176 I WInoteOcr: baris 6 [2,316,614,383] ×3.75 blok: 45 huruf utuh (yakin 54), 1 baris, terbaik yakin 32, 30 huruf
+12-08 15:54:45.661  5125  5176 I WInoteOcr: baris 6 [2,316,614,383] ×3.75 baris: 35 huruf utuh (yakin 43), 1 baris, terbaik yakin 0, 21 huruf
+12-08 15:54:47.218  5125  5176 I WInoteOcr: baris 6 [2,316,614,383] ×2.75 blok: 48 huruf utuh (yakin 58), 1 baris, terbaik yakin 71, 32 huruf
+12-08 15:54:53.089  5125  5125 I WInoteOcr: baris Latin? false (0/0 huruf): 
+12-08 15:54:53.899  5125  5175 I WInoteOcr: baris 7 [19,367,618,438] ×3.75 blok: 37 huruf utuh (yakin 60), 1 baris, terbaik yakin 47, 28 huruf
+12-08 15:54:54.668  5125  5175 I WInoteOcr: baris 7 [19,367,618,438] ×3.75 baris: 40 huruf utuh (yakin 48), 1 baris, terbaik yakin 49, 26 huruf
+12-08 15:54:55.421  5125  5175 I WInoteOcr: baris 7 [19,367,618,438] ×2.75 blok: 39 huruf utuh (yakin 61), 1 baris, terbaik yakin 86, 29 huruf
+12-08 15:54:58.600  5125  5125 I WInoteOcr: baris Latin? false (1/1 huruf): @ 454e
+12-08 15:54:59.898  5125  5175 I WInoteOcr: baris 8 [117,422,607,486] ×3.75 blok: 21 huruf utuh (yakin 52), 1 baris, terbaik yakin 91, 9 huruf
+12-08 15:55:06.735  5125  5125 I WInoteOcr: baris Latin? true (36/36 huruf): 66  hari-harimu tidak harus selalu ideal
+12-08 15:55:11.965  5125  5125 I WInoteOcr: baris Latin? true (36/36 huruf): temanmu juga tidok harus selalu didekatm
+12-08 15:55:15.922  5125  5125 I WInoteOcr: baris Latin? true (41/41 huruf): keputusanmu juga tidak mungkin selalu te
+12-08 15:55:21.748  5125  5125 I WInoteOcr: baris Latin? true (39/39 huruf): apa engkau melakukan kesalahan , tak apa
+12-08 15:55:27.469  5125  5125 I WInoteOcr: baris Latin? true (38/38 huruf): belajar, tak apa mereka menghilang darim
+12-08 15:55:31.473  5125  5125 I WInoteOcr: baris Latin? true (34/34 huruf): apa engkau melewati hari-hari yang berat
+12-08 15:55:35.115  5125  5125 I WInoteOcr: baris Latin? true (41/41 huruf): terlepas dari semua kekurangan dan kesal
+12-08 15:55:38.509  5125  5125 I WInoteOcr: baris Latin? true (34/34 huruf): engkau bisa lebih mengenal siapa dirimu
+12-08 15:55:40.894  5125  5125 I WInoteOcr: baris Latin? false (1/1 huruf): @454e
+12-08 15:55:41.231  5125  5175 I WInoteOcr: baris 17 [75,792,196,843] ×3.75 blok: 3 huruf utuh (yakin 72), 1 baris, terbaik yakin 73, 0 huruf
+12-08 15:55:41.385  5125  5175 I WInoteOcr: baris 17 [75,792,196,843] ×3.75 baris: 7 huruf utuh (yakin 77), 1 baris, terbaik yakin 78, 0 huruf
+12-08 15:55:55.161  5125  5175 I Tesseract(native): Initialized Tesseract API with language=ara
+12-08 15:55:55.297  5125  5125 I WInoteOcr: 17 baris, jarak 40
+12-08 15:55:59.595  5125  5125 I WInoteOcr: baris Latin? false (0/0 huruf): 
+12-08 15:56:00.012  5125  5176 I WInoteOcr: baris 1 [94,52,368,118] ×3.75 blok: 16 huruf utuh (yakin 56), 1 baris, terbaik yakin 26, 12 huruf
+12-08 15:56:00.456  5125  5176 I WInoteOcr: baris 1 [94,52,368,118] ×3.75 baris: 16 huruf utuh (yakin 59), 1 baris, terbaik yakin 37, 12 huruf
+12-08 15:56:00.658  5125  5176 I WInoteOcr: baris 1 [94,52,368,118] ×2.75 blok: 16 huruf utuh (yakin 56), 1 baris, terbaik yakin 20, 12 huruf
+12-08 15:56:04.141  5125  5125 I WInoteOcr: baris Latin? false (0/0 huruf): 
+12-08 15:56:04.876  5125  5176 I WInoteOcr: baris 2 [21,102,617,169] ×3.75 blok: 43 huruf utuh (yakin 43), 1 baris, terbaik yakin 50, 31 huruf
+12-08 15:56:05.566  5125  5176 I WInoteOcr: baris 2 [21,102,617,169] ×3.75 baris: 40 huruf utuh (yakin 48), 1 baris, terbaik yakin 29, 28 huruf
+12-08 15:56:06.002  5125  5176 I WInoteOcr: baris 2 [21,102,617,169] ×2.75 blok: 46 huruf utuh (yakin 52), 1 baris, terbaik yakin 44, 34 huruf
+12-08 15:56:09.517  5125  5125 I WInoteOcr: baris Latin? false (0/0 huruf): 
+12-08 15:56:10.585  5125  5176 I WInoteOcr: baris 3 [0,153,620,223] ×3.75 blok: 66 huruf utuh (yakin 56), 2 baris, terbaik yakin 95, 36 huruf
+12-08 15:56:13.692  5125  5125 I WInoteOcr: baris Latin? false (0/0 huruf): 
+12-08 15:56:14.411  5125  5176 I WInoteOcr: baris 4 [14,207,621,278] ×3.75 blok: 43 huruf utuh (yakin 78), 1 baris, terbaik yakin 38, 31 huruf
+12-08 15:56:15.495  5125  5176 I WInoteOcr: baris 4 [14,207,621,278] ×3.75 baris: 40 huruf utuh (yakin 65), 1 baris, terbaik yakin 65, 29 huruf
+12-08 15:56:16.179  5125  5176 I WInoteOcr: baris 4 [14,207,621,278] ×2.75 blok: 43 huruf utuh (yakin 78), 1 baris, terbaik yakin 48, 30 huruf
+12-08 15:56:19.488  5125  5125 I WInoteOcr: baris Latin? false (0/0 huruf): 
+12-08 15:56:19.877  5125  5176 I WInoteOcr: baris 5 [18,262,616,332] ×3.75 blok: 0 huruf utuh (yakin 0), 0 baris, terbaik yakin null, null huruf
+12-08 15:56:20.808  5125  5176 I WInoteOcr: baris 5 [18,262,616,332] ×3.75 baris: 39 huruf utuh (yakin 65), 1 baris, terbaik yakin 96, 25 huruf
+12-08 15:56:23.922  5125  5125 I WInoteOcr: baris Latin? false (0/0 huruf): 
+12-08 15:56:24.680  5125  5176 I WInoteOcr: baris 6 [2,316,614,383] ×3.75 blok: 45 huruf utuh (yakin 54), 1 baris, terbaik yakin 32, 30 huruf
+12-08 15:56:25.505  5125  5176 I WInoteOcr: baris 6 [2,316,614,383] ×3.75 baris: 35 huruf utuh (yakin 43), 1 baris, terbaik yakin 0, 21 huruf
+12-08 15:56:26.076  5125  5176 I WInoteOcr: baris 6 [2,316,614,383] ×2.75 blok: 48 huruf utuh (yakin 58), 1 baris, terbaik yakin 71, 32 huruf
+12-08 15:56:28.181  5125  5125 I WInoteOcr: baris Latin? false (0/0 huruf): 
+12-08 15:56:28.859  5125  5176 I WInoteOcr: baris 7 [19,367,618,438] ×3.75 blok: 37 huruf utuh (yakin 60), 1 baris, terbaik yakin 47, 28 huruf
+12-08 15:56:29.435  5125  5176 I WInoteOcr: baris 7 [19,367,618,438] ×3.75 baris: 40 huruf utuh (yakin 48), 1 baris, terbaik yakin 49, 26 huruf
+12-08 15:56:29.842  5125  5176 I WInoteOcr: baris 7 [19,367,618,438] ×2.75 blok: 39 huruf utuh (yakin 61), 1 baris, terbaik yakin 86, 29 huruf
+12-08 15:56:31.074  5125  5125 I WInoteOcr: baris Latin? false (1/1 huruf): @ 454e
+12-08 15:56:31.643  5125  5176 I WInoteOcr: baris 8 [117,422,607,486] ×3.75 blok: 21 huruf utuh (yakin 52), 1 baris, terbaik yakin 91, 9 huruf
+12-08 15:56:33.405  5125  5125 I WInoteOcr: baris Latin? true (36/36 huruf): 66  hari-harimu tidak harus selalu ideal
+12-08 15:56:34.992  5125  5125 I WInoteOcr: baris Latin? true (36/36 huruf): temanmu juga tidok harus selalu didekatm
+12-08 15:56:36.640  5125  5125 I WInoteOcr: baris Latin? true (41/41 huruf): keputusanmu juga tidak mungkin selalu te
+12-08 15:56:38.274  5125  5125 I WInoteOcr: baris Latin? true (39/39 huruf): apa engkau melakukan kesalahan , tak apa
+12-08 15:56:39.814  5125  5125 I WInoteOcr: baris Latin? true (38/38 huruf): belajar, tak apa mereka menghilang darim
+12-08 15:56:41.365  5125  5125 I WInoteOcr: baris Latin? true (34/34 huruf): apa engkau melewati hari-hari yang berat
+12-08 15:56:42.763  5125  5125 I WInoteOcr: baris Latin? true (41/41 huruf): terlepas dari semua kekurangan dan kesal
+12-08 15:56:44.359  5125  5125 I WInoteOcr: baris Latin? true (34/34 huruf): engkau bisa lebih mengenal siapa dirimu
+12-08 15:56:45.537  5125  5125 I WInoteOcr: baris Latin? false (1/1 huruf): @454e
+12-08 15:56:45.720  5125  5176 I WInoteOcr: baris 17 [75,792,196,843] ×3.75 blok: 3 huruf utuh (yakin 72), 1 baris, terbaik yakin 73, 0 huruf
+12-08 15:56:45.822  5125  5176 I WInoteOcr: baris 17 [75,792,196,843] ×3.75 baris: 7 huruf utuh (yakin 77), 1 baris, terbaik yakin 78, 0 huruf
+12-08 15:56:56.407  5125  5176 I Tesseract(native): Initialized Tesseract API with language=ara
+12-08 15:56:56.442  5125  5125 I WInoteOcr: 3 baris, jarak 121
+12-08 15:56:58.001  5125  5125 I WInoteOcr: baris Latin? false (0/0 huruf): 
+12-08 15:56:58.195  5125  5176 I WInoteOcr: baris 1 [769,24,1388,183] ×1.24 blok: 22 huruf utuh (yakin 91), 1 baris, terbaik yakin 92, 19 huruf
+12-08 15:56:59.976  5125  5125 I WInoteOcr: baris Latin? false (0/0 huruf): 
+12-08 15:57:00.034  5125  5176 I WInoteOcr: baris 2 [795,135,1387,303] ×1.24 blok: 0 huruf utuh (yakin 0), 0 baris, terbaik yakin null, null huruf
+12-08 15:57:00.077  5125  5176 I WInoteOcr: baris 2 [795,135,1387,303] ×1.24 baris: 0 huruf utuh (yakin 0), 0 baris, terbaik yakin null, null huruf
+12-08 15:57:00.093  5125  5176 I WInoteOcr: baris 2 [795,135,1387,303] ×0.91 blok: 0 huruf utuh (yakin 0), 0 baris, terbaik yakin null, null huruf
+12-08 15:57:00.299  5125  5176 I WInoteOcr: baris 2 [795,135,1387,303] ×0.66 baris: 21 huruf utuh (yakin 91), 1 baris, terbaik yakin 90, 18 huruf
+12-08 15:57:01.790  5125  5125 I WInoteOcr: baris Latin? false (0/0 huruf): 
+12-08 15:57:02.009  5125  5176 I WInoteOcr: baris 3 [803,255,1387,436] ×1.24 blok: 21 huruf utuh (yakin 92), 1 baris, terbaik yakin 93, 18 huruf
