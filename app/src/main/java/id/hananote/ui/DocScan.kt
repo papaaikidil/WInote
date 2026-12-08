@@ -20,7 +20,7 @@ import id.hananote.data.CrashLog
  * Hasil: fungsi untuk membuka pemindai.
  */
 @Composable
-fun rememberDocScanner(onPdf: (Uri, Int) -> Unit, onError: (String) -> Unit): () -> Unit {
+fun rememberDocScanner(onPdf: (Uri, Int) -> Unit, onError: (String) -> Unit, onResult: ((Uri, List<Uri>) -> Unit)? = null): () -> Unit {
     val context = LocalContext.current
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         if (result.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
@@ -31,7 +31,8 @@ fun rememberDocScanner(onPdf: (Uri, Int) -> Unit, onError: (String) -> Unit): ()
             return@rememberLauncherForActivityResult
         }
         CrashLog.note("pindai dokumen: ${pdf.pageCount} halaman")
-        onPdf(pdf.uri, pdf.pageCount)
+        // onResult: PDF + gambar tiap halaman, supaya pemanggil bisa memilih (halaman baru atau disisipkan).
+        if (onResult != null) onResult(pdf.uri, scan.pages.orEmpty().map { it.imageUri }) else onPdf(pdf.uri, pdf.pageCount)
     }
     return {
         val activity = context.findActivity()
@@ -41,7 +42,7 @@ fun rememberDocScanner(onPdf: (Uri, Int) -> Unit, onError: (String) -> Unit): ()
             val options = GmsDocumentScannerOptions.Builder()
                 .setGalleryImportAllowed(true)
                 .setPageLimit(50)
-                .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_PDF)
+                .setResultFormats(*(if (onResult != null) intArrayOf(GmsDocumentScannerOptions.RESULT_FORMAT_PDF, GmsDocumentScannerOptions.RESULT_FORMAT_JPEG) else intArrayOf(GmsDocumentScannerOptions.RESULT_FORMAT_PDF)))
                 .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
                 .build()
             GmsDocumentScanning.getClient(options).getStartScanIntent(activity)

@@ -1598,6 +1598,40 @@ class EditorController(private val repo: Repository, val noteId: String) {
         v.addItem(item(x, y))
     }
 
+    /**
+     * Hasil pindaian disisipkan di halaman yang terbuka. Satu lembar = seperti sisip gambar biasa; beberapa lembar
+     * ditumpuk ke bawah (diperkecil bila tidak muat), tengah halaman.
+     */
+    /** Hasil pindaian yang menunggu pilihan pemakai: PDF-nya dan gambar tiap lembar. */
+    var scannedResult by mutableStateOf<Pair<Uri, List<Uri>>?>(null)
+
+    fun insertScannedImages(context: Context, uris: List<Uri>) {
+        if (uris.size == 1) { insertImage(context, uris[0]); return }
+        CrashLog.note("sisip hasil pindai ${uris.size} lembar")
+        main.launch {
+            val got = withContext(Dispatchers.IO) { uris.mapNotNull { runCatching { repo.importImage(context.applicationContext, noteId, it) }.getOrNull() } }
+            val v = view ?: return@launch
+            if (got.isEmpty()) { notice = "Hasil pindaian tidak bisa dibuka."; return@launch }
+            val pg = page
+            val gap = pg.height * 0.01f
+            var w = pg.width * 0.8f
+            var total = got.sumOf { (w * it.third / it.second.coerceAtLeast(1)).toDouble() }.toFloat() + gap * (got.size - 1)
+            val limit = pg.height * 0.94f
+            if (total > limit) { w *= limit / total; total = limit }
+            var y = (pg.height - total) / 2f
+            val x = (pg.width - w) / 2f
+            mode = InputMode.SELECT
+            autoSelect = true
+            v.inputMode = InputMode.SELECT
+            for ((file, iw, ih) in got) {
+                val h = w * ih / iw.coerceAtLeast(1)
+                v.addItem(ImageItem(x, y, w, h, file))
+                y += h + gap
+            }
+            notice = "${got.size} lembar hasil pindaian disisipkan di halaman ini."
+        }
+    }
+
     fun insertImage(context: Context, uri: Uri) {
         // Bingkai kosong sedang dipilih: gambarnya langsung mengisi bingkai itu.
         if (selectedFrame()?.filled == false) {
@@ -3136,6 +3170,12 @@ class EditorController(private val repo: Repository, val noteId: String) {
                 File(v.context.filesDir, "uji-klip.txt").writeText(out.toString())
             }
             cmd == "pilih-semua-tulisan" -> v.selectAllInk()
+            // Uji: seolah pemindai selesai dengan PDF files/<pdf> dan gambar files/<a>,<b>.
+            cmd.startsWith("hasil-pindai:") -> {
+                val parts = cmd.substringAfter(':').split(',')
+                val fd = v.context.filesDir
+                scannedResult = Uri.fromFile(File(fd, parts[0])) to parts.drop(1).map { Uri.fromFile(File(fd, it)) }
+            }
             cmd == "salin" -> copySelection()
             cmd == "tempel" -> paste()
             cmd.startsWith("teks-ketik:") -> {
@@ -6509,7 +6549,22 @@ fun EditorScreen(
         }
     }
     // Pindai dokumen: halaman hasil pindaian ditambahkan sesudah halaman ini.
-    val scanDoc = rememberDocScanner(onPdf = { uri, _ -> c.importPdfPages(context, uri, scanned = true) }, onError = { c.notice = it })
+    // Hasilnya tidak langsung jadi halaman baru: pemakai memilih halaman baru atau disisipkan di halaman yang terbuka.
+    val scanDoc = rememberDocScanner(onPdf = { _, _ -> }, onError = { c.notice = it }, onResult = { pdf, pages -> c.scannedResult = pdf to pages })
+    c.scannedResult?.let { (pdf, pages) ->
+        AlertDialog(
+            onDismissRequest = { c.scannedResult = null },
+            title = { Text("Hasil pindaian: ${pages.size.coerceAtLeast(1)} halaman") },
+            text = { Text("Mau dibuat halaman baru (tiap lembar jadi satu halaman, bisa ditulisi di atasnya), atau disisipkan sebagai gambar di halaman yang sedang terbuka?") },
+            confirmButton = {
+                Row {
+                    if (pages.isNotEmpty()) TextButton(onClick = { c.scannedResult = null; c.insertScannedImages(context, pages) }) { Text("Sisipkan di halaman ini") }
+                    TextButton(onClick = { c.scannedResult = null; c.importPdfPages(context, pdf, scanned = true) }) { Text("Halaman baru") }
+                }
+            },
+            dismissButton = { TextButton(onClick = { c.scannedResult = null }) { Text("Batal") } },
+        )
+    }
     val insert = InsertActions(
         image = { pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
         frame = { dialog = EditorDialog.InsertFrame },
