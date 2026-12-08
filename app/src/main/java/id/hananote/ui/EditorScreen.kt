@@ -375,6 +375,8 @@ import androidx.compose.material.icons.filled.PostAdd
 import id.hananote.voice.Dictation
 import id.hananote.voice.VoiceRecorder
 import id.hananote.data.DeadlineText
+import id.hananote.data.AudioMark
+import androidx.compose.material.icons.filled.Groups
 import id.hananote.data.Reminders
 import androidx.compose.material.icons.filled.Alarm
 import id.hananote.voice.FileTranscriber
@@ -965,6 +967,8 @@ class EditorController(private val repo: Repository, val noteId: String) {
         v.onMapTypeRequest = { id, x, y -> typeNode(id, x, y) }
         v.onMindMapTapped = { m, node -> openMindMap(m, node) }
         v.onAudioTapped = { a -> togglePlayback(a) }
+        v.onAudioMarkTapped = { m -> playFromMark(m) }
+        v.recordingMark = if (meetingRecorder != null) ({ meetingMark() }) else null
         v.onStrokeAdded = { s -> onInkForAutoText(s) }
         v.onPdfSelection = { sel -> pdfSel = sel }
         v.onPdfFieldTapped = { f -> pdfFieldTapped(f) }
@@ -1106,6 +1110,8 @@ class EditorController(private val repo: Repository, val noteId: String) {
         finishEditing(commit = true)
         stopPlayback()
         closeVoice()
+        // Keluar dari catatan saat masih merekam rapat: rekamannya disimpan, bukan dibuang.
+        finishMeeting()
         flush()
         makeThumb()
         reindexChanged()
@@ -2393,12 +2399,18 @@ class EditorController(private val repo: Repository, val noteId: String) {
             stopPlayback()
             return
         }
+        playFile(a.file, 0L)
+    }
+
+    /** Putar rekaman [file] (di folder catatan) mulai milidetik ke-[fromMs]. */
+    private fun playFile(file: String, fromMs: Long) {
         stopPlayback()
-        val f = File(repo.noteDir(noteId), a.file)
+        val f = File(repo.noteDir(noteId), file)
         val mp = MediaPlayer()
         try {
             mp.setDataSource(f.path)
             mp.prepare()
+            if (fromMs > 0) mp.seekTo(fromMs.toInt())
             mp.start()
         } catch (e: Exception) {
             mp.release()
@@ -2406,16 +2418,108 @@ class EditorController(private val repo: Repository, val noteId: String) {
             return
         }
         player = mp
-        playingFile = a.file
+        playingFile = file
         mp.setOnCompletionListener { stopPlayback() }
         playTick = main.launch {
             while (true) {
                 val p = player ?: break
                 val d = p.duration.coerceAtLeast(1)
-                view?.setPlayback(a.file, runCatching { p.currentPosition.toFloat() / d }.getOrDefault(0f))
+                val pos = runCatching { p.currentPosition }.getOrDefault(0)
+                view?.setPlayback(file, pos.toFloat() / d)
+                view?.setPlaybackMs(pos.toLong())
                 delay(80)
             }
         }
+    }
+
+    /** Dengarkan rekaman rapat dari saat tulisan ini ditulis (sedikit sebelumnya, supaya kalimatnya utuh). */
+    fun playFromMark(m: AudioMark) {
+        val from = (m.at - 1_500L).coerceAtLeast(0L)
+        val p = player
+        if (p != null && playingFile == m.file) {
+            runCatching { p.seekTo(from.toInt()) }
+            return
+        }
+        if (!File(repo.noteDir(noteId), m.file).exists()) {
+            notice = "Rekamannya sudah tidak ada di catatan ini."
+            return
+        }
+        playFile(m.file, from)
+    }
+
+    // ---------- rekam rapat: merekam sambil menulis ----------
+
+    /** Rekaman rapat yang sedang berjalan. */
+    class MeetingRec(val file: File) {
+        var elapsedMs by mutableLongStateOf(0L)
+        var paused by mutableStateOf(false)
+    }
+
+    var meeting by mutableStateOf<MeetingRec?>(null)
+        private set
+    private var meetingRecorder: VoiceRecorder? = null
+    private var meetingJob: Job? = null
+
+    private fun meetingMark(): AudioMark? {
+        val r = meetingRecorder ?: return null
+        val m = meeting ?: return null
+        return AudioMark(m.file.name, r.elapsedMs())
+    }
+
+    /** Mulai merekam tanpa jendela: tulisan yang ditulis selama merekam tersambung ke detik rekamannya. */
+    fun startMeeting(context: Context) {
+        if (meeting != null) return
+        stopPlayback()
+        closeVoice()
+        finishEditing(commit = true)
+        val dir = repo.noteDir(noteId).apply { mkdirs() }
+        val f = File(dir, "rapat_" + UUID.randomUUID().toString() + ".m4a")
+        val r = VoiceRecorder(context.applicationContext)
+        try {
+            r.start(f)
+        } catch (e: Exception) {
+            f.delete()
+            notice = "Mikrofon tidak bisa dipakai. Tutup aplikasi lain yang sedang merekam, lalu coba lagi."
+            return
+        }
+        CrashLog.note("rekam rapat mulai")
+        meetingRecorder = r
+        val m = MeetingRec(f)
+        meeting = m
+        view?.recordingMark = { meetingMark() }
+        meetingJob = main.launch {
+            while (true) {
+                m.elapsedMs = r.elapsedMs()
+                delay(250)
+            }
+        }
+        notice = "Merekam rapat. Menulislah seperti biasa: tulisanmu tersambung ke rekamannya."
+    }
+
+    fun toggleMeetingPause() {
+        val r = meetingRecorder ?: return
+        if (r.paused) r.resume() else r.pause()
+        meeting?.paused = r.paused
+    }
+
+    /** Selesai merekam rapat: rekamannya ditempel di halaman ini. */
+    fun finishMeeting() {
+        val r = meetingRecorder ?: return
+        val m = meeting ?: return
+        meetingJob?.cancel()
+        meetingJob = null
+        meetingRecorder = null
+        meeting = null
+        view?.recordingMark = null
+        val ms = r.stop()
+        CrashLog.note("rekam rapat selesai: $ms ms")
+        if (ms < 0) {
+            m.file.delete()
+            notice = "Rekaman terlalu pendek, jadi tidak disimpan."
+            return
+        }
+        place({ x, y -> AudioItem(x, y, 210f, 40f, m.file.name, ms) }, 210f, 40f)
+        notice = "Rekaman rapat ditempel. Putar rekamannya, lalu ketuk tulisan untuk melompat ke saat tulisan itu ditulis."
     }
 
     fun stopPlayback() {
@@ -2798,6 +2902,18 @@ class EditorController(private val repo: Repository, val noteId: String) {
                         k.get(java.util.Calendar.HOUR_OF_DAY), k.get(java.util.Calendar.MINUTE),
                     ),
                 )
+            }
+            // Rekam rapat: mulai/selesai, tanda rekaman tiap goresan dan posisi putar → files/uji-rapat.txt.
+            cmd == "rapat-mulai" -> startMeeting(v.context)
+            cmd == "rapat-selesai" -> finishMeeting()
+            cmd == "tanda-rapat" -> {
+                val out = StringBuilder()
+                v.contentSnapshot().strokes.forEachIndexed { i, st ->
+                    out.append("$i ${st.audio?.file ?: "-"} ${st.audio?.at ?: -1} ${st.bounds.centerX().toInt()} ${st.bounds.centerY().toInt()}\n")
+                }
+                v.contentSnapshot().items.filterIsInstance<AudioItem>().forEach { out.append("rekaman ${it.file} ${it.durationMs} ms\n") }
+                out.append("putar ${playingFile ?: "-"} ${runCatching { player?.currentPosition }.getOrNull() ?: -1}\n")
+                File(v.context.filesDir, "uji-rapat.txt").writeText(out.toString())
             }
             cmd == "kalender-tenggat" -> {
                 repo.prefs.edit().putBoolean(Reminders.PREF_CAL_ON, true).apply()
@@ -4794,6 +4910,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
                 n.z = s.z
                 n.anim = s.anim
                 n.locked = s.locked
+                n.audio = s.audio
                 n.times = s.times
                 n.masks = s.masks?.map { turnStroke(it) }
             }
@@ -6138,6 +6255,7 @@ fun EditorScreen(
         if (c.readMode) ReadModeChip(c, Modifier.align(Alignment.TopCenter).padding(top = if (c.focusMode) 14.dp else 10.dp))
         if (c.readMode && !c.searchOpen && !c.presenting) ResumeReadingChip(c, Modifier.align(Alignment.TopCenter).padding(top = if (c.focusMode) 72.dp else 66.dp))
         if (c.searchOpen) NoteSearchBar(c, Modifier.align(Alignment.TopCenter).padding(top = if (c.readMode) 64.dp else 10.dp))
+        c.meeting?.let { MeetingBar(c, it, Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp)) }
         if (c.presenting) {
             // Di atas (di bawah bilah layar penuh / chip mode baca), supaya tidak tertutup pesan di bawah.
             val top = when {
@@ -6195,6 +6313,7 @@ fun EditorScreen(
         dictate = { withMic { c.startDictation(context) } },
         record = { withMic { c.startRecording(context) } },
         transcribe = { withMic { c.transcribeSelectedAudio(context) } },
+        meeting = { if (c.meeting != null) c.finishMeeting() else withMic { c.startMeeting(context) } },
     )
 
     // Catatan lain di samping (berdampingan).
@@ -6433,6 +6552,8 @@ private class InsertActions(
     val dictate: () -> Unit,
     val record: () -> Unit,
     val transcribe: () -> Unit,
+    /** Rekam rapat sambil menulis (tanpa jendela); diketuk lagi = selesai. */
+    val meeting: () -> Unit,
 )
 
 // ---------------- tablet: dua baris alat, daftar halaman di kiri ----------------
@@ -6725,6 +6846,7 @@ private fun FeatureGroupButtons(c: EditorController, group: String?, insert: Ins
         "Suara" -> {
             FeatureButton(Icons.Filled.RecordVoiceOver, "Dikte", onClick = insert.dictate)
             FeatureButton(Icons.Filled.Mic, "Rekam", onClick = insert.record)
+            FeatureButton(Icons.Filled.Groups, "Rekam rapat", active = c.meeting != null, onClick = insert.meeting)
         }
         "Tulisan" -> {
             FeatureButton(Icons.Filled.Transform, "Jadi teks", active = c.convertPick, onClick = { if (c.convertPick) c.cancelConvertPick() else c.requestConvert() })
@@ -6827,6 +6949,34 @@ private fun FeatureButton(icon: androidx.compose.ui.graphics.vector.ImageVector,
         Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(22.dp))
         Spacer(Modifier.height(2.dp))
         Text(label, style = MaterialTheme.typography.labelSmall, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Bilah kecil saat merekam rapat: tidak menghalangi menulis. */
+@Composable
+private fun MeetingBar(c: EditorController, m: EditorController.MeetingRec, modifier: Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(24.dp),
+        tonalElevation = 6.dp,
+        shadowElevation = 6.dp,
+    ) {
+        Row(Modifier.padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            val blink by androidx.compose.animation.core.rememberInfiniteTransition(label = "rekam").animateFloat(
+                1f, 0.25f,
+                androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(700), androidx.compose.animation.core.RepeatMode.Reverse),
+                label = "kedip",
+            )
+            Box(Modifier.size(10.dp).clip(CircleShape).background(Color(0xFFD64545).copy(alpha = if (m.paused) 0.35f else blink)))
+            Spacer(Modifier.width(8.dp))
+            val sec = m.elapsedMs / 1000
+            Text(
+                (if (m.paused) "Jeda " else "Rapat ") + "%d:%02d".format(sec / 60, sec % 60),
+                style = MaterialTheme.typography.labelLarge,
+            )
+            TextButton(onClick = { c.toggleMeetingPause() }) { Text(if (m.paused) "Lanjut" else "Jeda") }
+            TextButton(onClick = { c.finishMeeting() }) { Text("Selesai") }
+        }
     }
 }
 
@@ -8480,6 +8630,9 @@ private fun SelectionBar(c: EditorController, onDialog: (EditorDialog) -> Unit, 
             }
             if (sel.mindMap) {
                 TextButton(onClick = { c.editSelectedMindMap() }) { Text("Ubah mind map") }
+            }
+            sel.audioMark?.let { m ->
+                TextButton(onClick = { c.playFromMark(m) }) { Text("Dengar saat ditulis") }
             }
             if (sel.audio) {
                 val playing = c.selectedAudio()?.file == c.playingFile && c.playingFile != null

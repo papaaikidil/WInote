@@ -1707,6 +1707,9 @@ fun layerZ(o: Any): Long = when (o) {
 }
 
 /** Satu goresan. Koordinat dalam satuan halaman, tekanan 0..1. Tidak diubah setelah dibuat. */
+/** Tulisan yang dibuat saat merekam: rekaman [file] (di folder catatan) pada milidetik ke-[at]. */
+data class AudioMark(val file: String, val at: Long)
+
 class Stroke(
     val tool: Tool,
     val color: Int,
@@ -1732,6 +1735,8 @@ class Stroke(
     var anim: SlideAnim? = null
     /** Dikunci: tidak bisa digeser atau terhapus penghapus. */
     var locked: Boolean = false
+    /** Ditulis saat merekam rapat: detik rekaman ketika goresan ini ditulis. */
+    var audio: AudioMark? = null
 
     /** Salinan dengan titik yang sama, lengkap dengan kelompok, lapisan, bekas penghapus, animasi, dan kuncinya. */
     fun copyAll(): Stroke = Stroke(tool, color, width, xs, ys, ps).also {
@@ -1741,6 +1746,7 @@ class Stroke(
         it.masks = masks
         it.anim = anim
         it.locked = locked
+        it.audio = audio
     }
 
     /** Salinan dengan satu bekas penghapus lembut tambahan. */

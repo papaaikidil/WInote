@@ -1887,6 +1887,7 @@ object PageIO {
             }
             writeAnims(out, content)
             writeLocks(out, content)
+            writeAudioMarks(out, content)
         }
         if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
     }
@@ -1925,6 +1926,39 @@ object PageIO {
         content.items.forEach { if (it.locked) { out.writeByte(2); out.writeLong(it.id) } }
     }
 
+    /** Penanda bagian rekaman rapat ("AUD1"): goresan yang ditulis sambil merekam beserta detik rekamannya. */
+    private const val AUDS = 0x41554431
+
+    private fun writeAudioMarks(out: DataOutputStream, content: PageContent) {
+        val n = content.strokes.count { it.audio != null }
+        if (n == 0) return
+        // Tanpa bagian kunci, penanda kunci kosong ditulis dulu supaya urutan bagian tetap.
+        if (content.strokes.none { it.locked } && content.texts.none { it.locked } && content.items.none { it.locked }) {
+            out.writeInt(LOCKS)
+            out.writeInt(0)
+        }
+        out.writeInt(AUDS)
+        out.writeInt(n)
+        content.strokes.forEachIndexed { i, s ->
+            val m = s.audio ?: return@forEachIndexed
+            out.writeInt(i)
+            out.writeStr(m.file)
+            out.writeLong(m.at)
+        }
+    }
+
+    private fun readAudioBody(inp: DataInputStream, strokes: List<Stroke>) {
+        val n = inp.readInt()
+        if (n < 0 || n > 10_000_000) return
+        val names = HashMap<String, String>()
+        repeat(n) {
+            val i = inp.readInt()
+            val f = inp.readStr()
+            val at = inp.readLong()
+            strokes.getOrNull(i)?.audio = AudioMark(names.getOrPut(f) { f }, at)
+        }
+    }
+
     private fun readLocksBody(inp: DataInputStream, strokes: List<Stroke>, texts: List<TextItem>, items: List<PageItem>) {
         val n = inp.readInt()
         if (n < 0 || n > 10_000_000) return
@@ -1948,7 +1982,11 @@ object PageIO {
             readAnimsBody(inp, strokes, texts, items)
             marker = try { inp.readInt() } catch (_: java.io.EOFException) { return }
         }
-        if (marker == LOCKS) readLocksBody(inp, strokes, texts, items)
+        if (marker == LOCKS) {
+            readLocksBody(inp, strokes, texts, items)
+            marker = try { inp.readInt() } catch (_: java.io.EOFException) { return }
+        }
+        if (marker == AUDS) runCatching { readAudioBody(inp, strokes) }
     }
 
     private fun readAnimsBody(inp: DataInputStream, strokes: List<Stroke>, texts: List<TextItem>, items: List<PageItem>) {

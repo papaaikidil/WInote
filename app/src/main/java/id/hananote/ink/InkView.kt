@@ -114,6 +114,8 @@ data class SelectionInfo(
     val shapeIsLine: Boolean = false,
     /** Ada yang terkunci di pilihan: tidak bisa digeser, diubah ukurannya, atau diputar sampai kuncinya dibuka. */
     val locked: Boolean = false,
+    /** Tulisan terpilih ditulis sambil merekam rapat: detik rekaman paling awal. */
+    val audioMark: id.hananote.data.AudioMark? = null,
 )
 
 /**
@@ -194,10 +196,64 @@ class InkView(context: Context) : View(context) {
     // ---- rekaman yang sedang diputar ----
     private var playingFile: String? = null
     private var playProgress = 0f
+    private var playMs = -1L
+
+    /** Sedang merekam rapat: penanda detik rekaman untuk goresan yang baru ditulis (null = tidak merekam). */
+    var recordingMark: (() -> id.hananote.data.AudioMark?)? = null
+    /** Saat rekaman diputar, tulisan yang ditulis sambil merekam diketuk: lompat ke detik itu. */
+    var onAudioMarkTapped: ((id.hananote.data.AudioMark) -> Unit)? = null
+
+    /** Posisi putar rekaman (ms) untuk menyorot tulisan yang ditulis pada saat itu. */
+    fun setPlaybackMs(ms: Long) {
+        if (playingFile == null) { playMs = -1L; return }
+        val old = playMs
+        playMs = ms
+        if (old / 250 != ms / 250 && strokes.any { it.audio?.file == playingFile }) invalidate()
+    }
+
+    /** Goresan bertanda rekaman [file] di titik halaman (px, py). */
+    private fun markedStrokeAt(px: Float, py: Float, file: String): Stroke? {
+        val slop = 10f * density / scale
+        var best: Stroke? = null
+        var bestD = Float.MAX_VALUE
+        for (st in strokes) {
+            val m = st.audio ?: continue
+            if (m.file != file) continue
+            val b = st.bounds
+            if (px < b.left - slop || px > b.right + slop || py < b.top - slop || py > b.bottom + slop) continue
+            var d = Float.MAX_VALUE
+            for (i in 0 until st.size) d = min(d, hypot(st.xs[i] - px, st.ys[i] - py))
+            if (d < bestD) { bestD = d; best = st }
+        }
+        return best?.takeIf { bestD <= slop + it.width }
+    }
+
+    /** Sorotan tulisan yang ditulis sekitar detik rekaman yang sedang diputar. */
+    private fun drawPlaybackMarks(canvas: Canvas, file: String) {
+        val ms = playMs
+        if (ms < 0) return
+        val r = RectF()
+        var any = false
+        for (st in strokes) {
+            val m = st.audio ?: continue
+            if (m.file != file || m.at > ms + 300 || m.at < ms - 4_000) continue
+            if (!any) { r.set(st.bounds); any = true } else r.union(st.bounds)
+        }
+        if (!any) return
+        canvas.save()
+        canvas.concat(viewMatrix)
+        val pad = 4f * density / scale
+        markPaint.color = 0x33FFC83D
+        markPaint.style = Paint.Style.FILL
+        canvas.drawRoundRect(r.left - pad, r.top - pad, r.right + pad, r.bottom + pad, 6f * density / scale, 6f * density / scale, markPaint)
+        canvas.restore()
+    }
+    private val markPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     /** Tandai rekaman yang sedang diputar beserta kemajuannya (0..1), atau null bila tidak ada. */
     fun setPlayback(file: String?, progress: Float) {
         if (file == playingFile && kotlin.math.abs(progress - playProgress) < 0.002f) return
+        if (file == null) playMs = -1L
         playingFile = file
         playProgress = progress
         invalidate()
@@ -1638,7 +1694,8 @@ class InkView(context: Context) : View(context) {
         val (an, hasAn) = selectionAnim()
         val base = selectionInfoBase(item, text, grouped, arrangeable, ink)
         val lk = selectionLocked()
-        return base.copy(anim = an, hasAnim = hasAn, locked = lk, rotatable = base.rotatable && !lk)
+        val mark = selStrokes.mapNotNull { it.audio }.minByOrNull { it.at }
+        return base.copy(anim = an, hasAnim = hasAn, locked = lk, rotatable = base.rotatable && !lk, audioMark = mark)
     }
 
     private fun selectionInfoBase(item: PageItem?, text: TextItem?, grouped: Boolean, arrangeable: Boolean, ink: Boolean): SelectionInfo {
@@ -2868,6 +2925,7 @@ class InkView(context: Context) : View(context) {
         canvas.restore()
         val pf = playingFile
         if (pf != null) {
+            drawPlaybackMarks(canvas, pf)
             val a = items.firstOrNull { it is id.hananote.data.AudioItem && it.file == pf } as? id.hananote.data.AudioItem
             if (a != null) {
                 canvas.save()
@@ -3652,6 +3710,8 @@ class InkView(context: Context) : View(context) {
         val pp = toPage(vx, vy)
         val px = pp.x
         val py = pp.y
+        val pfile = playingFile
+        if (pfile != null) markedStrokeAt(px, py, pfile)?.audio?.let { m -> onAudioMarkTapped?.invoke(m); return }
         val audio = audioAt(px, py)
         if (audio != null) { onAudioTapped?.invoke(audio); return }
         // Selotip hafalan diketuk (juga di mode baca): buka atau tutup.
@@ -5923,6 +5983,14 @@ class InkView(context: Context) : View(context) {
                 minY = min(minY, b.ys[i]); maxY = max(maxY, b.ys[i])
             }
             if (max(maxX - minX, maxY - minY) * scale < 10f * density) {
+                // Rekaman sedang diputar: ketukan pena di tulisan rapat melompat ke saat tulisan itu ditulis.
+                val pfile = playingFile
+                val marked = if (pfile != null && onAudioMarkTapped != null) markedStrokeAt(b.xs[0], b.ys[0], pfile) else null
+                if (marked != null) {
+                    invalidate()
+                    onAudioMarkTapped?.invoke(marked.audio!!)
+                    return
+                }
                 // Ketukan pena di rekaman: putar, bukan membuat titik.
                 val audio = audioAt(b.xs[0], b.ys[0])
                 if (audio != null && onAudioTapped != null) {
@@ -5958,6 +6026,12 @@ class InkView(context: Context) : View(context) {
             }
         }
         val s = b.build()
+        // Sedang merekam rapat: catat detik rekaman saat goresan ini mulai ditulis.
+        recordingMark?.invoke()?.let { m ->
+            val t = s.times
+            val took = if (t != null && t.size > 1) t[t.size - 1] - t[0] else 0L
+            s.audio = m.copy(at = (m.at - took).coerceAtLeast(0L))
+        }
         // Coretan baru selalu di lapisan paling depan dan tidak menempel ke benda di bawahnya.
         s.z = nextZ()
         strokes.add(s)
@@ -6741,7 +6815,7 @@ class InkView(context: Context) : View(context) {
             // Potongan dari sapuan ini yang terpotong lagi cukup dibuang; goresan asli dicatat untuk urungkan.
             if (erasePieceSet.remove(s)) erasePieces.remove(s) else erased.add(idx to s)
             val made = pieces.map { p ->
-                Stroke(s.tool, s.color, s.width, p.xs, p.ys, p.ps).also { it.group = s.group; it.z = s.z; it.masks = s.masks; it.anim = s.anim; it.locked = s.locked }
+                Stroke(s.tool, s.color, s.width, p.xs, p.ys, p.ps).also { it.group = s.group; it.z = s.z; it.masks = s.masks; it.anim = s.anim; it.locked = s.locked; it.audio = s.audio }
             }
             if (made.isNotEmpty()) strokes.addAll(idx, made)
             erasePieces.addAll(made)
@@ -7654,7 +7728,7 @@ class InkView(context: Context) : View(context) {
         for (i in strokes.indices.reversed()) {
             val s = strokes[i]
             if (s !in sSet || s.color == color || s.tool == Tool.ERASER) continue
-            val n = Stroke(s.tool, color, s.width, s.xs, s.ys, s.ps).also { it.group = s.group; it.z = s.z; it.masks = s.masks; it.anim = s.anim; it.locked = s.locked }
+            val n = Stroke(s.tool, color, s.width, s.xs, s.ys, s.ps).also { it.group = s.group; it.z = s.z; it.masks = s.masks; it.anim = s.anim; it.locked = s.locked; it.audio = s.audio }
             strokes[i] = n
             rs.add(i to s); ns.add(n); nsAt.add(i)
         }
@@ -7740,6 +7814,7 @@ class InkView(context: Context) : View(context) {
 
             it.anim = s.anim
             it.locked = s.locked
+            it.audio = s.audio
             // Bekas penghapus ikut berpindah, membesar, dan berputar bersama goresannya.
             it.masks = s.masks?.map { k -> transformMask(k, m, widthScale) }
         }
