@@ -1,0 +1,40 @@
+12-08 15:08:50.919  5042  5144 I WInoteOcr: baris 7 [248,564,507,673] ×1.97 blok: 10 huruf utuh (yakin 12), 1 baris, terbaik yakin 30, 6 huruf
+12-08 15:08:51.192  5042  5144 I WInoteOcr: baris 7 [248,564,507,673] ×1.97 baris: 3 huruf utuh (yakin 7), 1 baris, terbaik yakin 7, 3 huruf
+12-08 15:08:51.401  5042  5144 I WInoteOcr: baris 7 [248,564,507,673] ×1.45 blok: 12 huruf utuh (yakin 29), 1 baris, terbaik yakin 40, 10 huruf
+12-08 15:09:31.673  5042  7418 I Tesseract(native): Initialized Tesseract API with language=ara
+12-08 15:09:31.808  5042  7418 I WInoteOcr: 7 baris, jarak 76
+12-08 15:09:33.316  5042  7418 I WInoteOcr: baris 1 [190,95,559,205] ×1.97 blok: 36 huruf utuh (yakin 44), 3 baris, terbaik yakin 47, 6 huruf
+12-08 15:09:33.383  5042  7418 I WInoteOcr: baris 1 [190,95,559,205] ×1.97 baris: 0 huruf utuh (yakin 0), 0 baris, terbaik yakin null, null huruf
+12-08 15:09:34.047  5042  7418 I WInoteOcr: baris 1 [190,95,559,205] ×1.45 blok: 18 huruf utuh (yakin 39), 2 baris, terbaik yakin 53, 5 huruf
+12-08 15:09:35.683  5042  7418 I WInoteOcr: baris 2 [91,175,664,288] ×1.97 blok: 67 huruf utuh (yakin 29), 2 baris, terbaik yakin 18, 27 huruf
+12-08 15:09:36.054  5042  7418 I WInoteOcr: baris 2 [91,175,664,288] ×1.97 baris: 31 huruf utuh (yakin 17), 1 baris, terbaik yakin 32, 22 huruf
+12-08 15:09:36.943  5042  7418 I WInoteOcr: baris 2 [91,175,664,288] ×1.45 blok: 74 huruf utuh (yakin 37), 2 baris, terbaik yakin 45, 30 huruf
+12-08 15:09:37.510  5042  7418 I WInoteOcr: baris 3 [99,258,654,366] ×1.97 blok: 75 huruf utuh (yakin 35), 2 baris, terbaik yakin 43, 32 huruf
+12-08 15:09:37.783  5042  7418 I WInoteOcr: baris 3 [99,258,654,366] ×1.97 baris: 25 huruf utuh (yakin 45), 1 baris, terbaik yakin 49, 19 huruf
+12-08 15:09:38.321  5042  7418 I WInoteOcr: baris 3 [99,258,654,366] ×1.45 blok: 76 huruf utuh (yakin 49), 2 baris, terbaik yakin 43, 32 huruf
+12-08 15:09:38.950  5042  7418 I WInoteOcr: baris 4 [112,336,642,441] ×1.97 blok: 76 huruf utuh (yakin 26), 4 baris, terbaik yakin 36, 33 huruf
+12-08 15:09:39.279  5042  7418 I WInoteOcr: baris 4 [112,336,642,441] ×1.97 baris: 25 huruf utuh (yakin 34), 1 baris, terbaik yakin 41, 14 huruf
+12-08 15:09:39.793  5042  7418 I WInoteOcr: baris 4 [112,336,642,441] ×1.45 blok: 68 huruf utuh (yakin 32), 4 baris, terbaik yakin 35, 30 huruf
+12-08 15:09:40.843  5042  7418 I WInoteOcr: baris 5 [117,411,636,519] ×1.97 blok: 84 huruf utuh (yakin 34), 6 baris, terbaik yakin 76, 13 huruf
+12-08 15:09:41.645  5042  7418 I WInoteOcr: baris 6 [145,489,608,594] ×1.97 blok: 67 huruf utuh (yakin 35), 3 baris, terbaik yakin 20, 25 huruf
+12-08 15:09:41.828  5042  7418 I WInoteOcr: baris 6 [145,489,608,594] ×1.97 baris: 21 huruf utuh (yakin 17), 1 baris, terbaik yakin 17, 17 huruf
+12-08 15:09:42.155  5042  7418 I WInoteOcr: baris 6 [145,489,608,594] ×1.45 blok: 60 huruf utuh (yakin 36), 2 baris, terbaik yakin 25, 28 huruf
+12-08 15:09:42.258  5042  7418 I WInoteOcr: baris 7 [248,564,507,673] ×1.97 blok: 10 huruf utuh (yakin 12), 1 baris, terbaik yakin 30, 6 huruf
+12-08 15:09:42.361  5042  7418 I WInoteOcr: baris 7 [248,564,507,673] ×1.97 baris: 3 huruf utuh (yakin 7), 1 baris, terbaik yakin 7, 3 huruf
+12-08 15:09:42.494  5042  7418 I WInoteOcr: baris 7 [248,564,507,673] ×1.45 blok: 12 huruf utuh (yakin 29), 1 baris, terbaik yakin 40, 10 huruf
+12-08 15:09:54.583  5042  7418 I Tesseract(native): Initialized Tesseract API with language=ara
+12-08 15:09:54.606  5042  7418 I WInoteOcr: 3 baris, jarak 121
+12-08 15:09:55.715  5042  7418 I WInoteOcr: baris 1 [769,24,1388,183] ×1.24 blok: 22 huruf utuh (yakin 91), 1 baris, terbaik yakin 92, 19 huruf
+12-08 15:09:55.783  5042  7418 I WInoteOcr: baris 2 [795,135,1387,303] ×1.24 blok: 0 huruf utuh (yakin 0), 0 baris, terbaik yakin null, null huruf
+12-08 15:09:55.843  5042  7418 I WInoteOcr: baris 2 [795,135,1387,303] ×1.24 baris: 0 huruf utuh (yakin 0), 0 baris, terbaik yakin null, null huruf
+12-08 15:09:55.876  5042  7418 I WInoteOcr: baris 2 [795,135,1387,303] ×0.91 blok: 0 huruf utuh (yakin 0), 0 baris, terbaik yakin null, null huruf
+12-08 15:09:56.335  5042  7418 I WInoteOcr: baris 2 [795,135,1387,303] ×0.66 baris: 21 huruf utuh (yakin 91), 1 baris, terbaik yakin 90, 18 huruf
+12-08 15:09:56.635  5042  7418 I WInoteOcr: baris 3 [803,255,1387,436] ×1.24 blok: 21 huruf utuh (yakin 92), 1 baris, terbaik yakin 93, 18 huruf
+12-08 15:10:03.868  5042  7418 I Tesseract(native): Initialized Tesseract API with language=ara
+12-08 15:10:03.879  5042  7418 I WInoteOcr: 3 baris, jarak 121
+12-08 15:10:04.670  5042  7418 I WInoteOcr: baris 1 [769,24,1388,183] ×1.24 blok: 22 huruf utuh (yakin 91), 1 baris, terbaik yakin 92, 19 huruf
+12-08 15:10:04.793  5042  7418 I WInoteOcr: baris 2 [795,135,1387,303] ×1.24 blok: 0 huruf utuh (yakin 0), 0 baris, terbaik yakin null, null huruf
+12-08 15:10:04.818  5042  7418 I WInoteOcr: baris 2 [795,135,1387,303] ×1.24 baris: 0 huruf utuh (yakin 0), 0 baris, terbaik yakin null, null huruf
+12-08 15:10:04.841  5042  7418 I WInoteOcr: baris 2 [795,135,1387,303] ×0.91 blok: 0 huruf utuh (yakin 0), 0 baris, terbaik yakin null, null huruf
+12-08 15:10:05.025  5042  7418 I WInoteOcr: baris 2 [795,135,1387,303] ×0.66 baris: 21 huruf utuh (yakin 91), 1 baris, terbaik yakin 90, 18 huruf
+12-08 15:10:05.316  5042  7418 I WInoteOcr: baris 3 [803,255,1387,436] ×1.24 blok: 21 huruf utuh (yakin 92), 1 baris, terbaik yakin 93, 18 huruf
