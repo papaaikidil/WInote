@@ -389,7 +389,8 @@ class Repository private constructor(context: Context) {
 
     /** Simpan gambar pilihan pengguna sebagai sampul (diperkecil). Hasil: nama berkas, atau null bila gagal. */
     fun importCover(context: Context, uri: Uri): String? {
-        val bmp = decodeOriented(context, uri, 1200) ?: return null
+        // Cukup besar untuk diperbesar saat diatur posisinya; hasil akhirnya diperkecil lagi.
+        val bmp = decodeOriented(context, uri, 2000) ?: return null
         val name = saveBitmap(bmp, coversDir, "cov_")
         bmp.recycle()
         return name
@@ -399,6 +400,9 @@ class Repository private constructor(context: Context) {
     private fun pruneCovers() {
         val used = _books.value.mapTo(HashSet()) { it.cover }
         _trashBooks.value.forEach { used.add(it.book.cover) }
+        _books.value.forEach { used.add(Backdrop.imageOf(it.backdrop)) }
+        _trashBooks.value.forEach { used.add(Backdrop.imageOf(it.book.backdrop)) }
+        used.add(Backdrop.imageOf(prefs.getString("latar_rak", "")))
         val old = System.currentTimeMillis() - 60 * 60 * 1000L
         coversDir.listFiles()?.forEach { f ->
             // Yang baru dipilih (dialog masih terbuka) dibiarkan dulu.
@@ -408,7 +412,10 @@ class Repository private constructor(context: Context) {
 
     /** Buang sampul yang tidak dipakai lagi sekarang juga (dipanggil saat dialog buku ditutup). */
     fun dropUnusedCover(name: String) = synchronized(lock) {
-        if (name.isBlank() || _books.value.any { it.cover == name } || _trashBooks.value.any { it.book.cover == name }) return@synchronized
+        if (name.isBlank() || _books.value.any { it.cover == name || Backdrop.imageOf(it.backdrop) == name } ||
+            _trashBooks.value.any { it.book.cover == name || Backdrop.imageOf(it.book.backdrop) == name } ||
+            Backdrop.imageOf(prefs.getString("latar_rak", "")) == name
+        ) return@synchronized
         coverFile(name)?.delete()
     }
 
@@ -427,6 +434,63 @@ class Repository private constructor(context: Context) {
         saveBooks()
     }
 
+
+    /** Kunci atau buka kunci buku (berlaku juga untuk isi dan sub-bukunya; ikut tersinkron). */
+    fun setBookLocked(bookId: String, locked: Boolean) {
+        synchronized(lock) {
+            if (_books.value.none { it.id == bookId && it.locked != locked }) return
+            _books.value = _books.value.map { if (it.id == bookId) it.copy(locked = locked) else it }
+            saveBooks()
+        }
+        runCatching { id.hananote.widget.HanaWidgets.refreshAll(appContext) }
+        Sync.request(2_000)
+    }
+
+    /** Buku yang dikunci di jalur [bookId] (buku itu sendiri dan buku-buku induknya). */
+    fun lockedBooksFor(bookId: String): List<String> {
+        val all = _books.value.associateBy { it.id }
+        val out = ArrayList<String>()
+        var cur = all[bookId]
+        var guard = 0
+        while (cur != null && guard++ < 32) {
+            if (cur.locked) out.add(cur.id)
+            cur = cur.parent.takeIf { it.isNotEmpty() }?.let { all[it] }
+        }
+        return out
+    }
+
+    /** Catatan ini terkunci, sendiri atau karena bukunya dikunci. */
+    fun lockedNote(n: Note): Boolean = n.locked || lockedBooksFor(n.bookId).isNotEmpty()
+
+    /** Latar di dalam buku ([Backdrop]); kosong = sama dengan latar rak. */
+    fun setBookBackdrop(bookId: String, spec: String) {
+        synchronized(lock) {
+            val old = _books.value.firstOrNull { it.id == bookId } ?: return
+            if (old.backdrop == spec) return
+            _books.value = _books.value.map { if (it.id == bookId) it.copy(backdrop = spec) else it }
+            saveBooks()
+        }
+        Sync.request(2_000)
+    }
+
+    /** Latar rak (layar utama) di perangkat ini. */
+    val shelfBackdrop = MutableStateFlow(prefs.getString("latar_rak", "").orEmpty())
+
+    fun setShelfBackdrop(spec: String) {
+        prefs.edit().putString("latar_rak", spec).apply()
+        shelfBackdrop.value = spec
+    }
+
+    /** Gambar latar dari galeri (diperkecil, di folder sampul supaya ikut sinkron). Hasil: nama berkas. */
+    fun importBackdrop(context: Context, uri: Uri): String? {
+        val bmp = decodeOriented(context, uri, 2400) ?: return null
+        val name = saveBitmap(bmp, coversDir, "bg_")
+        bmp.recycle()
+        return name
+    }
+
+    /** Simpan gambar yang sudah dipotong (sampul atau latar). Hasil: nama berkas. */
+    fun saveCoverBitmap(bmp: Bitmap, prefix: String = "cov_"): String = saveBitmap(bmp, coversDir, prefix)
 
     // ---------- catatan ----------
 
@@ -819,8 +883,9 @@ class Repository private constructor(context: Context) {
     }
 
     /** Catatan ini dikunci (juga yang sudah di Sampah). */
-    fun isLocked(noteId: String): Boolean = synchronized(lock) {
-        (_notes.value.firstOrNull { it.id == noteId } ?: _trashNotes.value.firstOrNull { it.note.id == noteId }?.note)?.locked == true
+    fun isLocked(noteId: String): Boolean {
+        val n = synchronized(lock) { _notes.value.firstOrNull { it.id == noteId } ?: _trashNotes.value.firstOrNull { it.note.id == noteId }?.note }
+        return n != null && lockedNote(n)
     }
 
     fun setNotePinned(id: String, pinned: Boolean) = synchronized(lock) {
@@ -1275,8 +1340,8 @@ class Repository private constructor(context: Context) {
         for (note in _notes.value.sortedByDescending { it.updated }) {
             val bookTitle = books[note.bookId]?.title.orEmpty()
             TextFold.first(note.title, q)?.let { out.add(SearchHit(note, bookTitle, -1, note.title, it.start, it.length)) }
-            // Isi catatan terkunci tidak ikut dicari; judulnya saja.
-            if (note.locked) continue
+            // Isi catatan terkunci (atau di buku terkunci) tidak ikut dicari; judulnya saja.
+            if (lockedNote(note)) continue
             for ((i, p) in loadPages(note.id).withIndex()) {
                 val text = searchableText(note.id, p.id)
                 val m = TextFold.first(text, q) ?: continue
@@ -1658,6 +1723,8 @@ class Repository private constructor(context: Context) {
             manualNotes = o.optBoolean("manualNotes", false),
             cover = o.optString("cover", ""),
             parent = o.optString("parent", ""),
+            locked = o.optBoolean("locked", false),
+            backdrop = o.optString("backdrop", ""),
         )
     }.getOrNull()
 
@@ -1677,6 +1744,8 @@ class Repository private constructor(context: Context) {
             .put("order", b.order).put("pinned", b.pinned).put("manualNotes", b.manualNotes)
             .apply { if (b.cover.isNotBlank()) put("cover", b.cover) }
             .apply { if (b.parent.isNotBlank()) put("parent", b.parent) }
+            .apply { if (b.locked) put("locked", true) }
+            .apply { if (b.backdrop.isNotBlank()) put("backdrop", b.backdrop) }
 
     private fun noteJson(n: Note): JSONObject =
         JSONObject().put("id", n.id).put("bookId", n.bookId).put("title", n.title)

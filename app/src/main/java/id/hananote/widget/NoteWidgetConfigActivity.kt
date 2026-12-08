@@ -145,7 +145,7 @@ private fun NoteThumb(repo: Repository, note: Note, modifier: Modifier) {
         value = withContext(Dispatchers.IO) {
             runCatching {
                 val f = repo.thumbFile(note.id)
-                if (f.exists() && !note.locked) BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = 1 })?.asImageBitmap() else null
+                if (f.exists() && !repo.lockedNote(note)) BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = 1 })?.asImageBitmap() else null
             }.getOrNull()
         }
     }

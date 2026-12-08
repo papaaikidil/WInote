@@ -27,14 +27,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import id.hananote.data.Book
 import id.hananote.data.Note
 
 /** Layar penutup catatan terkunci: langsung meminta sidik jari/wajah atau PIN HP. */
 @Composable
-internal fun LockedNoteScreen(note: Note, onBack: () -> Unit, onUnlocked: () -> Unit) {
+internal fun LockedNoteScreen(note: Note, onBack: () -> Unit, onUnlocked: () -> Unit) =
+    LockedScreen(note.id, note.title, "Catatan ini dikunci.", onBack, onUnlocked)
+
+/** Layar penutup buku terkunci (isi dan sub-bukunya ikut tertutup). */
+@Composable
+internal fun LockedBookScreen(book: Book, onBack: () -> Unit, onUnlocked: () -> Unit) =
+    LockedScreen("buku:" + book.id, book.title, "Buku ini dikunci.", onBack, onUnlocked)
+
+@Composable
+private fun LockedScreen(key: String, title: String, what: String, onBack: () -> Unit, onUnlocked: () -> Unit) {
     val ctx = LocalContext.current
-    val ask = { NoteLock.authenticate(ctx, "Buka “${note.title}”") { ok -> if (ok) onUnlocked() } }
-    LaunchedEffect(note.id) { ask() }
+    val ask = { NoteLock.authenticate(ctx, "Buka “$title”") { ok -> if (ok) onUnlocked() } }
+    LaunchedEffect(key) { ask() }
     BackHandler(onBack = onBack)
     Box(Modifier.fillMaxSize()) {
         IconButton(onClick = onBack, modifier = Modifier.statusBarsPadding().padding(4.dp)) {
@@ -47,10 +57,10 @@ internal fun LockedNoteScreen(note: Note, onBack: () -> Unit, onUnlocked: () -> 
         ) {
             Icon(Icons.Filled.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(56.dp))
             Spacer(Modifier.height(16.dp))
-            Text(note.title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+            Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
             Spacer(Modifier.height(6.dp))
             Text(
-                "Catatan ini dikunci. Buka dengan sidik jari, wajah, atau PIN/pola HP.",
+                "$what Buka dengan sidik jari, wajah, atau PIN/pola HP.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,

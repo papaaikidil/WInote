@@ -532,16 +532,18 @@ private class SyncEngine(
 
     private fun syncCovers() {
         for (b in repo.syncLocal().books) {
-            val cover = b.cover
-            if (cover.isBlank() || !safe(cover)) continue
-            val f = File(repo.coversFolder, cover)
-            val name = "s-$cover"
-            val rf = byName[name]
-            guard("sampul ${b.title}") {
-                if (rf == null && f.exists()) {
-                    byName[name] = store.putFile(name, null, "application/octet-stream", f)
-                } else if (rf != null && !f.exists()) {
-                    store.getFile(rf.id, f)
+            // Gambar sampul dan gambar latar di dalam buku.
+            for (cover in listOf(b.cover, Backdrop.imageOf(b.backdrop))) {
+                if (cover.isBlank() || !safe(cover)) continue
+                val f = File(repo.coversFolder, cover)
+                val name = "s-$cover"
+                val rf = byName[name]
+                guard("sampul ${b.title}") {
+                    if (rf == null && f.exists()) {
+                        byName[name] = store.putFile(name, null, "application/octet-stream", f)
+                    } else if (rf != null && !f.exists()) {
+                        store.getFile(rf.id, f)
+                    }
                 }
             }
         }

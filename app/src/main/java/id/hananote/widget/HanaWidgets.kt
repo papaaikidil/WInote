@@ -165,7 +165,7 @@ object HanaWidgets {
             return rv
         }
         rv.setTextViewText(R.id.note_title, n.title)
-        if (n.locked) {
+        if (repo.lockedNote(n)) {
             // Isi catatan terkunci tidak ditampilkan di layar utama; ketuk untuk membuka dengan sidik jari/PIN.
             rv.setTextViewText(R.id.note_empty, "\uD83D\uDD12 Catatan ini dikunci.\nKetuk untuk membuka.")
             rv.setViewVisibility(R.id.note_open, View.GONE)
@@ -187,7 +187,7 @@ object HanaWidgets {
 
     /** Gambar kecil halaman pertama, sudut membulat dan bergaris tepi tipis; null bila belum ada. */
     fun thumbnail(repo: Repository, n: Note, maxW: Int): Bitmap? = runCatching {
-        if (n.locked) return null
+        if (repo.lockedNote(n)) return null
         val f = repo.thumbFile(n.id)
         if (!f.exists()) return null
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -421,7 +421,7 @@ private class RecentFactory(private val context: Context) : RemoteViewsService.R
         rows = runCatching {
             val repo = Repository.get(context)
             repo.notes.value.sortedByDescending { it.updated }.take(40).map { n ->
-                Row(n, if (n.locked) "\uD83D\uDD12 Terkunci" else runCatching { repo.snippet(n.id) }.getOrDefault(""))
+                Row(n, if (repo.lockedNote(n)) "\uD83D\uDD12 Terkunci" else runCatching { repo.snippet(n.id) }.getOrDefault(""))
             }
         }.getOrDefault(emptyList())
     }
@@ -510,7 +510,7 @@ private class NoteFactory(private val context: Context, private val widgetId: In
             val id = HanaWidgets.noteFor(context, widgetId)
             val note = id?.let { repo.note(it) }
             noteId = note?.id
-            if (note == null || note.locked) {
+            if (note == null || repo.lockedNote(note)) {
                 pages = emptyList()
                 rows = emptyList()
                 return

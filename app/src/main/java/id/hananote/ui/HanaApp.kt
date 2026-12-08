@@ -37,17 +37,18 @@ fun HanaApp(repo: Repository, openRequest: MutableStateFlow<String?> = MutableSt
         val id = request ?: return@LaunchedEffect
         repo.note(id)?.let { n ->
             openBook = n.bookId
-            if (n.art.isNotEmpty()) openDrawingLocked(appCtx, n) else openNote = n.id
+            if (n.art.isNotEmpty()) openDrawingLocked(repo, appCtx, n) else openNote = n.id
         }
         openRequest.value = null
     }
 
     // Catatan terkunci terkunci lagi begitu ditutup atau berganti ke catatan lain.
     LaunchedEffect(openNote) { NoteLock.keepOnly(openNote) }
-    val unlocked by NoteLock.open.collectAsState()
+    @Suppress("UNUSED_VARIABLE") val unlocked by NoteLock.open.collectAsState()
     val notes by repo.notes.collectAsState()
+    @Suppress("UNUSED_VARIABLE") val books by repo.books.collectAsState()
     val current = openNote?.let { id -> notes.firstOrNull { it.id == id } }
-    val showLocked = current != null && current.locked
+    val showLocked = current != null && repo.lockedNote(current)
     DisposableEffect(showLocked) {
         NoteLock.hideFromRecents(appCtx, showLocked)
         onDispose { if (showLocked) NoteLock.hideFromRecents(appCtx, false) }
@@ -61,8 +62,12 @@ fun HanaApp(repo: Repository, openRequest: MutableStateFlow<String?> = MutableSt
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         val noteId = openNote
-        if (noteId != null && current != null && current.art.isEmpty() && current.locked && noteId !in unlocked) {
-            LockedNoteScreen(current, onBack = { openNote = null }, onUnlocked = { NoteLock.markOpen(noteId) })
+        if (noteId != null && current != null && current.art.isEmpty() && !NoteLock.canSee(repo, current)) {
+            LockedNoteScreen(current, onBack = { openNote = null }, onUnlocked = {
+                // Sudah memakai sidik jari/PIN: catatan ini dan buku-buku terkuncinya terbuka.
+                NoteLock.markBooksOpen(repo.lockedBooksFor(current.bookId))
+                NoteLock.markOpen(noteId)
+            })
         } else if (noteId != null && repo.note(noteId)?.let { it.art.isEmpty() } == true) {
             key(noteId) {
                 EditorScreen(
@@ -86,7 +91,7 @@ fun HanaApp(repo: Repository, openRequest: MutableStateFlow<String?> = MutableSt
                 onSelectBook = { openBook = it },
                 onOpenNote = { n ->
                     openBook = n.bookId
-                    if (n.art.isNotEmpty()) openDrawingLocked(appCtx, n) else openNote = n.id
+                    if (n.art.isNotEmpty()) openDrawingLocked(repo, appCtx, n) else openNote = n.id
                 },
             )
         }
@@ -94,8 +99,8 @@ fun HanaApp(repo: Repository, openRequest: MutableStateFlow<String?> = MutableSt
 }
 
 /** Gambar yang dikunci: minta sidik jari/PIN dulu. */
-private fun openDrawingLocked(ctx: android.content.Context, n: id.hananote.data.Note) {
-    if (!n.locked) { openDrawing(ctx, n); return }
+private fun openDrawingLocked(repo: Repository, ctx: android.content.Context, n: id.hananote.data.Note) {
+    if (NoteLock.canSee(repo, n)) { openDrawing(ctx, n); return }
     NoteLock.authenticate(ctx, "Buka “${n.title}”") { ok -> if (ok) openDrawing(ctx, n) }
 }
 

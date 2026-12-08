@@ -62,6 +62,8 @@ import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.Wallpaper
+import id.hananote.data.Backdrop
 import id.hananote.data.Reminders
 import androidx.compose.material.icons.filled.Update
 import id.hananote.data.notesOrder
@@ -192,6 +194,8 @@ private sealed interface LibDialog {
     data object ScreenLock : LibDialog
     /** Semua tugas bertenggat yang belum selesai. */
     data object Deadlines : LibDialog
+    /** Latar di dalam buku ini. */
+    data class BookBackdrop(val book: Book) : LibDialog
 }
 
 /** Aksi yang dipakai kartu buku dan kartu catatan. */
@@ -232,6 +236,7 @@ private class LibActions(
     val pinBook: (Book, Boolean) -> Unit,
     val pinNote: (Note, Boolean) -> Unit,
     val lockNote: (Note, Boolean) -> Unit,
+    val lockBook: (Book, Boolean) -> Unit,
     val reorderBooks: (List<String>) -> Unit,
     val reorderNotes: (bookId: String, ids: List<String>) -> Unit,
     val autoNoteOrder: (bookId: String) -> Unit,
@@ -272,6 +277,21 @@ private fun PinBadge(modifier: Modifier) {
         contentAlignment = Alignment.Center,
     ) {
         Icon(Icons.Filled.PushPin, contentDescription = "Disematkan", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(15.dp))
+    }
+}
+
+/** Tanda gembok di sampul buku yang dikunci. */
+@Composable
+private fun LockBadge(modifier: Modifier, small: Boolean = false) {
+    Box(
+        modifier
+            .size(if (small) 22.dp else 26.dp)
+            .shadow(2.dp, CircleShape)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 1f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.Filled.Lock, contentDescription = "Dikunci", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(if (small) 13.dp else 15.dp))
     }
 }
 
@@ -419,6 +439,16 @@ fun LibraryScreen(
             },
             pinBook = { b, on -> repo.setBookPinned(b.id, on) },
             pinNote = { n, on -> repo.setNotePinned(n.id, on) },
+            lockBook = { b, on ->
+                if (on && !NoteLock.deviceSecure(context)) dialog = LibDialog.ScreenLock
+                else NoteLock.authenticate(context, if (on) "Kunci buku “${b.title}”" else "Lepas kunci buku “${b.title}”") { ok ->
+                    if (ok) {
+                        repo.setBookLocked(b.id, on)
+                        // Yang baru dikunci sedang terbuka di layar: tetap terbuka sampai ditinggalkan.
+                        if (on) NoteLock.markBooksOpen(listOf(b.id))
+                    }
+                }
+            },
             lockNote = { n, on ->
                 if (on && !NoteLock.deviceSecure(context)) dialog = LibDialog.ScreenLock
                 else NoteLock.authenticate(context, if (on) "Kunci “${n.title}”" else "Lepas kunci “${n.title}”") { ok ->
@@ -522,8 +552,24 @@ fun LibraryScreen(
     // Kembali dari sub-buku ke buku induknya, dari buku paling atas ke rak.
     val up = current?.parent?.takeIf { p -> p.isNotEmpty() && books.any { it.id == p } }
     BackHandler(enabled = current != null) { onSelectBook(up) }
-    if (current == null) ShelfScreen(repo, shelf, counts, actions, books)
-    else BookScreen(repo, current, notes, counts[current.id] ?: 0, thumbs, actions, books, counts, onUp = { onSelectBook(up) })
+    // Buku terkunci terkunci lagi begitu ditinggalkan (buku yang sedang dibuka dan induknya tetap terbuka).
+    @Suppress("UNUSED_VARIABLE") val unlocked by NoteLock.open.collectAsState()
+    LaunchedEffect(selectedBookId, books) { NoteLock.keepBooks(bookPath(books, selectedBookId ?: "").map { it.id }) }
+    val shelfBg by repo.shelfBackdrop.collectAsState()
+    // Latar: milik buku ini, atau buku induk terdekat yang punya latar, atau latar rak.
+    val bg = if (current == null) shelfBg else bookPath(books, current.id).lastOrNull { it.backdrop.isNotBlank() }?.backdrop ?: shelfBg
+    val custom = Backdrop.parse(bg).kind != Backdrop.Kind.DEFAULT
+    Box(Modifier.fillMaxSize()) {
+        if (custom) BackdropLayer(repo, bg, Modifier.matchParentSize())
+        val scheme = MaterialTheme.colorScheme
+        MaterialTheme(colorScheme = if (custom) scheme.copy(background = Color.Transparent) else scheme, typography = MaterialTheme.typography) {
+            if (current == null) ShelfScreen(repo, shelf, counts, actions, books)
+            else if (!NoteLock.canSeeBook(repo, current.id)) LockedBookScreen(current, onBack = { onSelectBook(up) }, onUnlocked = {
+                NoteLock.markBooksOpen(repo.lockedBooksFor(current.id))
+            })
+            else BookScreen(repo, current, notes, counts[current.id] ?: 0, thumbs, actions, books, counts, onUp = { onSelectBook(up) })
+        }
+    }
 
     // Aplikasi sempat tertutup sendiri: tawarkan laporan galatnya sekali.
     LaunchedEffect(Unit) {
@@ -749,6 +795,16 @@ private fun BookScreen(
                                 leadingIcon = { Icon(Icons.Filled.PushPin, contentDescription = null) },
                                 onClick = { menu = false; actions.pinBook(book, !book.pinned) },
                             )
+                            DropdownMenuItem(
+                                text = { Text("Latar isi buku…") },
+                                leadingIcon = { Icon(Icons.Filled.Wallpaper, contentDescription = null) },
+                                onClick = { menu = false; actions.show(LibDialog.BookBackdrop(book)) },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(if (book.locked) "Lepas kunci buku" else "Kunci buku") },
+                                leadingIcon = { Icon(if (book.locked) Icons.Filled.LockOpen else Icons.Filled.Lock, contentDescription = null) },
+                                onClick = { menu = false; actions.lockBook(book, !book.locked) },
+                            )
                             if (book.manualNotes) {
                                 DropdownMenuItem(
                                     text = { Text("Urutkan catatan: terakhir diubah") },
@@ -833,7 +889,13 @@ private fun SubBooksRow(repo: Repository, children: List<Book>, all: List<Book>,
                 ) {
                     Box {
                         BookCover(title = b.title, subtitle = "", color = b.color, selected = false, image = cover, label = false, modifier = Modifier.fillMaxWidth())
+                        if (b.locked) LockBadge(Modifier.align(Alignment.TopStart).padding(top = 6.dp, start = 10.dp), small = true)
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(if (b.locked) "Lepas kunci buku" else "Kunci buku") },
+                                leadingIcon = { Icon(if (b.locked) Icons.Filled.LockOpen else Icons.Filled.Lock, contentDescription = null) },
+                                onClick = { menu = false; actions.lockBook(b, !b.locked) },
+                            )
                             DropdownMenuItem(
                                 text = { Text("Ubah nama & sampul") },
                                 leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
@@ -1046,6 +1108,7 @@ private fun BookTile(
                 modifier = Modifier.fillMaxWidth(),
             )
             if (book.pinned) PinBadge(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp))
+            if (book.locked) LockBadge(Modifier.align(Alignment.TopStart).padding(top = 8.dp, start = 14.dp))
             if (isTarget) {
                 Box(
                     Modifier
@@ -1058,6 +1121,11 @@ private fun BookTile(
                     text = { Text(if (book.pinned) "Lepas sematan" else "Sematkan di depan") },
                     leadingIcon = { Icon(Icons.Filled.PushPin, contentDescription = null) },
                     onClick = { menu = false; actions.pinBook(book, !book.pinned) },
+                )
+                DropdownMenuItem(
+                    text = { Text(if (book.locked) "Lepas kunci buku" else "Kunci buku") },
+                    leadingIcon = { Icon(if (book.locked) Icons.Filled.LockOpen else Icons.Filled.Lock, contentDescription = null) },
+                    onClick = { menu = false; actions.lockBook(book, !book.locked) },
                 )
                 DropdownMenuItem(
                     text = { Text("Ubah nama & sampul") },
@@ -1385,6 +1453,14 @@ private fun LibraryDialogs(
         }
         LibDialog.Trash -> TrashDialog(repo, onDismiss)
         LibDialog.ScreenLock -> ScreenLockDialog(onDismiss)
+        is LibDialog.BookBackdrop -> BackdropPickerDialog(
+            repo, "Latar isi “${dialog.book.title}”", dialog.book.backdrop, inheritLabel = "Ikut rak", onDismiss = onDismiss,
+        ) { spec ->
+            val old = dialog.book.backdrop
+            repo.setBookBackdrop(dialog.book.id, spec)
+            Backdrop.imageOf(old).takeIf { it.isNotBlank() && it != Backdrop.imageOf(spec) }?.let { repo.dropUnusedCover(it) }
+            onDismiss()
+        }
         LibDialog.Deadlines -> DeadlinesDialog(repo, onDismiss) { e ->
             onDismiss()
             repo.note(e.noteId)?.let { n ->
@@ -1432,7 +1508,7 @@ private fun DeadlinesDialog(repo: Repository, onDismiss: () -> Unit, onOpen: (Re
                                 .padding(horizontal = 6.dp, vertical = 8.dp),
                         ) {
                             Text(
-                                if (note?.locked == true) "Tugas di catatan terkunci" else e.text.ifBlank { "Tugas" },
+                                if (note != null && repo.lockedNote(note)) "Tugas di catatan terkunci" else e.text.ifBlank { "Tugas" },
                                 style = MaterialTheme.typography.bodyLarge,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
@@ -1727,16 +1803,47 @@ private fun BookDialog(
     val scope = rememberCoroutineScope()
     // Gambar yang dipilih tapi tidak jadi dipakai dibuang.
     fun drop(name: String) { if (name.isNotBlank() && name != initialCover) repo.dropUnusedCover(name) }
+    // Gambar yang baru dipilih: diatur posisinya dulu sebelum jadi sampul.
+    var crop by remember { mutableStateOf<Pair<String, android.graphics.Bitmap>?>(null) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
             busy = true
             failed = false
             scope.launch {
-                val name = withContext(Dispatchers.IO) { runCatching { repo.importCover(context.applicationContext, uri) }.getOrNull() }
+                val loaded = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val raw = repo.importCover(context.applicationContext, uri) ?: return@runCatching null
+                        loadForCrop(repo.coverFile(raw))?.let { raw to it }
+                    }.getOrNull()
+                }
                 busy = false
-                if (name != null) { drop(cover); cover = name } else failed = true
+                if (loaded != null) crop = loaded else failed = true
             }
         }
+    }
+    crop?.let { (raw, bmp) ->
+        ImageCropDialog(
+            bitmap = bmp,
+            aspect = 0.78f,
+            title = "Atur posisi sampul",
+            hint = "Geser gambar dan cubit (atau pakai penggeser) untuk memperbesar. Yang di dalam bingkai menjadi sampul buku.",
+            onCancel = { crop = null; repo.dropUnusedCover(raw) },
+            onDone = { r ->
+                crop = null
+                busy = true
+                scope.launch {
+                    val name = withContext(Dispatchers.IO) {
+                        runCatching {
+                            val out = cropBitmap(bmp, r, 900, 1160)
+                            repo.saveCoverBitmap(out).also { out.recycle() }
+                        }.getOrNull()
+                    }
+                    repo.dropUnusedCover(raw)
+                    busy = false
+                    if (name != null) { drop(cover); cover = name } else failed = true
+                }
+            },
+        )
     }
     val image = rememberCover(repo, cover)
     AlertDialog(
@@ -1985,6 +2092,16 @@ private fun ThemeDialog(repo: Repository, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     var fontMessage by remember { mutableStateOf<String?>(null) }
     var showCrash by remember { mutableStateOf(false) }
+    var shelfPicker by remember { mutableStateOf(false) }
+    if (shelfPicker) {
+        val cur by repo.shelfBackdrop.collectAsState()
+        BackdropPickerDialog(repo, "Latar rak", cur, inheritLabel = null, onDismiss = { shelfPicker = false }) { spec ->
+            val old = cur
+            repo.setShelfBackdrop(spec)
+            Backdrop.imageOf(old).takeIf { it.isNotBlank() && it != Backdrop.imageOf(spec) }?.let { repo.dropUnusedCover(it) }
+            shelfPicker = false
+        }
+    }
     val pickFont =rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             scope.launch {
@@ -2006,6 +2123,11 @@ private fun ThemeDialog(repo: Repository, onDismiss: () -> Unit) {
         title = { Text("Tampilan") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Latar rak", style = MaterialTheme.typography.labelLarge)
+                OutlinedButton(onClick = { shelfPicker = true }) {
+                    Icon(Icons.Filled.Wallpaper, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text("  Ganti latar rak…")
+                }
                 Text("Warna utama", style = MaterialTheme.typography.labelLarge)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     Accent.entries.forEach { a ->

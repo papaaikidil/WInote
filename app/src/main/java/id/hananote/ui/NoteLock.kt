@@ -15,6 +15,8 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import id.hananote.data.Note
+import id.hananote.data.Repository
 
 /**
  * Kunci catatan memakai kunci layar HP sendiri: sidik jari, wajah, atau PIN/pola/sandi. WInote tidak menyimpan
@@ -36,12 +38,36 @@ object NoteLock {
 
     fun markOpen(id: String) { if (id !in _open.value) _open.value = _open.value + id }
 
-    /** Hanya [id] (bila ada) yang tetap terbuka; catatan lain terkunci lagi. */
+    /** Kunci buku di himpunan yang sama dengan catatan, diberi awalan supaya tidak tertukar. */
+    fun bookKey(bookId: String) = "buku:$bookId"
+    private fun isBookKey(k: String) = k.startsWith("buku:")
+
+    fun markBooksOpen(ids: Collection<String>) {
+        val add = ids.map { bookKey(it) }.filter { it !in _open.value }
+        if (add.isNotEmpty()) _open.value = _open.value + add
+    }
+
+    /** Hanya catatan [id] (bila ada) yang tetap terbuka; catatan terkunci lain terkunci lagi (buku tidak diubah). */
     fun keepOnly(id: String?) {
         val now = _open.value
-        val next = if (id != null && id in now) setOf(id) else emptySet()
+        val next = now.filterTo(HashSet()) { isBookKey(it) || it == id }
         if (next != now) _open.value = next
     }
+
+    /** Hanya buku [ids] (buku yang sedang dibuka dan induknya) yang tetap terbuka; buku lain terkunci lagi. */
+    fun keepBooks(ids: Collection<String>) {
+        val keep = ids.mapTo(HashSet()) { bookKey(it) }
+        val now = _open.value
+        val next = now.filterTo(HashSet()) { !isBookKey(it) || it in keep }
+        if (next != now) _open.value = next
+    }
+
+    /** Catatan boleh dilihat: kuncinya sendiri dan kunci semua bukunya sudah dibuka. */
+    fun canSee(repo: Repository, n: Note): Boolean =
+        (!n.locked || isOpen(n.id)) && repo.lockedBooksFor(n.bookId).all { isOpen(bookKey(it)) }
+
+    fun canSeeBook(repo: Repository, bookId: String): Boolean =
+        repo.lockedBooksFor(bookId).all { isOpen(bookKey(it)) }
 
     fun lockAll() { if (_open.value.isNotEmpty()) _open.value = emptySet() }
 

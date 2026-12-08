@@ -1444,6 +1444,10 @@ data class Book(
     val cover: String = "",
     /** Buku induk (folder bertingkat); kosong = langsung di rak. */
     val parent: String = "",
+    /** Dikunci: dibuka dengan sidik jari/wajah atau PIN HP; berlaku juga untuk isi dan sub-bukunya. */
+    val locked: Boolean = false,
+    /** Latar di dalam buku ([Backdrop]); kosong = sama dengan latar rak. */
+    val backdrop: String = "",
 )
 
 data class Note(

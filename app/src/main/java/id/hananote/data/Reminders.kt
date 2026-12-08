@@ -260,7 +260,7 @@ object Reminders {
         ensureChannel(ctx)
         val repo = Repository.get(ctx)
         val note = repo.note(e.noteId)
-        val locked = note?.locked == true
+        val locked = note != null && repo.lockedNote(note)
         val open = Intent(ctx, MainActivity::class.java)
             .setAction(HanaWidgets.ACTION_OPEN)
             .setData(Uri.parse("hananote://tenggat/${notifyId(e)}"))
@@ -369,7 +369,7 @@ object Reminders {
                 seen[e.key] = n
                 val key = if (n == 1) e.key else "${e.key}#$n"
                 val note = repo.note(e.noteId)
-                val title = (if (e.done) "✓ " else "") + (if (note?.locked == true) "Tugas (catatan terkunci)" else e.text.ifBlank { "Tugas" })
+                val title = (if (e.done) "✓ " else "") + (if (note != null && repo.lockedNote(note)) "Tugas (catatan terkunci)" else e.text.ifBlank { "Tugas" })
                 val v = ContentValues().apply {
                     put(CalendarContract.Events.CALENDAR_ID, calId)
                     put(CalendarContract.Events.TITLE, title)
