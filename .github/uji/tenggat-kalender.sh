@@ -147,8 +147,9 @@ for m in re.finditer(r'<node [^>]*>', xml):
     if not b: continue
     x0, y0, x1, y1 = map(int, b.groups())
     t = re.search(r' text="([^"]*)"', n)
-    if t and html.unescape(t.group(1)) == want: ty = (y0 + y1) // 2
+    if t and html.unescape(t.group(1)) == want: ty = (y0 + y1) // 2; tx = x1
     if 'checkable="true"' in n: sw.append(((x0 + x1) // 2, (y0 + y1) // 2))
+sw = [p for p in sw if ty is not None and p[0] > tx]
 if ty is not None and sw:
     x, y = min(sw, key=lambda p: abs(p[1] - ty)); print(x, y)
 PY

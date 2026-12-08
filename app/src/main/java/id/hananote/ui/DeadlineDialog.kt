@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -33,6 +32,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.layout.Arrangement
 import id.hananote.data.DeadlineText
 import id.hananote.data.Reminders
 import id.hananote.data.Repository
@@ -91,110 +100,136 @@ internal fun DeadlineDialog(initial: DeadlineText.Due?, onDismiss: () -> Unit, o
         onSet(due)
     }
 
-    DatePickerDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = { save() }, enabled = date.selectedDateMillis != null) { Text("Simpan") } },
-        dismissButton = {
-            Row {
-                if (initial != null) TextButton(onClick = { onSet(null) }) { Text("Hapus tenggat") }
-                TextButton(onClick = onDismiss) { Text("Batal") }
-            }
-        },
-    ) {
-        Column(Modifier.verticalScroll(rememberScrollState())) {
-            DatePicker(
-                state = date,
-                title = { Text("Tenggat tugas", Modifier.padding(start = 24.dp, top = 16.dp)) },
-                showModeToggle = true,
+    val conf = LocalConfiguration.current
+    // Tablet mendatar: kalender di kiri, jam dan Google Calendar di kanan (semua terlihat tanpa menggulir).
+    val wide = conf.screenWidthDp >= 720 && conf.screenWidthDp > conf.screenHeightDp
+    val options: @Composable () -> Unit = {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Pakai jam", Modifier.weight(1f))
+            Switch(checked = withTime, onCheckedChange = { withTime = it })
+        }
+        if (withTime) {
+            Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) { TimeInput(state = time) }
+        } else {
+            Text(
+                "Tanpa jam: diingatkan pukul 08.00 pada harinya.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 24.dp),
             )
-            HorizontalDivider()
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Pakai jam", Modifier.weight(1f))
-                Switch(checked = withTime, onCheckedChange = { withTime = it })
-            }
-            if (withTime) {
-                Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) { TimeInput(state = time) }
-            } else {
+        }
+        HorizontalDivider(Modifier.padding(top = 8.dp))
+        Row(
+            Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Masukkan ke Google Calendar")
                 Text(
-                    "Tanpa jam: diingatkan pukul 08.00 pada harinya.",
+                    "Semua tenggat ikut muncul di kalender akun Google di HP ini.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 24.dp),
                 )
             }
-            HorizontalDivider(Modifier.padding(top = 8.dp))
-            Row(
-                Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("Masukkan ke Google Calendar")
-                    Text(
-                        "Semua tenggat ikut muncul di kalender akun Google di HP ini.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(checked = calOn, onCheckedChange = { on ->
-                    calNote = null
-                    if (on) {
-                        if (Reminders.calendarAllowed(ctx)) {
-                            cals = Reminders.calendars(ctx)
-                            if (cals.isEmpty()) {
-                                calNote = "Belum ada kalender di HP ini. Tambahkan akun Google di Pengaturan › Akun, lalu coba lagi."
-                            } else {
-                                calOn = true
-                                prefs.edit().putBoolean(Reminders.PREF_CAL_ON, true).apply()
-                                Reminders.poke(ctx, 500L)
-                            }
+            Switch(checked = calOn, onCheckedChange = { on ->
+                calNote = null
+                if (on) {
+                    if (Reminders.calendarAllowed(ctx)) {
+                        cals = Reminders.calendars(ctx)
+                        if (cals.isEmpty()) {
+                            calNote = "Belum ada kalender di HP ini. Tambahkan akun Google di Pengaturan › Akun, lalu coba lagi."
                         } else {
-                            runCatching { askCal.launch(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)) }
+                            calOn = true
+                            prefs.edit().putBoolean(Reminders.PREF_CAL_ON, true).apply()
+                            Reminders.poke(ctx, 500L)
                         }
                     } else {
-                        calOn = false
-                        prefs.edit().putBoolean(Reminders.PREF_CAL_ON, false).apply()
-                        // Acara yang dibuat WInote dihapus dari kalender.
-                        Reminders.poke(ctx, 500L)
+                        runCatching { askCal.launch(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)) }
                     }
-                })
-            }
-            if (calOn && cals.isNotEmpty()) {
-                Box(Modifier.padding(start = 12.dp)) {
-                    var open by remember { mutableStateOf(false) }
-                    val cur = cals.firstOrNull { it.id == calId } ?: cals.first()
-                    TextButton(onClick = { open = true }) { Text("Kalender: ${cur.name}" + if (cur.account != cur.name) " (${cur.account})" else "") }
-                    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                        cals.forEach { cal ->
-                            DropdownMenuItem(
-                                text = {
-                                    Column {
-                                        Text(cal.name)
-                                        if (cal.account != cal.name) {
-                                            Text(cal.account, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        }
+                } else {
+                    calOn = false
+                    prefs.edit().putBoolean(Reminders.PREF_CAL_ON, false).apply()
+                    // Acara yang dibuat WInote dihapus dari kalender.
+                    Reminders.poke(ctx, 500L)
+                }
+            })
+        }
+        if (calOn && cals.isNotEmpty()) {
+            Box(Modifier.padding(start = 12.dp)) {
+                var open by remember { mutableStateOf(false) }
+                val cur = cals.firstOrNull { it.id == calId } ?: cals.first()
+                TextButton(onClick = { open = true }) { Text("Kalender: ${cur.name}" + if (cur.account != cur.name) " (${cur.account})" else "") }
+                DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                    cals.forEach { cal ->
+                        DropdownMenuItem(
+                            text = {
+                                Column {
+                                    Text(cal.name)
+                                    if (cal.account != cal.name) {
+                                        Text(cal.account, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
-                                },
-                                onClick = {
-                                    open = false
-                                    calId = cal.id
-                                    prefs.edit().putLong(Reminders.PREF_CAL_ID, cal.id).apply()
-                                    Reminders.poke(ctx, 500L)
-                                },
-                            )
-                        }
+                                }
+                            },
+                            onClick = {
+                                open = false
+                                calId = cal.id
+                                prefs.edit().putLong(Reminders.PREF_CAL_ID, cal.id).apply()
+                                Reminders.poke(ctx, 500L)
+                            },
+                        )
                     }
                 }
             }
-            calNote?.let {
-                Text(
-                    it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
-                )
+        }
+        calNote?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+            )
+        }
+    }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 6.dp,
+            modifier = Modifier.padding(16.dp).widthIn(max = if (wide) 880.dp else 420.dp),
+        ) {
+            Column {
+                if (wide) {
+                    Row(Modifier.weight(1f, fill = false)) {
+                        Box(Modifier.width(380.dp).verticalScroll(rememberScrollState())) {
+                            DatePicker(
+                                state = date,
+                                title = { Text("Tenggat tugas", Modifier.padding(start = 24.dp, top = 16.dp)) },
+                                showModeToggle = true,
+                            )
+                        }
+                        VerticalDivider()
+                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 16.dp)) { options() }
+                    }
+                } else {
+                    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                        DatePicker(
+                            state = date,
+                            title = { Text("Tenggat tugas", Modifier.padding(start = 24.dp, top = 16.dp)) },
+                            showModeToggle = true,
+                        )
+                        HorizontalDivider()
+                        options()
+                    }
+                }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.End) {
+                    if (initial != null) TextButton(onClick = { onSet(null) }) { Text("Hapus tenggat") }
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = onDismiss) { Text("Batal") }
+                    TextButton(onClick = { save() }, enabled = date.selectedDateMillis != null) { Text("Simpan") }
+                }
             }
         }
     }
