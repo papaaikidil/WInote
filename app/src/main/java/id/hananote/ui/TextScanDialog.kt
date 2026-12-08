@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -46,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
@@ -53,6 +55,7 @@ import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import id.hananote.data.CrashLog
 import id.hananote.data.Repository
+import id.hananote.ocr.QuranMatch
 import id.hananote.ocr.TextScan
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -85,7 +88,12 @@ internal fun TextScanDialog(
     // Pilihan gabung baris diingat (teks Arab berupa bait/ayat sering lebih baik tetap per baris).
     var join by remember { mutableStateOf(prefs.getBoolean("ocr_gabung", true)) }
     var text by remember { mutableStateOf("") }
+    // Ayat Al-Qur'an: hasil bacaan dicocokkan dengan teks Tanzil; [useMushaf] = tampilkan teks mushaf (bukan bacaan).
+    var quran by remember { mutableStateOf<QuranMatch.Found?>(null) }
+    var quranMiss by remember { mutableStateOf(false) }
+    var useMushaf by remember { mutableStateOf(true) }
     val clipboard = LocalClipboardManager.current
+    val uriHandler = LocalUriHandler.current
 
     fun read(load: suspend () -> List<Bitmap>) {
         error = null
@@ -112,11 +120,28 @@ internal fun TextScanDialog(
                 }
                 val all = parts.filter { it.isNotBlank() }.joinToString("\n\n")
                 CrashLog.note("pindai teks ${script.name}: ${all.length} huruf")
+                quran = null
+                quranMiss = false
+                if (script == TextScan.Script.QURAN && all.isNotBlank()) {
+                    working = "Mencocokkan dengan teks Al-Qur'an…"
+                    val found = withContext(Dispatchers.Default) {
+                        runCatching { QuranMatch.find(ctx.applicationContext, parts.filter { it.isNotBlank() }) }
+                            .onFailure { CrashLog.note("cocok Al-Qur'an gagal: ${it.message}") }
+                            .getOrNull()
+                    }
+                    quran = found
+                    quranMiss = found == null
+                    useMushaf = true
+                    CrashLog.note("pindai Al-Qur'an: ${found?.reference ?: "tidak dikenali"}")
+                    if (autoImage != null) runCatching {
+                        File(ctx.filesDir, "uji-quran.txt").writeText(found?.let { "${it.reference}\n${it.text}" } ?: "TIDAK DIKENALI")
+                    }
+                }
                 if (all.isBlank()) {
                     error = "Tidak ada teks yang terbaca. Coba foto lebih dekat dan terang, atau pilih jenis huruf yang sesuai."
                 } else {
                     raw = all
-                    text = if (join) TextScan.joinLines(all) else all
+                    text = quran?.text ?: if (join) TextScan.joinLines(all) else all
                     if (autoImage != null) runCatching { File(ctx.filesDir, "uji-ocr.txt").writeText(all) }
                 }
             } catch (e: Exception) {
@@ -178,6 +203,7 @@ internal fun TextScanDialog(
                             TextScan.Script.LATIN -> "Untuk tulisan Indonesia, Inggris, dan huruf Latin lain. Dibaca di HP, tanpa internet."
                             TextScan.Script.ARABIC -> "Untuk teks Arab cetak (kitab, buku, layar). Harakat belum tentu terbaca. Kamusnya diunduh sekali, lalu dibaca di HP tanpa internet."
                             TextScan.Script.MIXED -> "Untuk halaman yang berisi teks Arab dan terjemahan/teks Latin. Lebih lambat daripada satu jenis huruf."
+                            TextScan.Script.QURAN -> "Untuk mushaf atau ayat Al-Qur'an. Hasil bacaan dicocokkan dengan teks Al-Qur'an (Tanzil), jadi yang disisipkan adalah ayat yang persis, lengkap dengan harakat, beserta nama surat dan nomor ayat. Bisa tanpa internet setelah kamus Arab terunduh."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -212,7 +238,24 @@ internal fun TextScanDialog(
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 if (result != null) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    val found = quran
+                    if (found != null) {
+                        Text("Ayat ditemukan: ${found.reference}", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Pakai teks mushaf (lengkap dengan harakat)", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                            Switch(checked = useMushaf, onCheckedChange = {
+                                useMushaf = it
+                                text = if (it) found.text else if (join) TextScan.joinLines(result) else result
+                            })
+                        }
+                    } else if (quranMiss) {
+                        Text(
+                            "Ayatnya belum dikenali, jadi yang tampil hasil bacaan apa adanya. Coba foto lebih dekat dan terang, atau ambil beberapa baris sekaligus.",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    if (found == null || !useMushaf) Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Gabung baris jadi paragraf", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                         Switch(checked = join, onCheckedChange = {
                             join = it
@@ -226,7 +269,14 @@ internal fun TextScanDialog(
                         modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 420.dp),
                         textStyle = MaterialTheme.typography.bodyLarge,
                     )
-                    Text(
+                    if (found != null && useMushaf) {
+                        Text(
+                            "Teks Al-Qur'an: Tanzil Project (tanzil.net). Cocokkan dulu dengan gambarnya.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.clickable { runCatching { uriHandler.openUri("https://tanzil.net") } },
+                        )
+                    } else Text(
                         "Periksa dan perbaiki dulu bila ada huruf yang salah baca.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -243,7 +293,7 @@ internal fun TextScanDialog(
             Row {
                 if (result != null) {
                     TextButton(onClick = { clipboard.setText(AnnotatedString(text)) }) { Text("Salin") }
-                    TextButton(onClick = { raw = null; text = "" }) { Text("Pindai lagi") }
+                    TextButton(onClick = { raw = null; text = ""; quran = null; quranMiss = false }) { Text("Pindai lagi") }
                 }
                 TextButton(onClick = onDismiss, enabled = working == null) { Text("Tutup") }
             }

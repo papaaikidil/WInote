@@ -36,6 +36,7 @@ object TextScan {
         LATIN("Huruf Latin", emptyList()),
         ARABIC("Huruf Arab", listOf("ara")),
         MIXED("Arab + Latin", listOf("ara", "ind")),
+        QURAN("Ayat Al-Qur'an", listOf("ara")),
     }
 
     /** Perkiraan ukuran kamus (MB) untuk keterangan sebelum mengunduh. */
@@ -136,9 +137,10 @@ object TextScan {
     }
 
     /**
-     * Huruf Arab: baris-baris dicari sendiri (proyeksi mendatar), lalu tiap baris dibaca Tesseract sebagai satu baris.
-     * Pencari baris bawaan Tesseract kadang melewatkan baris Arab, dan pembacanya peka terhadap ukuran huruf, jadi
-     * tiap baris dicoba di beberapa ukuran sampai terbaca yakin.
+     * Huruf Arab: baris-baris dicari sendiri (lihat [findLines]), lalu tiap baris dipotong dan diperbesar/diperkecil
+     * sampai jarak antarbaris ±150 piksel. Gambar kecil (mis. tangkapan layar 750 piksel) jadi ikut diperbesar.
+     * Potongan dibaca sebagai satu blok; baris harakat yang terbaca sebagai baris tersendiri (sedikit huruf, tidak
+     * yakin) dibuang, baris teksnya dipakai.
      */
     private fun tesseract(ctx: Context, bitmap: Bitmap, script: Script, onLine: (Int, Int) -> Unit): String {
         val api = TessBaseAPI()
@@ -146,22 +148,26 @@ object TextScan {
             if (!api.init(dataDir(ctx).path, script.langs.joinToString("+"), TessBaseAPI.OEM_LSTM_ONLY)) {
                 throw IllegalStateException("Kamus huruf Arab belum siap.")
             }
-            val lines = findLines(bitmap)
+            val found = findLines(bitmap)
+            val lines = found.lines
             if (lines.isEmpty()) return ""
-            log("${lines.size} baris")
-            api.pageSegMode = TessBaseAPI.PageSegMode.PSM_SINGLE_LINE
+            log("${lines.size} baris, jarak ${found.pitch}")
+            api.pageSegMode = TessBaseAPI.PageSegMode.PSM_SINGLE_BLOCK
             val out = StringBuilder()
-            val gaps = lines.zipWithNext { p, q -> q.top - p.bottom }.sorted()
+            val gaps = lines.zipWithNext { p, q -> q.ink.top - p.ink.bottom }.sorted()
             val medGap = gaps.getOrNull(gaps.size / 2) ?: 0
+            var prev: Band? = null
             lines.forEachIndexed { i, ln ->
                 onLine(i + 1, lines.size)
-                val text = readLine(api, bitmap, ln)
+                val text = readBand(api, bitmap, ln, found.pitch)
                 if (text.isBlank()) return@forEachIndexed
-                if (out.isNotEmpty()) {
-                    val gap = ln.top - lines[i - 1].bottom
-                    out.append(if (gaps.size >= 2 && gap > max(medGap * 1.8f, ln.height() * 0.9f)) "\n\n" else "\n")
+                val p = prev
+                if (p != null && out.isNotEmpty()) {
+                    val gap = ln.ink.top - p.ink.bottom
+                    out.append(if (gaps.size >= 2 && gap > max(medGap * 1.8f, ln.ink.height() * 0.9f) && gap > found.pitch * 0.6f) "\n\n" else "\n")
                 }
                 out.append(text)
+                prev = ln
             }
             return out.toString().trim()
         } finally {
@@ -169,20 +175,24 @@ object TextScan {
         }
     }
 
-    /** Satu baris: dicoba dengan tinggi baris 40, 30, 54, lalu 24 piksel; yang pertama yakin (≥ 60) dipakai. */
-    private fun readLine(api: TessBaseAPI, src: Bitmap, r: android.graphics.Rect): String {
-        val h = r.height().coerceAtLeast(1)
-        val padY = (h * 0.25f).roundToInt()
-        val padX = (h * 0.6f).roundToInt()
+    /**
+     * Satu pita baris: diskalakan agar jarak antarbaris ±150 piksel (lalu 110 bila kurang yakin). Dari baris-baris
+     * yang dikenali Tesseract di dalam potongan, yang terbanyak hurufnya × keyakinannya dipakai, ditambah baris lain
+     * yang sama panjang dan yakin (bila satu pita ternyata berisi dua baris).
+     */
+    private fun readBand(api: TessBaseAPI, src: Bitmap, b: Band, pitch: Int): String {
+        val padY = (pitch * 0.2f).roundToInt()
+        val padX = (pitch * 0.5f).roundToInt()
         val crop = android.graphics.Rect(
-            (r.left - padX).coerceAtLeast(0), (r.top - padY).coerceAtLeast(0),
-            (r.right + padX).coerceAtMost(src.width), (r.bottom + padY).coerceAtMost(src.height),
+            (b.ink.left - padX).coerceAtLeast(0), (b.cut.top - padY).coerceAtLeast(0),
+            (b.ink.right + padX).coerceAtMost(src.width), (b.cut.bottom + padY).coerceAtMost(src.height),
         )
         if (crop.width() < 4 || crop.height() < 4) return ""
         var best = ""
-        var bestConf = -1
-        for (target in intArrayOf(40, 30, 54, 24)) {
-            val k = (target.toFloat() / h).coerceIn(0.2f, 4f)
+        var bestScore = 0f
+        var bestConf = 0f
+        for (target in intArrayOf(150, 110)) {
+            val k = minOf(target.toFloat() / pitch, 5000f / crop.width(), 4f).coerceAtLeast(0.25f)
             val w = max(1, (crop.width() * k).roundToInt())
             val hh = max(1, (crop.height() * k).roundToInt())
             val img = Bitmap.createBitmap(w, hh, Bitmap.Config.ARGB_8888)
@@ -191,21 +201,47 @@ object TextScan {
                 drawBitmap(src, crop, android.graphics.Rect(0, 0, w, hh), Paint(Paint.FILTER_BITMAP_FLAG))
             }
             api.setImage(img)
-            val text = api.getUTF8Text().orEmpty().replace('\n', ' ').trim()
-            val conf = if (text.isBlank()) 0 else api.meanConfidence()
+            api.getUTF8Text()
+            val lines = ArrayList<Triple<String, Float, Int>>()
+            api.resultIterator?.let { ri ->
+                try {
+                    ri.begin()
+                    do {
+                        val t = ri.getUTF8Text(TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE)?.replace('\n', ' ')?.trim().orEmpty()
+                        if (t.isNotEmpty()) lines.add(Triple(t, ri.confidence(TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE), t.count { c -> c.isLetter() }))
+                    } while (ri.next(TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE))
+                } finally {
+                    ri.delete()
+                }
+            }
             api.clear()
             img.recycle()
-            if (conf > bestConf && text.isNotBlank()) { best = text; bestConf = conf }
-            if (conf >= 60) break
+            val top = lines.maxByOrNull { it.second * it.third } ?: continue
+            val keep = lines.filter { it === top || (it.third >= top.third * 0.5f && it.second >= 50f) }
+            val score = keep.sumOf { (it.second * it.third).toDouble() }.toFloat()
+            if (score > bestScore) {
+                bestScore = score
+                bestConf = top.second
+                best = keep.joinToString(" ") { it.first }
+                if (top.third < 3) best = ""
+            }
+            if (top.second >= 75f) break
         }
-        return if (bestConf >= 30) best else ""
+        return if (bestConf >= 25f) best else ""
     }
 
+    /** Satu baris: [cut] = batas potong (antara dua baris), [ink] = bagian yang bertinta. */
+    private class Band(val cut: android.graphics.Rect, val ink: android.graphics.Rect)
+
+    private class Lines(val lines: List<Band>, val pitch: Int)
+
     /**
-     * Letak baris teks di gambar: piksel gelap (ambang Otsu) dihitung per baris piksel pada salinan kecil; pita
-     * berturut-turut = baris. Pita tipis (titik, harakat) dan celah kecil digabung ke baris terdekat.
+     * Letak baris teks. Piksel gelap (ambang Otsu) dihitung per baris piksel pada salinan kecil. Jarak antarbaris
+     * dicari dari autokorelasi profil itu, lalu tiap puncak tinta = satu baris, dipotong di titik tersepi di antara
+     * dua puncak. Cara ini tahan terhadap harakat dan tanda waqaf yang mengisi celah antarbaris (mushaf).
+     * Bila jaraknya tidak jelas (mis. hanya satu baris), dipakai cara lama: pita bertinta berturut-turut.
      */
-    private fun findLines(src: Bitmap): List<android.graphics.Rect> {
+    private fun findLines(src: Bitmap): Lines {
         val k = minOf(1f, 1400f / src.width)
         val small = if (k < 1f) Bitmap.createScaledBitmap(src, max(1, (src.width * k).roundToInt()), max(1, (src.height * k).roundToInt()), true) else src
         val w = small.width
@@ -222,31 +258,102 @@ object TextScan {
         }
         val thr = otsu(hist, gray.size)
         val rowInk = IntArray(h)
-        val rowMin = IntArray(h) { w }
-        val rowMax = IntArray(h) { -1 }
         for (y in 0 until h) {
             var n = 0
             val o = y * w
-            for (x in 0 until w) if (gray[o + x] < thr) {
-                n++
-                if (x < rowMin[y]) rowMin[y] = x
-                if (x > rowMax[y]) rowMax[y] = x
-            }
+            for (x in 0 until w) if (gray[o + x] < thr) n++
             rowInk[y] = n
         }
         val noise = max(1, (w * 0.001f).roundToInt())
-        val bands = ArrayList<IntArray>()
+        fun toBand(t: Int, b: Int): Band? {
+            // Bagian bertinta di dalam pita (untuk lebar potongan dan celah paragraf).
+            var y0 = t
+            while (y0 < b && rowInk[y0] <= noise) y0++
+            var y1 = b - 1
+            while (y1 > y0 && rowInk[y1] <= noise) y1--
+            if (y0 >= b) return null
+            var x0 = w
+            var x1 = -1
+            for (y in y0..y1) {
+                val o = y * w
+                for (x in 0 until w) if (gray[o + x] < thr) { if (x < x0) x0 = x; if (x > x1) x1 = x; }
+            }
+            if (x1 < 0) return null
+            fun sx(v: Int) = (v / k).roundToInt().coerceIn(0, src.width)
+            fun sy(v: Int) = (v / k).roundToInt().coerceIn(0, src.height)
+            return Band(
+                android.graphics.Rect(0, sy(t), src.width, sy(b)),
+                android.graphics.Rect(sx(x0), sy(y0), sx(x1 + 1), sy(y1 + 1)),
+            )
+        }
+        // Profil dihaluskan, lalu autokorelasi untuk jarak antarbaris.
+        val r = 2
+        val sm = FloatArray(h) { y ->
+            var s = 0
+            val a = max(0, y - r)
+            val b = minOf(h, y + r + 1)
+            for (j in a until b) s += rowInk[j]
+            s.toFloat() / (b - a)
+        }
+        val mean = sm.average().toFloat()
+        val dev = FloatArray(h) { sm[it] - mean }
+        val maxLag = h / 2
+        val ac = FloatArray(maxLag)
+        for (lag in 0 until maxLag) {
+            var s = 0.0
+            for (y in 0 until h - lag) s += dev[y] * dev[y + lag]
+            ac[lag] = (s / (h - lag)).toFloat()
+        }
+        var bestAc = 0f
+        for (lag in 8 until maxLag) if (ac[lag] > bestAc) bestAc = ac[lag]
+        var pitch = -1
+        for (lag in 8 until maxLag - 1) {
+            if (ac[lag] > ac[lag - 1] && ac[lag] >= ac[lag + 1] && ac[lag] > 0.5f * bestAc) { pitch = lag; break }
+        }
+        if (pitch > 0 && ac[0] > 0f && ac[pitch] >= 0.3f * ac[0]) {
+            val mx = sm.maxOrNull() ?: 0f
+            val win = max(2, (pitch * 0.35f).roundToInt())
+            val peaks = ArrayList<Int>()
+            for (y in 0 until h) {
+                if (sm[y] < 0.25f * mx) continue
+                var isMax = true
+                for (j in max(0, y - win) until minOf(h, y + win + 1)) if (sm[j] > sm[y]) { isMax = false; break }
+                if (!isMax) continue
+                if (peaks.isNotEmpty() && y - peaks.last() < pitch * 0.6f) {
+                    if (sm[y] > sm[peaks.last()]) peaks[peaks.size - 1] = y
+                } else peaks.add(y)
+            }
+            if (peaks.size >= 2) {
+                val cuts = peaks.zipWithNext { a, b ->
+                    var m = Int.MAX_VALUE
+                    for (y in a until b) if (rowInk[y] < m) m = rowInk[y]
+                    val idx = (a until b).filter { rowInk[it] == m }
+                    idx[idx.size / 2]
+                }
+                val bands = peaks.indices.mapNotNull { i ->
+                    var t = if (i > 0) cuts[i - 1] else peaks[i]
+                    if (i == 0) { val lim = max(0, (peaks[i] - pitch * 1.0f).roundToInt()); while (t > lim && rowInk[t - 1] > noise) t-- }
+                    var b = if (i < cuts.size) cuts[i] else peaks[i]
+                    if (i == peaks.size - 1) { val lim = minOf(h, (peaks[i] + pitch * 1.0f).roundToInt()); while (b < lim && rowInk[b] > noise) b++ }
+                    if (i == 0) t = max(0, minOf(t, (peaks[i] - pitch * 0.5f).roundToInt()))
+                    if (i == peaks.size - 1) b = minOf(h, max(b, (peaks[i] + pitch * 0.5f).roundToInt()))
+                    toBand(t, b)
+                }
+                return Lines(bands, max(8, (pitch / k).roundToInt()))
+            }
+        }
+        // Cara lama: pita bertinta berturut-turut, pita tipis (titik, harakat) dan celah kecil digabung.
+        val runs = ArrayList<IntArray>()
         var start = -1
         for (y in 0..h) {
             val on = y < h && rowInk[y] > noise
             if (on && start < 0) start = y
-            if (!on && start >= 0) { bands.add(intArrayOf(start, y)); start = -1 }
+            if (!on && start >= 0) { runs.add(intArrayOf(start, y)); start = -1 }
         }
-        if (bands.isEmpty()) return emptyList()
-        val heights = bands.map { it[1] - it[0] }.sorted()
+        if (runs.isEmpty()) return Lines(emptyList(), 40)
+        val heights = runs.map { it[1] - it[0] }.sorted()
         val med = heights[heights.size / 2].coerceAtLeast(2)
-        // Gabung berulang sampai tidak ada lagi yang perlu digabung.
-        var cur: List<IntArray> = bands
+        var cur: List<IntArray> = runs
         while (true) {
             val merged = ArrayList<IntArray>()
             for (b in cur) {
@@ -258,15 +365,10 @@ object TextScan {
             if (merged.size == cur.size) { cur = merged; break }
             cur = merged
         }
-        return cur.filter { it[1] - it[0] >= max(3, med / 3) }.map { b ->
-            var x0 = w
-            var x1 = -1
-            for (y in b[0] until b[1]) { if (rowMin[y] < x0) x0 = rowMin[y]; if (rowMax[y] > x1) x1 = rowMax[y] }
-            android.graphics.Rect(
-                (x0 / k).roundToInt(), (b[0] / k).roundToInt(),
-                ((x1 + 1) / k).roundToInt().coerceAtMost(src.width), (b[1] / k).roundToInt().coerceAtMost(src.height),
-            )
-        }
+        val kept = cur.filter { it[1] - it[0] >= max(3, med / 3) }
+        val hs = kept.map { it[1] - it[0] }.sorted()
+        val lineH = hs.getOrNull(hs.size / 2) ?: med
+        return Lines(kept.mapNotNull { toBand(it[0], it[1]) }, max(8, (lineH / k).roundToInt()))
     }
 
     private fun otsu(hist: IntArray, total: Int): Int {
