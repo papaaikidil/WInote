@@ -289,7 +289,7 @@ object Reminders {
         // Hanya mencentang (kotak kosong); yang sudah dicentang dibiarkan.
         val text = if (e.sticky) content.items.firstOrNull { it is StickyItem && it.id == e.itemId }?.let { (it as StickyItem).text }
         else content.texts.getOrNull(e.index)?.text
-        if (text != null && text == e.full && text.getOrNull(e.at) != TextLists.BOX[0]) return
+        if (text != null && text == e.text && text.getOrNull(e.at) != TextLists.BOX[0]) return
         if (repo.toggleCheckInFile(e)) {
             runCatching { HanaWidgets.refreshNote(ctx, e.noteId) }
             poke(ctx, 500L)
