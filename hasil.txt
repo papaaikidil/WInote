@@ -1,0 +1,8 @@
+== tenggat + pilihan kalender
+jendela masih terbuka 3 detik sesudah keyboard turun: ya
+saklar kalender: 2060 546
+jendela masih terbuka saat pilihan kalender terbuka: TIDAK
+jendela masih terbuka sesudah memilih kalender: ya
+teks: ☐ Kirim laporan ⏰ 8 Des 2026 09.00 
+Row: 0 title=Kirim laporan, dtstart=1796720400000, calendar_id=1
+selesai
