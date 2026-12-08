@@ -1,0 +1,7 @@
+total 13332
+drwxr-xr-x  2 runner runner     4096 Dec  8 14:01 .
+drwxr-xr-x 10 runner runner     4096 Dec  8 14:01 ..
+-rw-r--r--  1 runner runner 11447714 Dec  8 14:01 ara-best.traineddata.gz
+-rw-r--r--  1 runner runner        0 Dec  8 14:01 daftar.txt
+-rw-r--r--  1 runner runner   794910 Dec  8 14:01 quran-simple-clean.txt
+-rw-r--r--  1 runner runner  1396684 Dec  8 14:01 quran-uthmani.txt
