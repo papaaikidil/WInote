@@ -1935,3 +1935,17 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 - **Arab + Latin** tidak lagi mengunduh kamus Indonesia tambahan (±6 MB lebih hemat).
 - Diuji di emulator dengan foto kutipan dari Mas Wildan: 8 baris Latin terbaca benar, 7 baris Arab terbaca dengan
   sebagian huruf salah (tulisan tangan Arab memang sulit bagi Tesseract). Belum diuji di HP asli.
+
+## Perubahan 0.1.179: Salin dan tempel antar aplikasi
+
+- Dulu **Salin/Potong/Tempel** di halaman hanya memakai papan klip di dalam WInote, jadi tidak bisa ditempel di
+  aplikasi lain, dan salinan dari aplikasi lain tidak bisa ditempel di WInote. Sekarang keduanya memakai papan klip
+  Android juga.
+- **WInote → aplikasi lain**: kotak teks yang disalin jadi **teks biasa**; tulisan tangan, gambar, bentuk, tabel, dan
+  benda lain jadi **gambar PNG** (apa yang terlihat di halaman, dipotong pas). Bila yang dipilih campuran teks dan
+  gambar, keduanya dibawa dan aplikasi tujuan mengambil yang cocok.
+- **Aplikasi lain → WInote**: tahan di tempat kosong → **Tempel**. Teks jadi kotak teks baru di titik itu; gambar jadi
+  gambar di halaman. Menu Tempel muncul juga bila yang ada hanya salinan dari aplikasi lain.
+- Salinan terbaru yang menang: bila terakhir menyalin di aplikasi lain, itu yang ditempel; bila terakhir menyalin di
+  WInote, yang ditempel salinan utuhnya (tetap bisa disunting, bukan gambar).
+- Diuji di emulator (papan klip sistem diperiksa langsung); belum diuji dengan aplikasi lain sungguhan di HP.
