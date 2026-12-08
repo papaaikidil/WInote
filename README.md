@@ -1961,3 +1961,12 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 - Pindai dari rak (membuat catatan baru) tidak berubah.
 - Diuji di emulator dengan hasil pindaian tiruan (pemindai kamera Google tidak bisa dijalankan di emulator); belum
   diuji dengan kamera sungguhan.
+
+## Perubahan 0.1.181: Objek terkunci: geser jari menggeser kertas
+
+- Objek yang terkunci tetap bisa **dipilih** di mode Pilih (ketuk, atau tahan untuk menu), tetapi tidak bisa digeser.
+  Bila **jari** menggeser di atas objek terkunci, yang bergeser **kertasnya** (objek tetap di tempat dan tetap
+  terpilih), jadi tidak ada lagi pemberitahuan "Terkunci, jadi tidak bergeser" untuk jari.
+- Pena yang menyeret objek terkunci tetap tidak memindahkannya dan memberi pemberitahuan seperti sebelumnya.
+- Diuji di emulator: geser jari di atas gambar terkunci menggeser halaman (objek tidak berpindah, tetap terpilih),
+  ketuk memilihnya lagi, dan sesudah Buka kunci seretan memindahkan gambar.
