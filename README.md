@@ -1888,3 +1888,5 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
   turun ketika daftar kalender dibuka, dan WInote menganggap ketikan sudah selesai. Sekarang selama jendela tenggat
   terbuka, ketikan tidak diakhiri; keyboard muncul lagi sesudah jendela ditutup.
 - Daftar kalender menampilkan nama kalender dan akunnya di dua baris.
+- Di tablet mendatar, jendela tenggat dibagi dua: kalender di kiri, jam dan Google Calendar di kanan, jadi semuanya
+  terlihat tanpa menggulir. Di HP tetap satu kolom.
