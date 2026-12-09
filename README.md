@@ -2003,3 +2003,10 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 - Mengetuk link ke catatan lain di dalam WInote kini langsung membuka **mode berdampingan**: catatan tujuan muncul di samping (tepat di halaman yang dituju bila link menunjuk halaman), catatan yang sedang ditulis tetap terbuka. Dulu catatan tujuan membuka layar penuh dan meninggalkan catatan asal.
 - Link ke halaman di catatan yang sama tetap melompat ke halaman itu. Link ke karya gambar tetap dibuka penuh (gambar tidak bisa berdampingan).
 - Bila catatan itu sudah terbuka di samping, halamannya dimuat ulang ke halaman tujuan. Diuji di emulator.
+
+## Perubahan 0.1.189: Hapus latar untuk kaligrafi dan tulisan
+
+- Di **Hapus latar** ada cara ketiga, **Tulisan**: hanya tinta yang dipertahankan, kertasnya hilang (termasuk di dalam huruf, sela-sela kaligrafi, dan kertas yang bayangannya tidak rata). Hasilnya PNG berwarna tinta asli dengan tepi halus tanpa pinggiran putih.
+- Ada penggeser **Kepekaan tulisan**: ke kanan bila goresan tipis ikut hilang, ke kiri bila masih ada noda kertas. Ambang dasarnya dicari otomatis.
+- Cocok untuk kaligrafi Arab, tulisan tangan, dan cap di atas kertas terang. Tulisan terang di atas latar gelap belum didukung.
+- Diuji di emulator dengan foto kaligrafi basmalah di atas kertas krem bernoda bayangan: hasilnya tulisan hijau transparan. Pengukuran angka dibandingkan dengan aslinya hanya dilakukan di komputer (kecocokan 98%).
