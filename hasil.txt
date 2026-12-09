@@ -1,0 +1,4 @@
+== hapus latar tulisan
+ADA: Tulisan
+ADA: Kepekaan tulisan
+selesai
