@@ -142,6 +142,7 @@ d.ellipse([400, 200, 800, 600], fill=(255, 120, 0))
 im.save('/tmp/foto.jpg', quality=90)
 PY
 taruh /tmp/foto.jpg foto.jpg
+adb shell "run-as $PKG sh -c 'mkdir -p cache/foto && cp files/foto.jpg cache/foto/foto-uji.jpg'" < /dev/null
 adb shell am start -W -n $PKG/id.hananote.MainActivity -a id.hananote.action.NEW_NOTE >/dev/null 2>&1
 sleep 8
 lihat sebelum
@@ -154,7 +155,7 @@ echo "$PK" | grep -q "id.hananote.app" && echo "TOMBOL KAMERA TIDAK MEMBUKA APA-
 for k in 1 2 3; do adb shell input keyevent 4; sleep 2; done
 adb shell am start -W -n $PKG/id.hananote.MainActivity >/dev/null 2>&1; sleep 4
 adb shell am start -W -n $PKG/id.hananote.MainActivity -a id.hananote.action.NEW_NOTE >/dev/null 2>&1; sleep 6
-perintah foto-uji:foto.jpg 5
+perintah foto-uji:../cache/foto/foto-uji.jpg 6
 lihat foto-tersisip
 python3 - "$OUT"/*foto-tersisip.png <<'PY' | tee -a $OUT/hasil.txt
 import sys

@@ -1633,10 +1633,13 @@ class EditorController(private val repo: Repository, val noteId: String) {
         }
     }
 
-    /** Foto dari kamera: disisipkan seperti gambar dari galeri, lalu berkas sementaranya dihapus. */
+    /**
+     * Foto dari kamera: disisipkan seperti gambar dari galeri. Berkas sementaranya TIDAK dihapus di sini karena
+     * gambar dibaca di latar (dulu dihapus langsung sehingga muncul "Gambar tidak bisa dibuka"); foto lama
+     * dibersihkan saat kamera dibuka berikutnya.
+     */
     fun insertPhoto(context: Context, file: File) {
         if (file.length() > 0) insertImage(context, Uri.fromFile(file)) else notice = "Fotonya tidak jadi diambil."
-        runCatching { if (file.parentFile?.name == "foto") file.delete() }
     }
 
     fun insertImage(context: Context, uri: Uri) {
@@ -6555,7 +6558,9 @@ fun EditorScreen(
         if (f != null) { if (ok) c.insertPhoto(context, f) else f.delete() }
     }
     fun launchCamera() {
-        val f = File(File(context.cacheDir, "foto").apply { mkdirs() }, "foto-${System.currentTimeMillis()}.jpg")
+        val dir = File(context.cacheDir, "foto").apply { mkdirs() }
+        dir.listFiles()?.forEach { if (System.currentTimeMillis() - it.lastModified() > 3_600_000L) it.delete() }
+        val f = File(dir, "foto-${System.currentTimeMillis()}.jpg")
         photoFile = f
         val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", f)
         if (runCatching { takePhoto.launch(uri) }.isFailure) { photoFile = null; c.notice = "Aplikasi kamera tidak ditemukan." }
