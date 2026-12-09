@@ -1990,3 +1990,10 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 
 - Foto dari **Sisipkan → Kamera** gagal dengan "Gambar tidak bisa dibuka" karena berkas foto sementara dihapus sebelum gambarnya selesai dibaca (pembacaan jalan di latar). Kini berkas dibiarkan dan foto lama (lebih dari 1 jam) dibersihkan saat kamera dibuka lagi.
 - Uji emulator kini memakai berkas di `cache/foto/` seperti jalur kamera sungguhan.
+
+## Perubahan 0.1.187: Pilih banyak buku dan catatan
+
+- Di rak dan di dalam buku: tahan buku atau catatan → **Pilih banyak**. Lalu ketuk yang lain untuk menambah atau mengurangi pilihan (tanda centang di pojok kartu).
+- Bilah atas berubah jadi "N dipilih" dengan tombol: **Pilih semua**, **Pindahkan**, **Hapus**, dan menu ⋮ (**Sematkan/Lepas sematan**, **Kunci/Lepas kunci**; kunci hanya minta sidik jari/PIN sekali untuk semuanya).
+- Hapus banyak masuk ke Sampah seperti biasa (buku beserta isinya). Memindah buku tidak bisa ke dalam dirinya sendiri. Tombol kembali atau ✕ membatalkan pilihan.
+- Diuji di emulator tablet: pilih 3 catatan, hitungan benar, hapus sekaligus lalu mode pilih selesai. Pindah, sematkan, kunci, dan pilih buku belum diuji di emulator/HP asli.
