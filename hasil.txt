@@ -1,0 +1,3 @@
+== hapus latar otomatis tulisan
+TERDETEKSI TULISAN OK
+selesai
