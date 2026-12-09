@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Rumus di tabel (jendela Rumus, ketik "=...", hasil ikut berubah, Jumlahkan sel terpilih) dan dua catatan
-# berdampingan (buka, tulis dengan pena di samping, kunci, tukar, seret pembatas, tegak, buka ulang, tutup).
+# Pindai teks: Huruf Latin dibaca di HP; pilihan Google Lens tampil dan, tanpa Lens di emulator, memberi pesan.
 set -x
 PKG=id.hananote.app
 OUT=uji-hasil
@@ -133,57 +132,25 @@ ke_rak() { for k in 1 2 3 4; do find_node "WInote" | grep -q . && return 0; bali
 kunci_status() { baca hana/notes.json | python3 -c "import json,sys; print([n.get('locked',False) for n in json.load(sys.stdin) if n['id']=='$1'])"; }
 
 
-echo "== pindai ayat Al-Qur'an" | tee -a $OUT/hasil.txt
-taruh .github/uji/aset/kursi.png kursi.png
-taruh .github/uji/aset/ocr-arab.png ocr-arab.png
+echo "== pindai teks: Latin dan Google Lens" | tee -a $OUT/hasil.txt
+taruh .github/uji/aset/ocr-latin.png ocr-latin.png
 adb shell am start -W -n $PKG/id.hananote.MainActivity -a id.hananote.action.NEW_NOTE >/dev/null 2>&1
 sleep 8
-tunggu_ocr() { for k in $(seq 1 ${1:-30}); do baca uji-ocr.txt | grep -q . && return 0; sleep 4; done; echo "OCR tidak selesai" | tee -a $OUT/hasil.txt; }
-# 1. Ayat Kursi (gambar mushaf dari pemakai) dengan pilihan Ayat Al-Qur'an.
-adb shell "run-as $PKG rm -f files/uji-ocr.txt files/uji-quran.txt" < /dev/null
-t0=$(date +%s)
-perintah pindai-teks:QURAN:kursi.png 8
-lihat unduh-kamus
-tunggu_ocr 60
-sleep 3
-echo "waktu baca+cocok: $(( $(date +%s) - t0 )) detik (termasuk unduh kamus)" | tee -a $OUT/hasil.txt
-lihat hasil-quran
-echo "-- bacaan mentah:" | tee -a $OUT/hasil.txt; baca uji-ocr.txt | tee -a $OUT/hasil.txt; echo | tee -a $OUT/hasil.txt
-echo "-- cocok:" | tee -a $OUT/hasil.txt; baca uji-quran.txt | tee -a $OUT/hasil.txt; echo | tee -a $OUT/hasil.txt
-tap_node "Pakai teks mushaf (lengkap dengan harakat)" 2
-lihat bacaan-mentah
-tap_node "Pakai teks mushaf (lengkap dengan harakat)" 2
-tap_node "Sisipkan ke halaman" 3
-lihat quran-disisipkan
-perintah teks-halaman 2
-echo "-- teks di halaman:" | tee -a $OUT/hasil.txt; baca uji-teks.txt | tee -a $OUT/hasil.txt; echo | tee -a $OUT/hasil.txt
-# 2. Gambar yang sama dengan Huruf Arab biasa (tanpa pencocokan), kamus sudah ada.
-adb shell "run-as $PKG rm -f files/uji-ocr.txt files/uji-quran.txt" < /dev/null
-t0=$(date +%s)
-perintah pindai-teks:ARABIC:kursi.png 4
-tunggu_ocr 60
-echo "waktu baca (Arab): $(( $(date +%s) - t0 )) detik" | tee -a $OUT/hasil.txt
-lihat hasil-arab-kursi
-echo "-- arab kursi:" | tee -a $OUT/hasil.txt; baca uji-ocr.txt | tee -a $OUT/hasil.txt; echo | tee -a $OUT/hasil.txt
-tap_node "Tutup" 2
-# 3. Teks Arab biasa tetap terbaca semua barisnya; dua baris pertamanya Al-Fatihah 1–2, baris ketiga bukan ayat.
 adb shell "run-as $PKG rm -f files/uji-ocr.txt" < /dev/null
-adb shell "run-as $PKG sh -c 'rm -f files/uji-pita/*'" < /dev/null
-perintah pindai-teks:ARABIC:ocr-arab.png 4
-tunggu_ocr 45
-mkdir -p $OUT/pita
-for f in $(adb shell "run-as $PKG ls files/uji-pita" < /dev/null | tr -d '\r'); do adb exec-out run-as $PKG cat files/uji-pita/$f > $OUT/pita/$f; done
-ls -la $OUT/pita | tee -a $OUT/hasil.txt
-echo "-- arab biasa:" | tee -a $OUT/hasil.txt; baca uji-ocr.txt | tee -a $OUT/hasil.txt; echo | tee -a $OUT/hasil.txt
+perintah pindai-teks:LATIN:ocr-latin.png 6
+for k in $(seq 1 15); do baca uji-ocr.txt | grep -q . && break; sleep 3; done
+lihat latin
+echo "-- latin:" | tee -a $OUT/hasil.txt; baca uji-ocr.txt | tee -a $OUT/hasil.txt; echo | tee -a $OUT/hasil.txt
 tap_node "Tutup" 2
-adb shell "run-as $PKG rm -f files/uji-ocr.txt files/uji-quran.txt" < /dev/null
-perintah pindai-teks:QURAN:ocr-arab.png 4
-tunggu_ocr 45
-sleep 2
-lihat fatihah
-echo "-- quran pada ocr-arab (harusnya Al-Fatihah 1–2):" | tee -a $OUT/hasil.txt; baca uji-quran.txt | tee -a $OUT/hasil.txt; echo | tee -a $OUT/hasil.txt
-tap_node "Tutup" 2
-adb shell "run-as $PKG sh -c 'cat files/crash/* 2>/dev/null'" < /dev/null > $OUT/app-crash.txt
+perintah pindai-teks:LATIN:tidak-ada.png 5
+tap_node "Huruf lain (Google Lens)" 2
+lihat lens
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml $OUT/lens.xml >/dev/null 2>&1
+for t in "Huruf Latin" "Huruf lain (Google Lens)" "Buka Google Lens"; do grep -q "text=\"$t\"" $OUT/lens.xml && echo "ADA: $t" | tee -a $OUT/hasil.txt || echo "HILANG: $t" | tee -a $OUT/hasil.txt; done
+for t in "Ayat Al-Qur" "Huruf Arab" "Arab + Latin" "Google (internet)"; do grep -q "$t" $OUT/lens.xml && echo "MASIH ADA: $t" | tee -a $OUT/hasil.txt; done
+tap_node "Buka Google Lens" 3
+lihat sesudah-lens
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml $OUT/sesudah.xml >/dev/null 2>&1
+grep -q "Google Lens tidak ditemukan" $OUT/sesudah.xml && echo "PESAN TANPA LENS OK" | tee -a $OUT/hasil.txt || echo "SESUDAH LENS: dialog tertutup/pindah (Lens terbuka?)" | tee -a $OUT/hasil.txt
 adb logcat -d -b crash > $OUT/crash.txt 2>&1
-adb logcat -d | grep -iE "WInoteOcr|tesseract|TessBaseAPI|FATAL" | tail -40 > $OUT/logcat-ocr.txt
 echo selesai | tee -a $OUT/hasil.txt

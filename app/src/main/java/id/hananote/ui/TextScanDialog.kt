@@ -7,7 +7,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -26,10 +25,10 @@ import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -47,17 +46,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import id.hananote.data.CrashLog
 import id.hananote.data.Repository
-import id.hananote.ocr.CloudOcr
-import id.hananote.ocr.QuranMatch
 import id.hananote.ocr.TextScan
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -80,83 +75,42 @@ internal fun TextScanDialog(
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val prefs = remember { Repository.get(ctx).prefs }
-    var script by remember {
-        mutableStateOf(autoScript ?: runCatching { TextScan.Script.valueOf(prefs.getString("ocr_script", "LATIN")!!) }.getOrDefault(TextScan.Script.LATIN).let { if (it in TextScan.CHOICES) it else TextScan.Script.CLOUD })
-    }
+    var lens by remember { mutableStateOf(false) }
+    val script = TextScan.Script.LATIN
     var working by remember { mutableStateOf<String?>(null) }
-    var progress by remember { mutableStateOf<Float?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var raw by remember { mutableStateOf<String?>(null) }
     // Pilihan gabung baris diingat (teks Arab berupa bait/ayat sering lebih baik tetap per baris).
     var join by remember { mutableStateOf(prefs.getBoolean("ocr_gabung", true)) }
     var text by remember { mutableStateOf("") }
-    // Ayat Al-Qur'an: hasil bacaan dicocokkan dengan teks Tanzil; [useMushaf] = tampilkan teks mushaf (bukan bacaan).
-    var cloudKey by remember { mutableStateOf(CloudOcr.key(ctx)) }
-    var quran by remember { mutableStateOf<QuranMatch.Found?>(null) }
-    var quranMiss by remember { mutableStateOf(false) }
-    var useMushaf by remember { mutableStateOf(true) }
     val clipboard = LocalClipboardManager.current
-    val uriHandler = LocalUriHandler.current
 
     fun read(load: suspend () -> List<Bitmap>) {
         error = null
-        if (script == TextScan.Script.CLOUD && !CloudOcr.hasKey(ctx)) { error = "Isi kunci API Google dulu."; return }
-        prefs.edit().putString("ocr_script", script.name).apply()
         scope.launch {
             try {
-                if (TextScan.missing(ctx, script).isNotEmpty()) {
-                    working = "Mengunduh kamus huruf Arab (sekali saja, ±${TextScan.missingMb(ctx, script)} MB)…"
-                    progress = 0f
-                    TextScan.ensureData(ctx.applicationContext, script) { p -> progress = p }
-                }
                 working = "Membaca gambar…"
-                progress = null
                 val images = withContext(Dispatchers.IO) { load() }
                 if (images.isEmpty()) { error = "Gambarnya tidak bisa dibuka."; return@launch }
                 val parts = ArrayList<String>()
                 images.forEachIndexed { i, bmp ->
-                    val page = if (images.size > 1) "halaman ${i + 1} dari ${images.size}, " else ""
-                    working = "Membaca teks…"
-                    parts.add(TextScan.tidy(TextScan.recognize(ctx.applicationContext, bmp, script) { k, n ->
-                        working = "Membaca ${page}baris $k dari $n…"
-                    }))
+                    working = if (images.size > 1) "Membaca halaman ${i + 1} dari ${images.size}…" else "Membaca teks…"
+                    parts.add(TextScan.tidy(TextScan.recognize(bmp)))
                     bmp.recycle()
                 }
                 val all = parts.filter { it.isNotBlank() }.joinToString("\n\n")
-                CrashLog.note("pindai teks ${script.name}: ${all.length} huruf")
-                quran = null
-                quranMiss = false
-                if (script == TextScan.Script.QURAN && all.isNotBlank()) {
-                    working = "Mencocokkan dengan teks Al-Qur'an…"
-                    val found = withContext(Dispatchers.Default) {
-                        runCatching { QuranMatch.find(ctx.applicationContext, parts.filter { it.isNotBlank() }) }
-                            .onFailure { CrashLog.note("cocok Al-Qur'an gagal: ${it.message}") }
-                            .getOrNull()
-                    }
-                    quran = found
-                    quranMiss = found == null
-                    useMushaf = true
-                    CrashLog.note("pindai Al-Qur'an: ${found?.reference ?: "tidak dikenali"}")
-                    if (autoImage != null) runCatching {
-                        File(ctx.filesDir, "uji-quran.txt").writeText(found?.let { "${it.reference}\n${it.text}" } ?: "TIDAK DIKENALI")
-                    }
-                }
+                CrashLog.note("pindai teks: ${all.length} huruf")
                 if (all.isBlank()) {
-                    error = "Tidak ada teks yang terbaca. Coba foto lebih dekat dan terang, atau pilih jenis huruf yang sesuai."
+                    error = "Tidak ada teks yang terbaca. Coba foto lebih dekat dan terang. Untuk huruf Arab atau lainnya, pilih Huruf lain (Google Lens)."
                 } else {
                     raw = all
-                    text = quran?.text ?: if (join) TextScan.joinLines(all) else all
+                    text = if (join) TextScan.joinLines(all) else all
                     if (autoImage != null) runCatching { File(ctx.filesDir, "uji-ocr.txt").writeText(all) }
                 }
             } catch (e: Exception) {
-                error = when (e) {
-                    is CloudOcr.Error -> e.message ?: "Pindai lewat Google gagal."
-                    is java.io.IOException -> "Kamus huruf Arab belum bisa diunduh. Periksa internet, lalu coba lagi."
-                    else -> "Teks tidak bisa dibaca: ${e.message ?: e.javaClass.simpleName}"
-                }
+                error = "Teks tidak bisa dibaca: ${e.message ?: e.javaClass.simpleName}"
             } finally {
                 working = null
-                progress = null
             }
         }
     }
@@ -202,37 +156,21 @@ internal fun TextScanDialog(
                 if (result == null) {
                     Text("Jenis huruf", style = MaterialTheme.typography.labelLarge)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextScan.CHOICES.forEach { s ->
-                            FilterChip(selected = script == s, onClick = { script = s }, label = { Text(s.label) }, enabled = working == null)
-                        }
+                        FilterChip(selected = !lens, onClick = { lens = false }, label = { Text("Huruf Latin") }, enabled = working == null)
+                        FilterChip(selected = lens, onClick = { lens = true }, label = { Text("Huruf lain (Google Lens)") }, enabled = working == null)
                     }
                     Text(
-                        when (script) {
-                            TextScan.Script.LATIN -> "Untuk tulisan Indonesia, Inggris, dan huruf Latin lain. Dibaca di HP, tanpa internet."
-                            TextScan.Script.ARABIC, TextScan.Script.MIXED, TextScan.Script.CLOUD -> "Untuk teks Arab (cetak atau tulisan tangan), halaman campuran Arab + Latin, dan tulisan yang sulit dibaca di HP. Gambar dikirim ke Google (Gemini), jadi butuh internet."
-                            TextScan.Script.QURAN -> "Untuk mushaf atau ayat Al-Qur'an. Hasil bacaan dicocokkan dengan teks Al-Qur'an (Tanzil), jadi yang disisipkan adalah ayat yang persis, lengkap dengan harakat, beserta nama surat dan nomor ayat. Bisa tanpa internet setelah kamus Arab terunduh."
-                        },
+                        if (lens) "Untuk huruf Arab, Mandarin, Jepang, Hindi, dan lainnya. Google Lens dibuka; pindai di sana, ketuk \"Salin teks\", lalu kembali ke WInote dan Tempel (tahan di halaman → Tempel)."
+                        else "Untuk tulisan Indonesia, Inggris, dan huruf Latin lain. Dibaca di HP, tanpa internet.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    if (script == TextScan.Script.CLOUD) {
-                        OutlinedTextField(
-                            value = cloudKey,
-                            onValueChange = { cloudKey = it; CloudOcr.saveKey(ctx, it) },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text("Kunci API Google") },
-                            singleLine = true,
-                            visualTransformation = PasswordVisualTransformation(),
-                            enabled = working == null,
-                        )
-                        Text(
-                            "Buat kunci gratis di aistudio.google.com/apikey (ketuk di sini). Kunci hanya disimpan di HP ini. Gambar yang dipindai dikirim ke Google; jangan dipakai untuk dokumen rahasia.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.clickable { runCatching { uriHandler.openUri("https://aistudio.google.com/apikey") } },
-                        )
+                    if (lens) {
+                        Button(onClick = {
+                            if (TextScan.openLens(ctx)) onDismiss() else error = "Google Lens tidak ditemukan. Pasang atau perbarui aplikasi Google, lalu coba lagi."
+                        }) { Text("Buka Google Lens") }
                     }
-                    if (working == null) {
+                    if (working == null && !lens) {
                         Text("Ambil gambar", style = MaterialTheme.typography.labelLarge)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = { openScanner() }) {
@@ -258,28 +196,10 @@ internal fun TextScanDialog(
                         Spacer(Modifier.width(12.dp))
                         Text(msg, style = MaterialTheme.typography.bodyMedium)
                     }
-                    progress?.let { LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth()) }
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 if (result != null) {
-                    val found = quran
-                    if (found != null) {
-                        Text("Ayat ditemukan: ${found.reference}", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Pakai teks mushaf (lengkap dengan harakat)", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                            Switch(checked = useMushaf, onCheckedChange = {
-                                useMushaf = it
-                                text = if (it) found.text else if (join) TextScan.joinLines(result) else result
-                            })
-                        }
-                    } else if (quranMiss) {
-                        Text(
-                            "Ayatnya belum dikenali, jadi yang tampil hasil bacaan apa adanya. Coba foto lebih dekat dan terang, atau ambil beberapa baris sekaligus.",
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                    if (found == null || !useMushaf) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Gabung baris jadi paragraf", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                         Switch(checked = join, onCheckedChange = {
                             join = it
@@ -293,14 +213,7 @@ internal fun TextScanDialog(
                         modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 420.dp),
                         textStyle = MaterialTheme.typography.bodyLarge,
                     )
-                    if (found != null && useMushaf) {
-                        Text(
-                            "Teks Al-Qur'an: Tanzil Project (tanzil.net). Cocokkan dulu dengan gambarnya.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.clickable { runCatching { uriHandler.openUri("https://tanzil.net") } },
-                        )
-                    } else Text(
+                    Text(
                         "Periksa dan perbaiki dulu bila ada huruf yang salah baca.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -317,7 +230,7 @@ internal fun TextScanDialog(
             Row {
                 if (result != null) {
                     TextButton(onClick = { clipboard.setText(AnnotatedString(text)) }) { Text("Salin") }
-                    TextButton(onClick = { raw = null; text = ""; quran = null; quranMiss = false }) { Text("Pindai lagi") }
+                    TextButton(onClick = { raw = null; text = "" }) { Text("Pindai lagi") }
                 }
                 TextButton(onClick = onDismiss, enabled = working == null) { Text("Tutup") }
             }
