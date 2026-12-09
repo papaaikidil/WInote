@@ -90,18 +90,21 @@ object TextScan {
 
     fun log(msg: String) = Log.i(TAG, msg)
 
-    /** Buka Google Lens (aplikasi Google atau Lens mandiri). false bila tidak ada yang bisa dibuka. */
-    fun openLens(ctx: Context): Boolean {
-        val tries = listOf(
-            android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("googleapp://lens")).setPackage("com.google.android.googlequicksearchbox"),
-            ctx.packageManager.getLaunchIntentForPackage("com.google.ar.lens"),
-            android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("googleapp://lens")),
-        )
-        for (i in tries) {
-            if (i == null) continue
+    /** Hasil [openLens]: Lens mandiri terbuka, aplikasi Google terbuka (Lens di ikon kamera), atau tidak ada keduanya. */
+    enum class LensResult { LENS, GOOGLE, NONE }
+
+    /**
+     * Buka Google Lens. Tidak ada alamat resmi untuk langsung membuka kamera Lens, jadi: Lens mandiri bila terpasang;
+     * bila tidak, aplikasi Google (Lens = ikon kamera di kolom cari).
+     */
+    fun openLens(ctx: Context): LensResult {
+        fun launch(pkg: String): Boolean {
+            val i = ctx.packageManager.getLaunchIntentForPackage(pkg) ?: return false
             i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-            if (runCatching { ctx.startActivity(i) }.isSuccess) return true
+            return runCatching { ctx.startActivity(i) }.isSuccess
         }
-        return false
+        if (launch("com.google.ar.lens")) return LensResult.LENS
+        if (launch("com.google.android.googlequicksearchbox")) return LensResult.GOOGLE
+        return LensResult.NONE
     }
 }

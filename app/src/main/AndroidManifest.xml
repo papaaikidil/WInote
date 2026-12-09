@@ -26,6 +26,8 @@
 
     <!-- Supaya aplikasi bisa menemukan layanan pengenal suara (Android 11 ke atas). -->
     <queries>
+        <package android:name="com.google.android.googlequicksearchbox" />
+        <package android:name="com.google.ar.lens" />
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>

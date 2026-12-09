@@ -151,6 +151,6 @@ for t in "Ayat Al-Qur" "Huruf Arab" "Arab + Latin" "Google (internet)"; do grep 
 tap_node "Buka Google Lens" 3
 lihat sesudah-lens
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml $OUT/sesudah.xml >/dev/null 2>&1
-grep -q "Google Lens tidak ditemukan" $OUT/sesudah.xml && echo "PESAN TANPA LENS OK" | tee -a $OUT/hasil.txt || echo "SESUDAH LENS: dialog tertutup/pindah (Lens terbuka?)" | tee -a $OUT/hasil.txt
+grep -q "Aplikasi Google dibuka\|tidak ditemukan" $OUT/sesudah.xml && echo "PESAN LENS OK" | tee -a $OUT/hasil.txt || echo "SESUDAH LENS: dialog tertutup/pindah (Lens terbuka?)" | tee -a $OUT/hasil.txt
 adb logcat -d -b crash > $OUT/crash.txt 2>&1
 echo selesai | tee -a $OUT/hasil.txt

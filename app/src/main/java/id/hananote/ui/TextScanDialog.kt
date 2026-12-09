@@ -75,6 +75,7 @@ internal fun TextScanDialog(
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val prefs = remember { Repository.get(ctx).prefs }
+    var info by remember { mutableStateOf<String?>(null) }
     var lens by remember { mutableStateOf(false) }
     val script = TextScan.Script.LATIN
     var working by remember { mutableStateOf<String?>(null) }
@@ -166,7 +167,11 @@ internal fun TextScanDialog(
                     )
                     if (lens) {
                         Button(onClick = {
-                            if (TextScan.openLens(ctx)) onDismiss() else error = "Google Lens tidak ditemukan. Pasang atau perbarui aplikasi Google, lalu coba lagi."
+                            when (TextScan.openLens(ctx)) {
+                                TextScan.LensResult.LENS -> onDismiss()
+                                TextScan.LensResult.GOOGLE -> { info = "Aplikasi Google dibuka. Ketuk ikon kamera (Lens) di kolom cari, pindai, ketuk \"Salin teks\", lalu kembali ke WInote dan Tempel."; }
+                                TextScan.LensResult.NONE -> error = "Aplikasi Google/Lens tidak ditemukan di HP ini. Pasang aplikasi Google dari Play Store."
+                            }
                         }) { Text("Buka Google Lens") }
                     }
                     if (working == null && !lens) {
@@ -196,6 +201,7 @@ internal fun TextScanDialog(
                         Text(msg, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
+                info?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 if (result != null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
