@@ -1972,9 +1972,9 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
   ketuk memilihnya lagi, dan sesudah Buka kunci seretan memindahkan gambar.
 
 
-## Perubahan 0.1.182: Pindai lewat Google menggantikan mode Arab
+## Perubahan 0.1.182: Pindai teks disederhanakan, Google Lens untuk huruf lain
 
-- Pilihan "Huruf Arab" dan "Arab + Latin" (Tesseract) tidak ditawarkan lagi. Gantinya **Google (internet)**: gambar dikirim ke Gemini (Google) dan teksnya (Arab cetak/tulisan tangan, campuran Arab + Latin, harakat bila ada) dikembalikan.
-- Kunci API milik pengguna sendiri (gratis di aistudio.google.com/apikey), diisi di dialog Pindai teks dan hanya disimpan di HP. Tidak ada kunci di kode, repo, atau APK.
-- "Huruf Latin" (ML Kit) dan "Ayat Al-Qur'an" (dicocokkan dengan teks Tanzil) tetap bekerja tanpa internet.
-- Diuji di emulator dengan jawaban Google tiruan (tanpa kunci asli).
+- Pindai teks tinggal dua pilihan: **Huruf Latin** (ML Kit, di HP tanpa internet) dan **Huruf lain (Google Lens)**.
+- "Buka Google Lens" membuka Lens (Arab, Mandarin, Jepang, Hindi, dll.). Salin teksnya di Lens, kembali ke WInote, lalu Tempel (sejak 0.1.179 Tempel membaca papan klip sistem).
+- Dibuang: mode Huruf Arab, Arab + Latin, Ayat Al-Qur'an (beserta teks Tanzil), dan OCR lewat Google dengan kunci API. Mesin Tesseract ikut dibuang, jadi APK lebih kecil.
+- Diuji di emulator (tanpa Google Lens di sana); tombol Lens belum dicoba di HP asli.
