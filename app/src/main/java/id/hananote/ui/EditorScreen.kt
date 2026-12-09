@@ -8920,6 +8920,16 @@ private fun SelectionBar(c: EditorController, onDialog: (EditorDialog) -> Unit, 
         FrameFitBar(c, modifier)
         return
     }
+    // Bilah bisa dilipat jadi satu tombol titik tiga di pojok kanan atas, supaya tidak menutupi halaman.
+    var folded by rememberSaveable { mutableStateOf(false) }
+    if (folded) {
+        Box(modifier.fillMaxWidth().padding(horizontal = 8.dp), contentAlignment = Alignment.CenterEnd) {
+            Surface(shape = RoundedCornerShape(50), tonalElevation = 4.dp, shadowElevation = glassShadow(6.dp), border = glassBorder()) {
+                IconButton(onClick = { folded = false }) { Icon(Icons.Filled.MoreVert, contentDescription = "Tampilkan bilah seleksi") }
+            }
+        }
+        return
+    }
     Surface(modifier.padding(horizontal = 8.dp), shape = RoundedCornerShape(50), tonalElevation = 4.dp, shadowElevation = glassShadow(6.dp), border = glassBorder()) {
         Row(
             Modifier.horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 4.dp),
@@ -9090,6 +9100,7 @@ private fun SelectionBar(c: EditorController, onDialog: (EditorDialog) -> Unit, 
             }
             TextButton(onClick = { c.duplicateSelection() }) { Text("Duplikat") }
             TextButton(onClick = { c.deleteSelection() }) { Text("Hapus", color = MaterialTheme.colorScheme.error) }
+            IconButton(onClick = { folded = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Sembunyikan bilah seleksi") }
             IconButton(onClick = { c.finishSelection() }) { Icon(Icons.Filled.Check, contentDescription = "Selesai") }
         }
     }
