@@ -2020,5 +2020,5 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 ## Perubahan 0.1.191: Arah bayangan gambar dan bilah seleksi bisa dilipat
 
 - Dialog **Bayangan gambar** punya pengatur **Arah bayangan** (0–360°, 8 tombol arah + penggeser). Bawaannya tetap jatuh ke bawah agak kanan (70°), jadi bayangan lama tidak berubah. Arah tersimpan di berkas (format versi 15; berkas lama tetap terbuka).
-- **Bilah seleksi objek** punya tombol titik tiga untuk melipatnya jadi satu tombol di pojok kanan atas area halaman; ketuk lagi untuk menampilkan.
+- **Bilah seleksi objek** mulai terlipat: hanya tombol titik tiga di pojok kanan atas area halaman; bilah penuh muncul saat diketuk (titik tiga di bilah menyembunyikannya lagi, tiap seleksi baru mulai terlipat).
 - Uji emulator: `sudut-bayangan.sh`, `lipat-bilah.sh`.
