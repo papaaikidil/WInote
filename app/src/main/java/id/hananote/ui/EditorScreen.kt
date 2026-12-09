@@ -8920,8 +8920,8 @@ private fun SelectionBar(c: EditorController, onDialog: (EditorDialog) -> Unit, 
         FrameFitBar(c, modifier)
         return
     }
-    // Bilah bisa dilipat jadi satu tombol titik tiga di pojok kanan atas, supaya tidak menutupi halaman.
-    var folded by rememberSaveable { mutableStateOf(false) }
+    // Bilah mulai terlipat: hanya tombol titik tiga di pojok kanan atas; bilah penuh muncul saat diketuk (tiap seleksi baru mulai terlipat lagi).
+    var folded by remember { mutableStateOf(true) }
     if (folded) {
         Box(modifier.fillMaxWidth().padding(horizontal = 8.dp), contentAlignment = Alignment.CenterEnd) {
             Surface(shape = RoundedCornerShape(50), tonalElevation = 4.dp, shadowElevation = glassShadow(6.dp), border = glassBorder()) {

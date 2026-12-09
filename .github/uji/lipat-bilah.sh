@@ -142,10 +142,10 @@ adb shell "run-as $PKG sh -c 'mkdir -p cache/foto && cp files/foto.jpg cache/fot
 adb shell am start -W -n $PKG/id.hananote.MainActivity -a id.hananote.action.NEW_NOTE >/dev/null 2>&1
 sleep 8
 perintah foto-uji:../cache/foto/foto-uji.jpg 6
+lihat bilah-awal
+tap_node "Tampilkan bilah seleksi" 4 || echo "TOMBOL TAMPIL TIDAK KETEMU" | tee -a $OUT/hasil.txt
 lihat bilah-penuh
 tap_node "Sembunyikan bilah seleksi" 4 || echo "TOMBOL SEMBUNYI TIDAK KETEMU" | tee -a $OUT/hasil.txt
 lihat bilah-terlipat
-tap_node "Tampilkan bilah seleksi" 4 || echo "TOMBOL TAMPIL TIDAK KETEMU" | tee -a $OUT/hasil.txt
-lihat bilah-kembali
 adb logcat -d -b crash > $OUT/crash.txt 2>&1
 echo selesai | tee -a $OUT/hasil.txt
