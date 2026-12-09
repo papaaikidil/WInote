@@ -2016,3 +2016,9 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 - Penyebab bagian putih tersisa di tengah kaligrafi: cara Otomatis dan Latar polos hanya menghapus latar yang tersambung ke tepi gambar, jadi putih yang terkurung di dalam huruf tidak ikut.
 - Kini gambar yang terbaca sebagai **tulisan di atas kertas** (kertas mendominasi, tinta sedikit dan berwarna seragam) langsung memakai cara **Tulisan**, yang juga menghapus bagian dalam huruf. Ada keterangan di dialog; cara lain tetap bisa dipilih. Foto biasa tetap memakai Otomatis.
 - Diuji di emulator dengan kaligrafi hitam di atas putih: terdeteksi otomatis dan hasilnya transparan penuh.
+
+## Perubahan 0.1.191: Arah bayangan gambar dan bilah seleksi bisa dilipat
+
+- Dialog **Bayangan gambar** punya pengatur **Arah bayangan** (0–360°, 8 tombol arah + penggeser). Bawaannya tetap jatuh ke bawah agak kanan (70°), jadi bayangan lama tidak berubah. Arah tersimpan di berkas (format versi 15; berkas lama tetap terbuka).
+- **Bilah seleksi objek** punya tombol titik tiga untuk melipatnya jadi satu tombol di pojok kanan atas area halaman; ketuk lagi untuk menampilkan.
+- Uji emulator: `sudut-bayangan.sh`, `lipat-bilah.sh`.
