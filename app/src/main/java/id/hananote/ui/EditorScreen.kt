@@ -3291,6 +3291,12 @@ class EditorController(private val repo: Repository, val noteId: String) {
             }
             state.source = src
             computeColorRemoval(state, immediate = true)
+            // Kaligrafi/tulisan di atas kertas: pakai cara Tulisan langsung, supaya bagian dalam huruf ikut transparan.
+            val writing = withContext(Dispatchers.Default) { runCatching { InkExtractor.looksLikeWriting(src) }.getOrDefault(false) }
+            if (writing) {
+                state.inkAuto = true
+                chooseInkMode()
+            }
             state.status = "Mencari objek utama…"
             val res = BackgroundRemover.auto(context, src) { msg -> state.status = msg }
             state.status = null
@@ -3354,6 +3360,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
         val s = bgRemoval ?: return
         if (ai && s.ai == null) return
         s.inkMode = false
+        s.inkAuto = false
         s.useAi = ai
     }
 
@@ -6285,6 +6292,8 @@ class BgRemoval(val image: ImageItem) {
     var inkSens by mutableFloatStateOf(0.5f)
     var inkResult by mutableStateOf<Bitmap?>(null)
     var inkBusy by mutableStateOf(false)
+    /** Dipilih otomatis karena gambarnya tulisan di atas kertas. */
+    var inkAuto by mutableStateOf(false)
 }
 
 sealed interface ConvertState {
@@ -10107,6 +10116,11 @@ private fun RemoveBgDialog(c: EditorController, s: BgRemoval) {
                     )
                 }
                 if (s.inkMode) {
+                    if (s.inkAuto) Text(
+                        "Gambar ini terbaca sebagai tulisan di atas kertas, jadi cara Tulisan dipilih otomatis.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
                     Text("Kepekaan tulisan · ${(s.inkSens * 100).roundToInt()}", style = MaterialTheme.typography.labelLarge)
                     Slider(value = s.inkSens, onValueChange = { c.setInkSensitivity(it) }, valueRange = 0f..1f)
                     Text(

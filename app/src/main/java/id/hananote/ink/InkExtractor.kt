@@ -160,6 +160,55 @@ object InkExtractor {
         return Bitmap.createBitmap(out, w, h, Bitmap.Config.ARGB_8888)
     }
 
+    /**
+     * Apakah gambar ini tulisan/kaligrafi di atas kertas? Ya bila sebagian besar gambar mirip warna kertas di sekitarnya
+     * (±60%+), tintanya sedikit tetapi nyata (0,5–35%), dan warna intinya seragam. Foto biasa dan tangkapan layar tidak
+     * memenuhi syarat ini, jadi tetap memakai cara Otomatis.
+     */
+    fun looksLikeWriting(source: Bitmap): Boolean {
+        val sc = max(1f, max(source.width, source.height) / 200f)
+        val sw = (source.width / sc).toInt().coerceAtLeast(1)
+        val sh = (source.height / sc).toInt().coerceAtLeast(1)
+        val small = Bitmap.createScaledBitmap(source, sw, sh, true)
+        val sp = IntArray(sw * sh)
+        small.getPixels(sp, 0, sw, 0, 0, sw, sh)
+        if (small !== source) small.recycle()
+        val r = max(3, (0.035f * max(sw, sh)).toInt())
+        val bg = Array(3) { c ->
+            val shift = 16 - 8 * c
+            blur(maxFilter(FloatArray(sw * sh) { ((sp[it] shr shift) and 0xFF).toFloat() }, sw, sh, r), sw, sh, r)
+        }
+        var paper = 0
+        var ink = 0
+        var core = 0
+        val sum = DoubleArray(3)
+        val sq = DoubleArray(3)
+        for (i in sp.indices) {
+            var d = 0f
+            for (c in 0 until 3) {
+                val v = (sp[i] shr (16 - 8 * c)) and 0xFF
+                d = max(d, ((bg[c][i] - v) / max(bg[c][i], 1f)).coerceIn(0f, 1f))
+            }
+            if (d < 0.08f) paper++
+            if (d > 0.35f) ink++
+            if (d > 0.6f) {
+                core++
+                for (c in 0 until 3) {
+                    val v = ((sp[i] shr (16 - 8 * c)) and 0xFF).toDouble()
+                    sum[c] += v; sq[c] += v * v
+                }
+            }
+        }
+        val n = sp.size.toFloat()
+        if (core < 20) return false
+        var sd = 0.0
+        for (c in 0 until 3) {
+            val m = sum[c] / core
+            sd = max(sd, Math.sqrt(max(sq[c] / core - m * m, 0.0)))
+        }
+        return paper / n >= 0.6f && ink / n in 0.005f..0.35f && sd < 40.0
+    }
+
     private fun maxFilter(a: FloatArray, w: Int, h: Int, r: Int): FloatArray {
         val t = FloatArray(a.size)
         for (y in 0 until h) for (x in 0 until w) {
