@@ -1847,7 +1847,7 @@ object PageIO {
      * Versi 11: bekas kuas penghapus lembut menempel pada goresan, teks, dan benda yang dihapusnya.
      */
     private const val MAGIC_BASE = 0x484E5330
-    private const val VERSION = 14
+    private const val VERSION = 15
 
     private fun writeMasks(out: DataOutputStream, masks: List<Stroke>?) {
         val ms = masks.orEmpty()
@@ -2250,7 +2250,7 @@ object PageIO {
                 out.writeFloat(it.crop.l); out.writeFloat(it.crop.t); out.writeFloat(it.crop.r); out.writeFloat(it.crop.b)
                 val sh = it.shadow
                 out.writeBoolean(sh != null)
-                if (sh != null) { out.writeFloat(sh.distance); out.writeFloat(sh.blur); out.writeFloat(sh.opacity) }
+                if (sh != null) { out.writeFloat(sh.distance); out.writeFloat(sh.blur); out.writeFloat(sh.opacity); out.writeFloat(sh.angle) }
             }
             is AudioItem -> { out.writeStr(it.file); out.writeLong(it.durationMs) }
             is CoverItem -> out.writeInt(it.color)
@@ -2464,7 +2464,7 @@ object PageIO {
                 if (version >= 5) {
                     val flags = inp.readByte().toInt()
                     val crop = Crop(inp.readFloat(), inp.readFloat(), inp.readFloat(), inp.readFloat())
-                    val shadow = if (version >= 7 && inp.readBoolean()) Shadow(inp.readFloat(), inp.readFloat(), inp.readFloat()) else null
+                    val shadow = if (version >= 7 && inp.readBoolean()) Shadow(inp.readFloat(), inp.readFloat(), inp.readFloat(), if (version >= 15) inp.readFloat().takeIf { it.isFinite() } ?: Shadow.DEFAULT_ANGLE else Shadow.DEFAULT_ANGLE) else null
                     ImageItem(x, y, w, h, file, rot, flags and 1 != 0, flags and 2 != 0, crop, shadow)
                 } else {
                     ImageItem(x, y, w, h, file)

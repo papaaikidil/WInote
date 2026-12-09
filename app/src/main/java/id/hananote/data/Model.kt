@@ -209,10 +209,15 @@ sealed class PageItem(val x: Float, val y: Float, val w: Float, val h: Float, va
 
 /**
  * Bayangan gambar. [distance] seberapa jauh gambar seolah terangkat dari kertas (poin), [blur] kelembutan
- * tepi bayangan (poin), [opacity] kepekatan 0..1. Cahaya datang dari kiri atas.
+ * tepi bayangan (poin), [opacity] kepekatan 0..1. [angle] arah jatuhnya bayangan dalam derajat
+ * (0 = ke kanan, 90 = ke bawah, 180 = ke kiri, 270 = ke atas); bawaannya jatuh ke bawah agak ke kanan (cahaya dari kiri atas).
  */
-data class Shadow(val distance: Float, val blur: Float, val opacity: Float) {
+data class Shadow(val distance: Float, val blur: Float, val opacity: Float, val angle: Float = DEFAULT_ANGLE) {
+    /** Sama dengan [o] selain arahnya. */
+    fun sameLook(o: Shadow) = distance == o.distance && blur == o.blur && opacity == o.opacity
+
     companion object {
+        const val DEFAULT_ANGLE = 70f
         val RAISED = Shadow(3f, 4f, 0.32f)
         val FLOATING = Shadow(14f, 18f, 0.28f)
         val STRONG = Shadow(6f, 2f, 0.5f)

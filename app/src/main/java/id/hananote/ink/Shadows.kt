@@ -33,8 +33,9 @@ object Shadows {
         val key = "${item.file}|${item.crop}|$blurPx"
         val bmp = cache.get(key) ?: build(item, imageDir, blurPx)?.also { cache.put(key, it) } ?: return
         val pad = if (blurPx == 0) 0f else blurPx * longest / SIDE
-        val dx = sh.distance * 0.35f
-        val dy = sh.distance
+        val rad = Math.toRadians(sh.angle.toDouble())
+        val dx = sh.distance * Math.cos(rad).toFloat()
+        val dy = sh.distance * Math.sin(rad).toFloat()
         c.save()
         c.translate(dx, dy)
         if (item.rotation != 0f) c.rotate(item.rotation, item.cx, item.cy)

@@ -9990,11 +9990,12 @@ private fun ShadowDialog(img: ImageItem, dir: File, onDismiss: () -> Unit, onApp
     var distance by remember { mutableFloatStateOf(start?.distance ?: Shadow.RAISED.distance) }
     var blur by remember { mutableFloatStateOf(start?.blur ?: Shadow.RAISED.blur) }
     var opacity by remember { mutableFloatStateOf(start?.opacity ?: Shadow.RAISED.opacity) }
+    var angle by remember { mutableFloatStateOf(start?.angle ?: Shadow.DEFAULT_ANGLE) }
     fun preset(s: Shadow?) {
         on = s != null
-        if (s != null) { distance = s.distance; blur = s.blur; opacity = s.opacity }
+        if (s != null) { distance = s.distance; blur = s.blur; opacity = s.opacity } // arah tetap yang dipilih
     }
-    val current = if (on) Shadow(distance, blur, opacity) else null
+    val current = if (on) Shadow(distance, blur, opacity, angle) else null
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Bayangan gambar") },
@@ -10002,9 +10003,9 @@ private fun ShadowDialog(img: ImageItem, dir: File, onDismiss: () -> Unit, onApp
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ToolChip(selected = !on, onClick = { preset(null) }, label = { Text("Tanpa") })
-                    ToolChip(selected = on && current == Shadow.RAISED, onClick = { preset(Shadow.RAISED) }, label = { Text("Timbul") })
-                    ToolChip(selected = on && current == Shadow.FLOATING, onClick = { preset(Shadow.FLOATING) }, label = { Text("Melayang") })
-                    ToolChip(selected = on && current == Shadow.STRONG, onClick = { preset(Shadow.STRONG) }, label = { Text("Tegas") })
+                    ToolChip(selected = current?.sameLook(Shadow.RAISED) == true, onClick = { preset(Shadow.RAISED) }, label = { Text("Timbul") })
+                    ToolChip(selected = current?.sameLook(Shadow.FLOATING) == true, onClick = { preset(Shadow.FLOATING) }, label = { Text("Melayang") })
+                    ToolChip(selected = current?.sameLook(Shadow.STRONG) == true, onClick = { preset(Shadow.STRONG) }, label = { Text("Tegas") })
                 }
                 val paper = Color(0xFFFBFAF7)
                 Canvas(
@@ -10034,6 +10035,13 @@ private fun ShadowDialog(img: ImageItem, dir: File, onDismiss: () -> Unit, onApp
                     Slider(value = blur, onValueChange = { blur = it }, valueRange = 0f..36f)
                     Text("Kepekatan · ${(opacity * 100).roundToInt()}%", style = MaterialTheme.typography.labelLarge)
                     Slider(value = opacity, onValueChange = { opacity = it }, valueRange = 0.05f..0.8f)
+                    Text("Arah bayangan · ${angle.roundToInt()}°", style = MaterialTheme.typography.labelLarge)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("→" to 0f, "↘" to 45f, "↓" to 90f, "↙" to 135f, "←" to 180f, "↖" to 225f, "↑" to 270f, "↗" to 315f).forEach { (sym, a) ->
+                            ToolChip(selected = abs(angle - a) < 1f, onClick = { angle = a }, label = { Text(sym) })
+                        }
+                    }
+                    Slider(value = angle, onValueChange = { angle = it }, valueRange = 0f..360f)
                 } else {
                     Text(
                         "Pilih Timbul untuk kesan sedikit terangkat, atau Melayang untuk bayangan jauh dan lembut. Gambar tembus pandang berbayang sesuai bentuknya.",
