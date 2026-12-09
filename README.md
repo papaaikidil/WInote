@@ -2010,3 +2010,9 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 - Ada penggeser **Kepekaan tulisan**: ke kanan bila goresan tipis ikut hilang, ke kiri bila masih ada noda kertas. Ambang dasarnya dicari otomatis.
 - Cocok untuk kaligrafi Arab, tulisan tangan, dan cap di atas kertas terang. Tulisan terang di atas latar gelap belum didukung.
 - Diuji di emulator dengan foto kaligrafi basmalah di atas kertas krem bernoda bayangan: hasilnya tulisan hijau transparan. Pengukuran angka dibandingkan dengan aslinya hanya dilakukan di komputer (kecocokan 98%).
+
+## Perubahan 0.1.190: Hapus latar mengenali tulisan otomatis
+
+- Penyebab bagian putih tersisa di tengah kaligrafi: cara Otomatis dan Latar polos hanya menghapus latar yang tersambung ke tepi gambar, jadi putih yang terkurung di dalam huruf tidak ikut.
+- Kini gambar yang terbaca sebagai **tulisan di atas kertas** (kertas mendominasi, tinta sedikit dan berwarna seragam) langsung memakai cara **Tulisan**, yang juga menghapus bagian dalam huruf. Ada keterangan di dialog; cara lain tetap bisa dipilih. Foto biasa tetap memakai Otomatis.
+- Diuji di emulator dengan kaligrafi hitam di atas putih: terdeteksi otomatis dan hasilnya transparan penuh.
