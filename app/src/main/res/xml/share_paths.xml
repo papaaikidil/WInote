@@ -6,4 +6,6 @@
     <cache-path name="bagikan" path="bagikan/" />
     <!-- Salinan untuk papan klip sistem (bisa ditempel di aplikasi lain). -->
     <cache-path name="papan_klip" path="papan-klip/" />
+    <!-- Foto yang baru diambil dengan kamera, sebelum disisipkan. -->
+    <cache-path name="foto" path="foto/" />
 </paths>

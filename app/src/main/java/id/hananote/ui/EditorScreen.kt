@@ -73,6 +73,7 @@ import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.GridOn
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.StayCurrentLandscape
@@ -1632,6 +1633,12 @@ class EditorController(private val repo: Repository, val noteId: String) {
         }
     }
 
+    /** Foto dari kamera: disisipkan seperti gambar dari galeri, lalu berkas sementaranya dihapus. */
+    fun insertPhoto(context: Context, file: File) {
+        if (file.length() > 0) insertImage(context, Uri.fromFile(file)) else notice = "Fotonya tidak jadi diambil."
+        runCatching { if (file.parentFile?.name == "foto") file.delete() }
+    }
+
     fun insertImage(context: Context, uri: Uri) {
         // Bingkai kosong sedang dipilih: gambarnya langsung mengisi bingkai itu.
         if (selectedFrame()?.filled == false) {
@@ -3065,6 +3072,8 @@ class EditorController(private val repo: Repository, val noteId: String) {
             }
             // Rekam rapat: mulai/selesai, tanda rekaman tiap goresan dan posisi putar → files/uji-rapat.txt.
             cmd == "rapat-mulai" -> startMeeting(v.context)
+            // Uji: foto kamera tiruan dari berkas di folder aplikasi.
+            cmd.startsWith("foto-uji:") -> insertPhoto(v.context, File(v.context.filesDir, cmd.removePrefix("foto-uji:")))
             // Pindai teks dari berkas di folder aplikasi: pindai-teks:<LATIN|ARABIC|MIXED>:<berkas>.
             cmd.startsWith("pindai-teks:") -> {
                 val parts = cmd.split(':')
@@ -6276,7 +6285,7 @@ private fun CanvasMenuPopup(c: EditorController, menu: CanvasMenu) {
 }
 
 private sealed interface EditorDialog {
-    /** Pindai teks (Latin/Arab); [auto] dan [script] untuk uji: langsung membaca gambar itu. */
+    /** Pindai teks (Latin / Google Lens); [auto] dan [script] untuk uji: langsung membaca gambar itu. */
     data class ScanText(val auto: File? = null, val script: TextScan.Script? = null) : EditorDialog
     data object Paper : EditorDialog
     data object Rename : EditorDialog
@@ -6537,6 +6546,27 @@ fun EditorScreen(
         )
         }
     }
+    // Kamera: foto disimpan sementara di cache lalu langsung disisipkan. Karena aplikasi mendeklarasikan izin kamera,
+    // izinnya harus diminta dulu supaya aplikasi kamera bisa dibuka.
+    var photoFile by remember { mutableStateOf<File?>(null) }
+    val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val f = photoFile
+        photoFile = null
+        if (f != null) { if (ok) c.insertPhoto(context, f) else f.delete() }
+    }
+    fun launchCamera() {
+        val f = File(File(context.cacheDir, "foto").apply { mkdirs() }, "foto-${System.currentTimeMillis()}.jpg")
+        photoFile = f
+        val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", f)
+        if (runCatching { takePhoto.launch(uri) }.isFailure) { photoFile = null; c.notice = "Aplikasi kamera tidak ditemukan." }
+    }
+    val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) launchCamera() else c.notice = "Izinkan kamera di pengaturan supaya bisa mengambil foto."
+    }
+    val openCamera: () -> Unit = {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) launchCamera()
+        else cameraPermission.launch(Manifest.permission.CAMERA)
+    }
     // Fitur suara butuh izin mikrofon; aksinya ditunda sampai izin diberikan.
     var pendingMic by remember { mutableStateOf<(() -> Unit)?>(null) }
     val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
@@ -6571,6 +6601,7 @@ fun EditorScreen(
     }
     val insert = InsertActions(
         image = { pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+        camera = openCamera,
         frame = { dialog = EditorDialog.InsertFrame },
         shape = { dialog = EditorDialog.InsertShape },
         frameImage = { pickFrameImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
@@ -6826,6 +6857,8 @@ private class InsertActions(
     val emoji: () -> Unit,
     val pdf: () -> Unit,
     val scan: () -> Unit,
+    /** Ambil foto dengan kamera lalu langsung sisipkan. */
+    val camera: () -> Unit,
     /** Pindai teks dari kamera/foto (huruf Latin atau Arab). */
     val scanText: () -> Unit,
     val table: () -> Unit,
@@ -7115,6 +7148,7 @@ private fun FeatureGroupButtons(c: EditorController, group: String?, insert: Ins
             FeatureButton(Icons.Filled.TextFields, "Teks", onClick = insert.text)
             FeatureButton(Icons.Filled.CheckBox, "Centang", onClick = { c.newText(TextLists.BOX) })
             FeatureButton(Icons.Filled.Image, "Gambar", onClick = insert.image)
+            FeatureButton(Icons.Filled.PhotoCamera, "Kamera", onClick = insert.camera)
             FeatureButton(Icons.Filled.FilterFrames, "Bingkai", onClick = insert.frame)
             FeatureButton(Icons.Filled.Category, "Bentuk", onClick = insert.shape)
             FeatureButton(Icons.Filled.DocumentScanner, "Pindai", onClick = insert.scan)
@@ -9080,12 +9114,17 @@ private fun InsertMenu(insert: InsertActions, labeled: Boolean) {
                 onClick = { open = false; insert.mindMap() },
             )
             DropdownMenuItem(
+                text = { Text("Kamera (foto)") },
+                leadingIcon = { Icon(Icons.Filled.PhotoCamera, null) },
+                onClick = { open = false; insert.camera() },
+            )
+            DropdownMenuItem(
                 text = { Text("Pindai dokumen") },
                 leadingIcon = { Icon(Icons.Filled.DocumentScanner, null) },
                 onClick = { open = false; insert.scan() },
             )
             DropdownMenuItem(
-                text = { Text("Pindai teks (Latin/Arab)") },
+                text = { Text("Pindai teks (Latin / Google Lens)") },
                 leadingIcon = { Icon(Icons.Filled.TextSnippet, null) },
                 onClick = { open = false; insert.scanText() },
             )
