@@ -159,6 +159,10 @@ import id.hananote.data.SearchHit
 import id.hananote.ink.PageIndexer
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.SelectAll
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.LaunchedEffect
@@ -189,6 +193,9 @@ private sealed interface LibDialog {
     data class RenameNote(val note: Note) : LibDialog
     data class MoveNote(val note: Note) : LibDialog
     data class DeleteNote(val note: Note) : LibDialog
+    /** Banyak buku/catatan sekaligus (mode pilih banyak). */
+    data class DeleteMany(val books: List<Book>, val notes: List<Note>) : LibDialog
+    data class MoveMany(val books: List<Book>, val notes: List<Note>) : LibDialog
     data object Trash : LibDialog
     /** Mengunci catatan butuh kunci layar HP. */
     data object ScreenLock : LibDialog
@@ -223,7 +230,22 @@ private val SHEET_TYPES = arrayOf(
     "application/csv",
 )
 
+/** Pilihan banyak buku/catatan: aktif begitu ada yang dipilih (lewat menu tahan → Pilih). */
+private class LibSelect {
+    var active by mutableStateOf(false)
+    var ids by mutableStateOf(setOf<String>())
+    fun start(id: String) { active = true; ids = setOf(id) }
+    fun toggle(id: String) {
+        ids = if (id in ids) ids - id else ids + id
+        if (ids.isEmpty()) active = false
+    }
+    fun clear() { active = false; ids = emptySet() }
+}
+
 private class LibActions(
+    val sel: LibSelect,
+    val pinMany: (List<Book>, List<Note>, Boolean) -> Unit,
+    val lockMany: (List<Book>, List<Note>, Boolean) -> Unit,
     val selectBook: (String?) -> Unit,
     val openNote: (Note) -> Unit,
     val search: () -> Unit,
@@ -413,6 +435,21 @@ fun LibraryScreen(
     }
     val actions = remember {
         LibActions(
+            sel = LibSelect(),
+            pinMany = { bs, ns, on ->
+                bs.forEach { repo.setBookPinned(it.id, on) }
+                ns.forEach { repo.setNotePinned(it.id, on) }
+            },
+            lockMany = { bs, ns, on ->
+                if (on && !NoteLock.deviceSecure(context)) dialog = LibDialog.ScreenLock
+                else NoteLock.authenticate(context, if (on) "Kunci yang dipilih" else "Lepas kunci yang dipilih") { ok ->
+                    if (ok) {
+                        bs.forEach { repo.setBookLocked(it.id, on) }
+                        ns.forEach { repo.setNoteLocked(it.id, on) }
+                        if (on) NoteLock.markBooksOpen(bs.map { it.id })
+                    }
+                }
+            },
             selectBook = onSelectBook,
             openNote = onOpenNote,
             search = { searching = true },
@@ -552,6 +589,9 @@ fun LibraryScreen(
     // Kembali dari sub-buku ke buku induknya, dari buku paling atas ke rak.
     val up = current?.parent?.takeIf { p -> p.isNotEmpty() && books.any { it.id == p } }
     BackHandler(enabled = current != null) { onSelectBook(up) }
+    // Pilihan banyak: tombol kembali membatalkan pilihan dulu; pindah buku juga membatalkannya.
+    BackHandler(enabled = actions.sel.active) { actions.sel.clear() }
+    LaunchedEffect(selectedBookId) { actions.sel.clear() }
     // Buku terkunci terkunci lagi begitu ditinggalkan (buku yang sedang dibuka dan induknya tetap terbuka).
     val unlocked by NoteLock.open.collectAsState()
     LaunchedEffect(selectedBookId, books) { NoteLock.keepBooks(bookPath(books, selectedBookId ?: "").map { it.id }) }
@@ -595,6 +635,62 @@ private fun gridColumns(): Int {
 @Composable
 private fun wideScreen(): Boolean = LocalConfiguration.current.screenWidthDp >= 600
 
+/** Bilah atas saat memilih banyak: jumlah, pilih semua, pindahkan, hapus, dan pilihan lain. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SelectionBar(actions: LibActions, visibleBooks: List<Book>, visibleNotes: List<Note>) {
+    val sel = actions.sel
+    val books = visibleBooks.filter { it.id in sel.ids }
+    val notes = visibleNotes.filter { it.id in sel.ids }
+    var more by remember { mutableStateOf(false) }
+    val allPinned = (books.map { it.pinned } + notes.map { it.pinned }).all { it }
+    val allLocked = (books.map { it.locked } + notes.map { it.locked }).all { it }
+    TopAppBar(
+        navigationIcon = { IconButton(onClick = { sel.clear() }) { Icon(Icons.Filled.Close, contentDescription = "Batal memilih") } },
+        title = { Text("${books.size + notes.size} dipilih", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) },
+        actions = {
+            IconButton(onClick = { sel.ids = (visibleBooks.map { it.id } + visibleNotes.map { it.id }).toSet() }) {
+                Icon(Icons.Filled.SelectAll, contentDescription = "Pilih semua")
+            }
+            IconButton(onClick = { actions.show(LibDialog.MoveMany(books, notes)) }) {
+                Icon(Icons.AutoMirrored.Filled.DriveFileMove, contentDescription = "Pindahkan yang dipilih")
+            }
+            IconButton(onClick = { actions.show(LibDialog.DeleteMany(books, notes)) }) {
+                Icon(Icons.Filled.Delete, contentDescription = "Hapus yang dipilih")
+            }
+            Box {
+                IconButton(onClick = { more = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Pilihan lain") }
+                DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                    DropdownMenuItem(
+                        text = { Text(if (allPinned) "Lepas sematan" else "Sematkan") },
+                        leadingIcon = { Icon(Icons.Filled.PushPin, contentDescription = null) },
+                        onClick = { more = false; actions.pinMany(books, notes, !allPinned); sel.clear() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(if (allLocked) "Lepas kunci" else "Kunci") },
+                        leadingIcon = { Icon(if (allLocked) Icons.Filled.LockOpen else Icons.Filled.Lock, contentDescription = null) },
+                        onClick = { more = false; actions.lockMany(books, notes, !allLocked); sel.clear() },
+                    )
+                }
+            }
+        },
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+    )
+}
+
+/** Tanda centang di pojok kartu saat mode pilih banyak. */
+@Composable
+private fun SelectMark(sel: LibSelect, id: String, modifier: Modifier) {
+    if (!sel.active) return
+    val on = id in sel.ids
+    Icon(
+        if (on) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
+        contentDescription = if (on) "Terpilih" else "Belum dipilih",
+        tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+        modifier = modifier.size(28.dp).background(Color.White.copy(alpha = 0.85f), CircleShape),
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String, Int>, actions: LibActions, all: List<Book>) {
@@ -606,6 +702,7 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
     val wide = wideScreen()
     Scaffold(
         topBar = {
+            if (actions.sel.active) SelectionBar(actions, shelf, emptyList()) else
             TopAppBar(
                 title = { Text("WInote", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) },
                 actions = {
@@ -739,6 +836,7 @@ private fun BookScreen(
     val parentTitle = path.getOrNull(path.size - 2)?.title
     Scaffold(
         topBar = {
+            if (actions.sel.active) SelectionBar(actions, children, notes.filter { it.bookId == book.id }) else
             TopAppBar(
                 navigationIcon = {
                     IconButton(onClick = onUp) {
@@ -882,15 +980,21 @@ private fun SubBooksRow(repo: Repository, children: List<Book>, all: List<Book>,
                         .width(96.dp)
                         .combinedClickable(
                             onClickLabel = "Buka buku",
-                            onLongClick = { menu = true },
-                            onClick = { actions.selectBook(b.id) },
+                            onLongClick = { if (actions.sel.active) actions.sel.toggle(b.id) else menu = true },
+                            onClick = { if (actions.sel.active) actions.sel.toggle(b.id) else actions.selectBook(b.id) },
                         ),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Box {
                         BookCover(title = b.title, subtitle = "", color = b.color, selected = false, image = cover, label = false, modifier = Modifier.fillMaxWidth())
                         if (b.locked) LockBadge(Modifier.align(Alignment.TopStart).padding(top = 6.dp, start = 10.dp), small = true)
+                        SelectMark(actions.sel, b.id, Modifier.align(Alignment.BottomEnd).padding(4.dp))
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Pilih banyak") },
+                                leadingIcon = { Icon(Icons.Filled.Checklist, contentDescription = null) },
+                                onClick = { menu = false; actions.sel.start(b.id) },
+                            )
                             DropdownMenuItem(
                                 text = { Text(if (b.locked) "Lepas kunci buku" else "Kunci buku") },
                                 leadingIcon = { Icon(if (b.locked) Icons.Filled.LockOpen else Icons.Filled.Lock, contentDescription = null) },
@@ -1092,9 +1196,12 @@ private fun BookTile(
     Column(
         modifier
             .reorderItem(reorder, book.id, index)
-            .clickable(onClickLabel = "Buka buku") { actions.selectBook(book.id) }
-            // Tahan lalu geser untuk memindah; tahan lalu lepas untuk pilihan lain.
-            .reorderOnLongPress(reorder, book.id) { menu = true },
+            .let {
+                if (actions.sel.active) it.clickable(onClickLabel = "Pilih atau batal pilih") { actions.sel.toggle(book.id) }
+                else it.clickable(onClickLabel = "Buka buku") { actions.selectBook(book.id) }
+                    // Tahan lalu geser untuk memindah; tahan lalu lepas untuk pilihan lain.
+                    .reorderOnLongPress(reorder, book.id) { menu = true }
+            },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.fillMaxWidth()) {
@@ -1109,6 +1216,10 @@ private fun BookTile(
             )
             if (book.pinned) PinBadge(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp))
             if (book.locked) LockBadge(Modifier.align(Alignment.TopStart).padding(top = 8.dp, start = 14.dp))
+            SelectMark(actions.sel, book.id, Modifier.align(Alignment.BottomEnd).padding(8.dp))
+            if (actions.sel.active && book.id in actions.sel.ids) {
+                Box(Modifier.matchParentSize().border(3.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 12.dp, bottomEnd = 12.dp)))
+            }
             if (isTarget) {
                 Box(
                     Modifier
@@ -1117,6 +1228,11 @@ private fun BookTile(
                 )
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(
+                    text = { Text("Pilih banyak") },
+                    leadingIcon = { Icon(Icons.Filled.Checklist, contentDescription = null) },
+                    onClick = { menu = false; actions.sel.start(book.id) },
+                )
                 DropdownMenuItem(
                     text = { Text(if (book.pinned) "Lepas sematan" else "Sematkan di depan") },
                     leadingIcon = { Icon(Icons.Filled.PushPin, contentDescription = null) },
@@ -1243,9 +1359,12 @@ private fun NoteCard(
     Column(
         modifier
             .reorderItem(reorder, note.id, index)
-            .clickable(onClickLabel = "Buka catatan") { actions.openNote(note) }
-            // Tahan lalu geser untuk memindah; tahan lalu lepas untuk pilihan lain.
-            .reorderOnLongPress(reorder, note.id) { menu = true },
+            .let {
+                if (actions.sel.active) it.clickable(onClickLabel = "Pilih atau batal pilih") { actions.sel.toggle(note.id) }
+                else it.clickable(onClickLabel = "Buka catatan") { actions.openNote(note) }
+                    // Tahan lalu geser untuk memindah; tahan lalu lepas untuk pilihan lain.
+                    .reorderOnLongPress(reorder, note.id) { menu = true }
+            },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.fillMaxWidth()) {
@@ -1253,7 +1372,7 @@ private fun NoteCard(
                 shape = shape,
                 shadowElevation = if (dragging) 10.dp else 4.dp,
                 color = Color.White,
-                border = if (isTarget) androidx.compose.foundation.BorderStroke(3.dp, MaterialTheme.colorScheme.primary) else null,
+                border = if (isTarget || (actions.sel.active && note.id in actions.sel.ids)) androidx.compose.foundation.BorderStroke(3.dp, MaterialTheme.colorScheme.primary) else null,
                 modifier = Modifier.fillMaxWidth().aspectRatio(0.78f),
             ) {
                 val b = bmp
@@ -1273,7 +1392,13 @@ private fun NoteCard(
                 }
             }
             if (note.pinned) PinBadge(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp))
+            SelectMark(actions.sel, note.id, Modifier.align(Alignment.BottomEnd).padding(8.dp))
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(
+                    text = { Text("Pilih banyak") },
+                    leadingIcon = { Icon(Icons.Filled.Checklist, contentDescription = null) },
+                    onClick = { menu = false; actions.sel.start(note.id) },
+                )
                 DropdownMenuItem(
                     text = { Text(if (note.pinned) "Lepas sematan" else "Sematkan di atas") },
                     leadingIcon = { Icon(Icons.Filled.PushPin, contentDescription = null) },
@@ -1450,6 +1575,58 @@ private fun LibraryDialogs(
         ) {
             repo.deleteNote(dialog.note.id)
             onDismiss()
+        }
+        is LibDialog.DeleteMany -> {
+            // Buku yang ada di dalam buku lain yang ikut dipilih tidak dihitung dua kali.
+            val all = repo.books.value
+            val chosen = dialog.books.map { it.id }.toSet()
+            val tops = dialog.books.filter { b -> bookPath(all, b.id).dropLast(1).none { it.id in chosen } }
+            val total = tops.size + dialog.notes.size
+            ConfirmDialog(
+                title = "Hapus $total yang dipilih?",
+                message = listOfNotNull(
+                    if (tops.isNotEmpty()) "${tops.size} buku (beserta isinya)" else null,
+                    if (dialog.notes.isNotEmpty()) "${dialog.notes.size} catatan" else null,
+                ).joinToString(" dan ") + " dipindah ke Sampah dan masih bisa dipulihkan selama ${Repository.TRASH_DAYS} hari.",
+                confirm = "Hapus",
+                onDismiss = onDismiss,
+            ) {
+                dialog.notes.forEach { repo.deleteNote(it.id) }
+                tops.forEach { repo.deleteBook(it.id) }
+                actions.sel.clear()
+                onDismiss()
+            }
+        }
+        is LibDialog.MoveMany -> {
+            val all = repo.books.value
+            val chosen = dialog.books.map { it.id }.toSet()
+            // Buku tidak boleh dipindah ke dirinya atau ke isinya sendiri.
+            val blocked = dialog.books.flatMap { descendantBooks(all, it.id) + it.id }.toSet()
+            val count = dialog.books.size + dialog.notes.size
+            fun done() { actions.sel.clear(); onDismiss() }
+            AlertDialog(
+                onDismissRequest = onDismiss,
+                title = { Text("Pindahkan $count yang dipilih ke") },
+                text = {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        if (dialog.notes.isEmpty()) {
+                            BookPickRow(title = "Rak (paling atas)", color = null, depth = 0) {
+                                dialog.books.filter { b -> bookPath(all, b.id).dropLast(1).none { it.id in chosen } }.forEach { repo.moveBook(it.id, "") }
+                                done()
+                            }
+                        }
+                        for ((b, depth) in bookTree(all)) {
+                            if (b.id in blocked) continue
+                            BookPickRow(title = b.title, color = b.color, depth = depth) {
+                                dialog.notes.forEach { repo.moveNote(it.id, b.id) }
+                                dialog.books.filter { x -> bookPath(all, x.id).dropLast(1).none { it.id in chosen } }.forEach { repo.moveBook(it.id, b.id) }
+                                done()
+                            }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = onDismiss) { Text("Tutup") } },
+            )
         }
         LibDialog.Trash -> TrashDialog(repo, onDismiss)
         LibDialog.ScreenLock -> ScreenLockDialog(onDismiss)
