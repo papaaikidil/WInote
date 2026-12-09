@@ -1128,6 +1128,12 @@ class EditorController(private val repo: Repository, val noteId: String) {
 
     // ---------- catatan lain di samping ----------
 
+    fun canSide(id: String): Boolean = validSide(id)
+
+    /** Naik tiap kali catatan di samping diminta (ulang) dibuka, supaya halaman tujuan link ikut dimuat. */
+    var sideEpoch by mutableIntStateOf(0)
+        private set
+
     private fun validSide(id: String?): Boolean = id != null && id != noteId && repo.note(id)?.art?.isEmpty() == true
 
     /** Catatan lain yang dibuka berdampingan dengan catatan ini (null = tidak ada). Diingat per catatan. */
@@ -1146,6 +1152,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
             return
         }
         CrashLog.note("buka catatan berdampingan")
+        sideEpoch++
         sideNote = id
         prefs.edit().putString("side_$noteId", id).apply()
         if (!prefs.getBoolean("hint_side_note", false)) {
@@ -3075,6 +3082,8 @@ class EditorController(private val repo: Repository, val noteId: String) {
             }
             // Rekam rapat: mulai/selesai, tanda rekaman tiap goresan dan posisi putar → files/uji-rapat.txt.
             cmd == "rapat-mulai" -> startMeeting(v.context)
+            // Uji: ikuti link (mis. winote:note/<id>) seperti diketuk.
+            cmd.startsWith("buka-link:") -> followLink(cmd.removePrefix("buka-link:"))
             // Uji: foto kamera tiruan dari berkas di folder aplikasi.
             cmd.startsWith("foto-uji:") -> insertPhoto(v.context, File(v.context.filesDir, cmd.removePrefix("foto-uji:")))
             // Pindai teks dari berkas di folder aplikasi: pindai-teks:<LATIN|ARABIC|MIXED>:<berkas>.
@@ -6339,7 +6348,11 @@ fun EditorScreen(
     LaunchedEffect(jump) {
         if (jump != null) {
             c.noteToOpen = null
-            onOpenNote(jump.first, jump.second)
+            // Catatan biasa: langsung berdampingan, tampil di halaman tujuan link. Selain itu (mis. gambar) dibuka penuh.
+            if (c.canSide(jump.first)) {
+                if (jump.second >= 0) repo.prefs.edit().putInt("page_${jump.first}", jump.second).apply()
+                c.openSide(jump.first)
+            } else onOpenNote(jump.first, jump.second)
         }
     }
     val owner = LocalLifecycleOwner.current

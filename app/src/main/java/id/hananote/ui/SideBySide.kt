@@ -175,7 +175,7 @@ fun SideNotePane(
     onPick: () -> Unit,
     onSwap: (EditorController) -> Unit,
 ) {
-    key(sideId) {
+    key(sideId, main.sideEpoch) {
         val sc = remember { EditorController(repo, sideId) }
         val owner = LocalLifecycleOwner.current
         DisposableEffect(owner, sc) {
