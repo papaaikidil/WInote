@@ -1,0 +1,5 @@
+== kamera: tombol dan sisip foto
+setelah tombol Kamera, layar milik:      14 package="com.google.android.permissioncontroller"
+TOMBOL KAMERA OK (keluar dari WInote: izin/kamera)
+piksel biru foto: 12889 -> FOTO TERSISIP
+selesai
