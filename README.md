@@ -1985,3 +1985,8 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 - **Sisipkan → Kamera** (HP: menu Sisipkan → "Kamera (foto)"): membuka kamera, setelah difoto langsung disisipkan ke halaman seperti gambar dari galeri. Izin kamera diminta sekali.
 - Foto sementara disimpan di cache lalu dihapus setelah disisipkan. Dibatalkan = tidak ada yang disisipkan.
 - Diuji di emulator: tombol memunculkan permintaan izin kamera, dan foto tiruan tersisip di halaman. Mengambil foto sungguhan dengan kamera HP belum dicoba.
+
+## Perubahan 0.1.186: Perbaikan foto kamera
+
+- Foto dari **Sisipkan → Kamera** gagal dengan "Gambar tidak bisa dibuka" karena berkas foto sementara dihapus sebelum gambarnya selesai dibaca (pembacaan jalan di latar). Kini berkas dibiarkan dan foto lama (lebih dari 1 jam) dibersihkan saat kamera dibuka lagi.
+- Uji emulator kini memakai berkas di `cache/foto/` seperti jalur kamera sungguhan.
