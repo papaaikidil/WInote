@@ -400,6 +400,7 @@ import id.hananote.data.MindNode
 import id.hananote.ink.MindMapRenderer
 import androidx.compose.material.icons.filled.AccountTree
 import id.hananote.ink.BackgroundRemover
+import id.hananote.ink.InkExtractor
 import android.graphics.Bitmap
 import androidx.compose.material.icons.automirrored.filled.FormatAlignLeft
 import androidx.compose.material.icons.automirrored.filled.FormatAlignRight
@@ -3082,6 +3083,17 @@ class EditorController(private val repo: Repository, val noteId: String) {
             }
             // Rekam rapat: mulai/selesai, tanda rekaman tiap goresan dan posisi putar → files/uji-rapat.txt.
             cmd == "rapat-mulai" -> startMeeting(v.context)
+            // Uji hapus latar tulisan: jalankan InkExtractor pada berkas di folder aplikasi, simpan PNG-nya.
+            cmd.startsWith("latar-tulisan:") -> {
+                val f = File(v.context.filesDir, cmd.removePrefix("latar-tulisan:"))
+                main.launch(Dispatchers.Default) {
+                    val bmp = android.graphics.BitmapFactory.decodeFile(f.path) ?: return@launch
+                    val out = InkExtractor.extract(bmp, 0.5f)
+                    File(v.context.filesDir, "uji-latar.png").outputStream().use { out.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                }
+            }
+            cmd == "hapus-latar" -> startRemoveBackground(v.context)
+            cmd == "hapus-latar-tulisan" -> chooseInkMode()
             // Uji: ikuti link (mis. winote:note/<id>) seperti diketuk.
             cmd.startsWith("buka-link:") -> followLink(cmd.removePrefix("buka-link:"))
             // Uji: foto kamera tiruan dari berkas di folder aplikasi.
@@ -3305,6 +3317,33 @@ class EditorController(private val repo: Repository, val noteId: String) {
         }
     }
 
+    private var bgInkJob: Job? = null
+
+    private fun computeInk(state: BgRemoval, immediate: Boolean = false) {
+        val src = state.source ?: return
+        bgInkJob?.cancel()
+        bgInkJob = main.launch {
+            if (!immediate) delay(200)
+            state.inkBusy = true
+            val sens = state.inkSens
+            val out = withContext(Dispatchers.Default) { runCatching { InkExtractor.extract(src, sens) }.getOrNull() }
+            if (out != null) state.inkResult = out
+            state.inkBusy = false
+        }
+    }
+
+    fun setInkSensitivity(v: Float) {
+        val s = bgRemoval ?: return
+        s.inkSens = v
+        computeInk(s)
+    }
+
+    fun chooseInkMode() {
+        val s = bgRemoval ?: return
+        s.inkMode = true
+        if (s.inkResult == null) computeInk(s, immediate = true)
+    }
+
     fun setBgTolerance(t: Float) {
         val s = bgRemoval ?: return
         s.tolerance = t
@@ -3314,13 +3353,14 @@ class EditorController(private val repo: Repository, val noteId: String) {
     fun chooseBgMethod(ai: Boolean) {
         val s = bgRemoval ?: return
         if (ai && s.ai == null) return
+        s.inkMode = false
         s.useAi = ai
     }
 
     /** Simpan hasilnya sebagai gambar baru; gambar lama tetap ada, jadi bisa diurungkan. */
     fun applyRemoveBackground() {
         val s = bgRemoval ?: return
-        val bmp = (if (s.useAi) s.ai else s.colorResult) ?: return
+        val bmp = (if (s.inkMode) s.inkResult else if (s.useAi) s.ai else s.colorResult) ?: return
         val img = s.image
         closeRemoveBackground()
         main.launch {
@@ -6240,6 +6280,11 @@ class BgRemoval(val image: ImageItem) {
     var tolerance by mutableFloatStateOf(0.18f)
     var colorResult by mutableStateOf<Bitmap?>(null)
     var colorBusy by mutableStateOf(false)
+    /** Cara "Tulisan / kaligrafi": hanya tinta yang dipertahankan (latar kertas, termasuk di dalam huruf, hilang). */
+    var inkMode by mutableStateOf(false)
+    var inkSens by mutableFloatStateOf(0.5f)
+    var inkResult by mutableStateOf<Bitmap?>(null)
+    var inkBusy by mutableStateOf(false)
 }
 
 sealed interface ConvertState {
@@ -9997,7 +10042,7 @@ private fun ShadowDialog(img: ImageItem, dir: File, onDismiss: () -> Unit, onApp
 /** Hapus latar: pratinjau di atas papan catur, pilih cara otomatis atau latar polos. */
 @Composable
 private fun RemoveBgDialog(c: EditorController, s: BgRemoval) {
-    val shown = if (s.useAi) s.ai else s.colorResult
+    val shown = if (s.inkMode) s.inkResult else if (s.useAi) s.ai else s.colorResult
     val img = s.image
     AlertDialog(
         onDismissRequest = { c.closeRemoveBackground() },
@@ -10006,12 +10051,13 @@ private fun RemoveBgDialog(c: EditorController, s: BgRemoval) {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ToolChip(
-                        selected = s.useAi && s.ai != null,
+                        selected = !s.inkMode && s.useAi && s.ai != null,
                         onClick = { c.chooseBgMethod(true) },
                         enabled = s.ai != null,
                         label = { Text("Otomatis") },
                     )
-                    ToolChip(selected = !s.useAi || s.ai == null, onClick = { c.chooseBgMethod(false) }, label = { Text("Latar polos") })
+                    ToolChip(selected = !s.inkMode && (!s.useAi || s.ai == null), onClick = { c.chooseBgMethod(false) }, label = { Text("Latar polos") })
+                    ToolChip(selected = s.inkMode, onClick = { c.chooseInkMode() }, label = { Text("Tulisan") })
                 }
                 val src = s.source
                 val ratio = if (src != null) src.width.toFloat() / src.height.coerceAtLeast(1) else 1f
@@ -10046,7 +10092,7 @@ private fun RemoveBgDialog(c: EditorController, s: BgRemoval) {
                                 },
                             )
                         }
-                        if (shown == null || (!s.useAi && s.colorBusy)) {
+                        if (shown == null || (s.inkMode && s.inkBusy) || (!s.inkMode && !s.useAi && s.colorBusy)) {
                             CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)
                         }
                     }
@@ -10060,7 +10106,16 @@ private fun RemoveBgDialog(c: EditorController, s: BgRemoval) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                if (!s.useAi || s.ai == null) {
+                if (s.inkMode) {
+                    Text("Kepekaan tulisan · ${(s.inkSens * 100).roundToInt()}", style = MaterialTheme.typography.labelLarge)
+                    Slider(value = s.inkSens, onValueChange = { c.setInkSensitivity(it) }, valueRange = 0f..1f)
+                    Text(
+                        "Untuk kaligrafi, tulisan tangan, atau cap di atas kertas: hanya tintanya yang tersisa, bagian dalam huruf ikut transparan. " +
+                            "Geser ke kanan bila goresan tipis hilang, ke kiri bila masih ada noda kertas.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else if (!s.useAi || s.ai == null) {
                     Text("Kepekaan · ${(s.tolerance * 100).roundToInt()}", style = MaterialTheme.typography.labelLarge)
                     Slider(value = s.tolerance, onValueChange = { c.setBgTolerance(it) }, valueRange = 0.04f..0.45f)
                     Text(
