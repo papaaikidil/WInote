@@ -1978,3 +1978,10 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 - "Buka Google Lens" membuka Lens (Arab, Mandarin, Jepang, Hindi, dll.). Salin teksnya di Lens, kembali ke WInote, lalu Tempel (sejak 0.1.179 Tempel membaca papan klip sistem).
 - Dibuang: mode Huruf Arab, Arab + Latin, Ayat Al-Qur'an (beserta teks Tanzil), dan OCR lewat Google dengan kunci API. Mesin Tesseract ikut dibuang, jadi APK lebih kecil.
 - Tombol "Buka Google Lens": membuka Lens mandiri bila terpasang, selain itu aplikasi Google dengan petunjuk "ketuk ikon kamera (Lens)" (Google tidak menyediakan alamat resmi untuk langsung membuka kamera Lens). Versi pertama gagal di HP karena aplikasi tidak diberi izin melihat paket Google (Android 11+); diperbaiki di 0.1.184.
+
+
+## Perubahan 0.1.185: Kamera langsung sisip
+
+- **Sisipkan → Kamera** (HP: menu Sisipkan → "Kamera (foto)"): membuka kamera, setelah difoto langsung disisipkan ke halaman seperti gambar dari galeri. Izin kamera diminta sekali.
+- Foto sementara disimpan di cache lalu dihapus setelah disisipkan. Dibatalkan = tidak ada yang disisipkan.
+- Diuji di emulator: tombol memunculkan permintaan izin kamera, dan foto tiruan tersisip di halaman. Mengambil foto sungguhan dengan kamera HP belum dicoba.
