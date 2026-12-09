@@ -1997,3 +1997,9 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 - Bilah atas berubah jadi "N dipilih" dengan tombol: **Pilih semua**, **Pindahkan**, **Hapus**, dan menu ⋮ (**Sematkan/Lepas sematan**, **Kunci/Lepas kunci**; kunci hanya minta sidik jari/PIN sekali untuk semuanya).
 - Hapus banyak masuk ke Sampah seperti biasa (buku beserta isinya). Memindah buku tidak bisa ke dalam dirinya sendiri. Tombol kembali atau ✕ membatalkan pilihan.
 - Diuji di emulator tablet: pilih 3 catatan, hitungan benar, hapus sekaligus lalu mode pilih selesai. Pindah, sematkan, kunci, dan pilih buku belum diuji di emulator/HP asli.
+
+## Perubahan 0.1.188: Link ke catatan lokal membuka berdampingan
+
+- Mengetuk link ke catatan lain di dalam WInote kini langsung membuka **mode berdampingan**: catatan tujuan muncul di samping (tepat di halaman yang dituju bila link menunjuk halaman), catatan yang sedang ditulis tetap terbuka. Dulu catatan tujuan membuka layar penuh dan meninggalkan catatan asal.
+- Link ke halaman di catatan yang sama tetap melompat ke halaman itu. Link ke karya gambar tetap dibuka penuh (gambar tidak bisa berdampingan).
+- Bila catatan itu sudah terbuka di samping, halamannya dimuat ulang ke halaman tujuan. Diuji di emulator.
