@@ -70,11 +70,9 @@ object TextScan {
     }
 
     /**
-     * Huruf Arab: baris-baris dicari sendiri (lihat [findLines]), lalu tiap baris dipotong dan diperbesar/diperkecil
-     * sampai jarak antarbaris ±150 piksel. Gambar kecil (mis. tangkapan layar 750 piksel) jadi ikut diperbesar.
-     * Potongan dibaca sebagai satu blok; baris harakat yang terbaca sebagai baris tersendiri (sedikit huruf, tidak
-     * yakin) dibuang, baris teksnya dipakai.
-
+     * Gabungkan baris di dalam satu paragraf jadi satu baris (paragraf dipisah baris kosong). Kata yang terpotong
+     * tanda hubung di ujung baris disambung lagi.
+     */
     fun joinLines(text: String): String = text.split(Regex("\n\\s*\n")).joinToString("\n\n") { para ->
         val sb = StringBuilder()
         for (raw in para.split('\n')) {
@@ -87,7 +85,7 @@ object TextScan {
         sb.toString()
     }.trim()
 
-    /** Rapikan hasil Tesseract: spasi ganda, baris kosong berlebih. */
+    /** Rapikan hasil bacaan: spasi ganda, baris kosong berlebih. */
     fun tidy(text: String): String = text.replace(Regex("[ \\t]+"), " ").replace(Regex("\n{3,}"), "\n\n").trim()
 
     fun log(msg: String) = Log.i(TAG, msg)

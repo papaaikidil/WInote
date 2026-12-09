@@ -120,7 +120,6 @@ internal fun TextScanDialog(
 
     // Uji otomatis: langsung baca gambar yang diberikan (potongan baris disimpan di files/uji-pita).
     LaunchedEffect(autoImage) {
-        TextScan.debugDir = autoImage?.let { File(ctx.filesDir, "uji-pita").apply { mkdirs() } }
         autoImage?.let { fromFile(it) }
     }
 
