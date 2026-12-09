@@ -1,0 +1,11 @@
+== pindai teks: Latin dan Google Lens
+-- latin:
+Daftar belanja minggu ini:
+
+beras 5 kg, telur 2 kg, minyak goreng.
+Rapat koperasi hari Kamis jam 09.00.
+ADA: Huruf Latin
+ADA: Huruf lain (Google Lens)
+ADA: Buka Google Lens
+SESUDAH LENS: dialog tertutup/pindah (Lens terbuka?)
+selesai
