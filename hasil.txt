@@ -1,0 +1,8 @@
+== pilih banyak
+buku: Buku Pertama; catatan aktif sebelum: 4
+catatan pertama di 285,828
+HITUNG 3 DIPILIH OK
+catatan aktif sesudah: 1 (sebelum 4)
+HAPUS BANYAK OK (3 catatan)
+MODE PILIH SELESAI OK
+selesai
