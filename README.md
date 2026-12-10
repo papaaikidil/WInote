@@ -2022,3 +2022,11 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 - Dialog **Bayangan gambar** punya pengatur **Arah bayangan** (0–360°, 8 tombol arah + penggeser). Bawaannya tetap jatuh ke bawah agak kanan (70°), jadi bayangan lama tidak berubah. Arah tersimpan di berkas (format versi 15; berkas lama tetap terbuka).
 - **Bilah seleksi objek** mulai terlipat: hanya tombol titik tiga di pojok kanan atas area halaman; bilah penuh muncul saat diketuk (titik tiga di bilah menyembunyikannya lagi, tiap seleksi baru mulai terlipat).
 - Uji emulator: `sudut-bayangan.sh`, `lipat-bilah.sh`.
+
+## Perubahan 0.1.193: Lisensi per akun Google (mati sampai dikonfigurasi)
+
+- Fondasi penjualan tanpa Play Store: pembeli masuk dengan akun Google; server lisensi berupa Google Sheet + Apps Script (`lisensi/Kode.gs`) memeriksa bukti login (ID token) dan mencocokkan email dengan daftar pembeli, mendaftarkan perangkat (bawaan maks. 2) dan menjawab sewa lisensi bertanda tangan RSA (30 hari). Aplikasi hanya membawa kunci publik, jadi jawaban tidak bisa dipalsukan; sewa tersimpan sehingga aplikasi jalan tanpa internet selama sewa berlaku, dengan pengingat 14 hari sebelum habis.
+- **Mati secara bawaan**: selama `license_server_url`/`license_web_client_id` di `res/values/lisensi.xml` kosong (dan di APK debug), aplikasi terbuka seperti biasa. Panduan pemasangan: `lisensi/PANDUAN.md`.
+- Opsi masa coba (`license_trial_days`), tombol Beli (`license_buy_url`), jam mundur terdeteksi, kode perangkat ditampilkan untuk bantuan.
+- Uji: logika skrip dijalankan dengan tiruan layanan Google (node) dan tanda tangannya diperiksa kode Kotlin (`LicenseCore`): sah, perangkat lain, data diubah, tanda tangan rusak, habis, jam mundur. Layar kunci dan masa coba diuji di emulator (`lisensi-layar.sh`). **Belum diuji**: masuk Google sungguhan dan server Apps Script sungguhan (perlu klien web + deploy milik Mas Wildan).
+
