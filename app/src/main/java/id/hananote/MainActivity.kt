@@ -157,6 +157,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         // Aplikasi tampil: ambil perubahan dari perangkat lain sekarang, lalu tiap beberapa menit.
         Sync.foreground(true)
+        id.hananote.data.License.recheck()
         // Ditinggal lebih dari satu menit: catatan terkunci yang tadi dibuka terkunci lagi.
         NoteLock.back()
     }
@@ -295,6 +296,20 @@ class MainActivity : ComponentActivity() {
     private fun handleTestIntent(intent: Intent?) {
         handleExportTest(intent)
         handleWidgetTest(intent)
+        // Uji (APK debug): "uji_lisensi" = kunci | coba | ok | buka (memaksa tampilan lisensi, tanpa server).
+        intent?.getStringExtra("uji_lisensi")?.let { mode ->
+            intent.removeExtra("uji_lisensi")
+            if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+                id.hananote.data.License.debugSet(
+                    when (mode) {
+                        "kunci" -> id.hananote.data.License.State.Locked(id.hananote.data.License.Reason.NOT_BOUGHT, "Email contoh@gmail.com belum terdaftar. Pastikan memakai akun Google yang sama dengan email saat membeli.")
+                        "coba" -> id.hananote.data.License.State.Trial(5)
+                        "ok" -> id.hananote.data.License.State.Ok("contoh@gmail.com", 9)
+                        else -> id.hananote.data.License.State.Off
+                    },
+                )
+            }
+        }
         // Uji (APK debug): "uji_kunci" = kunci (atau buka bila uji_kunci_lepas) catatan itu lewat sidik jari/PIN.
         intent?.getStringExtra("uji_kunci")?.let { id ->
             intent.removeExtra("uji_kunci")
@@ -370,6 +385,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         preferHighRefreshRate()
         val repo = Repository.get(applicationContext)
+        id.hananote.data.License.init(applicationContext)
         Sync.init(applicationContext)
         // Pengingat tenggat: pasang alarm berikutnya (juga sesudah aplikasi diperbarui).
         id.hananote.data.Reminders.poke(applicationContext, 4_000L)
@@ -390,7 +406,7 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
             HanaTheme(theme) {
-                HanaApp(repo, openRequest)
+                id.hananote.ui.LicenseGate { HanaApp(repo, openRequest) }
             }
         }
     }
