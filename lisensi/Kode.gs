@@ -92,8 +92,15 @@ function formatDevices_(list) {
   return list.map(function (d) { return d.id + ';' + d.name.replace(/[;\n]/g, ' ') + ';' + d.at; }).join('\n');
 }
 
+/** Kunci sering tertempel jadi satu baris (baris baru jadi spasi): ambil isinya saja lalu susun ulang sebagai PEM. */
+function normalizePem_(raw) {
+  var body = String(raw || '').replace(/-----BEGIN [A-Z ]+-----/, '').replace(/-----END [A-Z ]+-----/, '').replace(/\s+/g, '');
+  var lines = body.match(/.{1,64}/g) || [];
+  return '-----BEGIN PRIVATE KEY-----\n' + lines.join('\n') + '\n-----END PRIVATE KEY-----\n';
+}
+
 function sign_(payload) {
-  var sig = Utilities.computeRsaSha256Signature(payload, prop_('PRIVATE_KEY', ''));
+  var sig = Utilities.computeRsaSha256Signature(payload, normalizePem_(prop_('PRIVATE_KEY', '')));
   return Utilities.base64Encode(sig);
 }
 
