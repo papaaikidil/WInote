@@ -5,8 +5,8 @@
   (aplikasi terbuka seperti biasa). Lihat lisensi/PANDUAN.md.
 -->
 <resources>
-    <string name="license_server_url" translatable="false"></string>
-    <string name="license_web_client_id" translatable="false"></string>
+    <string name="license_server_url" translatable="false">https://script.google.com/macros/s/AKfycbwLsCDmx5P8Y-95FSCt6rETxYp2tuTNRH58O8wIJwdchzNIyGdWdZv-9zbtYpGZ5QH1/exec</string>
+    <string name="license_web_client_id" translatable="false">88472141077-lmusap4taf1rtaaqa9d9do7div07bhiv.apps.googleusercontent.com</string>
     <string name="license_public_key" translatable="false">MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAshuc0VYupPOwAL2/Jckt/YEC2PYTyMgyecizOZgFppzbZ4IjKYQsEcs61bQ6qgQRqQ1907L1qZsGKnzBwJhOlVG9m+TOa3KO4xspzidITs47/l1eQ++DDN+5W9oKSeGwwVnBhqoYwl5lATjxlQzJiwkyCMaUGdUHfbtM7H4nPPBkw1CaOn3+0mAwtWEHdC+SXL8nPSo+3bW6UrUxs8aGArmLiCpoIm5C/o1lwIz9Yn45Olt3WGvJ04tBOuph1SHPdmwy8RUYd5ojE3B8CQ9GMZAYL4xCZaDQzjJbpxuwNgVWufAWML1vSrLOzW8YpgCkw8Hs3QkODeEH3q2vvefYAQIDAQAB</string>
     <string name="license_buy_url" translatable="false"></string>
     <string name="license_trial_days" translatable="false">0</string>

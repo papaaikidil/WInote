@@ -2030,3 +2030,6 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 - Opsi masa coba (`license_trial_days`), tombol Beli (`license_buy_url`), jam mundur terdeteksi, kode perangkat ditampilkan untuk bantuan.
 - Uji: logika skrip dijalankan dengan tiruan layanan Google (node) dan tanda tangannya diperiksa kode Kotlin (`LicenseCore`): sah, perangkat lain, data diubah, tanda tangan rusak, habis, jam mundur. Layar kunci dan masa coba diuji di emulator (`lisensi-layar.sh`). **Belum diuji**: masuk Google sungguhan dan server Apps Script sungguhan (perlu klien web + deploy milik Mas Wildan).
 
+## Perubahan 0.1.194: Lisensi dinyalakan
+
+- `res/values/lisensi.xml` kini berisi alamat server lisensi (Apps Script milik Mas Wildan) dan ID klien web Google. APK rilis meminta lisensi (masuk Google, email harus ada di lembar "Lisensi"); APK debug tetap tanpa lisensi. Tautan beli dan masa coba masih kosong/0.
