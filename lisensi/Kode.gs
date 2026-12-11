@@ -14,7 +14,7 @@
  *   SHEET_NAME     (opsional) nama lembar, bawaan "Lisensi"
  *
  * Kolom Sheet: A Email | B Tanggal bayar | C Paket | D Status (aktif/dicabut) | E Maks perangkat | F Perangkat (diisi
- * otomatis) | G Catatan | H Terakhir cek (otomatis)
+ * otomatis) | G Catatan | H Terakhir cek (otomatis) | I Riwayat lepas (otomatis)
  */
 
 var VERSION = 'v1';
@@ -33,7 +33,7 @@ function siapkan() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var name = prop_('SHEET_NAME', 'Lisensi');
   var sh = ss.getSheetByName(name) || ss.insertSheet(name);
-  sh.getRange(1, 1, 1, 8).setValues([['Email', 'Tanggal bayar', 'Paket', 'Status', 'Maks perangkat', 'Perangkat', 'Catatan', 'Terakhir cek']]);
+  sh.getRange(1, 1, 1, 9).setValues([['Email', 'Tanggal bayar', 'Paket', 'Status', 'Maks perangkat', 'Perangkat', 'Catatan', 'Terakhir cek', 'Riwayat lepas']]);
   sh.setFrozenRows(1);
 }
 
@@ -92,12 +92,54 @@ function formatDevices_(list) {
   return list.map(function (d) { return d.id + ';' + d.name.replace(/[;\n]/g, ' ') + ';' + d.at; }).join('\n');
 }
 
+/** Kunci sering tertempel jadi satu baris (baris baru jadi spasi): ambil isinya saja lalu susun ulang sebagai PEM. */
+function normalizePem_(raw) {
+  var body = String(raw || '').replace(/-----BEGIN [A-Z ]+-----/, '').replace(/-----END [A-Z ]+-----/, '').replace(/\s+/g, '');
+  var lines = body.match(/.{1,64}/g) || [];
+  return '-----BEGIN PRIVATE KEY-----\n' + lines.join('\n') + '\n-----END PRIVATE KEY-----\n';
+}
+
 function sign_(payload) {
-  var sig = Utilities.computeRsaSha256Signature(payload, prop_('PRIVATE_KEY', ''));
+  var sig = Utilities.computeRsaSha256Signature(payload, normalizePem_(prop_('PRIVATE_KEY', '')));
   return Utilities.base64Encode(sig);
 }
 
+/**
+ * Pembeli keluar dari lisensi di satu perangkat: sewa bertanda tangan yang tersimpan di perangkat dipakai sebagai
+ * bukti (tanda tangan RSA bersifat deterministik, jadi cukup dihitung ulang dan dibandingkan). Maks. 3 kali
+ * lepas per 30 hari per pembeli supaya satu lisensi tidak dibagi bergiliran ke banyak orang.
+ */
+function release_(p) {
+  var payload = String(p.payload || ''), sig = String(p.sig || '');
+  var f = payload.split('|');
+  if (f.length !== 6 || f[0] !== VERSION || !sig || sign_(payload) !== sig) {
+    return { ok: false, status: 'token', msg: 'Lisensi di perangkat ini tidak sah.' };
+  }
+  var email = normalizeEmail_(f[1]), device = f[2];
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(prop_('SHEET_NAME', 'Lisensi'));
+  if (!sh || sh.getLastRow() < 2) return { ok: false, status: 'belum', msg: 'Email belum terdaftar.' };
+  var rows = sh.getRange(2, 1, sh.getLastRow() - 1, 9).getValues();
+  for (var i = 0; i < rows.length; i++) {
+    if (normalizeEmail_(rows[i][0]) !== email) continue;
+    var rowNo = i + 2;
+    var devices = parseDevices_(rows[i][5]);
+    var rest = devices.filter(function (d) { return d.id !== device; });
+    if (rest.length === devices.length) return { ok: true, status: 'lepas', msg: 'Perangkat ini sudah tidak tercatat.' };
+    var now = Date.now(), month = 30 * 24 * 3600 * 1000;
+    var history = String(rows[i][8] || '').split(';').map(Number).filter(function (t) { return t > now - month; });
+    if (history.length >= 3) {
+      return { ok: false, status: 'batas', msg: 'Pelepasan perangkat sudah 3 kali dalam 30 hari. Hubungi penjual untuk melepas perangkat ini.' };
+    }
+    history.push(now);
+    sh.getRange(rowNo, 6).setValue(formatDevices_(rest));
+    sh.getRange(rowNo, 9).setValue(history.join(';'));
+    return { ok: true, status: 'lepas', msg: 'Perangkat dilepas.' };
+  }
+  return { ok: false, status: 'belum', msg: 'Email belum terdaftar.' };
+}
+
 function handle_(p) {
+  if (p.action === 'lepas') return release_(p);
   var email = verifyToken_(p.idToken);
   if (!email) return { ok: false, status: 'token', msg: 'Login Google tidak bisa diverifikasi. Coba masuk lagi.' };
   var device = String(p.device || '').replace(/[^A-Za-z0-9]/g, '').substring(0, 64);

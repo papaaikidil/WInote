@@ -58,7 +58,7 @@ fun LicenseGate(content: @Composable () -> Unit) {
         content()
         val warn = when (s) {
             is License.State.Trial -> "Masa coba: ${s.daysLeft} hari lagi"
-            is License.State.Ok -> if (s.daysLeft <= License.renewWarnDays()) "Lisensi diperbarui dalam ${s.daysLeft} hari" else null
+            is License.State.Ok -> if (s.daysLeft <= License.renewWarnDays()) "Lisensi perlu diperpanjang dalam ${s.daysLeft} hari" else null
             else -> null
         }
         var hidden by rememberSaveable { mutableStateOf(false) }
@@ -76,7 +76,7 @@ fun LicenseGate(content: @Composable () -> Unit) {
                         val buy = License.buyUrl()
                         if (buy.isNotEmpty()) TextButton(onClick = { openUrl(ctx, buy) }) { Text("Beli") }
                     }
-                    TextButton(enabled = !busy, onClick = { License.begin(ctx) { launcher.launch(it) } }) { Text(if (s is License.State.Trial) "Aktifkan" else "Perbarui") }
+                    TextButton(enabled = !busy, onClick = { License.begin(ctx) { launcher.launch(it) } }) { Text(if (s is License.State.Trial) "Aktifkan" else "Perpanjang") }
                     IconButton(onClick = { hidden = true }) { Icon(Icons.Filled.Close, contentDescription = "Tutup pengingat") }
                 }
             }

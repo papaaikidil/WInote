@@ -71,6 +71,8 @@ fun SyncDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val st by Sync.state.collectAsState()
     var confirmOff by remember { mutableStateOf(false) }
+    var showLicense by remember { mutableStateOf(false) }
+    val lic by id.hananote.data.License.state.collectAsState()
     var starting by remember { mutableStateOf(false) }
     // Android 13 ke atas: izin notifikasi, supaya kemajuan sinkron di latar terlihat (ditanya sekali saja).
     val notifAsk = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -195,8 +197,14 @@ fun SyncDialog(onDismiss: () -> Unit) {
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Tutup") } },
+        dismissButton = {
+            if (lic is id.hananote.data.License.State.Ok || lic is id.hananote.data.License.State.Trial) {
+                TextButton(onClick = { showLicense = true }) { Text("Lisensi") }
+            }
+        },
     )
 
+    if (showLicense) LicenseDialog { showLicense = false }
     if (confirmOff) {
         AlertDialog(
             onDismissRequest = { confirmOff = false },

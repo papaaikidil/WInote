@@ -236,6 +236,42 @@ object License {
     /** Peringatan perpanjang: sewa tinggal sedikit. */
     fun renewWarnDays() = RENEW_WARN_DAYS
 
+    class Info(val email: String, val expires: Long, val plan: String, val daysLeft: Int)
+
+    /** Isi sewa lisensi yang tersimpan (untuk jendela Lisensi); null bila tidak ada. */
+    fun info(): Info? {
+        if (cfg == null) return null
+        val payload = prefs().getString("payload", null) ?: return null
+        val lease = LicenseCore.parse(payload) ?: return null
+        return Info(lease.email, lease.expires, lease.plan, LicenseCore.daysLeft(lease, System.currentTimeMillis()))
+    }
+
+    /**
+     * Keluar dari lisensi: perangkat ini dilepas di server (memakai sewa bertanda tangan sebagai bukti, tanpa login
+     * ulang) lalu lisensi lokal dihapus. Catatan tidak disentuh. Bila server tidak terjangkau, lisensi lokal tetap
+     * dihapus dan pesan menjelaskan bahwa perangkat mungkin masih tercatat.
+     */
+    fun logout() {
+        val c = cfg ?: return
+        val p = prefs()
+        val payload = p.getString("payload", null)
+        val sig = p.getString("sig", null)
+        _busy.value = true
+        Thread {
+            var msg = ""
+            if (payload != null && sig != null) {
+                msg = runCatching {
+                    val j = JSONObject(post(c.url, "action=lepas&payload=" + enc(payload) + "&sig=" + enc(sig)))
+                    if (j.optBoolean("ok")) "Perangkat ini sudah dilepas dari lisensi." else j.optString("msg").ifEmpty { "Server tidak melepas perangkat ini." }
+                }.getOrElse { "Tidak bisa menghubungi server, perangkat ini mungkin masih tercatat. Hubungi penjual bila perlu." }
+            }
+            p.edit().remove("payload").remove("sig").remove("seen").apply()
+            _busy.value = false
+            _notice.value = msg
+            evaluate()
+        }.start()
+    }
+
     // ---- uji (hanya APK debug, lewat MainActivity) ----
     fun debugSet(s: State) { _state.value = s }
 }
