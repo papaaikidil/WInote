@@ -135,7 +135,7 @@ kunci_status() { baca hana/notes.json | python3 -c "import json,sys; print([n.ge
 echo "== dialog lisensi" | tee -a $OUT/hasil.txt
 adb shell am start -W -n $PKG/id.hananote.MainActivity >/dev/null 2>&1; sleep 6
 adb shell am start -W -n $PKG/id.hananote.MainActivity --es uji_lisensi ok >/dev/null 2>&1; sleep 4
-tap_node "Sinkron Google Drive" 2 || tap_node "Sinkron" 2
+tap_node "(mati)" 2 || tap_node "Sinkron Google Drive (mati)" 2
 sleep 2; lihat sinkron
 tap_node "Lisensi" 2; sleep 2; lihat lisensi
 for t in "contoh@gmail.com" "Keluar dari lisensi" "Periksa lisensi"; do find_node "$t" | grep -q . && echo "ADA: $t" | tee -a $OUT/hasil.txt || echo "TIDAK ADA: $t" | tee -a $OUT/hasil.txt; done
