@@ -1,0 +1,6 @@
+== dialog lisensi
+TIDAK ADA: contoh@gmail.com
+ADA: Keluar dari lisensi
+ADA: Periksa lisensi
+KONFIRMASI ADA
+selesai
