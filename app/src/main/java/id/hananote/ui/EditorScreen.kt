@@ -154,6 +154,7 @@ import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Tune
@@ -9246,6 +9247,11 @@ private fun MoreMenu(
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
             }
+            DropdownMenuItem(
+                text = { Text("Asisten AI") },
+                leadingIcon = { Icon(Icons.Filled.AutoAwesome, null) },
+                onClick = { open = false; AiPanel.open() },
+            )
             if (includePaper) {
                 DropdownMenuItem(
                     text = { Text("Pengaturan kertas") },

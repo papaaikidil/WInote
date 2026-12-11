@@ -1,0 +1,195 @@
+package id.hananote.ui
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.view.ViewGroup
+import android.webkit.CookieManager
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.OpenInBrowser
+import androidx.compose.material.icons.filled.OpenInFull
+import androidx.compose.material.icons.filled.CloseFullscreen
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.MutableStateFlow
+
+/**
+ * Jendela kecil melayang berisi situs chat AI (ChatGPT, Claude, Gemini, Grok, dll). Tanpa kunci API dan tanpa biaya
+ * dari aplikasi: pengguna memakai akunnya sendiri di situs itu. Bisa digeser dan diperbesar; catatan di belakangnya
+ * tetap bisa dipakai.
+ */
+object AiPanel {
+    class Site(val name: String, val url: String)
+
+    val sites = listOf(
+        Site("ChatGPT", "https://chatgpt.com/"),
+        Site("Claude", "https://claude.ai/"),
+        Site("Gemini", "https://gemini.google.com/"),
+        Site("Grok", "https://grok.com/"),
+        Site("DeepSeek", "https://chat.deepseek.com/"),
+        Site("Perplexity", "https://www.perplexity.ai/"),
+    )
+
+    val visible = MutableStateFlow(false)
+    fun open() { visible.value = true }
+    fun close() { visible.value = false }
+
+    private fun prefs(c: Context) = c.getSharedPreferences("ai_panel", Context.MODE_PRIVATE)
+    fun lastSite(c: Context): Int = prefs(c).getInt("situs", 0).coerceIn(0, sites.size - 1)
+    fun saveSite(c: Context, i: Int) { prefs(c).edit().putInt("situs", i).apply() }
+    fun big(c: Context): Boolean = prefs(c).getBoolean("besar", false)
+    fun saveBig(c: Context, b: Boolean) { prefs(c).edit().putBoolean("besar", b).apply() }
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+fun AiPanelHost() {
+    val show by AiPanel.visible.collectAsState()
+    if (!show) return
+    val ctx = LocalContext.current
+    var site by remember { mutableStateOf(AiPanel.lastSite(ctx)) }
+    var big by remember { mutableStateOf(AiPanel.big(ctx)) }
+    var drag by remember { mutableStateOf(IntOffset.Zero) }
+    var reload by remember { mutableStateOf(0) }
+    var web by remember { mutableStateOf<WebView?>(null) }
+
+    BackHandler {
+        val w = web
+        if (w != null && w.canGoBack()) w.goBack() else AiPanel.close()
+    }
+
+    BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
+        val w = if (big) minOf(maxWidth - 24.dp, 720.dp) else minOf(maxWidth - 24.dp, 380.dp)
+        val h = if (big) maxHeight - 72.dp else minOf(maxHeight - 72.dp, 520.dp)
+        Surface(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 64.dp, end = 12.dp)
+                .offset { drag }
+                .width(w)
+                .height(h)
+                .semantics { contentDescription = "Jendela asisten AI" },
+            shape = RoundedCornerShape(18.dp),
+            shadowElevation = 12.dp,
+            tonalElevation = 3.dp,
+            color = MaterialTheme.colorScheme.surface,
+        ) {
+            Column(Modifier.fillMaxSize()) {
+                // Kepala: seret untuk memindah.
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .pointerInput(Unit) {
+                            detectDragGestures { change, amount ->
+                                change.consume()
+                                drag = IntOffset(drag.x + amount.x.roundToInt(), drag.y + amount.y.roundToInt())
+                            }
+                        }
+                        .padding(start = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Filled.AutoAwesome, null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                    Text("Asisten AI", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 8.dp).weight(1f))
+                    IconButton(onClick = { reload++ }) { Icon(Icons.Filled.Refresh, contentDescription = "Muat ulang") }
+                    IconButton(onClick = {
+                        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(AiPanel.sites[site].url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    }) { Icon(Icons.Filled.OpenInBrowser, contentDescription = "Buka di peramban") }
+                    IconButton(onClick = { big = !big; AiPanel.saveBig(ctx, big) }) {
+                        Icon(if (big) Icons.Filled.CloseFullscreen else Icons.Filled.OpenInFull, contentDescription = if (big) "Perkecil" else "Perbesar")
+                    }
+                    IconButton(onClick = { AiPanel.close() }) { Icon(Icons.Filled.Close, contentDescription = "Tutup asisten AI") }
+                }
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    AiPanel.sites.forEachIndexed { i, s ->
+                        FilterChip(selected = i == site, onClick = { site = i; AiPanel.saveSite(ctx, i) }, label = { Text(s.name) })
+                    }
+                }
+                if (AiPanel.sites[site].name == "Gemini") {
+                    Text(
+                        "Google kadang menolak login di jendela ini. Bila gagal, ketuk ikon peramban di atas.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
+                    )
+                }
+                Box(Modifier.fillMaxWidth().weight(1f)) {
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { c ->
+                            WebView(c).apply {
+                                layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                                settings.javaScriptEnabled = true
+                                settings.domStorageEnabled = true
+                                settings.setSupportMultipleWindows(false)
+                                CookieManager.getInstance().setAcceptCookie(true)
+                                CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                                webViewClient = WebViewClient()
+                                webChromeClient = WebChromeClient()
+                                web = this
+                            }
+                        },
+                        update = { v ->
+                            val want = AiPanel.sites[site].url
+                            val key = want + "#" + reload
+                            if (v.tag != key) {
+                                v.tag = key
+                                v.loadUrl(want)
+                            }
+                        },
+                        onRelease = { v -> web = null; v.stopLoading(); v.destroy() },
+                    )
+                }
+            }
+        }
+    }
+}

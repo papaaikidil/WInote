@@ -406,7 +406,12 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
             HanaTheme(theme) {
-                id.hananote.ui.LicenseGate { HanaApp(repo, openRequest) }
+                id.hananote.ui.LicenseGate {
+                    androidx.compose.foundation.layout.Box {
+                        HanaApp(repo, openRequest)
+                        id.hananote.ui.AiPanelHost()
+                    }
+                }
             }
         }
     }
