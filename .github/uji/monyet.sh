@@ -137,7 +137,8 @@ for seed in 11 22 33 44; do
   adb shell am force-stop $PKG; sleep 2
   adb logcat -c
   adb shell am start -W -n $PKG/id.hananote.MainActivity >/dev/null 2>&1; sleep 5
-  adb shell monkey -p $PKG -s $seed --throttle 120 --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 --pct-nav 0 --pct-majornav 2 --ignore-security-exceptions --monitor-native-crashes -v 2500 > $OUT/monyet-$seed.txt 2>&1
+  tap_node "Buku Pertama" 2; sleep 2; tap_node "Catatan baru" 2; sleep 4; shot "editor-$seed"
+  adb shell monkey -p $PKG -s $seed --throttle 120 --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 --pct-nav 0 --pct-majornav 2 --ignore-security-exceptions --monitor-native-crashes -v 4000 > $OUT/monyet-$seed.txt 2>&1
   adb logcat -d -b crash > $OUT/crash-$seed.txt 2>&1
   adb logcat -d -s ActivityManager:E AndroidRuntime:E > $OUT/galat-$seed.txt 2>&1
   C=$(grep -c "FATAL EXCEPTION" $OUT/crash-$seed.txt); A=$(grep -c "ANR in" $OUT/galat-$seed.txt)
