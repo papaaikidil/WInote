@@ -37,7 +37,8 @@ function siapkan() {
   sh.setFrozenRows(1);
 }
 
-function doGet() {
+function doGet(e) {
+  if (e && e.parameter && e.parameter.admin !== undefined) return adminPage_();
   return json_({ ok: false, status: 'ping', msg: 'Server lisensi WInote aktif.' });
 }
 
@@ -182,3 +183,105 @@ function handle_(p) {
   var payload = [VERSION, email, device, now, now + days * 24 * 3600 * 1000, plan].join('|');
   return { ok: true, payload: payload, sig: sign_(payload) };
 }
+
+
+// ===================== Halaman admin (untuk penjual) =====================
+// Dipasang sebagai deployment KEDUA: Terapkan > Deployment baru > Aplikasi web,
+// "Jalankan sebagai: Pengguna yang mengakses aplikasi web", "Siapa yang punya akses: Siapa saja dengan akun Google".
+// Alamatnya diakhiri /exec?admin . Hanya pemilik Spreadsheet yang boleh memakainya.
+
+function adminOk_() {
+  var me = String(Session.getActiveUser().getEmail() || '').toLowerCase();
+  var owner = String(SpreadsheetApp.getActiveSpreadsheet().getOwner().getEmail() || '').toLowerCase();
+  return me !== '' && me === owner;
+}
+
+function adminSheet_() {
+  return SpreadsheetApp.getActiveSpreadsheet().getSheetByName(prop_('SHEET_NAME', 'Lisensi'));
+}
+
+/** Dipanggil dari halaman: daftar pembeli. */
+function adminList() {
+  if (!adminOk_()) throw new Error('Bukan pemilik.');
+  var sh = adminSheet_(), n = sh.getLastRow();
+  if (n < 2) return [];
+  var v = sh.getRange(2, 1, n - 1, 8).getValues(), out = [];
+  for (var i = 0; i < v.length; i++) {
+    if (!v[i][0]) continue;
+    out.push({
+      email: String(v[i][0]), bayar: String(v[i][1] instanceof Date ? Utilities.formatDate(v[i][1], 'Asia/Jakarta', 'yyyy-MM-dd') : v[i][1]),
+      paket: String(v[i][2]), status: String(v[i][3]), maks: String(v[i][4]),
+      perangkat: parseDevices_(String(v[i][5])).length, catatan: String(v[i][6])
+    });
+  }
+  return out;
+}
+
+/** Tambah atau ubah satu pembeli (dicari lewat email yang dinormalkan). */
+function adminSave(d) {
+  if (!adminOk_()) throw new Error('Bukan pemilik.');
+  var email = String(d.email || '').trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('Email tidak valid.');
+  var status = d.status === 'dicabut' ? 'dicabut' : 'aktif';
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var sh = adminSheet_(), n = sh.getLastRow(), key = normalizeEmail_(email), row = 0;
+    if (n >= 2) {
+      var em = sh.getRange(2, 1, n - 1, 1).getValues();
+      for (var i = 0; i < em.length; i++) if (normalizeEmail_(em[i][0]) === key) { row = i + 2; break; }
+    }
+    var baru = row === 0;
+    if (baru) row = Math.max(n, 1) + 1;
+    var bayar = String(d.bayar || '') || Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd');
+    var maks = String(d.maks || '').replace(/[^0-9]/g, '');
+    if (baru) sh.getRange(row, 1, 1, 4).setValues([[email, bayar, String(d.paket || 'lifetime'), status]]);
+    else {
+      sh.getRange(row, 3, 1, 2).setValues([[String(d.paket || 'lifetime'), status]]);
+      if (d.bayar) sh.getRange(row, 2).setValue(bayar);
+    }
+    sh.getRange(row, 5).setValue(maks);
+    sh.getRange(row, 7).setValue(String(d.catatan || ''));
+    return baru ? 'Ditambahkan: ' + email : 'Diperbarui: ' + email;
+  } finally { lock.releaseLock(); }
+}
+
+/** Kosongkan daftar perangkat pembeli (mis. ganti tablet). */
+function adminReset(email) {
+  if (!adminOk_()) throw new Error('Bukan pemilik.');
+  var key = normalizeEmail_(email), sh = adminSheet_(), n = sh.getLastRow();
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var em = n >= 2 ? sh.getRange(2, 1, n - 1, 1).getValues() : [];
+    for (var i = 0; i < em.length; i++) if (normalizeEmail_(em[i][0]) === key) { sh.getRange(i + 2, 6).setValue(''); return 'Perangkat dikosongkan: ' + em[i][0]; }
+    throw new Error('Email tidak ditemukan.');
+  } finally { lock.releaseLock(); }
+}
+
+function adminPage_() {
+  if (!adminOk_()) return HtmlService.createHtmlOutput('<p style="font-family:sans-serif;padding:24px">Halaman ini hanya untuk penjual WInote.</p>');
+  return HtmlService.createHtmlOutput(ADMIN_HTML_).setTitle('Admin WInote').addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+var ADMIN_HTML_ = '<!doctype html><meta charset="utf-8"><style>' +
+  'body{font-family:system-ui,sans-serif;margin:0;padding:16px;background:#f6f1f7;color:#222}h1{font-size:20px;margin:0 0 12px}' +
+  'input,select,button{font-size:16px;padding:10px;margin:4px 0;width:100%;box-sizing:border-box;border:1px solid #bbb;border-radius:8px;background:#fff}' +
+  'button{background:#6b2d5c;color:#fff;border:0}button.k{background:#ddd;color:#222}.c{background:#fff;border-radius:12px;padding:12px;margin:8px 0}' +
+  '.b{font-size:13px;color:#555}#m{padding:8px;color:#0a6b2d;font-weight:600}.x{color:#b00020}</style>' +
+  '<h1>Pembeli WInote</h1><div class="c"><input id="e" type="email" placeholder="Email Google pembeli">' +
+  '<select id="p"><option>lifetime</option><option>tahunan</option></select>' +
+  '<select id="s"><option value="aktif">aktif</option><option value="dicabut">dicabut</option></select>' +
+  '<input id="mk" type="number" placeholder="Maks perangkat (kosong = 2)"><input id="ct" placeholder="Catatan (mis. nama, WA)">' +
+  '<button onclick="simpan()">Simpan</button></div><div id="m"></div>' +
+  '<input id="q" placeholder="Cari email/catatan" oninput="gambar()"><div id="l"></div>' +
+  '<script>var D=[];function pesan(t,x){var m=document.getElementById("m");m.textContent=t;m.className=x?"x":""}' +
+  'function muat(){google.script.run.withSuccessHandler(function(r){D=r;gambar()}).withFailureHandler(function(e){pesan(e.message,1)}).adminList()}' +
+  'function simpan(){var d={email:e.value,paket:p.value,status:s.value,maks:mk.value,catatan:ct.value};' +
+  'google.script.run.withSuccessHandler(function(t){pesan(t);e.value="";ct.value="";mk.value="";muat()}).withFailureHandler(function(x){pesan(x.message,1)}).adminSave(d)}' +
+  'function pilih(i){var r=D[i];e.value=r.email;p.value=r.paket;s.value=r.status;mk.value=r.maks;ct.value=r.catatan;scrollTo(0,0)}' +
+  'function lepas(i){if(confirm("Kosongkan perangkat "+D[i].email+"?"))google.script.run.withSuccessHandler(function(t){pesan(t);muat()}).withFailureHandler(function(x){pesan(x.message,1)}).adminReset(D[i].email)}' +
+  'function gambar(){var q=document.getElementById("q").value.toLowerCase(),h="";D.forEach(function(r,i){if((r.email+r.catatan).toLowerCase().indexOf(q)<0)return;' +
+  'h+="<div class=c><b>"+esc(r.email)+"</b><div class=b>"+esc(r.paket)+" · "+esc(r.status)+" · "+r.perangkat+" perangkat · bayar "+esc(r.bayar)+"<br>"+esc(r.catatan)+"</div>' +
+  '<button class=k onclick=pilih("+i+")>Ubah</button><button class=k onclick=lepas("+i+")>Kosongkan perangkat</button></div>"});l.innerHTML=h||"<p class=b>Belum ada.</p>"}' +
+  'function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;","\\"":"&quot;"}[c]})}muat()</script>';
