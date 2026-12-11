@@ -120,7 +120,7 @@ fun AiPanelHost() {
             tonalElevation = 3.dp,
             color = MaterialTheme.colorScheme.surface,
         ) {
-            Column(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
                 // Kepala: seret untuk memindah.
                 Row(
                     Modifier
@@ -147,7 +147,7 @@ fun AiPanelHost() {
                     IconButton(onClick = { AiPanel.close() }) { Icon(Icons.Filled.Close, contentDescription = "Tutup asisten AI") }
                 }
                 Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp),
+                    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     AiPanel.sites.forEachIndexed { i, s ->

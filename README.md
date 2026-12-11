@@ -2039,3 +2039,10 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 - Keluar: perangkat dilepas dari daftar di server (bukti = sewa bertanda tangan di perangkat), sewa lokal dihapus, layar kunci muncul lagi. Maks. beberapa kali per 30 hari (kolom I "Riwayat lepas") agar satu lisensi tidak dibagi bergiliran.
 - Spanduk "Perbarui" → "Perpanjang". Skrip server (lisensi/Kode.gs) perlu **deploy ulang**; tambahkan judul "Riwayat lepas" di I1 Sheet.
 - Diuji di emulator (tablet API 33): dialog tampil, konfirmasi keluar muncul; skrip server diuji dengan tiruan Apps Script (lepas sah, ulang, palsu ditolak, batas).
+
+## Perubahan 0.1.196: Asisten AI
+- Editor → titik tiga "Pilihan lain" → **Asisten AI**: jendela kecil melayang (bisa digeser lewat kepalanya, diperbesar/diperkecil, dimuat ulang, dibuka di peramban) berisi situs ChatGPT, Claude, Gemini, Grok, DeepSeek, atau Perplexity. Pilihan situs dan ukuran diingat.
+- Tanpa kunci API dan tanpa biaya dari aplikasi: pengguna masuk dengan akunnya sendiri di situs itu. Catatan di belakang jendela tetap bisa dipakai; teks dipindah lewat salin-tempel.
+- Batas: Google sering menolak login Google di dalam WebView (Gemini), dan situs seperti Claude memakai pemeriksaan keamanan Cloudflare yang bisa lambat atau gagal di WebView; ikon peramban membuka situs yang sama di Chrome.
+- Diuji di emulator (tablet API 33): panel tampil, ChatGPT termuat, pindah ke Claude, perbesar, tutup; tanpa crash. Uji monyet (4 × ±1.000–2.500 ketukan acak) tidak menemukan crash WInote.
+- Skrip lisensi: halaman admin pembeli (`?admin`, deployment kedua) ada di lisensi/Kode.gs.
