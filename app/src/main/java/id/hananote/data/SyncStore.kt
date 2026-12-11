@@ -42,7 +42,10 @@ interface RemoteStore {
 class SyncAuthException(message: String) : Exception(message)
 
 /** Galat dari Google Drive dengan penjelasan yang bisa dibaca. */
-class SyncRemoteException(message: String) : IOException(message)
+open class SyncRemoteException(message: String) : IOException(message)
+
+/** 416: byte awal yang diminta sudah melewati ujung berkas (unduhan sebenarnya sudah lengkap). */
+class SyncRangeException : SyncRemoteException("Rentang unduhan di luar berkas.")
 
 private fun md5Of(f: File): String {
     val md = MessageDigest.getInstance("MD5")
@@ -173,6 +176,7 @@ class DriveStore(
     private fun failure(code: Int, body: String): Exception {
         val msg = Regex("\"message\":\\s*\"([^\"]*)\"").find(body)?.groupValues?.get(1).orEmpty()
         return when {
+            code == 416 -> SyncRangeException()
             code == 401 -> SyncAuthException("Izin Google Drive kedaluwarsa. Masuk lagi ke akun Google.")
             body.contains("accessNotConfigured") || body.contains("SERVICE_DISABLED") ->
                 SyncRemoteException("Google Drive API belum dinyalakan di Google Cloud (langkah 2 panduan).")
@@ -253,6 +257,9 @@ class DriveStore(
             val part = slice(src, offset, end - offset, type)
             val r = try {
                 call(retry = false) { t -> auth(Request.Builder().url(location), t).header("Content-Range", range).put(part).build() }
+            } catch (e: SyncRangeException) {
+                if (have > 0) break // sambungan putus tepat di ujung: berkas sudah lengkap
+                throw e
             } catch (e: SyncRemoteException) {
                 throw e
             } catch (e: IOException) {

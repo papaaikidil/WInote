@@ -108,6 +108,9 @@ object License {
                     reason = Reason.EXPIRED
                     message = "Jam perangkat tidak sesuai. Perbaiki jam, lalu masuk dengan Google untuk memeriksa lisensi."
                 }
+                LicenseCore.Check.OTHER_DEVICE -> {
+                    message = "Lisensi tersimpan milik perangkat lain. Masuk dengan Google untuk mendaftarkan perangkat ini."
+                }
                 else -> Unit
             }
         } else if (c.trialDays > 0) {

@@ -17,6 +17,7 @@ import kotlin.math.floor
  */
 object XlsxReader {
     private const val MAX_PART = 40L * 1024 * 1024
+    private const val MAX_TOTAL = 200L * 1024 * 1024
 
     fun read(bytes: ByteArray): XBook {
         val parts = unzip(bytes)
@@ -382,6 +383,7 @@ object XlsxReader {
 
     private fun unzip(bytes: ByteArray): Map<String, ByteArray> {
         val out = HashMap<String, ByteArray>()
+        var all = 0L
         try {
             ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
                 while (true) {
@@ -395,7 +397,8 @@ object XlsxReader {
                         val k = zip.read(buf)
                         if (k < 0) break
                         total += k
-                        if (total > MAX_PART) throw SheetException("Lembar kerja ini terlalu besar untuk dibuka.")
+                        all += k
+                        if (total > MAX_PART || all > MAX_TOTAL) throw SheetException("Lembar kerja ini terlalu besar untuk dibuka.")
                         bos.write(buf, 0, k)
                     }
                     out[n] = bos.toByteArray()
