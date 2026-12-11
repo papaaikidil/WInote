@@ -2033,3 +2033,9 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 ## Perubahan 0.1.194: Lisensi dinyalakan
 
 - `res/values/lisensi.xml` kini berisi alamat server lisensi (Apps Script milik Mas Wildan) dan ID klien web Google. APK rilis meminta lisensi (masuk Google, email harus ada di lembar "Lisensi"); APK debug tetap tanpa lisensi. Tautan beli dan masa coba masih kosong/0.
+
+## Perubahan 0.1.195: Keluar dari lisensi
+- Sinkron → tombol **Lisensi** (muncul bila lisensi/masa coba aktif): menampilkan email, masa sewa, paket, kode perangkat; tombol **Periksa lisensi** dan **Keluar dari lisensi** (dengan konfirmasi).
+- Keluar: perangkat dilepas dari daftar di server (bukti = sewa bertanda tangan di perangkat), sewa lokal dihapus, layar kunci muncul lagi. Maks. beberapa kali per 30 hari (kolom I "Riwayat lepas") agar satu lisensi tidak dibagi bergiliran.
+- Spanduk "Perbarui" → "Perpanjang". Skrip server (lisensi/Kode.gs) perlu **deploy ulang**; tambahkan judul "Riwayat lepas" di I1 Sheet.
+- Diuji di emulator (tablet API 33): dialog tampil, konfirmasi keluar muncul; skrip server diuji dengan tiruan Apps Script (lepas sah, ulang, palsu ditolak, batas).
