@@ -2050,3 +2050,9 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 ## Perubahan 0.1.197: Login Asisten AI bertahan
 - Cookie WebView (tanda login ChatGPT, Claude, dll.) sekarang disimpan ke penyimpanan tiap halaman selesai dimuat, saat jendela ditutup, dan saat aplikasi berhenti (`CookieManager.flush()`). Sebelumnya cookie hanya ditulis berkala, sehingga login bisa hilang bila aplikasi dimatikan sistem tak lama setelah masuk.
 - Uji emulator (tablet API 33, `kuki.sh`): cookie sesi yang sudah di-flush tetap ada setelah aplikasi dihentikan paksa. Login sungguhan ke situs AI tidak bisa diuji di emulator.
+
+## Perubahan 0.1.198: Asisten AI lewat panel Chrome
+- Laporan dari HP nyata: di jendela AI, Claude tetap minta login ulang dan setelah login halamannya putih. Penyebab pasti tidak bisa diuji tanpa akun (WebView sering ditolak login Google/verifikasi Cloudflare, dan tautan login lewat email terbuka di Chrome, bukan di WebView).
+- Ikon peramban di jendela AI sekarang membuka situs yang sama sebagai **panel bawah Chrome** (Chrome Custom Tab, tinggi 62%, bisa diseret). Memakai login Chrome yang sudah ada, jadi tidak perlu masuk ulang dan login Google berfungsi. Bila Chrome tak mendukung panel, tampil layar penuh. Dependensi baru: `androidx.browser:browser:1.8.0`.
+- Jendela AI menampilkan pesan bila halaman gagal dimuat (galat jaringan/HTTP) dan petunjuk memakai ikon peramban; `databaseEnabled` dinyalakan.
+- Diuji di emulator (tablet API 33): ikon membuka Chrome tanpa crash. Perilaku panel bawah di HP nyata belum diuji.
