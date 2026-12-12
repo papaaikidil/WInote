@@ -1,0 +1,4 @@
+kotak gambar mulai di 768 544
+catatan: 7b4f1f16-0f5c-40d8-84e0-325412b3dcae
+ekspor pdf: OK
+-rw-r--r-- 1 runner runner 95032 Dec 12 04:52 uji-hasil/bentuk-saya.pdf

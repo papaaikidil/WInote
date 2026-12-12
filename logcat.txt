@@ -1,0 +1,80 @@
+12-12 04:52:21.292  1816  1986 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-12 04:52:21.293  1816  1986 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-12 04:52:21.293  1816  1986 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-12 04:52:21.297  1816  4002 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-12 04:52:21.298  1816  1986 I AiAiEcho: Predicting[0]: 
+12-12 04:52:21.298  1816  1986 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-12 04:52:21.298  1816  1986 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-12 04:52:21.298  1816  1986 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-12 04:52:21.301  5195  5195 V SafetyCenterAccessibilityListener: accessibility event occurred, safety center feature not enabled.
+12-12 04:52:21.303  1816  1986 I AiAiEcho: Predicting[0]: 
+12-12 04:52:21.303  1816  1986 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+--
+12-12 04:52:22.434  8544  8544 D AndroidRuntime: Shutting down VM
+12-12 04:52:22.457   389   406 W TransactionTracing: Could not find layer handle 0x74b3afcd92b0
+12-12 04:52:22.603  7240  7655 D TrafficStats: tagSocket(89) with statsTag=0x1065fff, statsUid=10144
+12-12 04:52:22.719  7240  7655 D TrafficStats: tagSocket(112) with statsTag=0x1065fff, statsUid=10141
+12-12 04:52:22.803  7240  7655 D TrafficStats: tagSocket(109) with statsTag=0x1065fff, statsUid=10142
+12-12 04:52:22.976  7240  7655 D TrafficStats: tagSocket(123) with statsTag=0x1065fff, statsUid=10115
+12-12 04:52:23.282  1129  1129 D TaplEvents: TIS / TouchInteractionService.onInputEvent: MotionEvent { action=ACTION_DOWN, actionButton=0, id[0]=0, x[0]=760.0, y[0]=352.0, toolType[0]=TOOL_TYPE_FINGER, buttonState=0, classification=NONE, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=258671, downTime=258671, deviceId=-1, source=0x1002, displayId=0, eventId=-555200658 }
+12-12 04:52:23.292  1129  1129 D TaplEvents: TIS / TouchInteractionService.onInputEvent: MotionEvent { action=ACTION_UP, actionButton=0, id[0]=0, x[0]=760.0, y[0]=352.0, toolType[0]=TOOL_TYPE_FINGER, buttonState=0, classification=NONE, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=258671, downTime=258671, deviceId=-1, source=0x1002, displayId=0, eventId=-384990141 }
+12-12 04:52:23.322  8434  8434 W OnBackInvokedCallback: OnBackInvokedCallback is not enabled for the application.
+12-12 04:52:23.322  8434  8434 W OnBackInvokedCallback: Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+12-12 04:52:23.323  8434  8456 W Parcel  : Expecting binder but got null!
+12-12 04:52:23.324   519  1989 D CompatibilityChangeReporter: Compat change id reported: 168419799; UID 10174; state: DISABLED
+12-12 04:52:23.324   519  1989 D CompatibilityChangeReporter: Compat change id reported: 273564678; UID 10174; state: DISABLED
+12-12 04:52:23.329   519  1989 D CoreBackPreview: Window{5df4fd8 u0 id.hananote.app/id.hananote.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@2162da2, mPriority=0}
+12-12 04:52:23.638  7240  8546 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.clearcut.uploader.QosUploaderService finished executing. cause:5 result: 1 elapsed_millis: 2090 uptime_millis: 2090 exec_start_elapsed_seconds: 256 [CONTEXT service_id=218 ]
+12-12 04:52:23.735  7240  8427 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.telephonyspam.sync.SpamListSyncTaskService started execution. cause:5 exec_start_elapsed_seconds: 259 [CONTEXT service_id=218 ]
+12-12 04:52:23.736  7244  7368 I TelephonySpamChimeraSer: Running Telephony Spam Chimera Service [CONTEXT service_id=150 ]
+12-12 04:52:23.741  7244  7368 I TelephonySpamChimeraSer: Cleaning SIP Header local table of old entries [CONTEXT service_id=150 ]
+12-12 04:52:23.742  7244  7368 I SpamListSync: Call spam module disabled. Skipping cleaning cache sip header table. [CONTEXT service_id=150 ]
+12-12 04:52:23.742  7244  7368 I TelephonySpamChimeraSer: Syncing Call Spam List [CONTEXT service_id=150 ]
+12-12 04:52:23.742  7244  7368 I SpamListSync: SpamListSyncChimeraService.syncSpamList called with tag: telephonyspam.SpamListSyncOneOffTask, extras: Bundle[{SpamList Type=0, Action=1.0}] [CONTEXT service_id=150 ]
+--
+12-12 04:52:26.777  8602  8602 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-12 04:52:26.782  8602  8602 I AndroidRuntime: Using default boot image
+12-12 04:52:26.782  8602  8602 I AndroidRuntime: Leaving lock profiling enabled
+12-12 04:52:26.784  8602  8602 I app_process: Core platform API reporting enabled, enforcing=false
+12-12 04:52:26.784  8602  8602 I app_process: Using CollectorTypeCC GC.
+12-12 04:52:26.860  8602  8602 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+12-12 04:52:26.860  8602  8602 D app_process: I18n APEX ICU file found: /apex/com.android.i18n/etc/icu/icudt70l.dat
+12-12 04:52:26.864  8602  8602 W app_process: Unexpected CPU variant for x86: x86_64.
+12-12 04:52:26.864  8602  8602 W app_process: Known variants: atom, sandybridge, silvermont, kabylake, default
+12-12 04:52:26.866  8602  8602 W app_process: ClassLoaderContext classpath size mismatch. expected=0, found=1 (PCL[] | PCL[/system/framework/android.test.runner.jar*2649186567])
+12-12 04:52:26.879  8602  8602 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-12 04:52:26.905  1816  1829 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-12 04:52:26.906   519   519 D BatterySaverPolicy: accessibility changed to true, updating policy.
+12-12 04:52:26.916  8602  8618 V UiAutomation: Init UiAutomation@c2c1431[id=21, flags=0]
+12-12 04:52:26.921  2034  2618 I A       : NGA disabled due to not being eligible.
+12-12 04:52:26.936  5195  5195 V SafetyCenterAccessibilityListener: accessibility event occurred, safety center feature not enabled.
+12-12 04:52:26.940  1816  1986 I AiAiEcho: Predicting[0]: 
+12-12 04:52:26.940  1816  1986 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-12 04:52:26.942  1816  1829 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-12 04:52:26.943  1816  1986 I AiAiEcho: Predicting[0]: 
+12-12 04:52:26.943  1816  1986 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-12 04:52:26.944  1816  1986 I AiAiEcho: Predicting[0]: 
+12-12 04:52:26.944  1816  1986 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-12 04:52:26.944  1816  1986 I AiAiEcho: Predicting[0]: 
+12-12 04:52:26.944  1816  1986 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-12 04:52:26.944  1816  1986 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-12 04:52:26.947  1816  1986 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-12 04:52:26.949  1816  1986 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-12 04:52:26.949  1816  1986 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-12 04:52:26.949  1816  1986 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-12 04:52:26.951  1816  1986 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+--
+12-12 04:52:28.027  8602  8602 D AndroidRuntime: Shutting down VM
+12-12 04:52:28.029   519   519 D BatterySaverPolicy: accessibility changed to false, updating policy.
+12-12 04:52:28.030  1816  1829 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-12 04:52:28.032  2034  2607 I A       : NGA disabled due to not being eligible.
+12-12 04:52:28.035  1816  1986 I AiAiEcho: Predicting[0]: 
+12-12 04:52:28.035  1816  1986 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-12 04:52:28.035  1816  1986 I AiAiEcho: Predicting[0]: 
+12-12 04:52:28.035  1816  1986 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-12 04:52:28.036  1816  1986 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-12 04:52:28.036  1816  1986 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-12 04:52:28.036  1816  1986 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-12 04:52:28.036  1816  1986 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-12 04:52:28.249   519   911 W ActivityManager: stopServiceToken startId 1249 is last, but have 1 remaining args
+12-12 04:52:29.094     0     0 I logd    : logdr: UID=2000 GID=2000 PID=8623 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
