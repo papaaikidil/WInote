@@ -1104,6 +1104,53 @@ class Repository private constructor(context: Context) {
         Sync.request(2_000)
     }
 
+    // ---------- pustaka latar kertas ----------
+
+    private val backgroundsDir = File(root, "latar").apply { mkdirs() }
+
+    private val _backgrounds = MutableStateFlow(scanBackgrounds())
+    /** Gambar latar kertas yang pernah ditambahkan dari galeri, terbaru di depan. */
+    val backgrounds: StateFlow<List<File>> = _backgrounds.asStateFlow()
+
+    private fun scanBackgrounds(): List<File> =
+        (backgroundsDir.listFiles() ?: emptyArray())
+            .filter { it.isFile && (it.name.endsWith(".png") || it.name.endsWith(".jpg")) }
+            .sortedByDescending { it.lastModified() }
+
+    /** Simpan gambar dari galeri ke pustaka latar (diperkecil sampai sekitar 2048 piksel). Hasil: nama berkas. */
+    fun addBackground(context: Context, uri: Uri): String? {
+        val bmp = decodeOriented(context, uri, 2048) ?: return null
+        val name = saveBitmap(bmp, backgroundsDir, "ltr_")
+        bmp.recycle()
+        _backgrounds.value = scanBackgrounds()
+        return name
+    }
+
+    /** Simpan gambar yang sudah ada di folder catatan ke pustaka latar. Hasil: nama berkas di pustaka. */
+    fun addBackgroundFromFile(src: File): String? {
+        if (!src.exists()) return null
+        val name = "ltr_" + UUID.randomUUID().toString() + if (src.name.endsWith(".png")) ".png" else ".jpg"
+        src.copyTo(File(backgroundsDir, name))
+        _backgrounds.value = scanBackgrounds()
+        return name
+    }
+
+    /** Salin latar dari pustaka ke folder catatan supaya halaman bisa memakainya. Hasil: nama berkas di catatan. */
+    fun useBackground(noteId: String, name: String): String? {
+        val src = File(backgroundsDir, name)
+        if (!src.isFile || src.parentFile != backgroundsDir) return null
+        val dir = noteDir(noteId).apply { mkdirs() }
+        val dst = File(dir, name)
+        if (!dst.exists()) src.copyTo(dst)
+        return name
+    }
+
+    /** Hapus gambar dari pustaka (halaman yang sudah memakainya tidak terpengaruh). */
+    fun deleteBackground(f: File) {
+        if (f.parentFile == backgroundsDir) f.delete()
+        _backgrounds.value = scanBackgrounds()
+    }
+
     /** Folder stiker gambar (untuk sinkron Google Drive). */
     val stickersFolder: File get() = stickersDir
 
@@ -1444,6 +1491,7 @@ class Repository private constructor(context: Context) {
         }
         fontsDir.listFiles { f -> f.isFile }?.forEach { put("fonts/${it.name}", it) }
         stickersDir.listFiles { f -> f.isFile }?.forEach { put("stickers/${it.name}", it) }
+        backgroundsDir.listFiles { f -> f.isFile }?.forEach { put("latar/${it.name}", it) }
         coversDir.listFiles { f -> f.isFile && SAFE_NAME.matches(f.name) }?.forEach { put("covers/${it.name}", it) }
         // Kuas ruang gambar (pengaturan, daftar, gambar ujung/tekstur impor) ikut dicadangkan.
         runCatching { id.goresan.engine.BrushSync.backupFiles(appContext).forEach { (name, f) -> put(name, f) } }
@@ -1527,10 +1575,12 @@ class Repository private constructor(context: Context) {
             // Font dan stiker yang belum ada.
             File(tmp, "fonts").listFiles()?.forEach { f -> val t = File(fontsDir, f.name); if (!t.exists()) f.copyTo(t) }
             File(tmp, "stickers").listFiles()?.forEach { f -> val t = File(stickersDir, f.name); if (!t.exists()) f.copyTo(t) }
+            File(tmp, "latar").listFiles()?.forEach { f -> val t = File(backgroundsDir, f.name); if (!t.exists()) f.copyTo(t) }
             File(tmp, "covers").listFiles()?.forEach { f -> val t = File(coversDir, f.name); if (!t.exists()) f.copyTo(t) }
             runCatching { id.goresan.engine.BrushSync.restore(appContext, File(tmp, "kuas")) }
             _fonts.value = scanFonts()
             _stickers.value = scanStickers()
+            _backgrounds.value = scanBackgrounds()
             _thumbsVersion.value = _thumbsVersion.value + 1
             widgetsChanged()
             return RestoreResult(added, updated, kept)
@@ -1821,7 +1871,7 @@ class Repository private constructor(context: Context) {
         /** Nama berkas yang boleh ada di dalam folder catatan. */
         private val SAFE_NAME = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,120}")
         /** Jalur yang boleh ada di dalam zip cadangan (mencegah berkas tertulis di luar folder pulihan). */
-        private val BACKUP_PATH = Regex("(books\\.json|notes\\.json|notes/[A-Za-z0-9-]{1,64}/[A-Za-z0-9][A-Za-z0-9._-]{0,120}|karya/[A-Za-z0-9-]{1,64}/[A-Za-z0-9][A-Za-z0-9._-]{0,120}|fonts/[A-Za-z0-9][A-Za-z0-9 _.-]{0,120}|stickers/[A-Za-z0-9][A-Za-z0-9._-]{0,120}|covers/[A-Za-z0-9][A-Za-z0-9._-]{0,120}|kuas/kuas\\.json|kuas/kuas-daftar\\.json|kuas/files/[A-Za-z0-9][A-Za-z0-9._-]{0,120})")
+        private val BACKUP_PATH = Regex("(books\\.json|notes\\.json|notes/[A-Za-z0-9-]{1,64}/[A-Za-z0-9][A-Za-z0-9._-]{0,120}|karya/[A-Za-z0-9-]{1,64}/[A-Za-z0-9][A-Za-z0-9._-]{0,120}|fonts/[A-Za-z0-9][A-Za-z0-9 _.-]{0,120}|stickers/[A-Za-z0-9][A-Za-z0-9._-]{0,120}|latar/[A-Za-z0-9][A-Za-z0-9._-]{0,120}|covers/[A-Za-z0-9][A-Za-z0-9._-]{0,120}|kuas/kuas\\.json|kuas/kuas-daftar\\.json|kuas/files/[A-Za-z0-9][A-Za-z0-9._-]{0,120})")
         private const val BACKUP_MARK = "hananote-backup.json"
         /** Lama isi Sampah disimpan sebelum dihapus permanen. */
         const val TRASH_DAYS = 30

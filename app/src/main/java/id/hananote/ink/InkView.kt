@@ -7683,6 +7683,12 @@ class InkView(context: Context) : View(context) {
         )
     }
 
+    /** Teks dari kotak teks yang terpilih; bila tak ada yang terpilih, semua kotak teks di halaman (atas ke bawah). */
+    fun textForAi(): String {
+        val src = if (selTexts.isNotEmpty()) selTexts else texts.toList()
+        return src.sortedWith(compareBy({ it.y }, { it.x })).joinToString("\n\n") { it.text.trim() }.trim()
+    }
+
     /**
      * Tempel isi papan klip di atas semuanya. Bila [offsetStep] > 0, salinan digeser sejauh itu (supaya tidak
      * menutupi aslinya di halaman yang sama). Posisi dijaga tetap di dalam halaman. Hasilnya langsung terpilih.

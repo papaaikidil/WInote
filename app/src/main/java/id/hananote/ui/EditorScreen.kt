@@ -6226,6 +6226,39 @@ class EditorController(private val repo: Repository, val noteId: String) {
 
     fun noteImageDir(): File = repo.noteDir(noteId)
 
+    /** Teks untuk jendela AI: teks PDF yang dipilih, atau kotak teks yang terpilih / semua teks di halaman. */
+    fun textForAi(): String = pdfSel?.text?.takeIf { it.isNotBlank() } ?: view?.textForAi().orEmpty()
+
+    /** Pustaka latar kertas (gambar dari galeri yang disimpan untuk dipakai ulang). */
+    val backgroundLibrary get() = repo.backgrounds
+
+    /** Tambah beberapa gambar ke pustaka; yang terakhir langsung dipilih sebagai latar. */
+    fun addBackgrounds(context: Context, uris: List<Uri>, done: (String) -> Unit) {
+        main.launch {
+            val names = withContext(Dispatchers.IO) {
+                uris.mapNotNull { runCatching { repo.addBackground(context.applicationContext, it) }.getOrNull() }
+            }
+            if (names.isEmpty()) {
+                notice = "Gambar tidak bisa dibuka. Coba pilih gambar lain."
+                return@launch
+            }
+            useLibraryBackground(names.last(), done)
+        }
+    }
+
+    /** Pakai gambar pustaka sebagai latar: disalin ke folder catatan, lalu [done] menerima nama berkasnya. */
+    fun useLibraryBackground(name: String, done: (String) -> Unit) {
+        main.launch {
+            val used = withContext(Dispatchers.IO) { runCatching { repo.useBackground(noteId, name) }.getOrNull() }
+            if (used == null) notice = "Gambar latar tidak ditemukan." else done(used)
+        }
+    }
+
+    fun deleteLibraryBackground(f: File) { main.launch(Dispatchers.IO) { repo.deleteBackground(f) } }
+
+    /** Simpan latar yang sedang dipakai halaman (dari catatan lama) ke pustaka. */
+    fun saveBackgroundToLibrary(file: String) { main.launch(Dispatchers.IO) { repo.addBackgroundFromFile(File(repo.noteDir(noteId), file)) } }
+
     companion object {
         /** Jeda setelah berhenti menulis sebelum tulisan diubah jadi teks. */
         const val AUTO_TEXT_PAUSE_MS = 1400L
@@ -6423,6 +6456,12 @@ fun EditorScreen(
             c.close()
             id.hananote.data.Sync.noteClosed(noteId)
         }
+    }
+    // Jendela AI (menu Pilihan lain) mengambil teks terpilih dari editor yang sedang terbuka.
+    DisposableEffect(c) {
+        val src: () -> String = { c.textForAi() }
+        AiPanel.textSource = src
+        onDispose { if (AiPanel.textSource === src) AiPanel.textSource = null }
     }
     BackHandler(onBack = onBack)
     // Di layar penuh, tombol kembali keluar dari layar penuh dulu.
@@ -9365,9 +9404,10 @@ private fun PaperDialog(c: EditorController, onDismiss: () -> Unit) {
     var background by remember { mutableStateOf(c.page.background) }
     var toAll by remember { mutableStateOf(false) }
     val context = LocalContext.current
-    val pickBackground = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) c.importBackground(context, uri) { background = PageBackground.image(it) }
+    val pickBackground = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(12)) { uris ->
+        if (uris.isNotEmpty()) c.addBackgrounds(context, uris) { background = PageBackground.image(it) }
     }
+    val library by c.backgroundLibrary.collectAsState()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Pengaturan kertas") },
@@ -9389,6 +9429,10 @@ private fun PaperDialog(c: EditorController, onDismiss: () -> Unit) {
                     onPlain = { background = PageBackground.PLAIN },
                     onTexture = { t -> background = PageBackground.texture(t); color = t.base },
                     onImage = { pickBackground.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    library = library,
+                    onLibrary = { f -> c.useLibraryBackground(f.name) { background = PageBackground.image(it) } },
+                    onDeleteLibrary = { f -> c.deleteLibraryBackground(f) },
+                    onSaveCurrent = { name -> c.saveBackgroundToLibrary(name) },
                 )
                 Text("Terapkan ke", style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -9423,7 +9467,12 @@ private fun BackgroundPicker(
     onPlain: () -> Unit,
     onTexture: (PaperTexture) -> Unit,
     onImage: () -> Unit,
+    library: List<File>,
+    onLibrary: (File) -> Unit,
+    onDeleteLibrary: (File) -> Unit,
+    onSaveCurrent: (String) -> Unit,
 ) {
+    var toDelete by remember { mutableStateOf<File?>(null) }
     val selTexture = PageBackground.textureOf(current)
     val selImage = PageBackground.imageOf(current)
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -9447,28 +9496,47 @@ private fun BackgroundPicker(
                 }
             }
         }
-        BackgroundSwatch(if (selImage != null) "Ganti gambar" else "Dari galeri", selImage != null, onImage) {
-            val thumb by produceState<ImageBitmap?>(null, selImage) {
-                value = selImage?.let { f ->
-                    withContext(Dispatchers.IO) { ImageCache.get(File(imageDir, f), 256)?.asImageBitmap() }
-                }
-            }
-            val shown = thumb
-            if (shown != null) {
-                Image(shown, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            } else {
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.AddPhotoAlternate, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                }
+        BackgroundSwatch("Tambah gambar", false, onImage) {
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.AddPhotoAlternate, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             }
         }
+        // Gambar yang sedang dipakai tetapi belum ada di pustaka (mis. dari catatan lama): ketuk untuk menyimpannya.
+        if (selImage != null && library.none { it.name == selImage }) {
+            BackgroundSwatch("Simpan ke pustaka", true, { onSaveCurrent(selImage) }) {
+                val thumb by produceState<ImageBitmap?>(null, selImage) {
+                    value = withContext(Dispatchers.IO) { ImageCache.get(File(imageDir, selImage), 256)?.asImageBitmap() }
+                }
+                thumb?.let { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+            }
+        }
+        library.forEach { f ->
+            BackgroundSwatch("Gambar", f.name == selImage, { onLibrary(f) }, onLongClick = { toDelete = f }) {
+                val thumb by produceState<ImageBitmap?>(null, f) {
+                    value = withContext(Dispatchers.IO) { ImageCache.get(f, 256)?.asImageBitmap() }
+                }
+                thumb?.let { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+            }
+        }
+    }
+    if (library.isNotEmpty()) {
+        Text("Ketuk untuk memakai, tekan lama untuk menghapus dari pustaka.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    toDelete?.let { f ->
+        AlertDialog(
+            onDismissRequest = { toDelete = null },
+            title = { Text("Hapus dari pustaka latar?") },
+            text = { Text("Halaman yang sudah memakai gambar ini tidak berubah.") },
+            confirmButton = { TextButton(onClick = { onDeleteLibrary(f); toDelete = null }) { Text("Hapus") } },
+            dismissButton = { TextButton(onClick = { toDelete = null }) { Text("Batal") } },
+        )
     }
 }
 
 @Composable
-private fun BackgroundSwatch(label: String, selected: Boolean, onClick: () -> Unit, content: @Composable () -> Unit) {
+private fun BackgroundSwatch(label: String, selected: Boolean, onClick: () -> Unit, onLongClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
     Column(
-        Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = "Pakai latar $label", onClick = onClick).padding(4.dp),
+        Modifier.clip(RoundedCornerShape(8.dp)).combinedClickable(onClickLabel = "Pakai latar $label", onLongClickLabel = if (onLongClick != null) "Hapus dari pustaka" else null, onLongClick = onLongClick, onClick = onClick).padding(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(

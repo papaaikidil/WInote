@@ -311,6 +311,20 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+        // Uji (APK debug): "uji_latar" = berkas di folder data (dipisah koma) ditambahkan ke pustaka latar kertas;
+        // "uji_ai_teks" = teks yang dikirim tombol Asisten AI, dan jendela AI dibuka.
+        if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            intent?.getStringExtra("uji_latar")?.let { names ->
+                intent.removeExtra("uji_latar")
+                val repo = Repository.get(applicationContext)
+                names.split(',').forEach { n -> repo.addBackgroundFromFile(java.io.File(filesDir, n.trim())) }
+            }
+            intent?.getStringExtra("uji_ai_teks")?.let { txt ->
+                intent.removeExtra("uji_ai_teks")
+                id.hananote.ui.AiPanel.textSource = { txt }
+                id.hananote.ui.AiPanel.open()
+            }
+        }
         // Uji (APK debug): "uji_kuki" = set | baca. Memeriksa apakah cookie WebView (login Asisten AI) bertahan setelah proses dimatikan.
         intent?.getStringExtra("uji_kuki")?.let { mode ->
             intent.removeExtra("uji_kuki")

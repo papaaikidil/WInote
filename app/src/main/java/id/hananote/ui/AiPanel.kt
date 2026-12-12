@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.CloseFullscreen
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -81,6 +82,26 @@ object AiPanel {
     )
 
     val visible = MutableStateFlow(false)
+
+    /** Diisi editor yang sedang terbuka: teks terpilih (atau teks halaman) untuk dikirim ke AI. */
+    @Volatile var textSource: (() -> String)? = null
+
+    /** Skrip yang memasukkan teks ke kolom chat situs (kolom yang sedang aktif, atau kolom isian pertama yang tampak). */
+    fun insertScript(text: String): String {
+        val q = org.json.JSONObject.quote(text)
+        return "(function(t){function vis(e){var r=e.getBoundingClientRect();return r.width>0&&r.height>0}" +
+            "var a=document.activeElement,el=null;" +
+            "if(a&&(a.isContentEditable||a.tagName==='TEXTAREA'||(a.tagName==='INPUT'&&a.type==='text')))el=a;" +
+            "if(!el){var c=document.querySelectorAll('textarea,[contenteditable=\"true\"],[contenteditable=\"\"],input[type=text]');" +
+            "for(var i=0;i<c.length;i++){if(vis(c[i])){el=c[i];break}}}" +
+            "if(!el)return 'tidak ada';el.focus();var ok=false;" +
+            "try{ok=document.execCommand('insertText',false,t)}catch(e){}" +
+            "if(!ok&&(el.tagName==='TEXTAREA'||el.tagName==='INPUT')){" +
+            "var p=el.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;" +
+            "Object.getOwnPropertyDescriptor(p,'value').set.call(el,(el.value||'')+t);" +
+            "el.dispatchEvent(new Event('input',{bubbles:true}));ok=true}" +
+            "return ok?'ok':'gagal'})(" + q + ")"
+    }
     fun open() { visible.value = true }
     /**
      * Buka situs sebagai panel bawah Chrome (Custom Tab). Memakai login Chrome yang sudah ada, jadi tidak perlu masuk
@@ -118,6 +139,7 @@ fun AiPanelHost() {
     var web by remember { mutableStateOf<WebView?>(null) }
     var err by remember { mutableStateOf("") }
     var popup by remember { mutableStateOf<WebView?>(null) }
+    var info by remember { mutableStateOf("") }
 
     BackHandler {
         val pw = popup
@@ -175,6 +197,43 @@ fun AiPanelHost() {
                     AiPanel.sites.forEachIndexed { i, s ->
                         FilterChip(selected = i == site, onClick = { site = i; AiPanel.saveSite(ctx, i) }, label = { Text(s.name) })
                     }
+                }
+                // Kirim teks terpilih dari catatan ke kolom chat (juga disalin ke papan klip).
+                Row(
+                    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    listOf(
+                        "Kirim teks" to "",
+                        "Ringkas" to "Ringkas teks berikut:\n\n",
+                        "Perbaiki" to "Perbaiki ejaan dan tata bahasa teks berikut, tanpa mengubah maknanya:\n\n",
+                        "Terjemahkan" to "Terjemahkan teks berikut ke bahasa Inggris:\n\n",
+                    ).forEach { (label, prefix) ->
+                        AssistChip(
+                            onClick = {
+                                val raw = AiPanel.textSource?.invoke().orEmpty().take(20_000)
+                                if (raw.isBlank()) {
+                                    info = "Pilih kotak teks di catatan dulu (atau tulis teks di halaman)."
+                                } else {
+                                    val text = prefix + raw
+                                    runCatching {
+                                        val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                        cm.setPrimaryClip(android.content.ClipData.newPlainText("Teks catatan", text))
+                                    }
+                                    val w = web
+                                    if (w == null) info = "Teks disalin. Tempel di kolom chat."
+                                    else w.evaluateJavascript(AiPanel.insertScript(text)) { r ->
+                                        info = if (r != null && r.contains("ok")) "Teks dimasukkan ke kolom chat (juga disalin). Tekan kirim."
+                                        else "Teks disalin. Ketuk kolom chat lalu tempel."
+                                    }
+                                }
+                            },
+                            label = { Text(label) },
+                        )
+                    }
+                }
+                if (info.isNotEmpty()) {
+                    Text(info, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp))
                 }
                 Text(
                     "Login gagal atau halaman kosong? Ketuk ikon peramban di atas: situs dibuka sebagai panel Chrome dengan login Chrome Anda.",
