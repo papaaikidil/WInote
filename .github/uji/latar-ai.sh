@@ -146,7 +146,7 @@ tap_node "Buat" 2; sleep 5
 adb shell am start -n $PKG/id.hananote.MainActivity --es uji_latar lt1.png,lt2.png,lt3.png >/dev/null 2>&1; sleep 3
 tap_node "Pilihan lain" 2; sleep 2
 tap_node "Pengaturan kertas" 2; sleep 3; lihat pustaka
-tap_node "Gambar" 2 || true; sleep 2; lihat dipilih
+adb shell input tap $((1037*W/2560)) $((1410*H/1800)); sleep 2; adb shell input swipe $((W/2)) $((H*70/100)) $((W/2)) $((H*20/100)) 300; sleep 2; lihat dipilih
 tap_node "Terapkan" 2; sleep 4; lihat halaman-berlatar
 tap_node "Pilihan lain" 2; sleep 2
 tap_node "Pengaturan kertas" 2; sleep 3; lihat pustaka-lagi
