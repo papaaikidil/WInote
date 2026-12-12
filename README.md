@@ -2056,3 +2056,9 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 - Ikon peramban di jendela AI sekarang membuka situs yang sama sebagai **panel bawah Chrome** (Chrome Custom Tab, tinggi 62%, bisa diseret). Memakai login Chrome yang sudah ada, jadi tidak perlu masuk ulang dan login Google berfungsi. Bila Chrome tak mendukung panel, tampil layar penuh. Dependensi baru: `androidx.browser:browser:1.8.0`.
 - Jendela AI menampilkan pesan bila halaman gagal dimuat (galat jaringan/HTTP) dan petunjuk memakai ikon peramban; `databaseEnabled` dinyalakan.
 - Diuji di emulator (tablet API 33): ikon membuka Chrome tanpa crash. Perilaku panel bawah di HP nyata belum diuji.
+
+## Perubahan 0.1.199: perbaikan login di jendela AI
+- Dari video HP nyata (0.1.198): (1) Claude: login Google berhasil ("Anda login kembali ke Claude") lalu halaman putih; (2) ChatGPT: tombol Masuk mengalihkan ke `intent://chatgpt.com/msf/browser-entry…` sehingga muncul "Halaman web tidak tersedia (ERR_UNKNOWN_URL_SCHEME)".
+- Perbaikan 1: jendela pop-up (`window.open`) sekarang dibuka sebagai lapisan sendiri di atas halaman utama (`setSupportMultipleWindows(true)` + `onCreateWindow`/`onCloseWindow`). Sebelumnya pop-up login Google menggantikan halaman Claude sehingga hasil login tidak kembali dan layar putih. Tombol Kembali menutup pop-up lebih dulu.
+- Perbaikan 2: alamat `intent://`, `market:`, `tel:` dll. ditangani (pakai `browser_fallback_url` bila ada, atau buka aplikasi yang sesuai, atau tampilkan pesan) dan tidak lagi jadi halaman galat.
+- Diuji di emulator (tablet API 33): ChatGPT termuat, tanpa crash. Alur login sungguhan (Google, aplikasi ChatGPT) tidak bisa diuji di emulator; perlu dicoba di HP.
