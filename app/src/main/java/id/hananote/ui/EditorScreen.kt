@@ -9687,6 +9687,32 @@ private fun StickerDialog(
                     }
                 }
                 HorizontalDivider()
+                Text("Koleksi bawaan", style = MaterialTheme.typography.labelLarge)
+                val ctx = LocalContext.current
+                var pack by rememberSaveable { mutableStateOf(BundledStickers.packs[0].first) }
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BundledStickers.packs.forEach { (id, nama) ->
+                        ToolChip(selected = pack == id, onClick = { pack = id }, label = { Text(nama) })
+                    }
+                }
+                val bundled by produceState(emptyList<File>(), pack) {
+                    value = withContext(Dispatchers.IO) { BundledStickers.files(ctx, pack) }
+                }
+                val brows = (bundled.size + 3) / 4
+                for (r in 0 until brows) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (k in 0 until 4) {
+                            val i = r * 4 + k
+                            Box(Modifier.weight(1f).aspectRatio(1f)) {
+                                if (i < bundled.size) {
+                                    val f = bundled[i]
+                                    StickerTile(f, onClick = { onPickImage(f) }, onLongClick = {})
+                                }
+                            }
+                        }
+                    }
+                }
+                HorizontalDivider()
                 Text("Stiker gambar", style = MaterialTheme.typography.labelLarge)
                 Text(
                     if (stickers.isEmpty()) "Tambahkan gambar dari galeri sekali, lalu tinggal ketuk untuk menempelkannya kapan saja. Gambar PNG tembus pandang paling cocok."

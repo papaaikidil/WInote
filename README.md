@@ -2079,3 +2079,9 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 - Semua digambar dengan kode (bukan gambar), jadi tajam di semua ukuran kertas dan ikut diekspor ke PDF. Tulisan tangan dan gambar ditaruh di atasnya seperti biasa. Warna latarnya menggantikan warna kertas yang dipilih.
 - Catatan lama aman: templat disimpan dengan nama, jadi urutan lama tidak terpengaruh.
 - Diuji di emulator (tablet API 33, `templat-imut.sh`): 20 halaman diekspor ke PDF lalu dilihat satu per satu.
+
+## Perubahan 0.1.203: koleksi stiker bawaan
+- Sisipkan → **Stiker** sekarang punya bagian **Koleksi bawaan** dengan 5 paket stiker tembus pandang: **Dapur**, **Jurnal**, **Perencana**, **Bunga & buku**, dan **Kopi** (sekitar 130 stiker). Ketuk satu untuk menempelkannya ke halaman; setelah itu bisa digeser, diperbesar, dan diputar seperti stiker gambar lain.
+- Gambar sumber beresolusi kecil, jadi stiker paling tajam dipakai pada ukuran kecil sampai sedang. Beberapa benda kecil yang saling menempel di lembar asal masih menjadi satu stiker kelompok.
+- Disimpan di `assets/stiker/<paket>/` (±3 MB) dan disalin sekali ke penyimpanan aplikasi saat dibuka.
+- Diuji di emulator (tablet API 33, `stiker.sh`).
