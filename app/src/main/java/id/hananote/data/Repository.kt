@@ -2329,6 +2329,11 @@ object PageIO {
                 out.writeStr(it.file)
                 out.writeFloat(it.zoom); out.writeFloat(it.panX); out.writeFloat(it.panY)
                 out.writeFloat(it.feather)
+                if (it.shape == FrameShape.CUSTOM) {
+                    val c = it.custom ?: FloatArray(0)
+                    out.writeInt(c.size)
+                    for (v in c) out.writeFloat(v)
+                }
             }
             is TapeItem -> {
                 out.writeByte(it.shape.ordinal)
@@ -2601,7 +2606,14 @@ object PageIO {
                 val zoom = f(1f, FrameItem.MAX_ZOOM, 1f)
                 val px = f(-1f, 1f, 0f)
                 val py = f(-1f, 1f, 0f)
-                FrameItem(x, y, w, h, shape, file, rot, zoom, px, py, f(0f, 0.5f, 0f))
+                val feather = f(0f, 0.5f, 0f)
+                var custom: FloatArray? = null
+                if (shape == FrameShape.CUSTOM) {
+                    val n = inp.readInt()
+                    if (n < 0 || n > 20_000) throw java.io.IOException("bingkai rusak")
+                    custom = FloatArray(n) { inp.readFloat() }
+                }
+                FrameItem(x, y, w, h, shape, file, rot, zoom, px, py, feather, custom)
             }
             ITEM_TAPE -> {
                 val shape = TapeShape.entries.getOrElse(inp.readByte().toInt()) { TapeShape.RECT }

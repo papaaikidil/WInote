@@ -292,7 +292,7 @@ internal fun MapNoteDialog(c: EditorController) {
                 if (hasVisual) {
                     Section("Bingkai")
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FrameShape.entries.forEach { s ->
+                        FrameShape.entries.filter { it != FrameShape.CUSTOM }.forEach { s ->
                             val selected = (look.frame.isEmpty() && s == FrameShape.RECT) || look.frame == s.name
                             FrameTile(s.label, s, if (s.decorated) 0f else look.feather, selected = selected) {
                                 look = look.copy(frame = if (s == FrameShape.RECT) "" else s.name, feather = if (s.decorated) 0f else look.feather)

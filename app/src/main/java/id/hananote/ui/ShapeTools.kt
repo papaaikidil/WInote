@@ -77,7 +77,7 @@ private fun ShapeIcon(name: String, size: Int = 40) {
 /** Sisipkan → Bentuk: pilih salah satu bentuk ala PowerPoint. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ShapePickerDialog(onDismiss: () -> Unit, onPick: (String) -> Unit) {
+internal fun ShapePickerDialog(onDismiss: () -> Unit, onCustom: (FloatArray, Boolean) -> Unit, onPick: (String) -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Bentuk") },
@@ -90,6 +90,8 @@ internal fun ShapePickerDialog(onDismiss: () -> Unit, onPick: (String) -> Unit) 
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(10.dp))
+                MyShapesSection(asFrame = false, onUse = onCustom)
+                Spacer(Modifier.height(12.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     ShapeArt.PICKER.forEach { n ->
                         Box(

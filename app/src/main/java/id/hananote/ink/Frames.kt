@@ -69,13 +69,23 @@ object Frames {
     }
 
     /** Jalur bentuk [shape] yang mengisi kotak (l, t, w, h). */
-    fun path(shape: FrameShape, l: Float, t: Float, w: Float, h: Float, out: Path): Path {
+    fun path(shape: FrameShape, l: Float, t: Float, w: Float, h: Float, out: Path, custom: FloatArray? = null): Path {
         out.reset()
         val r = l + w
         val b = t + h
         val m = min(w, h)
         when (shape) {
             FrameShape.RECT, FrameShape.POLAROID -> out.addRect(l, t, r, b, Path.Direction.CW)
+            FrameShape.CUSTOM -> {
+                if (custom == null || custom.size < 6) {
+                    out.addRect(l, t, r, b, Path.Direction.CW)
+                } else {
+                    out.moveTo(l + custom[0] * w, t + custom[1] * h)
+                    var i = 2
+                    while (i + 1 < custom.size) { out.lineTo(l + custom[i] * w, t + custom[i + 1] * h); i += 2 }
+                    out.close()
+                }
+            }
             FrameShape.ROUNDED -> out.addRoundRect(l, t, r, b, m * 0.16f, m * 0.16f, Path.Direction.CW)
             FrameShape.FILM -> out.addRoundRect(l, t, r, b, m * 0.025f, m * 0.025f, Path.Direction.CW)
             FrameShape.CIRCLE, FrameShape.OVAL -> out.addOval(l, t, r, b, Path.Direction.CW)
@@ -226,11 +236,11 @@ object Frames {
     fun photoPath(f: FrameItem, out: Path): Path {
         val r = photoRect(f, tmpRect2.get() ?: RectF())
         val s = if (f.shape.decorated) FrameShape.RECT else f.shape
-        return path(s, r.left, r.top, r.width(), r.height(), out)
+        return path(s, r.left, r.top, r.width(), r.height(), out, f.custom)
     }
 
     /** Jalur bentuk luar bingkai (seluruhnya, termasuk tepi hiasan). */
-    fun outerPath(f: FrameItem, out: Path): Path = path(f.shape, f.x, f.y, f.w, f.h, out)
+    fun outerPath(f: FrameItem, out: Path): Path = path(f.shape, f.x, f.y, f.w, f.h, out, f.custom)
 
     // ---------------- letak foto ----------------
 
@@ -317,7 +327,7 @@ object Frames {
 
     private fun drawFeathered(c: Canvas, f: FrameItem, bmp: Bitmap?, paint: Paint) {
         val box = RectF(f.x, f.y, f.x + f.w, f.y + f.h)
-        val mask = featherMask(f.shape, f.w, f.h, f.feather)
+        val mask = featherMask(f.shape, f.w, f.h, f.feather, f.custom)
         // Topeng lebih dulu, lalu foto hanya di tempat yang tertutup topeng (SRC_IN). Kebalikannya (DST_IN) membuat
         // piksel tepi kotak yang hanya sebagian tertutup topeng tetap memuat foto: garis tipis di sekeliling bingkai.
         val save = c.saveLayer(box, null)
@@ -358,18 +368,18 @@ object Frames {
      * Topeng tepi pudar: bentuk diperkecil setengah lebar pudarnya lalu dikaburkan, sehingga tepat di tepi
      * bingkai hampir bening dan sejauh lebar pudar ke dalam sudah hampir pekat.
      */
-    private fun featherMask(shape: FrameShape, w: Float, h: Float, feather: Float): Bitmap {
+    private fun featherMask(shape: FrameShape, w: Float, h: Float, feather: Float, custom: FloatArray? = null): Bitmap {
         val k = 256f / max(w, h).coerceAtLeast(1f)
         val mw = (w * k).roundToInt().coerceIn(8, 256)
         val mh = (h * k).roundToInt().coerceIn(8, 256)
-        val key = "${shape.ordinal}:$mw:$mh:${(feather * 1000f).roundToInt()}"
+        val key = "${shape.ordinal}:$mw:$mh:${(feather * 1000f).roundToInt()}:${custom?.contentHashCode() ?: 0}"
         masks.get(key)?.let { return it }
         val bmp = Bitmap.createBitmap(mw, mh, Bitmap.Config.ARGB_8888)
         val cv = Canvas(bmp)
         val fade = feather * min(mw, mh)
         val sigma = fade / 4f
         val inset = fade / 2f
-        val p = path(shape, inset, inset, mw - inset * 2f, mh - inset * 2f, Path())
+        val p = path(shape, inset, inset, mw - inset * 2f, mh - inset * 2f, Path(), custom)
         val pt = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK }
         // Android: jari-jari kabur r setara sigma 0,57735 r + 0,5.
         val radius = (sigma - 0.5f) / 0.57735f

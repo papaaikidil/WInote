@@ -1125,6 +1125,9 @@ enum class FrameShape(val label: String, val square: Boolean = false, val decora
     SPEECH("Balon kata"),
     POLAROID("Polaroid", decorated = true),
     FILM("Film", decorated = true),
+
+    /** Bentuk gambar sendiri: titik-titiknya ada di [FrameItem.custom]. Harus tetap paling akhir (urutan disimpan). */
+    CUSTOM("Bentuk saya"),
 }
 
 /**
@@ -1145,18 +1148,20 @@ class FrameItem(
     val panX: Float = 0f,
     val panY: Float = 0f,
     val feather: Float = 0f,
+    /** Titik tepi bentuk gambar sendiri (x, y berpasangan, 0..1 dari kotak bingkai); hanya untuk [FrameShape.CUSTOM]. */
+    val custom: FloatArray? = null,
 ) : PageItem(x, y, w, h, rotation) {
     override fun copyAt(x: Float, y: Float, w: Float, h: Float, rotation: Float) =
-        FrameItem(x, y, w, h, shape, file, rotation, zoom, panX, panY, feather)
+        FrameItem(x, y, w, h, shape, file, rotation, zoom, panX, panY, feather, custom)
 
     val filled: Boolean get() = file.isNotEmpty()
 
     /** Isi (atau ganti) gambarnya; letak gambar kembali ke tengah. */
-    fun withImage(f: String) = FrameItem(x, y, w, h, shape, f, rotation, 1f, 0f, 0f, feather).keepFrom(this)
+    fun withImage(f: String) = FrameItem(x, y, w, h, shape, f, rotation, 1f, 0f, 0f, feather, custom).keepFrom(this)
     fun emptied() = withImage("")
     fun withFit(zoom: Float, panX: Float, panY: Float) =
-        FrameItem(x, y, w, h, shape, file, rotation, zoom.coerceIn(1f, MAX_ZOOM), panX.coerceIn(-1f, 1f), panY.coerceIn(-1f, 1f), feather).keepFrom(this)
-    fun withFeather(f: Float) = FrameItem(x, y, w, h, shape, file, rotation, zoom, panX, panY, if (shape.decorated) 0f else f.coerceIn(0f, 0.5f)).keepFrom(this)
+        FrameItem(x, y, w, h, shape, file, rotation, zoom.coerceIn(1f, MAX_ZOOM), panX.coerceIn(-1f, 1f), panY.coerceIn(-1f, 1f), feather, custom).keepFrom(this)
+    fun withFeather(f: Float) = FrameItem(x, y, w, h, shape, file, rotation, zoom, panX, panY, if (shape.decorated) 0f else f.coerceIn(0f, 0.5f), custom).keepFrom(this)
 
     /** Ganti bentuk. Bentuk persegi dan polaroid disesuaikan ukurannya dengan tengah yang tetap. */
     fun withShape(s: FrameShape): FrameItem {
@@ -1165,7 +1170,7 @@ class FrameItem(
         if (s.square) { nw = minOf(w, h); nh = nw }
         if (s == FrameShape.POLAROID) nh = nw * POLAROID_RATIO
         if (s == FrameShape.FILM && shape != FrameShape.FILM) nh = nw * 0.8f
-        return FrameItem(cx - nw / 2f, cy - nh / 2f, nw, nh, s, file, rotation, zoom, panX, panY, if (s.decorated) 0f else feather).keepFrom(this)
+        return FrameItem(cx - nw / 2f, cy - nh / 2f, nw, nh, s, file, rotation, zoom, panX, panY, if (s.decorated) 0f else feather, if (s == FrameShape.CUSTOM) custom else null).keepFrom(this)
     }
 
     override val kindLabel get() = "Bingkai"

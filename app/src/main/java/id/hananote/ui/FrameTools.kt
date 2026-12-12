@@ -103,7 +103,7 @@ internal fun FrameTile(label: String, shape: FrameShape, feather: Float, selecte
 /** Pemilih bingkai: bingkai bertepi pudar di atas, lalu semua bentuk. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun FramePickerDialog(onDismiss: () -> Unit, onPick: (FrameShape, Float) -> Unit) {
+internal fun FramePickerDialog(onDismiss: () -> Unit, onCustom: (FloatArray, Boolean) -> Unit, onPick: (FrameShape, Float) -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Bingkai foto") },
@@ -115,6 +115,8 @@ internal fun FramePickerDialog(onDismiss: () -> Unit, onPick: (FrameShape, Float
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(12.dp))
+                MyShapesSection(asFrame = true, onUse = onCustom)
+                Spacer(Modifier.height(12.dp))
                 Text("Tepi pudar · menyatu dengan latar", style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.height(6.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -124,7 +126,7 @@ internal fun FramePickerDialog(onDismiss: () -> Unit, onPick: (FrameShape, Float
                 Text("Bentuk", style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.height(6.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FrameShape.entries.forEach { s -> FrameTile(s.label, s, 0f) { onPick(s, 0f) } }
+                    FrameShape.entries.filter { it != FrameShape.CUSTOM }.forEach { s -> FrameTile(s.label, s, 0f) { onPick(s, 0f) } }
                 }
             }
         },
@@ -143,7 +145,7 @@ internal fun FrameShapeDialog(current: FrameShape, feather: Float, onDismiss: ()
         text = {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FrameShape.entries.forEach { s ->
+                    FrameShape.entries.filter { it != FrameShape.CUSTOM }.forEach { s ->
                         FrameTile(s.label, s, if (s.decorated) 0f else feather, selected = s == current) { onPick(s) }
                     }
                 }

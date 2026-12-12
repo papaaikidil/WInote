@@ -1703,6 +1703,30 @@ class EditorController(private val repo: Repository, val noteId: String) {
         else "Bentuk siap. Ubah warnanya lewat Isi dan Garis, atau ketuk “Teks” untuk menulis di dalamnya."
     }
 
+    /**
+     * Bentuk gambar sendiri ([data]: perbandingan tinggi : lebar lalu titik tepinya) di tengah layar: bingkai foto bila
+     * [asFrame], bila tidak bentuk berwarna biasa.
+     */
+    fun insertCustom(data: FloatArray, asFrame: Boolean) {
+        val v = view ?: return
+        if (data.size < 7) return
+        CrashLog.note("sisip bentuk saya ${if (asFrame) "bingkai" else "warna"}")
+        val a = CustomShapes.aspect(data)
+        val pts = CustomShapes.points(data)
+        val base = if (asFrame) minOf(page.width * 0.5f, v.visibleWidth() * 0.55f).coerceAtLeast(120f)
+        else (minOf(page.width * 0.18f, v.visibleWidth() * 0.22f).coerceAtLeast(60f) * 1.8f)
+        val w = if (a <= 1f) base else base / a
+        val h = if (a <= 1f) base * a else base
+        if (asFrame) {
+            place({ x, y -> FrameItem(x, y, w, h, FrameShape.CUSTOM, custom = pts) }, w, h)
+            notice = "Bingkai siap. Seret gambar ke dalamnya, atau ketuk “Isi gambar”."
+        } else {
+            val g = CustomShapes.geom(pts)
+            place({ x, y -> ShapeItem(x, y, w, h, 0f, g, ShapeFill.solid(lastShapeFill), 0, 0f) }, w, h)
+            notice = "Bentuk siap. Ubah warnanya lewat Isi dan Garis, atau ketuk “Teks” untuk menulis di dalamnya."
+        }
+    }
+
     /** Warna isi bentuk terakhir yang dipilih, dipakai untuk bentuk baru. */
     private var lastShapeFill = 0xFF2F6FD8.toInt()
 
@@ -6841,11 +6865,17 @@ fun EditorScreen(
             c.setTransition(t, all)
         }
         EditorDialog.SideNote -> SideNoteDialog(c, onDismiss = { dialog = null })
-        EditorDialog.InsertFrame -> FramePickerDialog(onDismiss = { dialog = null }) { shape, f ->
+        EditorDialog.InsertFrame -> FramePickerDialog(onDismiss = { dialog = null }, onCustom = { d, frame ->
+            dialog = null
+            c.insertCustom(d, frame)
+        }) { shape, f ->
             dialog = null
             c.insertFrame(shape, f)
         }
-        EditorDialog.InsertShape -> ShapePickerDialog(onDismiss = { dialog = null }) { n ->
+        EditorDialog.InsertShape -> ShapePickerDialog(onDismiss = { dialog = null }, onCustom = { d, frame ->
+            dialog = null
+            c.insertCustom(d, frame)
+        }) { n ->
             dialog = null
             c.insertShape(n)
         }
