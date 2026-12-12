@@ -1,0 +1,60 @@
+12-12 06:16:24.421  1623  6446 W putmethod.latin: Accessing hidden method Lcom/android/org/conscrypt/OpenSSLSocketImpl;->getAlpnSelectedProtocol()[B (max-target-q,core-platform-api, reflection, denied)
+12-12 06:16:24.422  1623  6446 W putmethod.latin: Accessing hidden method Lcom/android/org/conscrypt/AbstractConscryptSocket;->getAlpnSelectedProtocol()[B (max-target-q, reflection, denied)
+12-12 06:16:24.490   525  2540 D CompatibilityChangeReporter: Compat change id reported: 168419799; UID 10107; state: DISABLED
+12-12 06:16:24.490   525  2540 D CompatibilityChangeReporter: Compat change id reported: 273564678; UID 10107; state: DISABLED
+12-12 06:16:24.529   525   607 D OomAdjuster: Not killing cached processes
+12-12 06:16:24.580  1432  6235 I Icing   : Indexing com.google.android.gms-apps from com.google.android.gms
+12-12 06:16:24.592  1432  6235 I Icing   : Indexing done com.google.android.gms-apps
+12-12 06:16:24.602  1193  1485 W ChimeraUtils: Module com.google.android.gms.nearby_en missing resource null(0)
+12-12 06:16:24.606  1930  2806 W TimedProcessReaper: Scheduling killing of process to refresh configuration
+12-12 06:16:24.616   525   607 D CompatibilityChangeReporter: Compat change id reported: 194532703; UID 10107; state: DISABLED
+12-12 06:16:24.627  1930  1930 I BgTaskExecutorImpl: Starting EXCLUSIVE background task FETCH_CONFIGS_FROM_PHENOTYPE.
+12-12 06:16:24.632  6323  6323 I PhenotypeBackgroundRecv: Skipping assistant_auto_tng_libraries_user#com.google.android.googlequicksearchbox which doesn't use ProcessStable flags.
+12-12 06:16:24.636   525   559 D CompatibilityChangeReporter: Compat change id reported: 143937733; UID 10141; state: ENABLED
+12-12 06:16:24.648   312   312 D Zygote  : Forked child process 6473
+12-12 06:16:24.650   525   559 I ActivityManager: Start proc 6473:com.google.android.apps.maps:server_recovery_process/u0a141 for broadcast {com.google.android.apps.maps/com.google.android.apps.gmm.plugins.serverrecovery.PhenotypeServerRecoveryHandlerImpl}
+12-12 06:16:24.656  1193  1485 W ChimeraUtils: Module com.google.android.gms.nearby_en missing resource null(0)
+--
+12-12 06:16:25.031  6473  6473 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-12 06:16:25.061  1432  6235 I Icing   : Indexing com.google.android.gms-apps from com.google.android.gms
+12-12 06:16:25.085  1193  5782 W ChimeraUtils: Module com.google.android.gms.nearby_en missing resource null(0)
+12-12 06:16:25.111   312   312 I Zygote  : Process 6473 exited cleanly (0)
+12-12 06:16:25.119   525  2542 I ActivityManager: Process com.google.android.apps.maps:server_recovery_process (pid 6473) has died: fg  RCVR
+12-12 06:16:25.144   525   560 I libprocessgroup: Successfully killed process cgroup uid 10141 pid 6473 in 0ms
+12-12 06:16:25.151  1193  6279 W BpBinder: Large outgoing transaction of 322880 bytes, interface descriptor <uncached descriptor>, code 4
+12-12 06:16:25.368  1139  1139 D MainContentCaptureSession: Flushing 18 event(s) for act:com.google.android.apps.nexuslauncher/.NexusLauncherActivity [state=2 (ACTIVE), disabled=false], reason=TEXT_CHANGE
+12-12 06:16:25.475  1432  6235 I Icing   : Indexing done com.google.android.gms-apps
+12-12 06:16:25.506  1930  2671 W A       : Can't format flag AndroidGsaVelourJars__velour_birthdaydoodle_jar__name to integer.
+12-12 06:16:25.506  1930  2671 W A       : Can't format flag AndroidGsaVelourJars__velour_call_jar__name to integer.
+12-12 06:16:25.507  1930  2671 W A       : Can't format flag AndroidGsaVelourJars__velour_canvas_jar__name to integer.
+12-12 06:16:25.507  1930  2671 W A       : Can't format flag AndroidGsaVelourJars__velour_chkpkg_jar__name to integer.
+12-12 06:16:25.507  1930  2671 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+12-12 06:16:25.507  1930  2671 W A       : Can't format flag AndroidGsaVelourJars__velour_dining_jar__name to integer.
+12-12 06:16:25.507  1930  2671 W A       : Can't format flag AndroidGsaVelourJars__velour_doodle_notifications_jar__name to integer.
+12-12 06:16:25.507  1930  2671 W A       : Can't format flag AndroidGsaVelourJars__velour_imageviewer_jar__name to integer.
+12-12 06:16:25.507  1930  2671 W A       : Can't format flag AndroidGsaVelourJars__velour_ipa_jar__name to integer.
+12-12 06:16:25.507  1930  2671 W A       : Can't format flag AndroidGsaVelourJars__velour_jslocation_jar__name to integer.
+12-12 06:16:25.507  1930  2671 W A       : Can't format flag AndroidGsaVelourJars__velour_localintent_jar__name to integer.
+12-12 06:16:25.507  1930  2671 W A       : Can't format flag AndroidGsaVelourJars__velour_messaging_jar__name to integer.
+--
+12-12 06:16:26.362  6493  6493 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-12 06:16:26.592     0     0 I logd    : logdr: UID=2000 GID=2000 PID=6514 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+12-12 06:16:26.424  1432  6235 W Icing   : No valid account for uploading user actions
+12-12 06:16:26.470  1432  6235 I Icing   : Usage reports ok 0, Failed Usage reports 0, indexed 0, rejected 0
+12-12 06:16:26.479   525   919 I ActivityManager: Process com.google.android.apps.maps:server_recovery_process (pid 6493) has died: fg  RCVR
+12-12 06:16:26.488   312   312 I Zygote  : Process 6493 exited cleanly (0)
+12-12 06:16:26.488   525   560 I libprocessgroup: Successfully killed process cgroup uid 10141 pid 6493 in 0ms
+12-12 06:16:26.495  1623  1623 I AppBase : AppBase.onTrimMemory():497 onTrimMemory(): 5
+12-12 06:16:26.496  1623  1623 I GoogleInputMethodService: GoogleInputMethodService.onTrimMemory():4406 onTrimMemory(): 5
+12-12 06:16:26.496  1812  1812 I AiAi    : onTrimMemory() with level 5
+12-12 06:16:26.498  1432  6235 W Icing   : No valid account for uploading user actions
+12-12 06:16:26.505  2935  3300 W Bugle   : TextClassifierLibManagerImpl: Reclaiming memory at level: 40
+12-12 06:16:26.513   525   559 D CompatibilityChangeReporter: Compat change id reported: 143937733; UID 10141; state: ENABLED
+12-12 06:16:26.515  1890  2391 W YouTubeMusic: Could not register for notifications with InnerTube: 
+12-12 06:16:26.515  1890  2391 W YouTubeMusic: xvd: wrv: Precondition check failed.
+12-12 06:16:26.515  1890  2391 W YouTubeMusic: 	at xut.apply(Unknown Source:4)
+12-12 06:16:26.515  1890  2391 W YouTubeMusic: 	at vws.p(PG:5)
+12-12 06:16:26.515  1890  2391 W YouTubeMusic: 	at vws.b(PG:2)
+12-12 06:16:26.515  1890  2391 W YouTubeMusic: 	at xuv.d(PG:4)
+12-12 06:16:26.515  1890  2391 W YouTubeMusic: 	at acvk.c(PG:51)
+12-12 06:16:26.515  1890  2391 W YouTubeMusic: 	at acvk.i(PG:4)
