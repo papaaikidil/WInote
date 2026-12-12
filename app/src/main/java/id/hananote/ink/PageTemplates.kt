@@ -56,7 +56,7 @@ object PageTemplates {
             PaperTemplate.WEEKLY -> weekly(c, w, h, k)
             PaperTemplate.MEETING -> meeting(c, w, h, k)
             PaperTemplate.CORNELL -> cornell(c, w, h, k)
-            else -> Unit
+            else -> CutePages.draw(c, t, w, h, hair)
         }
     }
 

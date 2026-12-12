@@ -3189,6 +3189,16 @@ class EditorController(private val repo: Repository, val noteId: String) {
                 }
                 v.paste(InkClipboard.Content(list, emptyList(), emptyList()), 0f)
             }
+            // Uji templat berwarna: satu halaman per templat "CUTE_", disimpan ke catatan.
+            cmd == "kertas-uji-semua" -> {
+                val base = page
+                val list = PaperTemplate.entries.filter { it.name.startsWith("CUTE_") }.map {
+                    base.copy(id = UUID.randomUUID().toString(), template = it, background = id.hananote.data.PageBackground.PLAIN)
+                }
+                pages.clear()
+                pages.addAll(list)
+                repo.savePages(noteId, pages.toList())
+            }
             // Bentuk ala PowerPoint dan presentasi.
             cmd.startsWith("sisip-bentuk:") -> insertShape(cmd.substringAfter(':'))
             cmd.startsWith("isi-bentuk:") -> cmd.substringAfter(':').toLongOrNull(16)?.let { restyleShapes(fill = it.toInt()) }

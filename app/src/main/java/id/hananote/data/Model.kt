@@ -1359,6 +1359,13 @@ val WatercolorColors: List<Int> = listOf(
 enum class PaperTemplate(val label: String) {
     BLANK("Polos"), LINED("Bergaris"), GRID("Kotak"), DOTS("Titik"),
     TODO("Daftar tugas"), DAILY("Agenda harian"), WEEKLY("Mingguan"), MEETING("Rapat"), CORNELL("Cornell"),
+
+    // Templat berwarna penuh yang imut dan hangat (disimpan dengan nama, jadi urutan bebas; tambahkan di akhir).
+    CUTE_DIARY("Jurnal harian"), CUTE_GRATITUDE("Syukur"), CUTE_STUDY("Belajar"), CUTE_PLANNER("Rencana minggu"),
+    CUTE_TODO("Tugas imut"), CUTE_MEAL("Menu makan"), CUTE_RECIPE("Resep"), CUTE_HABIT("Kebiasaan"),
+    CUTE_COFFEE("Kopi senja"), CUTE_FLORAL("Bunga"), CUTE_RAINBOW("Pelangi"), CUTE_NIGHT("Refleksi malam"),
+    CUTE_BUNNY("Kelinci"), CUTE_BEAR("Beruang madu"), CUTE_BUDGET("Uang harian"), CUTE_TIMETABLE("Jadwal pelajaran"),
+    CUTE_PEACH("Garis persik"), CUTE_MINT("Garis mint"), CUTE_SKY("Garis langit"), CUTE_LILAC("Garis lila"),
 }
 
 /** Ukuran kertas dalam milimeter, termasuk F4 yang umum di Indonesia. */

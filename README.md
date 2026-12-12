@@ -2073,3 +2073,9 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 - Bentuk yang digambar tersimpan di daftar **Bentuk saya** (maks. 40) di kedua pemilih, supaya bisa dipakai lagi sebagai bentuk berwarna atau bingkai; tekan lama untuk menghapus dari daftar. Bentuk di halaman tidak ikut berubah saat dihapus dari daftar.
 - Teknis: bingkai punya jenis baru `FrameShape.CUSTOM` dengan titik tepi disimpan di berkas catatan (hanya untuk jenis ini; catatan lama tetap terbaca). Bentuk berwarna memakai jalur bebas yang sudah didukung (ikut tersimpan, diekspor ke PDF/PPTX seperti bentuk lain).
 - Diuji di emulator (tablet API 33, `bentuk-saya.sh`).
+
+## Perubahan 0.1.202: 20 templat catatan berwarna penuh, imut, dan hangat
+- Pengaturan kertas → **Pola** (di dialog buku/catatan baru dan Pengaturan kertas) sekarang punya 20 templat baru yang menutupi seluruh halaman dengan warna pastel: **Jurnal harian** (mood, hari ini aku, yang bikin senang), **Syukur**, **Belajar** (poin penting, kata kunci, kertas tempel "Ingat!", ringkasan), **Rencana minggu** (7 kartu hari berwarna), **Tugas imut**, **Menu makan** (tabel pagi/siang/malam + daftar belanja), **Resep**, **Kebiasaan** (pelacak mingguan + mood), **Kopi senja**, **Bunga**, **Pelangi**, **Refleksi malam** (tema malam), **Kelinci**, **Beruang madu**, **Uang harian** (pemasukan/pengeluaran), **Jadwal pelajaran**, dan 4 kertas bergaris bertema: **Garis persik / mint / langit / lila**.
+- Semua digambar dengan kode (bukan gambar), jadi tajam di semua ukuran kertas dan ikut diekspor ke PDF. Tulisan tangan dan gambar ditaruh di atasnya seperti biasa. Warna latarnya menggantikan warna kertas yang dipilih.
+- Catatan lama aman: templat disimpan dengan nama, jadi urutan lama tidak terpengaruh.
+- Diuji di emulator (tablet API 33, `templat-imut.sh`): 20 halaman diekspor ke PDF lalu dilihat satu per satu.
