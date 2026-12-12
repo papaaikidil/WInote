@@ -120,9 +120,6 @@ lihat sesudah-digambar
 # ---------- 2. Isi warna ----------
 tap_node "Isi warna" 4
 lihat bentuk-warna-terpasang
-tap_node "Isi" 2 && lihat menu-isi
-adb shell input keyevent 4; sleep 1
-tap_node "Selesai" 2 || true
 # ---------- 3. Bingkai foto dari daftar Bentuk saya ----------
 find_node "Bingkai" | grep -q . || tap_node "Sisipkan" 2
 tap_node "Bingkai" 3
@@ -132,7 +129,6 @@ if [ -n "$L" ]; then adb shell input tap $(( L + $(dp 31) )) $(( B + $(dp 37) ))
 lihat bingkai-bentuk-saya
 sisip_gambar foto1.png 6
 lihat bingkai-terisi
-tap_node "Selesai" 2 || true
 lihat dua-benda
 # ---------- 4. Ekspor PDF, buka ulang ----------
 NID=$(idbaru 0)
