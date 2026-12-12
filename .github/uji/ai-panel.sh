@@ -139,6 +139,8 @@ tap_node "Pilihan lain" 2; sleep 2; lihat menu
 tap_node "Asisten AI" 2; sleep 15; lihat panel-chatgpt
 tap_node "Claude" 2; sleep 12; lihat panel-claude
 tap_node "Perbesar" 2; sleep 3; lihat panel-besar
+tap_node "Buka sebagai panel Chrome" 2; sleep 12; lihat chrome
+adb shell input keyevent KEYCODE_BACK; sleep 2
 tap_node "Tutup asisten AI" 2; sleep 2; lihat tertutup
 adb logcat -d -b crash > $OUT/crash.txt 2>&1
 grep -c "FATAL EXCEPTION" $OUT/crash.txt | tee -a $OUT/hasil.txt

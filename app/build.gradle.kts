@@ -86,6 +86,7 @@ dependencies {
     // Perkiraan gerak pena: ujung tulisan digambar sedikit di depan supaya terasa menempel pada pena.
     implementation("androidx.input:input-motionprediction:1.0.0-beta05")
     implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.browser:browser:1.8.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.6")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.6")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")

@@ -9,7 +9,11 @@ import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import androidx.activity.compose.BackHandler
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
@@ -78,6 +82,20 @@ object AiPanel {
 
     val visible = MutableStateFlow(false)
     fun open() { visible.value = true }
+    /**
+     * Buka situs sebagai panel bawah Chrome (Custom Tab). Memakai login Chrome yang sudah ada, jadi tidak perlu masuk
+     * ulang dan login Google berfungsi; tingginya bisa diseret. Bila Chrome tak mendukung panel, tampil layar penuh.
+     */
+    fun openInChrome(ctx: Context, url: String) {
+        val h = (ctx.resources.displayMetrics.heightPixels * 0.62f).toInt()
+        val intent = CustomTabsIntent.Builder()
+            .setInitialActivityHeightPx(h, CustomTabsIntent.ACTIVITY_HEIGHT_ADJUSTABLE)
+            .setShowTitle(true)
+            .build()
+        runCatching { intent.launchUrl(ctx, Uri.parse(url)) }
+            .onFailure { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+    }
+
     fun close() { visible.value = false; runCatching { CookieManager.getInstance().flush() } }
 
     private fun prefs(c: Context) = c.getSharedPreferences("ai_panel", Context.MODE_PRIVATE)
@@ -98,6 +116,7 @@ fun AiPanelHost() {
     var drag by remember { mutableStateOf(IntOffset.Zero) }
     var reload by remember { mutableStateOf(0) }
     var web by remember { mutableStateOf<WebView?>(null) }
+    var err by remember { mutableStateOf("") }
 
     BackHandler {
         val w = web
@@ -138,9 +157,9 @@ fun AiPanelHost() {
                     Icon(Icons.Filled.AutoAwesome, null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
                     Text("Asisten AI", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 8.dp).weight(1f))
                     IconButton(onClick = { reload++ }) { Icon(Icons.Filled.Refresh, contentDescription = "Muat ulang") }
-                    IconButton(onClick = {
-                        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(AiPanel.sites[site].url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    }) { Icon(Icons.Filled.OpenInBrowser, contentDescription = "Buka di peramban") }
+                    IconButton(onClick = { AiPanel.openInChrome(ctx, AiPanel.sites[site].url) }) {
+                        Icon(Icons.Filled.OpenInBrowser, contentDescription = "Buka sebagai panel Chrome")
+                    }
                     IconButton(onClick = { big = !big; AiPanel.saveBig(ctx, big) }) {
                         Icon(if (big) Icons.Filled.CloseFullscreen else Icons.Filled.OpenInFull, contentDescription = if (big) "Perkecil" else "Perbesar")
                     }
@@ -154,14 +173,12 @@ fun AiPanelHost() {
                         FilterChip(selected = i == site, onClick = { site = i; AiPanel.saveSite(ctx, i) }, label = { Text(s.name) })
                     }
                 }
-                if (AiPanel.sites[site].name == "Gemini") {
-                    Text(
-                        "Google kadang menolak login di jendela ini. Bila gagal, ketuk ikon peramban di atas.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
-                    )
-                }
+                Text(
+                    "Login gagal atau halaman kosong? Ketuk ikon peramban di atas: situs dibuka sebagai panel Chrome dengan login Chrome Anda.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
+                )
                 Box(Modifier.fillMaxWidth().weight(1f)) {
                     AndroidView(
                         modifier = Modifier.fillMaxSize(),
@@ -173,7 +190,15 @@ fun AiPanelHost() {
                                 settings.setSupportMultipleWindows(false)
                                 CookieManager.getInstance().setAcceptCookie(true)
                                 CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                                settings.databaseEnabled = true
                                 webViewClient = object : WebViewClient() {
+                                    override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) { err = "" }
+                                    override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
+                                        if (request?.isForMainFrame == true) err = "Halaman gagal dimuat (" + (error?.description ?: "galat") + ")."
+                                    }
+                                    override fun onReceivedHttpError(view: WebView?, request: WebResourceRequest?, errorResponse: WebResourceResponse?) {
+                                        if (request?.isForMainFrame == true && (errorResponse?.statusCode ?: 0) >= 400) err = "Situs menjawab galat " + errorResponse?.statusCode + "."
+                                    }
                                     // Simpan cookie (login) ke penyimpanan tiap halaman selesai dimuat, supaya tidak hilang bila aplikasi ditutup.
                                     override fun onPageFinished(view: WebView?, url: String?) { CookieManager.getInstance().flush() }
                                 }
@@ -191,6 +216,14 @@ fun AiPanelHost() {
                         },
                         onRelease = { v -> CookieManager.getInstance().flush(); web = null; v.stopLoading(); v.destroy() },
                     )
+                    if (err.isNotEmpty()) {
+                        Text(
+                            err + " Coba ikon peramban di atas.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.align(Alignment.Center).padding(24.dp),
+                        )
+                    }
                 }
             }
         }
