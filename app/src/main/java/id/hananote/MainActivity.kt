@@ -310,6 +310,25 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+        // Uji (APK debug): "uji_kuki" = set | baca. Memeriksa apakah cookie WebView (login Asisten AI) bertahan setelah proses dimatikan.
+        intent?.getStringExtra("uji_kuki")?.let { mode ->
+            intent.removeExtra("uji_kuki")
+            if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+                val cm = android.webkit.CookieManager.getInstance()
+                val u = "https://chatgpt.com/"
+                when (mode) {
+                    "set" -> {
+                        cm.setCookie(u, "ujia=1; Path=/; Secure")
+                        cm.setCookie(u, "ujic=1; Path=/; Secure; Max-Age=86400")
+                    }
+                    "setflush" -> {
+                        cm.setCookie(u, "ujib=1; Path=/; Secure")
+                        cm.flush()
+                    }
+                }
+                android.util.Log.i("UJI_KUKI", mode + " => " + (cm.getCookie(u) ?: "(kosong)"))
+            }
+        }
         // Uji (APK debug): "uji_kunci" = kunci (atau buka bila uji_kunci_lepas) catatan itu lewat sidik jari/PIN.
         intent?.getStringExtra("uji_kunci")?.let { id ->
             intent.removeExtra("uji_kunci")
