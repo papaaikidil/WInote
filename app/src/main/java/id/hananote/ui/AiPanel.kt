@@ -117,8 +117,11 @@ fun AiPanelHost() {
     var reload by remember { mutableStateOf(0) }
     var web by remember { mutableStateOf<WebView?>(null) }
     var err by remember { mutableStateOf("") }
+    var popup by remember { mutableStateOf<WebView?>(null) }
 
     BackHandler {
+        val pw = popup
+        if (pw != null) { popup = null; pw.destroy(); return@BackHandler }
         val w = web
         if (w != null && w.canGoBack()) w.goBack() else AiPanel.close()
     }
@@ -185,24 +188,7 @@ fun AiPanelHost() {
                         factory = { c ->
                             WebView(c).apply {
                                 layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                                settings.javaScriptEnabled = true
-                                settings.domStorageEnabled = true
-                                settings.setSupportMultipleWindows(false)
-                                CookieManager.getInstance().setAcceptCookie(true)
-                                CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                                settings.databaseEnabled = true
-                                webViewClient = object : WebViewClient() {
-                                    override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) { err = "" }
-                                    override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
-                                        if (request?.isForMainFrame == true) err = "Halaman gagal dimuat (" + (error?.description ?: "galat") + ")."
-                                    }
-                                    override fun onReceivedHttpError(view: WebView?, request: WebResourceRequest?, errorResponse: WebResourceResponse?) {
-                                        if (request?.isForMainFrame == true && (errorResponse?.statusCode ?: 0) >= 400) err = "Situs menjawab galat " + errorResponse?.statusCode + "."
-                                    }
-                                    // Simpan cookie (login) ke penyimpanan tiap halaman selesai dimuat, supaya tidak hilang bila aplikasi ditutup.
-                                    override fun onPageFinished(view: WebView?, url: String?) { CookieManager.getInstance().flush() }
-                                }
-                                webChromeClient = WebChromeClient()
+                                setupWeb(this, ctx, { err = it }, { popup = it })
                                 web = this
                             }
                         },
@@ -216,6 +202,22 @@ fun AiPanelHost() {
                         },
                         onRelease = { v -> CookieManager.getInstance().flush(); web = null; v.stopLoading(); v.destroy() },
                     )
+                    // Jendela pop-up (mis. login Google) tampil di atas halaman utama dan menutup dirinya sendiri.
+                    val pw = popup
+                    if (pw != null) {
+                        androidx.compose.runtime.key(pw) {
+                            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+                                AndroidView(
+                                    modifier = Modifier.fillMaxSize(),
+                                    factory = { pw },
+                                    onRelease = { v -> (v.parent as? ViewGroup)?.removeView(v) },
+                                )
+                                IconButton(onClick = { popup = null; pw.destroy() }, modifier = Modifier.align(Alignment.TopEnd)) {
+                                    Icon(Icons.Filled.Close, contentDescription = "Tutup jendela login")
+                                }
+                            }
+                        }
+                    }
                     if (err.isNotEmpty()) {
                         Text(
                             err + " Coba ikon peramban di atas.",
@@ -226,6 +228,69 @@ fun AiPanelHost() {
                     }
                 }
             }
+        }
+    }
+}
+
+
+/**
+ * Pengaturan WebView untuk situs AI: cookie disimpan (login bertahan), jendela pop-up (login Google) dibuka di lapisan
+ * sendiri supaya halaman utama tidak tergantikan, dan alamat non-web (intent://, market:, dll.) ditangani, tidak dibiarkan
+ * jadi halaman galat.
+ */
+@SuppressLint("SetJavaScriptEnabled")
+private fun setupWeb(wv: WebView, ctx: Context, onErr: (String) -> Unit, onPopup: (WebView?) -> Unit) {
+    wv.settings.javaScriptEnabled = true
+    wv.settings.domStorageEnabled = true
+    wv.settings.databaseEnabled = true
+    wv.settings.setSupportMultipleWindows(true)
+    wv.settings.javaScriptCanOpenWindowsAutomatically = true
+    CookieManager.getInstance().setAcceptCookie(true)
+    CookieManager.getInstance().setAcceptThirdPartyCookies(wv, true)
+    wv.webViewClient = object : WebViewClient() {
+        override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) { onErr("") }
+        override fun onPageFinished(view: WebView?, url: String?) { CookieManager.getInstance().flush() }
+        override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
+            if (request?.isForMainFrame == true) onErr("Halaman gagal dimuat (" + (error?.description ?: "galat") + ").")
+        }
+        override fun onReceivedHttpError(view: WebView?, request: WebResourceRequest?, errorResponse: WebResourceResponse?) {
+            if (request?.isForMainFrame == true && (errorResponse?.statusCode ?: 0) >= 400) onErr("Situs menjawab galat " + errorResponse?.statusCode + ".")
+        }
+        override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+            val u = request?.url ?: return false
+            val scheme = u.scheme?.lowercase().orEmpty()
+            if (scheme == "http" || scheme == "https" || scheme == "about" || scheme == "data" || scheme == "blob" || scheme == "javascript" || scheme == "file") return false
+            // intent://, market:, tel:, dll.: pakai alamat cadangan bila ada, atau buka aplikasi yang sesuai.
+            runCatching {
+                val intent = if (scheme == "intent") Intent.parseUri(u.toString(), Intent.URI_INTENT_SCHEME) else Intent(Intent.ACTION_VIEW, u)
+                val fallback = intent.getStringExtra("browser_fallback_url")
+                if (fallback != null && (fallback.startsWith("https://") || fallback.startsWith("http://"))) {
+                    view?.loadUrl(fallback)
+                } else {
+                    intent.addCategory(Intent.CATEGORY_BROWSABLE)
+                    intent.component = null
+                    intent.selector = null
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    ctx.startActivity(intent)
+                }
+            }.onFailure { onErr("Aplikasi untuk membuka tautan ini tidak ditemukan.") }
+            return true
+        }
+    }
+    wv.webChromeClient = object : WebChromeClient() {
+        override fun onCreateWindow(view: WebView?, isDialog: Boolean, isUserGesture: Boolean, resultMsg: android.os.Message?): Boolean {
+            val transport = resultMsg?.obj as? WebView.WebViewTransport ?: return false
+            val child = WebView(ctx)
+            child.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            setupWeb(child, ctx, onErr, onPopup)
+            transport.webView = child
+            resultMsg.sendToTarget()
+            onPopup(child)
+            return true
+        }
+        override fun onCloseWindow(window: WebView?) {
+            onPopup(null)
+            window?.destroy()
         }
     }
 }
