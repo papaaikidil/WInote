@@ -107,7 +107,7 @@ idbaru() { baca hana/notes.json | python3 -c "import json,sys; a=sorted(json.loa
 adb shell am start -W -n $PKG/id.hananote.MainActivity -a id.hananote.action.NEW_NOTE >/dev/null 2>&1
 sleep 9
 lihat editor-baru
-tap_node "Sisipkan" 2 || true
+find_node "Bentuk" | grep -q . || tap_node "Sisipkan" 2
 tap_node "Bentuk" 3
 lihat pemilih-bentuk
 tap_node "Gambar bentuk sendiri" 3
@@ -124,7 +124,7 @@ tap_node "Isi" 2 && lihat menu-isi
 adb shell input keyevent 4; sleep 1
 tap_node "Selesai" 2 || true
 # ---------- 3. Bingkai foto dari daftar Bentuk saya ----------
-tap_node "Sisipkan" 2 || true
+find_node "Bingkai" | grep -q . || tap_node "Sisipkan" 2
 tap_node "Bingkai" 3
 lihat pemilih-bingkai
 read L T R B < <(find_bounds "Bentuk saya · tahan lama untuk menghapus")
@@ -147,7 +147,7 @@ adb shell am force-stop $PKG; sleep 2
 adb shell am start -W -n $PKG/id.hananote.MainActivity -a id.hananote.action.OPEN_NOTE --es note_id "$NID" >/dev/null 2>&1; sleep 8
 lihat dibuka-ulang
 # Daftar tetap ada setelah aplikasi ditutup.
-tap_node "Sisipkan" 2 || true
+find_node "Bentuk" | grep -q . || tap_node "Sisipkan" 2
 tap_node "Bentuk" 3
 lihat daftar-masih-ada
 adb shell "run-as $PKG cat files/hana/crash.txt" < /dev/null > $OUT/crash.txt 2>/dev/null
