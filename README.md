@@ -2046,3 +2046,7 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 - Batas: Google sering menolak login Google di dalam WebView (Gemini), dan situs seperti Claude memakai pemeriksaan keamanan Cloudflare yang bisa lambat atau gagal di WebView; ikon peramban membuka situs yang sama di Chrome.
 - Diuji di emulator (tablet API 33): panel tampil, ChatGPT termuat, pindah ke Claude, perbesar, tutup; tanpa crash. Uji monyet (4 × ±1.000–2.500 ketukan acak) tidak menemukan crash WInote.
 - Skrip lisensi: halaman admin pembeli (`?admin`, deployment kedua) ada di lisensi/Kode.gs.
+
+## Perubahan 0.1.197: Login Asisten AI bertahan
+- Cookie WebView (tanda login ChatGPT, Claude, dll.) sekarang disimpan ke penyimpanan tiap halaman selesai dimuat, saat jendela ditutup, dan saat aplikasi berhenti (`CookieManager.flush()`). Sebelumnya cookie hanya ditulis berkala, sehingga login bisa hilang bila aplikasi dimatikan sistem tak lama setelah masuk.
+- Uji emulator (tablet API 33, `kuki.sh`): cookie sesi yang sudah di-flush tetap ada setelah aplikasi dihentikan paksa. Login sungguhan ke situs AI tidak bisa diuji di emulator.

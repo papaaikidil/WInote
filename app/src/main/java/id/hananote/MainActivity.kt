@@ -164,6 +164,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        runCatching { android.webkit.CookieManager.getInstance().flush() }
         // Aplikasi ditinggalkan: kirim perubahan, dan buat cadangan otomatis bila sudah waktunya.
         Sync.foreground(false)
         NoteLock.away()

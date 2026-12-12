@@ -78,7 +78,7 @@ object AiPanel {
 
     val visible = MutableStateFlow(false)
     fun open() { visible.value = true }
-    fun close() { visible.value = false }
+    fun close() { visible.value = false; runCatching { CookieManager.getInstance().flush() } }
 
     private fun prefs(c: Context) = c.getSharedPreferences("ai_panel", Context.MODE_PRIVATE)
     fun lastSite(c: Context): Int = prefs(c).getInt("situs", 0).coerceIn(0, sites.size - 1)
@@ -173,7 +173,10 @@ fun AiPanelHost() {
                                 settings.setSupportMultipleWindows(false)
                                 CookieManager.getInstance().setAcceptCookie(true)
                                 CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                                webViewClient = WebViewClient()
+                                webViewClient = object : WebViewClient() {
+                                    // Simpan cookie (login) ke penyimpanan tiap halaman selesai dimuat, supaya tidak hilang bila aplikasi ditutup.
+                                    override fun onPageFinished(view: WebView?, url: String?) { CookieManager.getInstance().flush() }
+                                }
                                 webChromeClient = WebChromeClient()
                                 web = this
                             }
@@ -186,7 +189,7 @@ fun AiPanelHost() {
                                 v.loadUrl(want)
                             }
                         },
-                        onRelease = { v -> web = null; v.stopLoading(); v.destroy() },
+                        onRelease = { v -> CookieManager.getInstance().flush(); web = null; v.stopLoading(); v.destroy() },
                     )
                 }
             }
