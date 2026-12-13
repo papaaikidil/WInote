@@ -7,6 +7,13 @@ import kotlin.math.roundToInt
 import androidx.compose.material3.Slider
 import id.hananote.word.WordException
 import android.content.Context
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.CloudSync
+import androidx.compose.material.icons.filled.DocumentScanner
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.material.icons.filled.Brush
@@ -201,6 +208,8 @@ private sealed interface LibDialog {
     data object ScreenLock : LibDialog
     /** Semua tugas bertenggat yang belum selesai. */
     data object Deadlines : LibDialog
+    /** Pilih buku tujuan untuk catatan baru ([scan] = pindai dokumen) dari tombol pintas beranda. */
+    data class PickBook(val scan: Boolean) : LibDialog
     /** Latar di dalam buku ini. */
     data class BookBackdrop(val book: Book) : LibDialog
 }
@@ -700,46 +709,175 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
     val edge = with(LocalDensity.current) { 72.dp.toPx() }
     LaunchedEffect(reorder.dragKey) { reorder.autoScroll(gridState, edge) }
     val wide = wideScreen()
-    Scaffold(
-        topBar = {
-            if (actions.sel.active) SelectionBar(actions, shelf, emptyList()) else
-            TopAppBar(
-                title = { Text("WInote", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) },
-                actions = {
-                    IconButton(onClick = actions.search) { Icon(Icons.Filled.Search, contentDescription = "Cari catatan") }
-                    DeadlineButton { actions.show(LibDialog.Deadlines) }
-                    SyncButton { actions.show(LibDialog.Sync) }
-                    IconButton(onClick = { actions.show(LibDialog.Backup) }) { Icon(Icons.Filled.Backup, contentDescription = "Cadangan") }
-                    TrashButton(repo) { actions.show(LibDialog.Trash) }
-                    IconButton(onClick = { actions.show(LibDialog.Theme) }) { Icon(Icons.Filled.Palette, contentDescription = "Tampilan aplikasi") }
-                    IconButton(onClick = { actions.show(LibDialog.NewBook()) }) { Icon(Icons.Filled.Add, contentDescription = "Buku baru") }
-                    Spacer(Modifier.width(4.dp))
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+    var compact by remember { mutableStateOf(repo.prefs.getBoolean("rak_ringkas", false)) }
+    val openTasks by Reminders.open.collectAsState()
+    val late = openTasks.count { Reminders.remindAt(it.due) < System.currentTimeMillis() }
+    val trashNotes by repo.trashNotes.collectAsState()
+    val trashBooks by repo.trashBooks.collectAsState()
+    val trashN = trashBooks.count { it.withBook == null } + trashNotes.count { it.withBook == null }
+    val syncSt by id.hananote.data.Sync.state.collectAsState()
+    val syncText = when {
+        !syncSt.on -> "Sinkron Google Drive (mati)"
+        syncSt.busy -> "Sedang sinkron…"
+        syncSt.error != null -> "Sinkron bermasalah"
+        else -> "Sinkron Google Drive"
+    }
+    val newBook = { actions.show(LibDialog.NewBook()) }
+    val newNote = { actions.show(LibDialog.PickBook(false)) }
+    val scan = { actions.show(LibDialog.PickBook(true)) }
+    val agenda = { actions.show(LibDialog.Deadlines) }
+    // Menu "Lainnya" / "Saya": semua fitur beranda yang tidak punya tombol sendiri.
+    val moreItems: @Composable ColumnScope.(() -> Unit) -> Unit = { dismiss ->
+        DropdownMenuItem(
+            text = { Text("Cari catatan") },
+            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+            onClick = { dismiss(); actions.search() },
+        )
+        DropdownMenuItem(
+            text = { Text(syncText) },
+            leadingIcon = { Icon(Icons.Filled.CloudSync, contentDescription = null) },
+            onClick = { dismiss(); actions.show(LibDialog.Sync) },
+        )
+        DropdownMenuItem(
+            text = { Text("Cadangan") },
+            leadingIcon = { Icon(Icons.Filled.Backup, contentDescription = null) },
+            onClick = { dismiss(); actions.show(LibDialog.Backup) },
+        )
+        DropdownMenuItem(
+            text = { Text(if (trashN > 0) "Sampah ($trashN)" else "Sampah") },
+            leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
+            onClick = { dismiss(); actions.show(LibDialog.Trash) },
+        )
+        DropdownMenuItem(
+            text = { Text("Tampilan aplikasi") },
+            leadingIcon = { Icon(Icons.Filled.Palette, contentDescription = null) },
+            onClick = { dismiss(); actions.show(LibDialog.Theme) },
+        )
+    }
+    val addItems: @Composable ColumnScope.(() -> Unit) -> Unit = { dismiss ->
+        DropdownMenuItem(
+            text = { Text("Catatan baru") },
+            leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+            onClick = { dismiss(); newNote() },
+        )
+        DropdownMenuItem(
+            text = { Text("Buku baru") },
+            leadingIcon = { Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null) },
+            onClick = { dismiss(); newBook() },
+        )
+        DropdownMenuItem(
+            text = { Text("Pindai dokumen") },
+            leadingIcon = { Icon(Icons.Filled.DocumentScanner, contentDescription = null) },
+            onClick = { dismiss(); scan() },
+        )
+    }
+    Row(Modifier.fillMaxSize()) {
+        if (wide) {
+            ShelfSidebar(
+                books = shelf,
+                items = listOf(
+                    SideEntry(Icons.Filled.Home, "Beranda", selected = true) {},
+                    SideEntry(Icons.Filled.Search, "Cari") { actions.search() },
+                    SideEntry(Icons.Filled.Alarm, "Agenda", badge = late) { agenda() },
+                    SideEntry(Icons.Filled.CloudSync, syncText) { actions.show(LibDialog.Sync) },
+                    SideEntry(Icons.Filled.Backup, "Cadangan") { actions.show(LibDialog.Backup) },
+                    SideEntry(Icons.Filled.Delete, "Sampah", badge = trashN) { actions.show(LibDialog.Trash) },
+                    SideEntry(Icons.Filled.Palette, "Tampilan aplikasi") { actions.show(LibDialog.Theme) },
+                ),
+                onBook = { actions.selectBook(it.id) },
             )
-        },
-        floatingActionButton = {
-            FloatingActionButton(onClick = { actions.show(LibDialog.NewBook()) }, shape = CircleShape) {
-                Icon(Icons.Filled.Add, contentDescription = "Buku baru")
-            }
-        },
-        containerColor = MaterialTheme.colorScheme.background,
-    ) { pad ->
-        Column(Modifier.padding(top = pad.calculateTopPadding()).fillMaxSize()) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-            val side = if (wide) 40.dp else 20.dp
+        }
+        Scaffold(
+            modifier = Modifier.weight(1f),
+            topBar = { if (actions.sel.active) SelectionBar(actions, shelf, emptyList()) },
+            bottomBar = {
+                if (!wide) ShelfBottomBar(
+                    agendaBadge = late,
+                    onSearch = actions.search,
+                    onAgenda = { agenda() },
+                    addItems = addItems,
+                    moreItems = moreItems,
+                )
+            },
+            floatingActionButton = {
+                if (wide) FloatingActionButton(onClick = { newBook() }, shape = CircleShape) {
+                    Icon(Icons.Filled.Add, contentDescription = "Buku baru")
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.background,
+        ) { pad ->
+            val cols = if (compact) gridColumns() + 2 else gridColumns()
+            val cellPad = if (compact) 6.dp else if (wide) 22.dp else 14.dp
             LazyVerticalGrid(
-                columns = GridCells.Fixed(gridColumns()),
+                columns = GridCells.Fixed(cols),
                 state = gridState,
                 modifier = Modifier.fillMaxSize().onGloballyPositioned { reorder.listBounds = rectInRoot(it) },
-                contentPadding = PaddingValues(start = side, end = side, top = if (wide) 36.dp else 20.dp, bottom = pad.calculateBottomPadding() + 110.dp),
-                horizontalArrangement = Arrangement.spacedBy(if (wide) 44.dp else 20.dp),
-                verticalArrangement = Arrangement.spacedBy(if (wide) 34.dp else 24.dp),
+                contentPadding = PaddingValues(top = pad.calculateTopPadding(), bottom = pad.calculateBottomPadding() + if (wide) 110.dp else 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(0.dp),
+                verticalArrangement = Arrangement.spacedBy(if (wide) 30.dp else 22.dp),
             ) {
+                item(key = "kepala", span = { GridItemSpan(maxLineSpan) }) {
+                    ShelfHeader(
+                        showBrand = !wide,
+                        trailing = {
+                            if (wide) {
+                                Surface(
+                                    onClick = actions.search,
+                                    shape = RoundedCornerShape(26.dp),
+                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    shadowElevation = 3.dp,
+                                    modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(0.6f),
+                                ) {
+                                    Row(Modifier.height(48.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Filled.Search, contentDescription = "Cari catatan")
+                                        Spacer(Modifier.width(10.dp))
+                                        Text("Cari catatan atau buku…", style = MaterialTheme.typography.bodyLarge)
+                                    }
+                                }
+                            } else {
+                                IconButton(onClick = actions.search) { Icon(Icons.Filled.Search, contentDescription = "Cari catatan") }
+                            }
+                        },
+                        bottom = {
+                            var more by remember { mutableStateOf(false) }
+                            if (wide) {
+                                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    ShelfQuick(Icons.Filled.Edit, "Catatan Baru", { newNote() }, primary = true, pill = true)
+                                    ShelfQuick(Icons.AutoMirrored.Filled.MenuBook, "Buku Baru", { newBook() }, pill = true)
+                                    ShelfQuick(Icons.Filled.DocumentScanner, "Pindai", { scan() }, pill = true)
+                                    ShelfQuick(Icons.Filled.Alarm, "Agenda", { agenda() }, badge = late, pill = true)
+                                    Box {
+                                        ShelfQuick(Icons.Filled.Apps, "Lainnya", { more = true }, pill = true)
+                                        DropdownMenu(expanded = more, onDismissRequest = { more = false }) { moreItems(this) { more = false } }
+                                    }
+                                }
+                            } else {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    ShelfQuick(Icons.Filled.Edit, "Catatan Baru", { newNote() }, Modifier.weight(1f), primary = true)
+                                    ShelfQuick(Icons.AutoMirrored.Filled.MenuBook, "Buku Baru", { newBook() }, Modifier.weight(1f))
+                                    ShelfQuick(Icons.Filled.DocumentScanner, "Pindai", { scan() }, Modifier.weight(1f))
+                                    ShelfQuick(Icons.Filled.Alarm, "Agenda", { agenda() }, Modifier.weight(1f), badge = late)
+                                    Box(Modifier.weight(1f)) {
+                                        ShelfQuick(Icons.Filled.Apps, "Lainnya", { more = true }, Modifier.fillMaxWidth())
+                                        DropdownMenu(expanded = more, onDismissRequest = { more = false }) { moreItems(this) { more = false } }
+                                    }
+                                }
+                            }
+                        },
+                    )
+                }
+                item(key = "bagian", span = { GridItemSpan(maxLineSpan) }) {
+                    ShelfSectionBar(shelf.size, compact) { c ->
+                        compact = c
+                        repo.prefs.edit().putBoolean("rak_ringkas", c).apply()
+                    }
+                }
                 itemsIndexed(shelf, key = { _, b -> b.id }) { i, b ->
                     BookTile(
                         repo = repo, book = b, count = counts[b.id] ?: 0,
-                        modifier = if (reorder.dragKey == b.id) Modifier else Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null),
+                        modifier = (if (reorder.dragKey == b.id) Modifier else Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null))
+                            .padding(horizontal = cellPad),
                         actions = actions, reorder = reorder, index = i,
                         subCount = childBooks(all, b.id).size,
                     )
@@ -1548,6 +1686,23 @@ private fun LibraryDialogs(
             repo.renameNote(dialog.note.id, it)
             onDismiss()
         }
+        is LibDialog.PickBook -> AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(if (dialog.scan) "Pindai ke buku mana?" else "Simpan di buku mana?") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    val tree = bookTree(repo.books.value)
+                    for ((b, depth) in tree) {
+                        BookPickRow(title = b.title, color = b.color, depth = depth) {
+                            onDismiss()
+                            if (dialog.scan) actions.scanDoc(b.id) else actions.show(LibDialog.NewNote(b.id))
+                        }
+                    }
+                    if (tree.isEmpty()) Text("Belum ada buku. Buat buku baru dulu.")
+                }
+            },
+            confirmButton = { TextButton(onClick = onDismiss) { Text("Tutup") } },
+        )
         is LibDialog.MoveNote -> AlertDialog(
             onDismissRequest = onDismiss,
             title = { Text("Pindahkan ke buku") },

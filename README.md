@@ -2085,3 +2085,11 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 - Gambar sumber beresolusi kecil, jadi stiker paling tajam dipakai pada ukuran kecil sampai sedang. Beberapa benda kecil yang saling menempel di lembar asal masih menjadi satu stiker kelompok.
 - Disimpan di `assets/stiker/<paket>/` (±3 MB) dan disalin sekali ke penyimpanan aplikasi saat dibuka.
 - Diuji di emulator (tablet API 33, `stiker.sh`).
+
+## Perubahan 0.1.203: beranda baru
+- **Beranda** dirancang ulang mengikuti konsep: kepala bergambar bukit hijau (digambar dengan kode, mengikuti warna tema) dengan sapaan menurut jam, deretan tombol pintas **Catatan Baru, Buku Baru, Pindai, Agenda, Lainnya**, lalu **Koleksi Buku** dengan pilihan sampul besar atau kecil (pilihan diingat).
+- **HP:** bilah bawah Beranda, Cari, tombol **+** (catatan baru, buku baru, pindai dokumen), Agenda, dan Saya (cari, sinkron Google Drive, cadangan, sampah, tampilan aplikasi). **Tablet:** sidebar hijau berisi pintasan yang sama ditambah daftar buku berwarna.
+- Semua fitur beranda lama tetap ada: cari, tenggat/agenda (dengan jumlah terlewat), sinkron, cadangan, sampah (dengan jumlah isi), tampilan aplikasi, buku baru, pilih banyak, seret untuk mengurutkan, sematkan, kunci, latar rak.
+- Catatan Baru dan Pindai dari beranda menanyakan bukunya dulu.
+- Layar menulis tidak diubah: tata letaknya di HP sudah sama dengan konsep.
+- Stiker bawaan (0.1.203) ikut dirilis bersama beranda.
