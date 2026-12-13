@@ -7282,15 +7282,17 @@ private fun FeatureBar(c: EditorController, insert: InsertActions, onDialog: (Ed
                         }
                     }
                 }
-                if (phone) Surface(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 6.dp),
-                    shape = RoundedCornerShape(28.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    shadowElevation = 6.dp,
+                if (phone) Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp)
+                        .padding(bottom = 10.dp)
+                        .shadow(6.dp, RoundedCornerShape(28.dp))
+                        .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(28.dp))
                 ) {
                     val tileW = ((LocalConfiguration.current.screenWidthDp - 16 - 20) / 5).coerceAtLeast(56).dp
                     CompositionLocalProvider(LocalFeatureTile provides tileW) {
-                        Crossfade(targetState = target, animationSpec = tween(160), label = "kelompok") { g ->
+                        run { val g = target
                             FlowRow(
                                 Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 12.dp),
                                 horizontalArrangement = Arrangement.spacedBy(0.dp),
