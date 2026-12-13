@@ -103,6 +103,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import id.hananote.data.StickyColors
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material.icons.filled.StickyNote2
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -7261,14 +7264,41 @@ private fun FeatureBar(c: EditorController, insert: InsertActions, onDialog: (Ed
                 slideOutVertically(tween(220)) { -it } + fadeOut(tween(160)),
         ) {
             Column {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                if (!phone) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                // HP: panel kartu melayang dengan panah kecil ke pil yang sedang terbuka.
+                if (phone) {
+                    val col = listOf("Sisipkan", "Suara", "Tulisan", "Alat", "Halaman", "PDF").indexOf(target).coerceAtLeast(0) % 3
+                    val cardColor = MaterialTheme.colorScheme.surface
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for (k in 0..2) {
+                            Box(Modifier.weight(1f).height(9.dp), contentAlignment = Alignment.BottomCenter) {
+                                if (k == col) Canvas(Modifier.size(width = 18.dp, height = 9.dp)) {
+                                    val path = androidx.compose.ui.graphics.Path().apply {
+                                        moveTo(0f, size.height); lineTo(size.width / 2f, 0f); lineTo(size.width, size.height); close()
+                                    }
+                                    drawPath(path, cardColor)
+                                }
+                            }
+                        }
+                    }
+                }
                 Crossfade(targetState = target, animationSpec = tween(160), label = "kelompok") { g ->
-                    if (phone) FlowRow(
-                        Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 3.dp),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    if (phone) Surface(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 0.dp).padding(bottom = 6.dp),
+                        shape = RoundedCornerShape(28.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        shadowElevation = 6.dp,
                     ) {
-                        FeatureGroupButtons(c, g, insert, onDialog)
+                        val tileW = ((LocalConfiguration.current.screenWidthDp - 16 - 20) / 5).coerceAtLeast(56).dp
+                        CompositionLocalProvider(LocalFeatureTile provides tileW) {
+                            FlowRow(
+                                Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(0.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                FeatureGroupButtons(c, g, insert, onDialog)
+                            }
+                        }
                     } else Row(
                         Modifier
                             .fillMaxWidth()
@@ -7305,7 +7335,7 @@ private fun FeatureGroupButtons(c: EditorController, group: String?, insert: Ins
             FeatureButton(Icons.Filled.Category, "Bentuk", onClick = insert.shape)
             FeatureButton(Icons.Filled.DocumentScanner, "Pindai", onClick = insert.scan)
             FeatureButton(Icons.Filled.TextSnippet, "Pindai teks", onClick = insert.scanText)
-            FeatureButton(Icons.Filled.EmojiEmotions, "Stiker", onClick = insert.sticker)
+            FeatureButton(Icons.Filled.StickyNote2, "Stiker", onClick = insert.sticker)
             FeatureButton(Icons.Filled.Mood, "Emoji", onClick = insert.emoji)
             val clip by InkClipboard.clip.collectAsState()
             FeatureButton(Icons.Filled.Link, "Link", onClick = insert.link)
@@ -7375,12 +7405,17 @@ private fun FeaturePill(
     compact: Boolean = false,
 ) {
     val open = c.isGroupOpen(label)
-    val bg = if (open) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
-    val fg = if (open) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+    val bg = if (compact && open) MaterialTheme.colorScheme.primary
+        else if (compact) MaterialTheme.colorScheme.surface
+        else if (open) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+    val fg = if (compact && open) MaterialTheme.colorScheme.onPrimary
+        else if (compact) MaterialTheme.colorScheme.onSurface
+        else if (open) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
     val turn by animateFloatAsState(if (open) 180f else 0f, tween(220), label = "panah")
     Row(
         modifier
-            .height(if (compact) 36.dp else 40.dp)
+            .height(if (compact) 40.dp else 40.dp)
+            .then(if (compact) Modifier.shadow(3.dp, RoundedCornerShape(20.dp)) else Modifier)
             .clip(RoundedCornerShape(20.dp))
             .background(bg)
             .toolClick(if (open) "Sembunyikan $label" else "Tampilkan $label") { c.toggleGroup(label) }
@@ -7401,8 +7436,38 @@ private fun FeaturePill(
     }
 }
 
+/** Lebar kotak fitur di panel kartu HP; null = tombol biasa (tablet). */
+private val LocalFeatureTile = androidx.compose.runtime.compositionLocalOf<androidx.compose.ui.unit.Dp?> { null }
+
 @Composable
 private fun FeatureButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, active: Boolean = false, onClick: () -> Unit) {
+    val tile = LocalFeatureTile.current
+    if (tile != null) {
+        Column(
+            Modifier.width(tile).clip(RoundedCornerShape(16.dp)).toolClick(label, onClick).padding(vertical = 2.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                Modifier
+                    .size(52.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, contentDescription = null, tint = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(26.dp))
+            }
+            Spacer(Modifier.height(3.dp))
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        return
+    }
     val bg = if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
     val fg = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
     Column(

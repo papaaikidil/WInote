@@ -2093,3 +2093,7 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 - Catatan Baru dan Pindai dari beranda menanyakan bukunya dulu.
 - Layar menulis tidak diubah: tata letaknya di HP sudah sama dengan konsep.
 - Stiker bawaan (0.1.203) ikut dirilis bersama beranda.
+
+## Perubahan 0.1.204: panel fitur HP berupa kartu
+- Di HP, pil Sisipkan/Suara/Tulisan/Alat/Halaman/PDF kini timbul (bayangan lembut) dan pil yang terbuka berwarna hijau penuh. Isinya muncul sebagai kartu melayang dengan panah kecil ke pil itu, fitur tersusun 5 kolom dengan ikon di kotak lembut.
+- Ikon **Stiker** (kertas tempel) kini beda dari **Emoji** (wajah tersenyum). Tablet tidak berubah.
