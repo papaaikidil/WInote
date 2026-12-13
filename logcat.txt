@@ -1,0 +1,80 @@
+12-13 22:53:38.376  1895  2211 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-13 22:53:38.379  1895  2211 I AiAiEcho: Predicting[0]: 
+12-13 22:53:38.379  1895  2211 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-13 22:53:38.379  1895  2211 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+--
+12-13 22:53:39.388  8065  8065 D AndroidRuntime: Shutting down VM
+12-13 22:53:39.391  1895  2211 I AiAiEcho: Predicting[0]: 
+12-13 22:53:39.392  1895  2211 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-13 22:53:39.392  1895  2211 I AiAiEcho: Predicting[0]: 
+12-13 22:53:39.392  1895  2211 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-13 22:53:39.393  1895  2211 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-13 22:53:39.394  1895  2211 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-13 22:53:39.394  1895  2211 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-13 22:53:39.395  1895  2211 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-13 22:53:39.397  2113  2616 I A       : NGA disabled due to not being eligible.
+12-13 22:53:39.418   365   467 W TransactionTracing: Could not find layer handle 0x7ae534069d10
+12-13 22:53:40.188  7208  7208 D BoundBrokerSvc: onUnbind: Intent { act=com.google.android.gms.feedback.internal.IFeedbackService dat=chimera-action:/... cmp=com.google.android.gms/.chimera.GmsBoundBrokerService }
+12-13 22:53:40.250  1151  1151 D TaplEvents: TIS / TouchInteractionService.onInputEvent: MotionEvent { action=ACTION_DOWN, actionButton=0, id[0]=0, x[0]=967.9999, y[0]=842.0, toolType[0]=TOOL_TYPE_FINGER, buttonState=0, classification=NONE, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=302157, downTime=302157, deviceId=-1, source=0x1002, displayId=0, eventId=-229095190 }
+12-13 22:53:40.254  1151  1151 D TaplEvents: TIS / TouchInteractionService.onInputEvent: MotionEvent { action=ACTION_UP, actionButton=0, id[0]=0, x[0]=967.9999, y[0]=842.0, toolType[0]=TOOL_TYPE_FINGER, buttonState=0, classification=NONE, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=302157, downTime=302157, deviceId=-1, source=0x1002, displayId=0, eventId=-786367837 }
+12-13 22:53:40.539  6801  6846 D EGL_emulation: app_time_stats: avg=6663.63ms min=6663.63ms max=6663.63ms count=1
+12-13 22:53:40.940  1652  1652 V ContactsProvider: Scheduled notifyChange started.
+12-13 22:53:41.037  1076  1076 D BluetoothPbapService:  onChange on contact uri 
+12-13 22:53:41.127  1076  8090 D BluetoothPbapUtils: primaryVersionCounter = 0, secondaryVersionCounter=0
+12-13 22:53:41.228  7160  7202 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.icing.proxy.IcingInternalCorporaUpdateService started execution. cause:9 exec_start_elapsed_seconds: 303 [CONTEXT service_id=218 ]
+12-13 22:53:41.237  7160  7390 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.icing.proxy.IcingInternalCorporaUpdateService finished executing. cause:9 result: 1 elapsed_millis: 35 uptime_millis: 35 exec_start_elapsed_seconds: 303 [CONTEXT service_id=218 ]
+12-13 22:53:41.643  6801  6846 D EGL_emulation: app_time_stats: avg=271.59ms min=252.25ms max=283.84ms count=4
+--
+12-13 22:53:42.863  8096  8096 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-13 22:53:42.868  8096  8096 I AndroidRuntime: Using default boot image
+12-13 22:53:42.868  8096  8096 I AndroidRuntime: Leaving lock profiling enabled
+12-13 22:53:42.870  8096  8096 I app_process: Core platform API reporting enabled, enforcing=false
+12-13 22:53:42.870  8096  8096 I app_process: Using CollectorTypeCC GC.
+12-13 22:53:42.948  8096  8096 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+12-13 22:53:42.948  8096  8096 D app_process: I18n APEX ICU file found: /apex/com.android.i18n/etc/icu/icudt70l.dat
+12-13 22:53:42.952  8096  8096 W app_process: Unexpected CPU variant for x86: x86_64.
+12-13 22:53:42.952  8096  8096 W app_process: Known variants: atom, sandybridge, silvermont, kabylake, default
+12-13 22:53:42.954  8096  8096 W app_process: ClassLoaderContext classpath size mismatch. expected=0, found=1 (PCL[] | PCL[/system/framework/android.test.runner.jar*2649186567])
+12-13 22:53:42.966  8096  8096 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-13 22:53:42.983  8096  8112 V UiAutomation: Init UiAutomation@9f06afd[id=19, flags=0]
+12-13 22:53:42.985  1895  3959 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-13 22:53:42.997  1895  2211 I AiAiEcho: Predicting[0]: 
+12-13 22:53:42.998  1895  2211 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-13 22:53:42.999  1895  2211 I AiAiEcho: Predicting[0]: 
+12-13 22:53:43.005  1895  2211 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-13 22:53:43.027  1895  2211 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-13 22:53:43.028  1895  2211 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-13 22:53:43.029  1895  2211 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-13 22:53:43.029  1895  2211 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-13 22:53:43.033  1895  2796 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-13 22:53:43.034  1895  2211 I AiAiEcho: Predicting[0]: 
+12-13 22:53:43.034  1895  2211 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-13 22:53:43.034  1895  2211 I AiAiEcho: Predicting[0]: 
+12-13 22:53:43.034  1895  2211 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-13 22:53:43.035  1895  2211 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-13 22:53:43.035  1895  2211 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-13 22:53:43.040  1895  2211 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-13 22:53:43.040  1895  2211 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-13 22:53:43.047  5151  5151 V SafetyCenterAccessibilityListener: accessibility event occurred, safety center feature not enabled.
+--
+12-13 22:53:44.148  8096  8096 D AndroidRuntime: Shutting down VM
+12-13 22:53:44.149  2113  2628 I A       : NGA disabled due to not being eligible.
+12-13 22:53:44.169   365   467 W TransactionTracing: Could not find layer handle 0x7ae5340698f0
+12-13 22:53:44.200   532  1225 I RescueParty: Starting to observe: [android], updated namespace: activity_manager
+12-13 22:53:44.201   532   561 I PackageWatchdog: Syncing state, reason: observing new packages
+12-13 22:53:44.201   532   561 D PackageWatchdog: rescue-party-observer added the following packages to monitor [android]
+12-13 22:53:44.201   532   561 I PackageWatchdog: Syncing state, reason: updated observers
+12-13 22:53:44.201   532   561 I PackageWatchdog: Not pruning observers, elapsed time: 0ms
+12-13 22:53:44.201   532   561 I PackageWatchdog: Saving observer state to file
+12-13 22:53:44.208   144   144 I lowmemorykiller: Kill 'com.android.bluetooth' (1243), uid 1002, oom_score_adj 999 to free 86108kB rss, 888kB swap; reason: device is not responding
+12-13 22:53:44.209   532   532 I PackageWatchdog: Syncing health check requests for packages: {}
+12-13 22:53:44.209   532   532 I ExplicitHealthCheckController: Service not ready to get health check supported packages. Binding...
+12-13 22:53:44.212   532   532 I ExplicitHealthCheckController: Explicit health check service is bound
+12-13 22:53:44.216   144   149 E lowmemorykiller: process_mrelease 1243 failed: No such process
+12-13 22:53:44.218   532   532 I ExplicitHealthCheckController: Explicit health check service is connected ComponentInfo{com.google.android.ext.services/android.ext.services.watchdog.ExplicitHealthCheckServiceImpl}
+12-13 22:53:44.218   532   532 I ExplicitHealthCheckController: Service initialized, syncing requests
+12-13 22:53:44.218   532   532 I PackageWatchdog: Syncing health check requests for packages: {}
+12-13 22:53:44.218   532   532 D ExplicitHealthCheckController: Getting health check supported packages
+12-13 22:53:44.220   532  1225 I ExplicitHealthCheckController: Explicit health check supported packages [PackageConfig{com.google.android.networkstack, 86400000}]
+12-13 22:53:44.221   532  1225 D PackageWatchdog: Received supported packages [PackageConfig{com.google.android.networkstack, 86400000}]
+12-13 22:53:44.221   532  1225 D ExplicitHealthCheckController: Getting health check requested packages
