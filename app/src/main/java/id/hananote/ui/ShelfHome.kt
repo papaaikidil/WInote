@@ -124,10 +124,10 @@ internal fun ShelfHeader(
             hill(h * 0.70f, h * 0.06f, 2.1f, hillB)
             // Daun-daun di sudut kiri atas.
             for (k in 0..5) {
-                val cx = w * (0.02f + 0.045f * k)
+                val cx = w * (0.50f + 0.05f * k)
                 val cy = h * (0.04f + 0.035f * (k % 3))
                 rotate(35f + 22f * k, pivot = Offset(cx, cy)) {
-                    drawOval(Color.White.copy(alpha = 0.20f), topLeft = Offset(cx, cy), size = Size(h * 0.20f, h * 0.075f))
+                    drawOval(Color.White.copy(alpha = 0.16f), topLeft = Offset(cx, cy), size = Size(h * 0.20f, h * 0.075f))
                 }
             }
             // Memudar ke warna latar di bawah.
