@@ -7282,15 +7282,15 @@ private fun FeatureBar(c: EditorController, insert: InsertActions, onDialog: (Ed
                         }
                     }
                 }
-                Crossfade(targetState = target, animationSpec = tween(160), label = "kelompok") { g ->
-                    if (phone) Surface(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 0.dp).padding(bottom = 6.dp),
-                        shape = RoundedCornerShape(28.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        shadowElevation = 6.dp,
-                    ) {
-                        val tileW = ((LocalConfiguration.current.screenWidthDp - 16 - 20) / 5).coerceAtLeast(56).dp
-                        CompositionLocalProvider(LocalFeatureTile provides tileW) {
+                if (phone) Surface(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 6.dp),
+                    shape = RoundedCornerShape(28.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    shadowElevation = 6.dp,
+                ) {
+                    val tileW = ((LocalConfiguration.current.screenWidthDp - 16 - 20) / 5).coerceAtLeast(56).dp
+                    CompositionLocalProvider(LocalFeatureTile provides tileW) {
+                        Crossfade(targetState = target, animationSpec = tween(160), label = "kelompok") { g ->
                             FlowRow(
                                 Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 12.dp),
                                 horizontalArrangement = Arrangement.spacedBy(0.dp),
@@ -7299,7 +7299,9 @@ private fun FeatureBar(c: EditorController, insert: InsertActions, onDialog: (Ed
                                 FeatureGroupButtons(c, g, insert, onDialog)
                             }
                         }
-                    } else Row(
+                    }
+                } else Crossfade(targetState = target, animationSpec = tween(160), label = "kelompok") { g ->
+                    Row(
                         Modifier
                             .fillMaxWidth()
                             .height(58.dp)
@@ -7459,7 +7461,7 @@ private fun FeatureButton(icon: androidx.compose.ui.graphics.vector.ImageVector,
             Spacer(Modifier.height(3.dp))
             Text(
                 label,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelSmall.let { if (label.length > 9) it.copy(fontSize = 10.sp) else it },
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
