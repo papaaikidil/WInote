@@ -492,8 +492,27 @@ class Repository private constructor(context: Context) {
     /** Pengaturan tampilan yang ikut Google Drive: tema, latar rak, kepala beranda, sapaan, kisi/daftar. */
     private val designKeys = listOf(
         "theme_accent", "theme_mode", "theme_serif", "theme_glass", "theme_glass_clear", "theme_custom_accent",
-        "latar_rak", "kepala_beranda", "kepala_potong", "sapaan", "sapaan_bawah", "sapaan_warna", "rak_daftar",
-    )
+        "latar_rak", "kepala_beranda", "kepala_potong", "sapaan", "sapaan_bawah", "rak_daftar",
+    ) + TEXT_COLOR_KEYS
+
+    /** Warna tulisan di beranda dan daftar catatan (kunci → ARGB; tidak ada atau 0 = bawaan tema). */
+    val textColors = MutableStateFlow(loadTextColors())
+
+    private fun loadTextColors(): Map<String, Int> =
+        TEXT_COLOR_KEYS.associateWith { prefs.getInt(it, 0) }.filterValues { it != 0 }
+
+    fun setTextColor(key: String, argb: Int) {
+        if (key !in TEXT_COLOR_KEYS) return
+        if (argb == 0) prefs.edit().remove(key).apply() else prefs.edit().putInt(key, argb).apply()
+        textColors.value = loadTextColors()
+    }
+
+    fun resetTextColors() {
+        val e = prefs.edit()
+        for (k in TEXT_COLOR_KEYS) e.remove(k)
+        e.apply()
+        textColors.value = loadTextColors()
+    }
 
     /** Naik setiap kali pengaturan tampilan diganti dari perangkat lain (layar membaca ulang pengaturannya). */
     val designVersion = MutableStateFlow(0)
@@ -560,6 +579,7 @@ class Repository private constructor(context: Context) {
         if (oldHead.isNotEmpty() && oldHead != newHead) runCatching { headerFile(oldHead).delete() }
         if (newHead.isEmpty()) runCatching { headerOriginal.delete() }
         _theme.value = loadTheme()
+        textColors.value = loadTextColors()
         shelfBackdrop.value = prefs.getString("latar_rak", "").orEmpty()
         designVersion.value = designVersion.value + 1
     }
@@ -1972,6 +1992,12 @@ class Repository private constructor(context: Context) {
     companion object {
         /** Waktu pengaturan tampilan terakhir diubah (untuk sinkron: yang terbaru menang). */
         const val DESIGN_STAMP = "tampilan_diubah"
+
+        /** Kunci warna tulisan yang bisa diubah (urutan = urutan di dialog Warna tulisan). */
+        val TEXT_COLOR_KEYS = listOf(
+            "sapaan_warna", "warna_sapaan_bawah", "warna_judul_bagian", "warna_nama_buku", "warna_info_buku",
+            "warna_judul_isi", "warna_ket_isi", "warna_judul_catatan", "warna_info_catatan",
+        )
         /** Pengaturan uji (hanya APK debug): isi files/uji.json, atau null. */
         fun testConfig(context: Context): JSONObject? {
             val debug = (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0

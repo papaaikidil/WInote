@@ -2127,3 +2127,7 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 ## Perubahan 0.1.210
 
 - **Kepala bergambar sampai tepi atas layar**: foto latar di beranda dan di dalam buku naik ke belakang status bar (ikon jam/baterai putih di atas foto). Setelah digulir, status bar diberi alas warna latar dan ikonnya kembali gelap.
+
+## Perubahan 0.1.211
+
+- **Warna tulisan**: menu Lainnya/Saya (dan ⋮ di dalam buku) → *Warna tulisan* untuk mengubah warna sapaan, kalimat di bawahnya, judul Koleksi Buku, nama buku dan jumlah catatannya, judul dan keterangan di kepala buku, serta judul catatan dan tanggal/jumlah halamannya. Pilihan siap pakai, palet bebas, atau Bawaan (ikut tema). Ikut sinkron ke perangkat lain.

@@ -126,6 +126,8 @@ internal fun ShelfHeader(
     leading: (@Composable () -> Unit)? = null,
     editLabel: String = "Ubah sapaan",
     editDescription: String = "Sapaan, tahan lama untuk mengubah",
+    /** Warna kalimat di bawah judul; bawaannya warna judul yang sedikit lebih pudar. */
+    subtitleColor: Color = textColor.copy(alpha = 0.92f),
 ) {
     val cs = MaterialTheme.colorScheme
     val top = lerp(cs.primary, Color.Black, 0.12f)
@@ -219,7 +221,7 @@ internal fun ShelfHeader(
                 if (subtitle.isNotBlank()) Text(
                     subtitle,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = textColor.copy(alpha = 0.92f),
+                    color = subtitleColor,
                 )
             }
             Spacer(Modifier.height(18.dp))
@@ -409,14 +411,16 @@ internal fun ShelfSectionBar(count: Int, compact: Boolean, onCompact: (Boolean) 
         Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null, modifier = Modifier.size(24.dp))
+        val tc = LocalTextColors.current
+        val head = tc.pick("warna_judul_bagian", LocalContentColor.current)
+        Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null, modifier = Modifier.size(24.dp), tint = head)
         Spacer(Modifier.width(8.dp))
-        Text("Koleksi Buku", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text("Koleksi Buku", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = head)
         Spacer(Modifier.width(8.dp))
         Text(
             "· $count buku",
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (tc.has("warna_judul_bagian")) head.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.weight(1f))
         Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f), shadowElevation = 1.dp) {
@@ -632,4 +636,123 @@ internal fun HeaderStatusBar(grid: androidx.compose.foundation.lazy.grid.LazyGri
                 .background(bg.copy(alpha = 0.96f)),
         )
     }
+}
+
+
+/** Warna tulisan pilihan pengguna di beranda dan daftar catatan (0 atau tidak ada = bawaan tema). */
+internal class TextColors(private val m: Map<String, Int>) {
+    fun has(key: String) = (m[key] ?: 0) != 0
+    fun pick(key: String, default: Color): Color = m[key]?.takeIf { it != 0 }?.let { Color(it) } ?: default
+}
+
+internal val LocalTextColors = androidx.compose.runtime.staticCompositionLocalOf { TextColors(emptyMap()) }
+
+/** Pilihan warna siap pakai untuk tulisan (0 = bawaan). */
+private val TEXT_SWATCHES = listOf(
+    0 to "Bawaan",
+    0xFFFFFFFF.toInt() to "Putih",
+    0xFF1F2430.toInt() to "Hitam",
+    0xFF6E3A5E.toInt() to "Anggur",
+    0xFFFFF3C4.toInt() to "Krem",
+    0xFFFFD54F.toInt() to "Kuning",
+    0xFFFFB3C7.toInt() to "Merah muda",
+    0xFF1B5E20.toInt() to "Hijau tua",
+    0xFF0D3B66.toInt() to "Biru tua",
+)
+
+private val TEXT_COLOR_ROWS = listOf(
+    Triple("Beranda", "sapaan_warna", "Sapaan (Selamat pagi…)"),
+    Triple("Beranda", "warna_sapaan_bawah", "Kalimat di bawah sapaan"),
+    Triple("Beranda", "warna_judul_bagian", "Judul Koleksi Buku"),
+    Triple("Beranda", "warna_nama_buku", "Nama buku"),
+    Triple("Beranda", "warna_info_buku", "Jumlah catatan di bawah nama buku"),
+    Triple("Di dalam buku", "warna_judul_isi", "Judul buku"),
+    Triple("Di dalam buku", "warna_ket_isi", "Keterangan buku"),
+    Triple("Di dalam buku", "warna_judul_catatan", "Judul catatan"),
+    Triple("Di dalam buku", "warna_info_catatan", "Tanggal dan jumlah halaman catatan"),
+)
+
+/** Atur warna setiap tulisan di beranda dan di daftar catatan; perubahan langsung terlihat dan ikut sinkron. */
+@Composable
+internal fun TextColorsDialog(colors: Map<String, Int>, onChange: (String, Int) -> Unit, onReset: () -> Unit, onDismiss: () -> Unit) {
+    var open by remember { mutableStateOf<String?>(null) }
+    var free by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Warna tulisan") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                var group = ""
+                for ((g, key, label) in TEXT_COLOR_ROWS) {
+                    if (g != group) {
+                        group = g
+                        Text(g, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
+                    }
+                    val cur = colors[key] ?: 0
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(onClickLabel = "Pilih warna $label") { open = if (open == key) null else key; free = false }
+                            .padding(horizontal = 8.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        if (cur == 0) {
+                            Text("Bawaan", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else {
+                            Box(Modifier.size(26.dp).clip(CircleShape).background(Color(cur)).border(1.dp, MaterialTheme.colorScheme.outline, CircleShape))
+                        }
+                    }
+                    if (open == key) {
+                        Row(
+                            Modifier.horizontalScroll(rememberScrollState()).padding(start = 8.dp, bottom = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            for ((argb, name) in TEXT_SWATCHES) {
+                                val on = !free && cur == argb
+                                Box(
+                                    Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(if (argb == 0) MaterialTheme.colorScheme.surfaceVariant else Color(argb))
+                                        .border(if (on) 3.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape)
+                                        .clickable { free = false; onChange(key, argb) }
+                                        .semantics { contentDescription = "Warna $name" },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (argb == 0) Text("A", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                            Box(
+                                Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(Brush.sweepGradient(listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)))
+                                    .border(if (free) 3.dp else 1.dp, if (free) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape)
+                                    .clickable { free = !free }
+                                    .semantics { contentDescription = "Warna bebas" },
+                            )
+                        }
+                        if (free) {
+                            AccentPalette(
+                                color = if (cur == 0) 0xFF6E3A5E.toInt() else cur,
+                                onChange = { c -> onChange(key, c or 0xFF000000.toInt()) },
+                                modifier = Modifier.padding(start = 8.dp, bottom = 8.dp),
+                            )
+                        }
+                    }
+                }
+                Text(
+                    "Bawaan mengikuti tema (gelap di mode terang, terang di mode gelap). Warna ikut tersinkron ke perangkat lain.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Selesai") } },
+        dismissButton = { TextButton(onClick = onReset) { Text("Semua bawaan") } },
+    )
 }
