@@ -1014,14 +1014,14 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
                                     }
                                 }
                             }
+                            // Judul Koleksi Buku ikut di dalam kepala supaya gradasi foto turun halus di belakangnya.
+                            Spacer(Modifier.height(if (wide) 18.dp else 14.dp))
+                            ShelfSectionBar(shelf.size, compact, inset = 2.dp) { c ->
+                                compact = c
+                                repo.prefs.edit().putBoolean("rak_daftar", c).apply()
+                            }
                         },
                     )
-                }
-                item(key = "bagian", span = { GridItemSpan(maxLineSpan) }) {
-                    ShelfSectionBar(shelf.size, compact) { c ->
-                        compact = c
-                        repo.prefs.edit().putBoolean("rak_daftar", c).apply()
-                    }
                 }
                 itemsIndexed(shelf, key = { _, b -> b.id }) { i, b ->
                     BookTile(
@@ -1319,6 +1319,8 @@ private fun BookScreen(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                     )
                 }
+                // Ruang di bawah supaya gradasi foto turun lebih rendah dan memudar halus.
+                Spacer(Modifier.height(28.dp))
             },
         )
     }

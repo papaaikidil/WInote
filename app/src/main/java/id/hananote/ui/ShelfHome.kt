@@ -115,7 +115,7 @@ internal const val SHELF_SUBTITLE = "Catat ide, rencana, dan hal pentingmu di si
  */
 /** Topeng gradasi kepala: utuh sampai separuh, lalu memudar halus mengikuti kurva kosinus sampai bawah. */
 private val HEADER_FADE: Brush = run {
-    val start = 0.46f
+    val start = 0.40f
     val n = 12
     val stops = ArrayList<Pair<Float, Color>>()
     stops.add(0f to Color.Black)
@@ -158,16 +158,10 @@ internal fun ShelfHeader(
     val hillB = cs.primary.copy(alpha = 0.40f)
     Box(Modifier.fillMaxWidth().onSizeChanged { onMeasured(it.width, it.height) }) {
         // Lapisan gambar dengan topeng gradasi: bawahnya benar-benar tembus pandang, jadi menyatu dengan latar rak.
-        // Lapisan gambar memanjang sedikit di bawah kepala, lalu memudar pelan (kurva kosinus) sampai tembus pandang.
-        val fadeExtra = with(androidx.compose.ui.platform.LocalDensity.current) { 88.dp.roundToPx() }
+        // Lapisan gambar dengan topeng gradasi yang memudar pelan (kurva kosinus) sampai tembus pandang di bawah.
         Box(
             Modifier
                 .matchParentSize()
-                .layout { m, c ->
-                    val h = c.maxHeight + fadeExtra
-                    val placeable = m.measure(c.copy(minHeight = h, maxHeight = h))
-                    layout(c.maxWidth, c.maxHeight) { placeable.place(0, 0) }
-                }
                 .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen, clip = true)
                 .drawWithContent {
                     drawContent()
@@ -433,9 +427,9 @@ internal fun ShelfQuick(
 
 /** "Koleksi Buku · n buku" dan pilihan kisi besar / kecil. */
 @Composable
-internal fun ShelfSectionBar(count: Int, compact: Boolean, onCompact: (Boolean) -> Unit) {
+internal fun ShelfSectionBar(count: Int, compact: Boolean, inset: androidx.compose.ui.unit.Dp = 18.dp, onCompact: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().padding(horizontal = inset, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val tc = LocalTextColors.current
