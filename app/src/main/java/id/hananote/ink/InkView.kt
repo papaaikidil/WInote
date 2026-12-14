@@ -2846,6 +2846,7 @@ class InkView(context: Context) : View(context) {
         canvas.clipRect(0f, 0f, width.toFloat(), height.toFloat())
         drawView(canvas)
         canvas.restoreToCount(save)
+        logPins()
     }
 
     private fun drawView(canvas: Canvas) {
@@ -3548,7 +3549,20 @@ class InkView(context: Context) : View(context) {
     }
 
     /** Letak pin (untuk pengujian): jenis, lalu x, bawah, tinggi pin awal dan akhir (piksel layar). */
-    fun pinInfo(): String = "$pinsFor ${pinA[0]} ${pinA[1]} ${pinA[2]} ${pinB[0]} ${pinB[1]} ${pinB[2]} ${pinRadius()}"
+    fun pinInfo(): String {
+        val loc = IntArray(2)
+        getLocationOnScreen(loc)
+        return "$pinsFor ${pinA[0] + loc[0]} ${pinA[1] + loc[1]} ${pinA[2]} ${pinB[0] + loc[0]} ${pinB[1] + loc[1]} ${pinB[2]} ${pinRadius()}"
+    }
+    private val pinLogged = FloatArray(5)
+
+    /** Catat letak pin ke logcat bila berubah (dibaca skrip uji tanpa mengganggu ketikan). */
+    private fun logPins() {
+        val k = pinsFor.toFloat()
+        if (k == pinLogged[0] && pinA[0] == pinLogged[1] && pinA[1] == pinLogged[2] && pinB[0] == pinLogged[3] && pinB[1] == pinLogged[4]) return
+        pinLogged[0] = k; pinLogged[1] = pinA[0]; pinLogged[2] = pinA[1]; pinLogged[3] = pinB[0]; pinLogged[4] = pinB[1]
+        if (pinsFor != 0) android.util.Log.d("WInotePin", pinInfo())
+    }
 
     /** Munculkan menu tindakan teks ketik sekarang (mis. setelah Pilih semua). */
     fun showTypeMenu() = reportTypeMenu()

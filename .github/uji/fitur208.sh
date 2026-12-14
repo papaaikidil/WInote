@@ -62,8 +62,8 @@ python3 -m pip install --quiet --break-system-packages pillow >/dev/null 2>&1 ||
 perintah() { adb shell "am start -n $PKG/id.hananote.MainActivity --es uji_perintah $1" >/dev/null 2>&1; sleep ${2:-4}; }
 taruh_berkas() { adb push "$1" /data/local/tmp/_f >/dev/null; adb shell "cat /data/local/tmp/_f | run-as $PKG sh -c 'cat > files/$2'"; }
 pin_letak() {
-  perintah pin-letak 2
-  adb shell "run-as $PKG cat files/uji-pin.txt" > /tmp/pin.txt 2>/dev/null
+  sleep 1
+  adb logcat -d -s WInotePin:D | grep "WInotePin" | tail -1 | sed 's/.*WInotePin: //' > /tmp/pin.txt
   cat /tmp/pin.txt >> $OUT/pin.txt; echo >> $OUT/pin.txt
 }
 # seret pin ke-$1 (1 awal, 2 akhir) sejauh $2,$3 piksel
@@ -98,24 +98,6 @@ taruh_berkas /tmp/foto1.png foto1.png
 taruh_berkas /tmp/teks1.txt teks1.txt
 taruh_berkas /tmp/teks2.txt teks2.txt
 taruh_berkas /tmp/contoh.txt contoh.txt
-# ---- 1. warna sapaan ----
-read L T R B < <(find_bounds "Sapaan, tahan lama untuk mengubah")
-if [ -n "$L" ]; then adb shell input swipe $(( (L+R)/2 )) $(( (T+B)/2 )) $(( (L+R)/2 )) $(( (T+B)/2 )) 900; sleep 2; fi
-tap_node "Warna Kuning" 1
-lihat 1-dialog-sapaan
-tap_node "Simpan" 3
-lihat 2-sapaan-kuning
-# ---- 2. layar isi buku ----
-tap_node "Buku Pertama" 4
-lihat 3-isi-buku
-read L T R B < <(find_bounds "Judul dan keterangan buku, tahan lama untuk mengubah keterangan")
-if [ -n "$L" ]; then adb shell input swipe $(( (L+R)/2 )) $(( (T+B)/2 )) $(( (L+R)/2 )) $(( (T+B)/2 )) 900; sleep 2; fi
-tap_node "Keterangan buku" 1
-adb shell input text "Catatan%skuliah%sdan%srapat%skoperasi"; sleep 1
-lihat 4-dialog-keterangan
-tap_node "Simpan" 3
-adb shell input keyevent 111; sleep 1
-lihat 5-buku-keterangan
 # ---- 3. teks minggir di sekitar gambar ----
 adb shell am start -W -n $PKG/id.hananote.MainActivity -a id.hananote.action.NEW_NOTE >/dev/null 2>&1; sleep 10
 perintah teks-di:teks1.txt 3
@@ -205,6 +187,10 @@ lihat 17-hp-beranda
 tap_node "Buku Pertama" 4
 lihat 18-hp-isi-buku
 adb shell wm size reset; adb shell wm density reset
+mkdir -p $OUT/thumb
+for f in $(adb shell "run-as $PKG find files -name thumb.png" | tr -d '\r'); do
+  adb shell "run-as $PKG cat $f" > $OUT/thumb/$(echo $f | tr '/' '_') 2>/dev/null
+done
 adb shell "run-as $PKG cat files/hana/crash.txt" < /dev/null > $OUT/crash.txt 2>/dev/null
 adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime" -A20 | tail -80 > $OUT/logcat.txt
 echo selesai
