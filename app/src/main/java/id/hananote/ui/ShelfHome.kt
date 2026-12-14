@@ -165,7 +165,8 @@ internal fun ShelfHeader(
                 .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen, clip = true)
                 .drawWithContent {
                     drawContent()
-                    drawRect(HEADER_FADE, blendMode = BlendMode.DstIn)
+                    // Topeng dilebihkan beberapa piksel: baris piksel yang tidak tertutup topeng tidak ikut memudar.
+                    drawRect(HEADER_FADE, topLeft = Offset(-4f, 0f), size = Size(size.width + 8f, size.height + 4f), blendMode = BlendMode.DstIn)
                 },
         ) {
             if (photo != null) {
