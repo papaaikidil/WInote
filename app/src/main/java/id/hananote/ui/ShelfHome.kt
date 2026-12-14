@@ -122,7 +122,7 @@ private val HEADER_FADE: Brush = run {
     for (i in 0..n) {
         val t = i / n.toFloat()
         val a = 0.5f * (1f + kotlin.math.cos(Math.PI.toFloat() * t))
-        stops.add((start + (0.94f - start) * t) to Color.Black.copy(alpha = a))
+        stops.add((start + (0.92f - start) * t) to Color.Black.copy(alpha = a))
     }
     // Beberapa piksel terakhir benar-benar tembus pandang supaya tidak ada garis di ujung bawah.
     stops.add(1f to Color.Transparent)
@@ -169,6 +169,9 @@ internal fun ShelfHeader(
                     drawRect(HEADER_FADE, topLeft = Offset(-4f, 0f), size = Size(size.width + 8f, size.height + 4f), blendMode = BlendMode.DstIn)
                 },
         ) {
+            // Gambar berhenti sedikit di atas dasar kotak (bagian yang sudah tembus pandang), supaya tepi bawahnya
+            // tidak pernah tampil sebagai garis.
+            Box(Modifier.fillMaxWidth().fillMaxHeight(0.96f)) {
             if (photo != null) {
                 Image(photo, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
                 // Gelap tipis di atas supaya tulisan putih tetap terbaca di foto yang terang.
@@ -207,6 +210,7 @@ internal fun ShelfHeader(
                         drawOval(Color.White.copy(alpha = 0.16f), topLeft = Offset(cx, cy), size = Size(h * 0.20f, h * 0.075f))
                     }
                 }
+            }
             }
         }
         Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp)) {
