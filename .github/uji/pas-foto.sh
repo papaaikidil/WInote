@@ -98,7 +98,7 @@ adb shell input tap $X $Y; sleep 5
 lihat 3-pas-foto
 read L T R B < <(find_bounds "Bingkai foto, geser dan cubit untuk mengatur")
 if [ -n "$L" ]; then
-  adb shell input swipe $(( L + (R-L)*3/4 )) $(( (T+B)/2 )) $(( L + (R-L)/4 )) $(( (T+B)/2 )) 700; sleep 2
+  adb shell input swipe $(( (L+R)/2 )) $(( T + (B-T)/5 )) $(( (L+R)/2 )) $(( T + (B-T)*4/5 )) 700; sleep 2
   lihat 4-digeser
 fi
 tap_node "Terapkan" 4
