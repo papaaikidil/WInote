@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
@@ -120,7 +121,12 @@ fun HanaTheme(settings: ThemeSettings = ThemeSettings(), content: @Composable ()
         colorScheme = scheme,
         typography = if (settings.serifTitles) HanaTypography else Base,
     ) {
-        CompositionLocalProvider(LocalGlass provides glass) {
+        // Ukuran tulisan pilihan pengguna dikalikan ke ukuran huruf sistem HP (semua teks sp ikut).
+        val d = androidx.compose.ui.platform.LocalDensity.current
+        val scaled = remember(d, settings.textScale) {
+            androidx.compose.ui.unit.Density(d.density, d.fontScale * settings.textScale.coerceIn(80, 140) / 100f)
+        }
+        CompositionLocalProvider(LocalGlass provides glass, androidx.compose.ui.platform.LocalDensity provides scaled) {
             Box(Modifier.fillMaxSize().glassBackdrop(glass)) { content() }
         }
     }

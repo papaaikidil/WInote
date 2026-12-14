@@ -61,6 +61,7 @@ import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -88,6 +89,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import id.hananote.data.Book
+import androidx.compose.material.icons.automirrored.filled.MenuOpen
+import kotlin.math.roundToInt
 import id.hananote.data.FontRegistry
 import id.hananote.data.FontEntry
 import java.time.LocalTime
@@ -149,6 +152,9 @@ internal fun ShelfHeader(
     subtitleColor: Color = textColor.copy(alpha = 0.92f),
     titleFont: androidx.compose.ui.text.font.FontFamily? = null,
     subtitleFont: androidx.compose.ui.text.font.FontFamily? = null,
+    /** Kunci gaya tulisan judul dan kalimat di bawahnya (untuk ukuran pilihan pengguna). */
+    titleKey: String = "sapaan_warna",
+    subtitleKey: String = "warna_sapaan_bawah",
 ) {
     val cs = MaterialTheme.colorScheme
     val top = lerp(cs.primary, Color.Black, 0.12f)
@@ -217,7 +223,7 @@ internal fun ShelfHeader(
             Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
                 CompositionLocalProvider(LocalContentColor provides Color.White) {
                     leading?.invoke()
-                    if (showBrand && leading == null) {
+                    if (showBrand) {
                         Text("WInote", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     }
                     Spacer(Modifier.weight(1f))
@@ -238,14 +244,14 @@ internal fun ShelfHeader(
             ) {
                 Text(
                     greeting,
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = LocalTextColors.current.style(titleKey, MaterialTheme.typography.headlineMedium),
                     fontWeight = FontWeight.Bold,
                     color = textColor,
                     fontFamily = titleFont,
                 )
                 if (subtitle.isNotBlank()) Text(
                     subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = LocalTextColors.current.style(subtitleKey, MaterialTheme.typography.bodyMedium),
                     color = subtitleColor,
                     fontFamily = subtitleFont,
                 )
@@ -441,11 +447,11 @@ internal fun ShelfSectionBar(count: Int, compact: Boolean, inset: androidx.compo
         val head = tc.pick("warna_judul_bagian", LocalContentColor.current)
         Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null, modifier = Modifier.size(24.dp), tint = head)
         Spacer(Modifier.width(8.dp))
-        Text("Koleksi Buku", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = head, fontFamily = tc.family("warna_judul_bagian"))
+        Text("Koleksi Buku", style = tc.style("warna_judul_bagian", MaterialTheme.typography.titleLarge), fontWeight = FontWeight.Bold, color = head, fontFamily = tc.family("warna_judul_bagian"))
         Spacer(Modifier.width(8.dp))
         Text(
             "· $count buku",
-            style = MaterialTheme.typography.labelLarge,
+            style = tc.style("warna_judul_bagian", MaterialTheme.typography.labelLarge),
             color = if (tc.has("warna_judul_bagian")) head.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant,
             fontFamily = tc.family("warna_judul_bagian"),
         )
@@ -555,7 +561,11 @@ internal fun ShelfSidebar(
     items: List<SideEntry>,
     onBook: (Book) -> Unit,
     modifier: Modifier = Modifier,
+    onHide: (() -> Unit)? = null,
 ) {
+    val tc = LocalTextColors.current
+    val fg = tc.pick("warna_menu_samping", Color.White)
+    val fam = tc.family("warna_menu_samping")
     val cs = MaterialTheme.colorScheme
     val c1 = lerp(cs.primary, Color.Black, 0.18f)
     val c2 = lerp(cs.primary, Color.Black, 0.45f)
@@ -568,17 +578,22 @@ internal fun ShelfSidebar(
             .navigationBarsPadding()
             .padding(horizontal = 12.dp, vertical = 14.dp),
     ) {
-        CompositionLocalProvider(LocalContentColor provides Color.White) {
-            Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("WInote", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        CompositionLocalProvider(LocalContentColor provides fg) {
+            Row(Modifier.fillMaxWidth().padding(start = 10.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("WInote", style = tc.style("warna_menu_samping", MaterialTheme.typography.titleLarge), fontWeight = FontWeight.Bold, fontFamily = fam, modifier = Modifier.weight(1f))
+                if (onHide != null) {
+                    IconButton(onClick = onHide) {
+                        Icon(Icons.AutoMirrored.Filled.MenuOpen, contentDescription = "Sembunyikan menu samping")
+                    }
+                }
             }
             Spacer(Modifier.height(14.dp))
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                items.forEach { e -> SideRow(e) }
+                items.forEach { e -> SideRow(e, fg, fam, tc.style("warna_menu_samping", MaterialTheme.typography.bodyLarge)) }
                 Spacer(Modifier.height(10.dp))
                 HorizontalDivider(color = Color.White.copy(alpha = 0.25f))
                 Spacer(Modifier.height(10.dp))
-                Text("Buku", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = Color.White.copy(alpha = 0.85f))
+                Text("Buku", style = tc.style("warna_menu_samping", MaterialTheme.typography.labelLarge), fontFamily = fam, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = fg.copy(alpha = 0.85f))
                 books.forEach { b ->
                     Row(
                         Modifier
@@ -590,7 +605,7 @@ internal fun ShelfSidebar(
                     ) {
                         Box(Modifier.size(12.dp).clip(CircleShape).background(Color(b.color).copy(alpha = 1f)))
                         Spacer(Modifier.width(12.dp))
-                        Text(b.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(b.title, style = tc.style("warna_menu_samping", MaterialTheme.typography.bodyMedium), fontFamily = fam, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -607,7 +622,7 @@ internal class SideEntry(
 )
 
 @Composable
-private fun SideRow(e: SideEntry) {
+private fun SideRow(e: SideEntry, color: Color, family: androidx.compose.ui.text.font.FontFamily?, style: androidx.compose.ui.text.TextStyle) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -617,12 +632,12 @@ private fun SideRow(e: SideEntry) {
             .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val fg = if (e.selected) MaterialTheme.colorScheme.primary else Color.White
+        val fg = if (e.selected) MaterialTheme.colorScheme.primary else color
         BadgedBox(badge = { if (e.badge > 0) Badge { Text("${e.badge}") } }) {
             Icon(e.icon, contentDescription = null, tint = fg, modifier = Modifier.size(24.dp))
         }
         Spacer(Modifier.width(14.dp))
-        Text(e.label, style = MaterialTheme.typography.bodyLarge, color = fg, fontWeight = if (e.selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+        Text(e.label, style = style, fontFamily = family, color = fg, fontWeight = if (e.selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -670,11 +685,25 @@ internal fun HeaderStatusBar(grid: androidx.compose.foundation.lazy.grid.LazyGri
  * Warna dan huruf tulisan pilihan pengguna di beranda dan daftar catatan (tidak ada = bawaan tema). Kunci
  * selalu kunci warna (mis. "warna_nama_buku"); hurufnya dicari lewat [id.hananote.data.Repository.fontKeyFor].
  */
-internal class TextColors(private val m: Map<String, Int>, private val f: Map<String, String> = emptyMap()) {
+internal class TextColors(
+    private val m: Map<String, Int>,
+    private val f: Map<String, String> = emptyMap(),
+    private val z: Map<String, Int> = emptyMap(),
+) {
     fun has(key: String) = (m[key] ?: 0) != 0
     fun pick(key: String, default: Color): Color = m[key]?.takeIf { it != 0 }?.let { Color(it) } ?: default
     fun family(key: String): androidx.compose.ui.text.font.FontFamily? =
         f[id.hananote.data.Repository.fontKeyFor(key)]?.let { fontFamilyOf(it) }
+    /** Gaya huruf [base] dengan ukuran pilihan pengguna untuk tulisan [key]. */
+    fun style(key: String, base: androidx.compose.ui.text.TextStyle): androidx.compose.ui.text.TextStyle {
+        val pct = z[id.hananote.data.Repository.sizeKeyFor(key)] ?: 100
+        if (pct == 100) return base
+        val k = pct / 100f
+        return base.copy(
+            fontSize = if (base.fontSize.isSp) base.fontSize * k else base.fontSize,
+            lineHeight = if (base.lineHeight.isSp) base.lineHeight * k else base.lineHeight,
+        )
+    }
 }
 
 private val familyCache = java.util.concurrent.ConcurrentHashMap<String, androidx.compose.ui.text.font.FontFamily>()
@@ -717,6 +746,7 @@ private val TEXT_COLOR_ROWS = listOf(
     Triple("Di dalam buku", "warna_ket_isi", "Keterangan buku"),
     Triple("Di dalam buku", "warna_judul_catatan", "Judul catatan"),
     Triple("Di dalam buku", "warna_info_catatan", "Tanggal dan jumlah halaman catatan"),
+    Triple("Tablet", "warna_menu_samping", "Menu samping"),
 )
 
 /** Atur warna dan huruf setiap tulisan di beranda dan di daftar catatan; perubahan langsung terlihat dan ikut sinkron. */
@@ -725,6 +755,8 @@ internal fun TextColorsDialog(
     colors: Map<String, Int>,
     fonts: Map<String, String>,
     fontList: List<FontEntry>,
+    sizes: Map<String, Int>,
+    onSize: (String, Int) -> Unit,
     onChange: (String, Int) -> Unit,
     onFont: (String, String) -> Unit,
     onAddFont: (String) -> Unit,
@@ -736,7 +768,7 @@ internal fun TextColorsDialog(
     val allFonts = remember(fontList) { FontRegistry.builtIn + fontList.filter { it.imported } }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Warna & huruf tulisan") },
+        title = { Text("Gaya tulisan") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 var group = ""
@@ -748,7 +780,10 @@ internal fun TextColorsDialog(
                     val cur = colors[key] ?: 0
                     val fontKey = id.hananote.data.Repository.fontKeyFor(key)
                     val curFont = fonts[fontKey].orEmpty()
-                    val fontName = if (curFont.isEmpty()) "Huruf bawaan" else allFonts.firstOrNull { it.id == curFont }?.name ?: "Huruf lain"
+                    val sizeKey = id.hananote.data.Repository.sizeKeyFor(key)
+                    val curSize = sizes[sizeKey] ?: 100
+                    val fontName = (if (curFont.isEmpty()) "Bawaan" else allFonts.firstOrNull { it.id == curFont }?.name ?: "Lain") +
+                        (if (curSize != 100) " · $curSize%" else "")
                     Row(
                         Modifier
                             .fillMaxWidth()
@@ -808,6 +843,17 @@ internal fun TextColorsDialog(
                                 modifier = Modifier.padding(start = 8.dp, bottom = 8.dp),
                             )
                         }
+                        Text("Ukuran $curSize%", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
+                        Row(Modifier.fillMaxWidth().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.Slider(
+                                value = curSize.toFloat(),
+                                onValueChange = { v -> onSize(sizeKey, (v / 5f).roundToInt() * 5) },
+                                valueRange = 60f..200f,
+                                steps = 27,
+                                modifier = Modifier.weight(1f).semantics { contentDescription = "Ukuran $label" },
+                            )
+                            TextButton(onClick = { onSize(sizeKey, 100) }) { Text("100%") }
+                        }
                         Text("Huruf", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
                         Row(
                             Modifier.horizontalScroll(rememberScrollState()).padding(start = 8.dp, top = 4.dp, bottom = 10.dp),
@@ -823,7 +869,7 @@ internal fun TextColorsDialog(
                     }
                 }
                 Text(
-                    "Bawaan mengikuti tema (gelap di mode terang, terang di mode gelap). Font tambahan berupa berkas .ttf atau .otf. Semua pilihan ikut tersinkron ke perangkat lain.",
+                    "Bawaan mengikuti tema (gelap di mode terang, terang di mode gelap). Font tambahan berupa berkas .ttf atau .otf. Ukuran tulisan seluruh aplikasi ada di Tampilan aplikasi. Semua pilihan di sini ikut tersinkron ke perangkat lain.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 8.dp),

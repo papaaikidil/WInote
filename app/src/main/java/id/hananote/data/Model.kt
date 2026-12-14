@@ -1907,6 +1907,8 @@ data class ThemeSettings(
     val glassClear: Int = 30,
     /** Warna utama pilihan bebas dari palet (ARGB); 0 = pakai [accent]. */
     val customAccent: Int = 0,
+    /** Ukuran semua tulisan aplikasi dalam persen (80..140), di atas ukuran huruf sistem HP. */
+    val textScale: Int = 100,
 )
 
 /** Penampung titik selama goresan masih ditulis. */

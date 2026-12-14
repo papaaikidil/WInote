@@ -104,6 +104,7 @@ class Repository private constructor(context: Context) {
         glass = prefs.getBoolean("theme_glass", true),
         glassClear = prefs.getInt("theme_glass_clear", 30),
         customAccent = prefs.getInt("theme_custom_accent", 0),
+        textScale = prefs.getInt("theme_text_scale", 100).coerceIn(80, 140),
     )
 
     private val _theme = MutableStateFlow(loadTheme())
@@ -189,6 +190,7 @@ class Repository private constructor(context: Context) {
             .putBoolean("theme_glass", t.glass)
             .putInt("theme_glass_clear", t.glassClear)
             .putInt("theme_custom_accent", t.customAccent)
+            .putInt("theme_text_scale", t.textScale)
             .apply()
     }
 
@@ -493,7 +495,7 @@ class Repository private constructor(context: Context) {
     private val designKeys = listOf(
         "theme_accent", "theme_mode", "theme_serif", "theme_glass", "theme_glass_clear", "theme_custom_accent",
         "latar_rak", "kepala_beranda", "kepala_potong", "sapaan", "sapaan_bawah", "rak_daftar",
-    ) + TEXT_COLOR_KEYS + TEXT_FONT_KEYS
+    ) + TEXT_COLOR_KEYS + TEXT_FONT_KEYS + TEXT_SIZE_KEYS
 
     /** Warna tulisan di beranda dan daftar catatan (kunci → ARGB; tidak ada atau 0 = bawaan tema). */
     val textColors = MutableStateFlow(loadTextColors())
@@ -509,10 +511,24 @@ class Repository private constructor(context: Context) {
 
     fun resetTextColors() {
         val e = prefs.edit()
-        for (k in TEXT_COLOR_KEYS + TEXT_FONT_KEYS) e.remove(k)
+        for (k in TEXT_COLOR_KEYS + TEXT_FONT_KEYS + TEXT_SIZE_KEYS) e.remove(k)
         e.apply()
         textColors.value = loadTextColors()
         textFonts.value = loadTextFonts()
+        textSizes.value = loadTextSizes()
+    }
+
+    /** Ukuran tulisan di beranda, daftar catatan, dan menu samping (kunci → persen; tidak ada = 100). */
+    val textSizes = MutableStateFlow(loadTextSizes())
+
+    private fun loadTextSizes(): Map<String, Int> =
+        TEXT_SIZE_KEYS.associateWith { prefs.getInt(it, 100) }.filterValues { it != 100 }
+
+    fun setTextSize(key: String, percent: Int) {
+        if (key !in TEXT_SIZE_KEYS) return
+        val v = percent.coerceIn(60, 200)
+        if (v == 100) prefs.edit().remove(key).apply() else prefs.edit().putInt(key, v).apply()
+        textSizes.value = loadTextSizes()
     }
 
     /** Huruf (font) tulisan di beranda dan daftar catatan (kunci → id font; tidak ada = bawaan tema). */
@@ -659,6 +675,7 @@ class Repository private constructor(context: Context) {
         _theme.value = loadTheme()
         textColors.value = loadTextColors()
         textFonts.value = loadTextFonts()
+        textSizes.value = loadTextSizes()
         shelfBackdrop.value = prefs.getString("latar_rak", "").orEmpty()
         designVersion.value = designVersion.value + 1
     }
@@ -2077,14 +2094,22 @@ class Repository private constructor(context: Context) {
         /** Kunci warna tulisan yang bisa diubah (urutan = urutan di dialog Warna tulisan). */
         val TEXT_COLOR_KEYS = listOf(
             "sapaan_warna", "warna_sapaan_bawah", "warna_judul_bagian", "warna_nama_buku", "warna_info_buku",
-            "warna_judul_isi", "warna_ket_isi", "warna_judul_catatan", "warna_info_catatan",
+            "warna_judul_isi", "warna_ket_isi", "warna_judul_catatan", "warna_info_catatan", "warna_menu_samping",
         )
 
         /** Kunci huruf tulisan, sejajar dengan [TEXT_COLOR_KEYS]. */
         val TEXT_FONT_KEYS = listOf(
             "huruf_sapaan", "huruf_sapaan_bawah", "huruf_judul_bagian", "huruf_nama_buku", "huruf_info_buku",
-            "huruf_judul_isi", "huruf_ket_isi", "huruf_judul_catatan", "huruf_info_catatan",
+            "huruf_judul_isi", "huruf_ket_isi", "huruf_judul_catatan", "huruf_info_catatan", "huruf_menu_samping",
         )
+
+        /** Kunci ukuran tulisan (persen), sejajar dengan [TEXT_COLOR_KEYS]. */
+        val TEXT_SIZE_KEYS = listOf(
+            "ukuran_sapaan", "ukuran_sapaan_bawah", "ukuran_judul_bagian", "ukuran_nama_buku", "ukuran_info_buku",
+            "ukuran_judul_isi", "ukuran_ket_isi", "ukuran_judul_catatan", "ukuran_info_catatan", "ukuran_menu_samping",
+        )
+
+        fun sizeKeyFor(colorKey: String): String = TEXT_SIZE_KEYS.getOrElse(TEXT_COLOR_KEYS.indexOf(colorKey)) { "" }
 
         fun fontKeyFor(colorKey: String): String = TEXT_FONT_KEYS.getOrElse(TEXT_COLOR_KEYS.indexOf(colorKey)) { "" }
         /** Pengaturan uji (hanya APK debug): isi files/uji.json, atau null. */

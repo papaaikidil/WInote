@@ -97,6 +97,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Crop
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.FormatColorText
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.filled.Slideshow
@@ -617,8 +618,9 @@ fun LibraryScreen(
         val scheme = MaterialTheme.colorScheme
         val textColorMap by repo.textColors.collectAsState()
         val textFontMap by repo.textFonts.collectAsState()
+        val textSizeMap by repo.textSizes.collectAsState()
         MaterialTheme(colorScheme = if (custom) scheme.copy(background = Color.Transparent) else scheme, typography = MaterialTheme.typography) {
-          CompositionLocalProvider(LocalTextColors provides TextColors(textColorMap, textFontMap)) {
+          CompositionLocalProvider(LocalTextColors provides TextColors(textColorMap, textFontMap, textSizeMap)) {
             if (current == null) ShelfScreen(repo, shelf, counts, actions, books)
             else if (!NoteLock.canSeeBook(repo, current.id, unlocked, books)) LockedBookScreen(current, onBack = { onSelectBook(up) }, onUnlocked = {
                 NoteLock.markBooksOpen(repo.lockedBooksFor(current.id))
@@ -808,8 +810,9 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
     if (editTextColors) {
         val fm by repo.textFonts.collectAsState()
         val fl by repo.fonts.collectAsState()
+        val zm by repo.textSizes.collectAsState()
         TextColorsDialog(
-            textColorMap, fm, fl,
+            textColorMap, fm, fl, zm, onSize = { k, z -> repo.setTextSize(k, z) },
             onChange = { k, c -> repo.setTextColor(k, c) }, onFont = { k, f -> repo.setTextFont(k, f) }, onAddFont = addTextFont,
             onReset = { repo.resetTextColors() }, onDismiss = { editTextColors = false },
         )
@@ -885,7 +888,7 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
             onClick = { dismiss(); editGreet = true },
         )
         DropdownMenuItem(
-            text = { Text("Warna & huruf tulisan") },
+            text = { Text("Gaya tulisan (warna, huruf, ukuran)") },
             leadingIcon = { Icon(Icons.Filled.FormatColorText, contentDescription = null) },
             onClick = { dismiss(); editTextColors = true },
         )
@@ -907,9 +910,17 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
             onClick = { dismiss(); scan() },
         )
     }
+    // Menu samping tablet bisa disembunyikan (tersimpan di perangkat ini saja).
+    var sideOpen by remember { mutableStateOf(repo.prefs.getBoolean("rak_samping", true)) }
+    val setSide = { open: Boolean -> sideOpen = open; repo.prefs.edit().putBoolean("rak_samping", open).apply() }
     Row(Modifier.fillMaxSize()) {
-        if (wide) {
+        androidx.compose.animation.AnimatedVisibility(
+            visible = wide && sideOpen,
+            enter = androidx.compose.animation.expandHorizontally() + androidx.compose.animation.fadeIn(),
+            exit = androidx.compose.animation.shrinkHorizontally() + androidx.compose.animation.fadeOut(),
+        ) {
             ShelfSidebar(
+                onHide = { setSide(false) },
                 books = shelf,
                 items = listOf(
                     SideEntry(Icons.Filled.Home, "Beranda", selected = true) {},
@@ -922,7 +933,7 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
                     SideEntry(Icons.Filled.Wallpaper, "Ganti latar beranda") { pickHeadPhoto() },
                     *(if (headName.isNotEmpty()) arrayOf(SideEntry(Icons.Filled.Crop, "Atur posisi foto") { adjustHead() }) else emptyArray<SideEntry>()),
                     SideEntry(Icons.Filled.Edit, "Ubah sapaan") { editGreet = true },
-                    SideEntry(Icons.Filled.FormatColorText, "Warna & huruf tulisan") { editTextColors = true },
+                    SideEntry(Icons.Filled.FormatColorText, "Gaya tulisan") { editTextColors = true },
                 ),
                 onBook = { actions.selectBook(it.id) },
             )
@@ -930,20 +941,6 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
         Scaffold(
             modifier = Modifier.weight(1f),
             topBar = { if (actions.sel.active) SelectionBar(actions, shelf, emptyList()) },
-            bottomBar = {
-                if (!wide) ShelfBottomBar(
-                    agendaBadge = late,
-                    onSearch = actions.search,
-                    onAgenda = { agenda() },
-                    addItems = addItems,
-                    moreItems = moreItems,
-                )
-            },
-            floatingActionButton = {
-                if (wide) FloatingActionButton(onClick = { newBook() }, shape = CircleShape) {
-                    Icon(Icons.Filled.Add, contentDescription = "Buku baru")
-                }
-            },
             containerColor = MaterialTheme.colorScheme.background,
         ) { pad ->
             val cols = if (compact) (if (wide) 2 else 1) else gridColumns()
@@ -953,13 +950,20 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
                 state = gridState,
                 modifier = Modifier.fillMaxSize().onGloballyPositioned { reorder.listBounds = rectInRoot(it) },
                 // Kepala bergambar naik sampai tepi atas layar (di belakang status bar).
-                contentPadding = PaddingValues(top = if (actions.sel.active) pad.calculateTopPadding() else 0.dp, bottom = pad.calculateBottomPadding() + if (wide) 110.dp else 24.dp),
+                contentPadding = PaddingValues(top = if (actions.sel.active) pad.calculateTopPadding() else 0.dp, bottom = pad.calculateBottomPadding() + 32.dp),
                 horizontalArrangement = Arrangement.spacedBy(0.dp),
                 verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else if (wide) 30.dp else 22.dp),
             ) {
                 item(key = "kepala", span = { GridItemSpan(maxLineSpan) }) {
                     ShelfHeader(
-                        showBrand = !wide,
+                        showBrand = !wide || !sideOpen,
+                        leading = {
+                            if (wide && !sideOpen) {
+                                IconButton(onClick = { setSide(true) }) {
+                                    Icon(Icons.Filled.Menu, contentDescription = "Tampilkan menu samping")
+                                }
+                            }
+                        },
                         photo = headPhoto,
                         greeting = greetText.ifBlank { shelfGreeting() },
                         subtitle = subText.ifBlank { SHELF_SUBTITLE },
@@ -1180,8 +1184,9 @@ private fun BookScreen(
         val m by repo.textColors.collectAsState()
         val fm by repo.textFonts.collectAsState()
         val fl by repo.fonts.collectAsState()
+        val zm by repo.textSizes.collectAsState()
         TextColorsDialog(
-            m, fm, fl,
+            m, fm, fl, zm, onSize = { k, z -> repo.setTextSize(k, z) },
             onChange = { k, c -> repo.setTextColor(k, c) }, onFont = { k, f -> repo.setTextFont(k, f) }, onAddFont = addTextFont,
             onReset = { repo.resetTextColors() }, onDismiss = { editTextColors = false },
         )
@@ -1204,6 +1209,8 @@ private fun BookScreen(
             subtitleColor = tcLocal.pick("warna_ket_isi", titleColor.copy(alpha = 0.92f)),
             titleFont = tcLocal.family("warna_judul_isi"),
             subtitleFont = tcLocal.family("warna_ket_isi"),
+            titleKey = "warna_judul_isi",
+            subtitleKey = "warna_ket_isi",
             leading = {
                 IconButton(onClick = onUp) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = if (parentTitle != null) "Kembali ke $parentTitle" else "Kembali ke rak")
@@ -1234,7 +1241,7 @@ private fun BookScreen(
                             onClick = { menu = false; editDesc = true },
                         )
                         DropdownMenuItem(
-                            text = { Text("Warna & huruf tulisan") },
+                            text = { Text("Gaya tulisan (warna, huruf, ukuran)") },
                             leadingIcon = { Icon(Icons.Filled.FormatColorText, contentDescription = null) },
                             onClick = { menu = false; editTextColors = true },
                         )
@@ -1694,7 +1701,7 @@ private fun BookTile(
             Column(Modifier.weight(1f)) {
                 Text(
                     book.title,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = LocalTextColors.current.style("warna_nama_buku", MaterialTheme.typography.titleMedium),
                     fontWeight = FontWeight.SemiBold,
                     color = LocalTextColors.current.pick("warna_nama_buku", Color.Unspecified),
                     fontFamily = LocalTextColors.current.family("warna_nama_buku"),
@@ -1702,7 +1709,7 @@ private fun BookTile(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(2.dp))
-                Text(countText, style = MaterialTheme.typography.labelMedium, color = LocalTextColors.current.pick("warna_info_buku", MaterialTheme.colorScheme.onSurfaceVariant), fontFamily = LocalTextColors.current.family("warna_info_buku"))
+                Text(countText, style = LocalTextColors.current.style("warna_info_buku", MaterialTheme.typography.labelMedium), color = LocalTextColors.current.pick("warna_info_buku", MaterialTheme.colorScheme.onSurfaceVariant), fontFamily = LocalTextColors.current.family("warna_info_buku"))
             }
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -1713,7 +1720,7 @@ private fun BookTile(
         Spacer(Modifier.height(14.dp))
         Text(
             book.title,
-            style = MaterialTheme.typography.titleMedium,
+            style = LocalTextColors.current.style("warna_nama_buku", MaterialTheme.typography.titleMedium),
             fontWeight = FontWeight.Normal,
             color = LocalTextColors.current.pick("warna_nama_buku", Color.Unspecified),
                     fontFamily = LocalTextColors.current.family("warna_nama_buku"),
@@ -1724,7 +1731,7 @@ private fun BookTile(
         )
         Text(
             countText,
-            style = MaterialTheme.typography.labelSmall,
+            style = LocalTextColors.current.style("warna_info_buku", MaterialTheme.typography.labelSmall),
             color = LocalTextColors.current.pick("warna_info_buku", MaterialTheme.colorScheme.onSurfaceVariant),
             fontFamily = LocalTextColors.current.family("warna_info_buku"),
             textAlign = TextAlign.Center,
@@ -1887,7 +1894,7 @@ private fun NoteCard(
         Spacer(Modifier.height(14.dp))
         Text(
             note.title,
-            style = MaterialTheme.typography.titleMedium,
+            style = LocalTextColors.current.style("warna_judul_catatan", MaterialTheme.typography.titleMedium),
             fontWeight = FontWeight.Normal,
             color = LocalTextColors.current.pick("warna_judul_catatan", Color.Unspecified),
                     fontFamily = LocalTextColors.current.family("warna_judul_catatan"),
@@ -1898,7 +1905,7 @@ private fun NoteCard(
         )
         Text(
             if (note.art.isNotEmpty()) "${formatWhen(note.updated)} · Gambar" else "${formatWhen(note.updated)} · ${note.pageCount} halaman",
-            style = MaterialTheme.typography.labelSmall,
+            style = LocalTextColors.current.style("warna_info_catatan", MaterialTheme.typography.labelSmall),
             color = LocalTextColors.current.pick("warna_info_catatan", MaterialTheme.colorScheme.onSurfaceVariant),
             fontFamily = LocalTextColors.current.family("warna_info_catatan"),
             textAlign = TextAlign.Center,
@@ -2865,6 +2872,19 @@ private fun ThemeDialog(repo: Repository, onDismiss: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                Text("Ukuran tulisan aplikasi: ${t.textScale}%", style = MaterialTheme.typography.labelLarge)
+                Slider(
+                    value = t.textScale.toFloat(),
+                    onValueChange = { v -> repo.setTheme(repo.theme.value.copy(textScale = ((v / 5f).roundToInt() * 5).coerceIn(80, 140))) },
+                    valueRange = 80f..140f,
+                    steps = 11,
+                    modifier = Modifier.semantics { contentDescription = "Ukuran tulisan aplikasi" },
+                )
+                Text(
+                    "Mengubah ukuran semua tulisan di aplikasi ini (menu, tombol, daftar). Isi catatan di kertas tidak ikut berubah. Pengaturan ini khusus perangkat ini.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Text("Huruf judul", style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(

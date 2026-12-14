@@ -2139,3 +2139,10 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 ## Perubahan 0.1.213
 
 - **Gradasi kepala lebih turun dan lebih halus**: foto/gambar kepala di beranda dan di dalam buku memanjang sedikit ke bawah dan memudar pelan (kurva lembut) sampai benar-benar menyatu dengan latar.
+
+## Perubahan 0.1.214
+
+- **Beranda lebih lega**: bar bawah (Beranda, Cari, +, Agenda, Saya) dan tombol + di pojok kanan bawah beranda dihapus; semua tindakannya sudah ada di tombol atas.
+- **Menu samping tablet bisa disembunyikan**: tombol di pojok menu samping menyembunyikannya, tombol ☰ di kepala beranda memunculkannya lagi (tersimpan di perangkat ini).
+- **Gaya tulisan** (dulu Warna & huruf tulisan): sekarang juga mengatur **ukuran** tiap tulisan (60–200%), dan menu samping tablet ikut bisa diatur warna, huruf, dan ukurannya.
+- **Ukuran tulisan aplikasi**: Tampilan aplikasi → Ukuran tulisan aplikasi (80–140%) untuk seluruh menu, tombol, dan daftar; isi catatan di kertas tidak ikut berubah.
