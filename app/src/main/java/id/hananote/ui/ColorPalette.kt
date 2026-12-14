@@ -78,9 +78,9 @@ fun AccentPalette(color: Int, onChange: (Int) -> Unit, modifier: Modifier = Modi
                         while (true) {
                             val ev = awaitPointerEvent()
                             val ch = ev.changes.firstOrNull() ?: break
-                            if (!ch.pressed) break
                             ch.consume()
                             at(ch.position)
+                            if (!ch.pressed) break
                         }
                         // Warna dipasang ke aplikasi saat jari diangkat, supaya geseran tidak terputus.
                         emit()
@@ -110,9 +110,9 @@ fun AccentPalette(color: Int, onChange: (Int) -> Unit, modifier: Modifier = Modi
                         while (true) {
                             val ev = awaitPointerEvent()
                             val ch = ev.changes.firstOrNull() ?: break
-                            if (!ch.pressed) break
                             ch.consume()
                             at(ch.position)
+                            if (!ch.pressed) break
                         }
                         // Warna dipasang ke aplikasi saat jari diangkat, supaya geseran tidak terputus.
                         emit()
