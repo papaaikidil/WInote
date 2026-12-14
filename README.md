@@ -2135,3 +2135,7 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 ## Perubahan 0.1.212
 
 - **Sinkron tampilan digabung per pengaturan**: sebelumnya perangkat yang terakhir mengubah apa saja menimpa seluruh tampilan di perangkat lain (mis. ganti warna tulisan di tablet bisa menghapus foto latar dari HP). Sekarang tiap pengaturan memakai nilai yang paling baru diubah, dari perangkat mana pun.
+
+## Perubahan 0.1.213
+
+- **Gradasi kepala lebih turun dan lebih halus**: foto/gambar kepala di beranda dan di dalam buku memanjang sedikit ke bawah dan memudar pelan (kurva lembut), tidak lagi terpotong tiba-tiba.

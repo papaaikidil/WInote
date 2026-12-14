@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
@@ -112,6 +113,20 @@ internal const val SHELF_SUBTITLE = "Catat ide, rencana, dan hal pentingmu di si
  * (mengikuti warna tema). Bagian bawahnya selalu memudar ke latar di belakangnya, apa pun gambarnya.
  * Tekan lama sapaan untuk mengubahnya ([onEditGreeting]). [trailing] = ikon di kanan atas, [bottom] = tombol pintas.
  */
+/** Topeng gradasi kepala: utuh sampai separuh, lalu memudar halus mengikuti kurva kosinus sampai bawah. */
+private val HEADER_FADE: Brush = run {
+    val start = 0.46f
+    val n = 12
+    val stops = ArrayList<Pair<Float, Color>>()
+    stops.add(0f to Color.Black)
+    for (i in 0..n) {
+        val t = i / n.toFloat()
+        val a = 0.5f * (1f + kotlin.math.cos(Math.PI.toFloat() * t))
+        stops.add((start + (1f - start) * t) to Color.Black.copy(alpha = a))
+    }
+    Brush.verticalGradient(*stops.toTypedArray())
+}
+
 @Composable
 internal fun ShelfHeader(
     showBrand: Boolean,
@@ -141,16 +156,20 @@ internal fun ShelfHeader(
     val hillB = cs.primary.copy(alpha = 0.40f)
     Box(Modifier.fillMaxWidth().onSizeChanged { onMeasured(it.width, it.height) }) {
         // Lapisan gambar dengan topeng gradasi: bawahnya benar-benar tembus pandang, jadi menyatu dengan latar rak.
+        // Lapisan gambar memanjang sedikit di bawah kepala, lalu memudar pelan (kurva kosinus) sampai tembus pandang.
+        val fadeExtra = with(androidx.compose.ui.platform.LocalDensity.current) { 88.dp.roundToPx() }
         Box(
             Modifier
                 .matchParentSize()
+                .layout { m, c ->
+                    val h = c.maxHeight + fadeExtra
+                    val placeable = m.measure(c.copy(minHeight = h, maxHeight = h))
+                    layout(c.maxWidth, c.maxHeight) { placeable.place(0, 0) }
+                }
                 .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
                 .drawWithContent {
                     drawContent()
-                    drawRect(
-                        Brush.verticalGradient(0f to Color.Black, 0.55f to Color.Black, 1f to Color.Transparent),
-                        blendMode = BlendMode.DstIn,
-                    )
+                    drawRect(HEADER_FADE, blendMode = BlendMode.DstIn)
                 },
         ) {
             if (photo != null) {
