@@ -2138,4 +2138,4 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 
 ## Perubahan 0.1.213
 
-- **Gradasi kepala lebih turun dan lebih halus**: foto/gambar kepala di beranda dan di dalam buku memanjang sedikit ke bawah dan memudar pelan (kurva lembut), tidak lagi terpotong tiba-tiba.
+- **Gradasi kepala lebih turun dan lebih halus**: foto/gambar kepala di beranda dan di dalam buku memanjang sedikit ke bawah dan memudar pelan (kurva lembut) sampai benar-benar menyatu dengan latar.

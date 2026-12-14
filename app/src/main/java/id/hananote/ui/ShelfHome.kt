@@ -122,8 +122,10 @@ private val HEADER_FADE: Brush = run {
     for (i in 0..n) {
         val t = i / n.toFloat()
         val a = 0.5f * (1f + kotlin.math.cos(Math.PI.toFloat() * t))
-        stops.add((start + (1f - start) * t) to Color.Black.copy(alpha = a))
+        stops.add((start + (0.94f - start) * t) to Color.Black.copy(alpha = a))
     }
+    // Beberapa piksel terakhir benar-benar tembus pandang supaya tidak ada garis di ujung bawah.
+    stops.add(1f to Color.Transparent)
     Brush.verticalGradient(*stops.toTypedArray())
 }
 
@@ -166,7 +168,7 @@ internal fun ShelfHeader(
                     val placeable = m.measure(c.copy(minHeight = h, maxHeight = h))
                     layout(c.maxWidth, c.maxHeight) { placeable.place(0, 0) }
                 }
-                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen, clip = true)
                 .drawWithContent {
                     drawContent()
                     drawRect(HEADER_FADE, blendMode = BlendMode.DstIn)
