@@ -136,6 +136,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -768,11 +769,13 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
     }
     var greetText by remember { mutableStateOf(repo.prefs.getString("sapaan", "") ?: "") }
     var subText by remember { mutableStateOf(repo.prefs.getString("sapaan_bawah", "") ?: "") }
+    var greetColor by remember { mutableStateOf(repo.prefs.getInt("sapaan_warna", 0)) }
     var editGreet by remember { mutableStateOf(false) }
-    if (editGreet) GreetingDialog(greetText, subText, onDismiss = { editGreet = false }) { g, sub ->
+    if (editGreet) GreetingDialog(greetText, subText, greetColor, onDismiss = { editGreet = false }) { g, sub, col ->
         greetText = g
         subText = sub
-        repo.prefs.edit().putString("sapaan", g).putString("sapaan_bawah", sub).apply()
+        greetColor = col
+        repo.prefs.edit().putString("sapaan", g).putString("sapaan_bawah", sub).putInt("sapaan_warna", col).apply()
         editGreet = false
     }
     val openTasks by Reminders.open.collectAsState()
@@ -905,6 +908,7 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
                         greeting = greetText.ifBlank { shelfGreeting() },
                         subtitle = subText.ifBlank { SHELF_SUBTITLE },
                         onEditGreeting = { editGreet = true },
+                        textColor = greetingColor(greetColor),
                         onMeasured = { w, h -> if (h > 0) headAspect = w.toFloat() / h },
                         trailing = {
                             if (wide) {
@@ -1060,92 +1064,124 @@ private fun BookScreen(
     val children = remember(all, book.id) { shelfOrder(childBooks(all, book.id)) }
     val path = remember(all, book.id) { bookPath(all, book.id) }
     val parentTitle = path.getOrNull(path.size - 2)?.title
-    Scaffold(
-        topBar = {
-            if (actions.sel.active) SelectionBar(actions, children, notes.filter { it.bookId == book.id }) else
-            TopAppBar(
-                navigationIcon = {
-                    IconButton(onClick = onUp) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = if (parentTitle != null) "Kembali ke $parentTitle" else "Kembali ke rak")
+    // Kepala bergambar seperti beranda: foto latar beranda (atau gambar bawaan), judul, dan keterangan buku.
+    val ctx = LocalContext.current
+    val headName = remember { repo.prefs.getString("kepala_beranda", "") ?: "" }
+    val headPhoto by produceState<ImageBitmap?>(null, headName) {
+        value = if (headName.isEmpty()) null else withContext(Dispatchers.IO) {
+            runCatching { id.hananote.ink.ImageCache.get(java.io.File(ctx.filesDir, headName), 1024)?.asImageBitmap() }.getOrNull()
+        }
+    }
+    val titleColor = remember { greetingColor(repo.prefs.getInt("sapaan_warna", 0)) }
+    var editDesc by remember { mutableStateOf(false) }
+    if (editDesc) BookDescDialog(book.title, book.desc, onDismiss = { editDesc = false }) { d ->
+        repo.setBookDesc(book.id, d)
+        editDesc = false
+    }
+    val side = if (wide) 40.dp else 20.dp
+    val header: @Composable () -> Unit = {
+        ShelfHeader(
+            showBrand = false,
+            photo = headPhoto,
+            greeting = book.title,
+            subtitle = book.desc.ifBlank { "Tahan lama judul untuk menulis keterangan buku ini." },
+            onEditGreeting = { editDesc = true },
+            textColor = titleColor,
+            leading = {
+                IconButton(onClick = onUp) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = if (parentTitle != null) "Kembali ke $parentTitle" else "Kembali ke rak")
+                }
+            },
+            editLabel = "Ubah keterangan buku",
+            editDescription = "Judul dan keterangan buku, tahan lama untuk mengubah keterangan",
+            trailing = {
+                IconButton(onClick = actions.search) { Icon(Icons.Filled.Search, contentDescription = "Cari catatan") }
+                if (book.manualNotes) {
+                    IconButton(onClick = { actions.autoNoteOrder(book.id) }) {
+                        Icon(Icons.Filled.Update, contentDescription = "Urutkan menurut terakhir diubah")
                     }
-                },
-                title = {
-                    Column {
-                        Text(book.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        // Jalur folder: Rak › Seminar › TDA, lalu isinya.
-                        val trail = if (path.size > 1) (listOf("Rak") + path.dropLast(1).map { it.title }).joinToString(" › ") + " · " else ""
-                        Text(
-                            trail + "$count catatan" + if (children.isNotEmpty()) " · ${children.size} sub-buku" else "",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                }
+                AddMenu(
+                    firstLabel = "Catatan baru", onFirst = { actions.show(LibDialog.NewNote(book.id)) }, repo = repo, bookId = book.id,
+                    onSubBook = { actions.show(LibDialog.NewBook(book.id)) },
+                ) { open ->
+                    IconButton(onClick = open) { Icon(Icons.Filled.Add, contentDescription = "Tambah catatan atau gambar") }
+                }
+                Box {
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Pilihan buku") }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Ubah keterangan buku") },
+                            leadingIcon = { Icon(Icons.Filled.Description, contentDescription = null) },
+                            onClick = { menu = false; editDesc = true },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Ubah nama & sampul") },
+                            leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+                            onClick = { menu = false; actions.show(LibDialog.EditBook(book)) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Sub-buku baru") },
+                            leadingIcon = { Icon(Icons.Filled.CreateNewFolder, contentDescription = null) },
+                            onClick = { menu = false; actions.show(LibDialog.NewBook(book.id)) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Pindahkan buku ke…") },
+                            leadingIcon = { Icon(Icons.AutoMirrored.Filled.DriveFileMove, contentDescription = null) },
+                            onClick = { menu = false; actions.show(LibDialog.MoveBook(book)) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(if (book.pinned) "Lepas sematan buku" else "Sematkan buku di depan") },
+                            leadingIcon = { Icon(Icons.Filled.PushPin, contentDescription = null) },
+                            onClick = { menu = false; actions.pinBook(book, !book.pinned) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Latar isi buku…") },
+                            leadingIcon = { Icon(Icons.Filled.Wallpaper, contentDescription = null) },
+                            onClick = { menu = false; actions.show(LibDialog.BookBackdrop(book)) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(if (book.locked) "Lepas kunci buku" else "Kunci buku") },
+                            leadingIcon = { Icon(if (book.locked) Icons.Filled.LockOpen else Icons.Filled.Lock, contentDescription = null) },
+                            onClick = { menu = false; actions.lockBook(book, !book.locked) },
+                        )
+                        if (book.manualNotes) {
+                            DropdownMenuItem(
+                                text = { Text("Urutkan catatan: terakhir diubah") },
+                                leadingIcon = { Icon(Icons.Filled.Update, contentDescription = null) },
+                                onClick = { menu = false; actions.autoNoteOrder(book.id) },
+                            )
+                        }
+                        DropdownMenuItem(
+                            text = { Text("Hapus buku") },
+                            leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
+                            onClick = { menu = false; actions.show(LibDialog.DeleteBook(book, count)) },
                         )
                     }
-                },
-                actions = {
-                    IconButton(onClick = actions.search) { Icon(Icons.Filled.Search, contentDescription = "Cari catatan") }
-                    if (book.manualNotes) {
-                        IconButton(onClick = { actions.autoNoteOrder(book.id) }) {
-                            Icon(Icons.Filled.Update, contentDescription = "Urutkan menurut terakhir diubah")
-                        }
-                    }
-                    AddMenu(
-                        firstLabel = "Catatan baru", onFirst = { actions.show(LibDialog.NewNote(book.id)) }, repo = repo, bookId = book.id,
-                        onSubBook = { actions.show(LibDialog.NewBook(book.id)) },
-                    ) { open ->
-                        IconButton(onClick = open) { Icon(Icons.Filled.Add, contentDescription = "Tambah catatan atau gambar") }
-                    }
-                    Box {
-                        IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Pilihan buku") }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(
-                                text = { Text("Ubah nama & sampul") },
-                                leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
-                                onClick = { menu = false; actions.show(LibDialog.EditBook(book)) },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Sub-buku baru") },
-                                leadingIcon = { Icon(Icons.Filled.CreateNewFolder, contentDescription = null) },
-                                onClick = { menu = false; actions.show(LibDialog.NewBook(book.id)) },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Pindahkan buku ke…") },
-                                leadingIcon = { Icon(Icons.AutoMirrored.Filled.DriveFileMove, contentDescription = null) },
-                                onClick = { menu = false; actions.show(LibDialog.MoveBook(book)) },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(if (book.pinned) "Lepas sematan buku" else "Sematkan buku di depan") },
-                                leadingIcon = { Icon(Icons.Filled.PushPin, contentDescription = null) },
-                                onClick = { menu = false; actions.pinBook(book, !book.pinned) },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Latar isi buku…") },
-                                leadingIcon = { Icon(Icons.Filled.Wallpaper, contentDescription = null) },
-                                onClick = { menu = false; actions.show(LibDialog.BookBackdrop(book)) },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(if (book.locked) "Lepas kunci buku" else "Kunci buku") },
-                                leadingIcon = { Icon(if (book.locked) Icons.Filled.LockOpen else Icons.Filled.Lock, contentDescription = null) },
-                                onClick = { menu = false; actions.lockBook(book, !book.locked) },
-                            )
-                            if (book.manualNotes) {
-                                DropdownMenuItem(
-                                    text = { Text("Urutkan catatan: terakhir diubah") },
-                                    leadingIcon = { Icon(Icons.Filled.Update, contentDescription = null) },
-                                    onClick = { menu = false; actions.autoNoteOrder(book.id) },
-                                )
-                            }
-                            DropdownMenuItem(
-                                text = { Text("Hapus buku") },
-                                leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
-                                onClick = { menu = false; actions.show(LibDialog.DeleteBook(book, count)) },
-                            )
-                        }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            )
+                }
+            },
+            bottom = {
+                // Jalur folder: Rak › Seminar › TDA, lalu isinya.
+                val trail = if (path.size > 1) (listOf("Rak") + path.dropLast(1).map { it.title }).joinToString(" › ") + " · " else ""
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                ) {
+                    Text(
+                        trail + "$count catatan" + if (children.isNotEmpty()) " · ${children.size} sub-buku" else "",
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                }
+            },
+        )
+    }
+    Scaffold(
+        topBar = {
+            if (actions.sel.active) SelectionBar(actions, children, notes.filter { it.bookId == book.id })
         },
         floatingActionButton = {
             AddMenu(
@@ -1159,27 +1195,37 @@ private fun BookScreen(
         },
         containerColor = MaterialTheme.colorScheme.background,
     ) { pad ->
-        Column(Modifier.padding(top = pad.calculateTopPadding()).fillMaxSize()) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-            val side = if (wide) 40.dp else 20.dp
-            if (children.isNotEmpty()) {
-                SubBooksRow(repo, children, all, counts, actions, side)
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                    modifier = Modifier.padding(horizontal = side),
-                )
-            }
-            NotesGrid(
-                repo = repo,
-                bookId = book.id,
-                notes = notesOrder(notes.filter { it.bookId == book.id }, book.manualNotes),
-                thumbs = thumbs,
-                padding = PaddingValues(start = side, end = side, top = if (wide) 36.dp else 20.dp, bottom = pad.calculateBottomPadding() + 110.dp),
-                actions = actions,
-                onCreate = { actions.show(LibDialog.NewNote(book.id)) },
-            )
-        }
+        NotesGrid(
+            repo = repo,
+            bookId = book.id,
+            notes = notesOrder(notes.filter { it.bookId == book.id }, book.manualNotes),
+            thumbs = thumbs,
+            padding = PaddingValues(start = side, end = side, top = pad.calculateTopPadding(), bottom = pad.calculateBottomPadding() + 110.dp),
+            actions = actions,
+            onCreate = { actions.show(LibDialog.NewNote(book.id)) },
+            header = {
+                Column(Modifier.fullBleed(side)) {
+                    header()
+                    if (children.isNotEmpty()) {
+                        SubBooksRow(repo, children, all, counts, actions, side)
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                            modifier = Modifier.padding(horizontal = side),
+                        )
+                    }
+                    Spacer(Modifier.height(if (wide) 20.dp else 12.dp))
+                }
+            },
+        )
     }
+}
+
+/** Melebar menembus jarak tepi kiri-kanan daftar (untuk kepala bergambar di dalam kisi). */
+private fun Modifier.fullBleed(side: androidx.compose.ui.unit.Dp): Modifier = layout { m, c ->
+    val extra = side.roundToPx() * 2
+    val w = c.maxWidth + extra
+    val p = m.measure(c.copy(minWidth = w, maxWidth = w))
+    layout(c.maxWidth, p.height) { p.place(-extra / 2, 0) }
 }
 
 /** Sub-buku di dalam buku ini: satu baris sampul kecil yang bisa digeser ke samping. */
@@ -1544,9 +1590,12 @@ private fun NotesGrid(
     padding: PaddingValues,
     actions: LibActions,
     onCreate: () -> Unit,
+    header: (@Composable () -> Unit)? = null,
 ) {
     if (notes.isEmpty()) {
-        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding)) {
+        header?.let { Box(Modifier.fullBleed(0.dp)) { it() } }
+        Box(Modifier.fillMaxWidth().padding(vertical = 40.dp), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 PaperPreview(
                     PaperTemplate.LINED, PaperColors[0].second,
@@ -1566,6 +1615,7 @@ private fun NotesGrid(
                 }
             }
         }
+        }
         return
     }
     val gridState = rememberLazyGridState()
@@ -1582,6 +1632,7 @@ private fun NotesGrid(
         horizontalArrangement = Arrangement.spacedBy(if (wide) 44.dp else 20.dp),
         verticalArrangement = Arrangement.spacedBy(if (wide) 34.dp else 24.dp),
     ) {
+        if (header != null) item(key = "kepala", span = { GridItemSpan(maxLineSpan) }) { header() }
         itemsIndexed(notes, key = { _, n -> n.id }) { i, n ->
             NoteCard(
                 repo, n, thumbs, actions, reorder, i,

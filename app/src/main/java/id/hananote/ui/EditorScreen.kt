@@ -414,6 +414,9 @@ import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.FormatAlignJustify
 import android.os.SystemClock
 import java.io.File
+import id.hananote.data.HeadFootSpec
+import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.ViewDay
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -982,7 +985,10 @@ class EditorController(private val repo: Repository, val noteId: String) {
         v.onAudioMarkTapped = { m -> playFromMark(m) }
         v.recordingMark = if (meetingRecorder != null) ({ meetingMark() }) else null
         v.onStrokeAdded = { s -> onInkForAutoText(s) }
-        v.onPdfSelection = { sel -> pdfSel = sel }
+        v.onPdfSelection = { sel -> pdfSel = sel; pdfMenu = sel != null }
+        v.onPdfMenu = { show -> pdfMenu = show }
+        v.onTypeMenu = { r -> if (typeValue != null) typeMenu = r }
+        v.onSelectionMenuHide = { pdfMenu = false; typeMenu = null }
         v.onPdfFieldTapped = { f -> pdfFieldTapped(f) }
         v.onPdfNoText = { pdfNoText() }
         v.autoShape = autoShape
@@ -1118,6 +1124,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
         if (TableFormulas.book === formulaBook) TableFormulas.book = null
         stopPresentation()
         InkRenderer.PageNumbers.clear(this)
+        InkRenderer.HeadFoot.clear(this)
         PdfText.release()
         finishEditing(commit = true)
         stopPlayback()
@@ -1191,6 +1198,9 @@ class EditorController(private val repo: Repository, val noteId: String) {
         v.onTypeHere = null
         v.onContextMenu = null
         v.onPdfSelection = null
+        v.onPdfMenu = null
+        v.onTypeMenu = null
+        v.onSelectionMenuHide = null
         v.onPdfFieldTapped = null
         v.onMarkTapped = null
         v.onReadLongPress = null
@@ -1676,7 +1686,8 @@ class EditorController(private val repo: Repository, val noteId: String) {
             var h = w * ih / iw.coerceAtLeast(1)
             val maxH = pg.height * 0.7f
             if (h > maxH) { w *= maxH / h; h = maxH }
-            place({ x, y -> ImageItem(x, y, w, h, file) }, w, h)
+            // Foto baru: teks ketik di sekitarnya langsung minggir (bisa dimatikan lewat "Teks minggir").
+            place({ x, y -> ImageItem(x, y, w, h, file).also { it.wrap = true } }, w, h)
         }
     }
 
@@ -3258,6 +3269,25 @@ class EditorController(private val repo: Repository, val noteId: String) {
                 insertText(t, lastFont, 18f, 0xFF1A1C21.toInt())
             }
             cmd == "lepas-pilihan" -> v.clearSelection()
+            // Pin pilihan teks: letaknya di layar (untuk diseret skrip uji), dan pilih sebagian teks yang sedang diketik.
+            cmd == "pin-letak" -> File(v.context.filesDir, "uji-pin.txt").writeText(v.pinInfo())
+            cmd.startsWith("pilih-teks:") -> {
+                val parts = cmd.substringAfter(':').split(':').mapNotNull { it.toIntOrNull() }
+                if (parts.size == 2) moveCursor(parts[0], parts[1])
+            }
+            cmd.startsWith("lampiran-uji:") -> attachFile(v.context, Uri.fromFile(File(v.context.filesDir, cmd.substringAfter(':'))))
+            cmd == "teks-minggir" -> toggleSelectedWrap()
+            cmd.startsWith("teks-di:") -> {
+                val t = runCatching { File(v.context.filesDir, cmd.substringAfter(':')).readText() }.getOrNull() ?: return
+                finishEditing(commit = true)
+                val item = TextItem(40f, 50f, page.width - 80f, t.trim(), 16f, 0xFF1A1C21.toInt(), lastFont)
+                if (v.beginNewText(item)) {
+                    typeKind = TypeKind.TEXT
+                    applyTypeValue(TextFieldValue(item.text, TextRange(item.text.length)))
+                    editSession++
+                    keyboardTick++
+                }
+            }
             cmd == "teks-halaman" -> {
                 val out = StringBuilder()
                 for (t in v.contentSnapshot().texts) out.append("${t.x} ${t.y} ${t.width} ${t.size}\t${t.text}\n")
@@ -3789,11 +3819,102 @@ class EditorController(private val repo: Repository, val noteId: String) {
 
     fun selectedLink(): LinkItem? = view?.selectedItem() as? LinkItem
 
+    // ---------- menu tindakan teks ketik (tekan lama) ----------
+
+    fun typeCopy(context: Context, cut: Boolean = false) {
+        val v = typeValue ?: return
+        val sel = v.selection
+        typeMenu = null
+        if (sel.collapsed) return
+        val txt = v.text.substring(sel.min, sel.max)
+        runCatching {
+            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("WInote", txt))
+        }
+        if (cut) onTypeInput(TextFieldValue(v.text.removeRange(sel.min, sel.max), TextRange(sel.min)))
+        notice = if (cut) "Teks dipotong." else "Teks disalin."
+    }
+
+    fun typePaste(context: Context) {
+        val v = typeValue ?: return
+        typeMenu = null
+        val txt = runCatching {
+            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
+        }.getOrNull()
+        if (txt.isNullOrEmpty()) { notice = "Papan klip kosong."; return }
+        val sel = v.selection
+        onTypeInput(TextFieldValue(v.text.replaceRange(sel.min, sel.max, txt), TextRange(sel.min + txt.length)))
+    }
+
+    fun typeSelectAll() {
+        val v = typeValue ?: return
+        moveCursor(0, v.text.length)
+        view?.showTypeMenu()
+    }
+
+    // ---------- lampiran berkas ----------
+
+    /** Salin berkas pilihan ke folder catatan dan taruh sebagai lampiran (diketuk = dibuka dengan aplikasi lain). */
+    fun attachFile(context: Context, uri: Uri) {
+        CrashLog.note("sisip lampiran")
+        main.launch {
+            val res = withContext(Dispatchers.IO) {
+                runCatching {
+                    val display = context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cur ->
+                        if (cur.moveToFirst()) cur.getString(0) else null
+                    } ?: "Lampiran"
+                    val ext = display.substringAfterLast('.', "").lowercase().filter { it.isLetterOrDigit() }.take(8).ifEmpty { "bin" }
+                    display to copyRaw(context, uri, "lamp_", ext, 100L * 1024 * 1024, "Berkas")
+                }.getOrNull()
+            }
+            if (res == null) { notice = "Berkas tidak bisa dibuka."; return@launch }
+            val (display, name) = res
+            if (name.startsWith("!")) { notice = name.removePrefix("!"); return@launch }
+            val label = display.take(60)
+            val w = linkWidth(label)
+            place({ x, y -> LinkItem(x, y, w, 26f, id.hananote.ink.Attachments.url(name), label) }, w, 26f)
+            notice = "Lampiran ditambahkan. Ketuk untuk membukanya."
+        }
+    }
+
+    /** Buka lampiran dengan aplikasi lain (salinannya dibagikan lewat folder ekspor). */
+    private fun openAttachment(url: String) {
+        val ctx = view?.context ?: return
+        val name = id.hananote.ink.Attachments.nameOf(url)
+        val src = File(repo.noteDir(noteId), name)
+        if (name.isBlank() || !src.exists()) { notice = "Berkas lampiran ini tidak ditemukan."; return }
+        val label = pageContent[page.id]?.items?.firstOrNull { it is LinkItem && it.url == url }?.let { (it as LinkItem).label } ?: name
+        val safe = label.replace(Regex("[^A-Za-z0-9 ._()-]"), "_").trim().take(80).ifBlank { name }
+        runCatching {
+            val dir = File(ctx.cacheDir, "export/lampiran").apply { mkdirs() }
+            val out = File(dir, safe)
+            src.copyTo(out, overwrite = true)
+            val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", out)
+            val mime = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(out.extension.lowercase()) ?: "*/*"
+            val i = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            ctx.startActivity(Intent.createChooser(i, "Buka lampiran").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.onFailure { notice = "Tidak ada aplikasi untuk membuka berkas ini." }
+    }
+
+    // ---------- teks minggir di sekitar benda ----------
+
+    /** Benda terpilih (bukan teks) dan apakah teks di sekitarnya mengalir minggir. */
+    fun selectedWrap(): Boolean? = view?.selectedItem()?.wrap
+
+    fun toggleSelectedWrap() {
+        val v = view ?: return
+        val on = v.selectedItem()?.wrap ?: return
+        v.setSelectedWrap(!on)
+        notice = if (!on) "Teks ketik di sekitarnya sekarang minggir mengikuti benda ini." else "Teks tidak lagi minggir di sekitar benda ini."
+    }
+
     /** Catatan lain yang diminta dibuka lewat link (id catatan, halaman ke-, atau -1). */
     var noteToOpen by mutableStateOf<Pair<String, Int>?>(null)
 
     /** Ikuti link: website dibuka di browser, link WInote langsung ke halaman atau catatannya. */
     fun followLink(url: String) {
+        if (id.hananote.ink.Attachments.isFile(url)) { openAttachment(url); return }
         val target = InternalLink.parse(url)
         if (target == null) {
             linkToOpen = url
@@ -4539,6 +4660,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
     /** Ketikan dari keyboard. */
     fun onTypeInput(new: TextFieldValue) {
         val old = typeValue ?: return
+        if (new.text != old.text) typeMenu = null
         if (!insertingRef && new.text != old.text) {
             lastRefRange = null
             if (cellRange != null && typeKind == TypeKind.CELL && new.text.trimStart().startsWith("=")) clearCellRange()
@@ -4572,6 +4694,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
 
     /** Kursor atau blok pilihan dipindah dengan ketukan/seretan di halaman. */
     private fun moveCursor(a: Int, b: Int) {
+        typeMenu = null
         if (sizeEntry != null) commitSizeEntry()
         caretGoalX = Float.NaN
         val v = typeValue ?: return
@@ -4843,6 +4966,10 @@ class EditorController(private val repo: Repository, val noteId: String) {
 
     /** Pilihan teks PDF yang aktif (bilah aksinya tampil di atas kanvas). */
     var pdfSel by mutableStateOf<PdfSelection?>(null)
+    /** Menu tindakan teks PDF terpilih sedang tampil (disembunyikan saat pin diseret atau halaman digeser). */
+    var pdfMenu by mutableStateOf(true)
+    /** Menu tindakan teks ketik (salin, potong, tempel) di dekat kotak layar ini; null = tersembunyi. */
+    var typeMenu by mutableStateOf<RectF?>(null)
         private set
     /** Mode isi formulir PDF: kolom-kolom formulir tampil dan bisa diketuk. */
     var pdfForm by mutableStateOf(false)
@@ -5325,8 +5452,48 @@ class EditorController(private val repo: Repository, val noteId: String) {
         notice = if (spec == null) "Nomor halaman dimatikan." else "Nomor halaman dipasang di semua halaman (ikut ekspor dan cetak)."
     }
 
+    // ---------- header & footer ----------
+
+    var headFootSpec by mutableStateOf(HeadFootSpec.decode(repo.note(noteId)?.headFoot ?: ""))
+        private set
+
+    fun setHeadFoot(spec: HeadFootSpec?) {
+        val s = spec?.takeIf { !it.empty }
+        headFootSpec = s
+        repo.setHeadFoot(noteId, s?.encode() ?: "")
+        CrashLog.note("header footer: ${if (s == null) "mati" else "nyala"}")
+        refreshHeadFoot()
+        view?.invalidateCache()
+        pages.forEach { refreshThumb(it) }
+        makeThumb()
+        notice = if (s == null) "Header & footer dimatikan." else "Header & footer dipasang di semua halaman (ikut ekspor dan cetak)."
+    }
+
+    private fun refreshHeadFoot() {
+        val spec = headFootSpec
+        val old = InkRenderer.HeadFoot.labelsOf(this)
+        val now: Map<String, Pair<String, String>> = if (spec == null) emptyMap() else {
+            val title = repo.note(noteId)?.title.orEmpty()
+            val date = runCatching {
+                java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy", java.util.Locale("id", "ID")))
+            }.getOrDefault("")
+            val m = HashMap<String, Pair<String, String>>()
+            pages.forEachIndexed { i, p ->
+                if (spec.skipFirst && i == 0) return@forEachIndexed
+                m[p.id] = spec.fill(spec.head, title, i, pages.size, date) to spec.fill(spec.foot, title, i, pages.size, date)
+            }
+            m
+        }
+        InkRenderer.HeadFoot.set(this, spec, now)
+        if (old != now) {
+            view?.invalidateCache()
+            for (p in pages) if (old[p.id] != now[p.id]) refreshThumb(p)
+        }
+    }
+
     /** Teks nomor tiap halaman untuk penggambar kertas. */
     private fun refreshPageLabels() {
+        refreshHeadFoot()
         val spec = pageNumberSpec
         val old = InkRenderer.PageNumbers.labelsOf(this)
         val now: Map<String, String> = if (spec == null) emptyMap() else {
@@ -6389,6 +6556,36 @@ private class AtPoint(val x: Int, val y: Int, val gap: Int) : PopupPositionProvi
     }
 }
 
+/** Letak menu tindakan pilihan teks: di atas pilihan, atau di bawah pin bila tidak muat. */
+private class NearSelection(val r: RectF, val gap: Int, val below: Int) : PopupPositionProvider {
+    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
+        var px = anchorBounds.left + r.centerX().toInt() - popupContentSize.width / 2
+        var py = anchorBounds.top + r.top.toInt() - popupContentSize.height - gap
+        if (py < anchorBounds.top) py = anchorBounds.top + r.bottom.toInt() + below
+        px = px.coerceIn(0, maxOf(0, windowSize.width - popupContentSize.width))
+        py = py.coerceIn(0, maxOf(0, windowSize.height - popupContentSize.height))
+        return IntOffset(px, py)
+    }
+}
+
+/** Menu tindakan teks ketik yang dipilih (muncul saat pilihan ditekan lama atau pin dilepas). */
+@Composable
+private fun TypeSelectionMenu(c: EditorController) {
+    val ctx = LocalContext.current
+    val sel = c.typeValue?.selection
+    val has = sel != null && !sel.collapsed
+    Surface(shape = RoundedCornerShape(50), tonalElevation = 6.dp, shadowElevation = glassShadow(10.dp), border = glassBorder()) {
+        Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (has) {
+                TextButton(onClick = { c.typeCopy(ctx, cut = true) }) { Text("Potong") }
+                TextButton(onClick = { c.typeCopy(ctx) }) { Text("Salin") }
+            }
+            TextButton(onClick = { c.typePaste(ctx) }) { Text("Tempel") }
+            TextButton(onClick = { c.typeSelectAll() }) { Text("Pilih semua") }
+        }
+    }
+}
+
 /** Pilihan salin, potong, tempel, duplikat, dan hapus yang muncul saat kanvas ditahan. */
 @Composable
 private fun CanvasMenuPopup(c: EditorController, menu: CanvasMenu) {
@@ -6447,6 +6644,7 @@ private sealed interface EditorDialog {
     data object TableLayout : EditorDialog
     data object Emoji : EditorDialog
     data object PageNumbers : EditorDialog
+    data object HeadFoot : EditorDialog
     data class Orientation(val index: Int) : EditorDialog
     /** Daftar isi; [addFor]: langsung tambahkan halaman ke-[addFor] sebagai bab. */
     data class Outline(val addFor: Int? = null) : EditorDialog
@@ -6583,6 +6781,9 @@ fun EditorScreen(
     val pickPdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) c.importPdfPages(context, uri)
     }
+    val pickAttach = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) c.attachFile(context, uri)
+    }
     val pickStickers = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { uris ->
         c.addStickers(context, uris)
     }
@@ -6685,7 +6886,23 @@ fun EditorScreen(
         if (c.animView && !c.presenting && c.selection == null) {
             AnimBar(c, onTransition = { dialog = EditorDialog.Transition }, Modifier.align(Alignment.TopCenter).padding(top = if (c.focusMode && isTablet) 80.dp else 10.dp))
         }
-        if (!c.readMode && c.mode == InputMode.PDF && c.pdfSel != null) PdfActionBar(c, Modifier.align(Alignment.TopCenter).padding(top = 10.dp))
+        val selGap = with(LocalDensity.current) { 12.dp.roundToPx() }
+        val pinRoom = with(LocalDensity.current) { 40.dp.roundToPx() }
+        val pdfSelNow = c.pdfSel
+        if (!c.readMode && c.mode == InputMode.PDF && pdfSelNow != null && c.pdfMenu) {
+            Popup(
+                popupPositionProvider = remember(pdfSelNow) { NearSelection(pdfSelNow.anchor, selGap, pinRoom) },
+                properties = PopupProperties(focusable = false),
+            ) { PdfActionBar(c, Modifier) }
+        }
+        val typeMenuAt = c.typeMenu
+        if (!c.readMode && typeMenuAt != null && c.typeValue != null) {
+            Popup(
+                popupPositionProvider = remember(typeMenuAt) { NearSelection(typeMenuAt, selGap, selGap) },
+                onDismissRequest = { c.typeMenu = null },
+                properties = PopupProperties(focusable = false),
+            ) { TypeSelectionMenu(c) }
+        }
         (c.convert as? ConvertState.Working)?.let { ConvertProgress(c, it.message, Modifier.align(Alignment.TopCenter).padding(top = 72.dp)) }
         InlineEditing(
             c, fonts, addedFont, addFont, ribbon = isTablet && !c.focusMode && c.mode == InputMode.TYPE,
@@ -6755,6 +6972,7 @@ fun EditorScreen(
         shape = { dialog = EditorDialog.InsertShape },
         frameImage = { pickFrameImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
         link = { dialog = EditorDialog.InsertLink },
+        attach = { runCatching { pickAttach.launch(arrayOf("*/*")) } },
         sticker = { dialog = EditorDialog.InsertSticker },
         emoji = { dialog = EditorDialog.Emoji },
         pdf = { runCatching { pickPdf.launch(arrayOf("application/pdf")) } },
@@ -6955,6 +7173,7 @@ fun EditorScreen(
         }
         EditorDialog.Export -> ExportDialog(c, onDismiss = { dialog = null })
         EditorDialog.PageNumbers -> PageNumbersDialog(c, onDismiss = { dialog = null })
+        EditorDialog.HeadFoot -> HeadFootDialog(c, onDismiss = { dialog = null })
         is EditorDialog.Orientation -> OrientationDialog(c, d.index, onDismiss = { dialog = null })
         is EditorDialog.Outline -> OutlineSheet(c, d.addFor, onDismiss = { dialog = null })
         EditorDialog.Flashcards -> FlashcardsSheet(c, onDismiss = { dialog = null })
@@ -7008,6 +7227,8 @@ private class InsertActions(
     /** Pilih gambar untuk mengisi bingkai terpilih. */
     val frameImage: () -> Unit,
     val link: () -> Unit,
+    /** Lampirkan berkas apa saja (dibuka dengan aplikasi lain saat diketuk). */
+    val attach: () -> Unit,
     val sticker: () -> Unit,
     val emoji: () -> Unit,
     val pdf: () -> Unit,
@@ -7343,6 +7564,7 @@ private fun FeatureGroupButtons(c: EditorController, group: String?, insert: Ins
             FeatureButton(Icons.Filled.Mood, "Emoji", onClick = insert.emoji)
             val clip by InkClipboard.clip.collectAsState()
             FeatureButton(Icons.Filled.Link, "Link", onClick = insert.link)
+            FeatureButton(Icons.Filled.AttachFile, "Lampiran", onClick = insert.attach)
             FeatureButton(Icons.Filled.GridOn, "Tabel", onClick = insert.table)
             FeatureButton(Icons.Filled.CalendarMonth, "Tanggal", onClick = insert.date)
             FeatureButton(Icons.Filled.AccountTree, "Mind map", onClick = insert.mindMap)
@@ -7377,6 +7599,7 @@ private fun FeatureGroupButtons(c: EditorController, group: String?, insert: Ins
             FeatureButton(Icons.Filled.ContentCopy, "Duplikat", onClick = { c.duplicatePage() })
             FeatureButton(Icons.Filled.PictureAsPdf, "Impor PDF", onClick = insert.pdf)
             FeatureButton(Icons.Filled.FormatListNumbered, "Nomor hal.", active = c.pageNumberSpec != null, onClick = { onDialog(EditorDialog.PageNumbers) })
+            FeatureButton(Icons.Filled.ViewDay, "Header & footer", active = c.headFootSpec != null, onClick = { onDialog(EditorDialog.HeadFoot) })
             FeatureButton(Icons.Filled.Animation, "Transisi", onClick = { onDialog(EditorDialog.Transition) })
             FeatureButton(
                 if (c.isLandscape()) Icons.Filled.StayCurrentLandscape else Icons.Filled.StayCurrentPortrait,
@@ -9212,6 +9435,7 @@ private fun SelectionBar(c: EditorController, onDialog: (EditorDialog) -> Unit, 
                 TextButton(onClick = { onDialog(EditorDialog.ImageShadow) }) { Text("Bayangan") }
                 TextButton(onClick = { c.startRemoveBackground(context) }) { Text("Hapus latar") }
                 TextButton(onClick = { c.saveImageAsSticker() }) { Text("Jadikan stiker") }
+                TextButton(onClick = { c.toggleSelectedWrap() }) { Text(if (c.selectedWrap() == true) "Teks minggir: nyala" else "Teks minggir: mati") }
                 TextButton(onClick = { onDialog(EditorDialog.ScanText()) }) { Text("Ambil teks") }
             }
             if (sel.multi && !sel.grouped) {

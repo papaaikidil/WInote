@@ -1521,13 +1521,14 @@ class InkView(context: Context) : View(context) {
     }
 
     /** Ganti benda atau teks yang dipilih dengan versi barunya (misalnya link atau teks yang diubah), di lapisan yang sama. */
-    fun replaceSelected(newItem: PageItem?, newText: TextItem?) {
+    fun replaceSelected(newItem: PageItem?, newText: TextItem?, keepWrap: Boolean = true) {
         finishTextAnim()
         val item = selItem
         val text = selText
         if (item != null && newItem != null) {
             val idx = items.indexOf(item)
             if (idx < 0) return
+            if (keepWrap) newItem.wrap = item.wrap
             newItem.id = item.id
             newItem.group = item.group
             newItem.z = item.z
@@ -1552,6 +1553,16 @@ class InkView(context: Context) : View(context) {
     }
 
     fun selectedItem(): PageItem? = selItem
+
+    /** Teks di sekitar benda terpilih mengalir minggir ([on]) atau tidak. */
+    fun setSelectedWrap(on: Boolean) {
+        val item = selItem ?: return
+        if (item.wrap == on) return
+        val n = item.placed(item.x, item.y, item.w, item.h)
+        n.wrap = on
+        replaceSelected(n, null, keepWrap = false)
+        invalidateCache()
+    }
 
     /** Pilih benda ini (dipakai pengujian dan perintah dari luar kanvas). */
     fun selectItem(item: PageItem) {
@@ -2074,7 +2085,8 @@ class InkView(context: Context) : View(context) {
 
     /** Gambar ulang hanya bagian halaman [r] (satuan halaman) bila bisa; selain itu seluruh halaman. */
     private fun refreshRegion(r: RectF?) {
-        if (r == null || r.isEmpty || !cacheValid || gestureActive || settling || viewStale || cacheCanvas == null ||
+        // Teks yang mengalir di sekitar benda bisa berubah di luar kotak perubahan: gambar ulang seluruhnya.
+        if (r == null || r.isEmpty || !cacheValid || items.any { it.wrap } || gestureActive || settling || viewStale || cacheCanvas == null ||
             turnDrag != null || turnSnap != null || textAnim != null
         ) {
             invalidateCache()
@@ -2828,6 +2840,7 @@ class InkView(context: Context) : View(context) {
     }
 
     override fun onDraw(canvas: Canvas) {
+        pinsFor = 0
         // Di dalam Compose, gambar yang meluber keluar kotak kanvas menutupi bilah alat dan daftar halaman.
         val save = canvas.save()
         canvas.clipRect(0f, 0f, width.toFloat(), height.toFloat())
@@ -3404,6 +3417,160 @@ class InkView(context: Context) : View(context) {
 
     /** Kursor (awal = akhir) atau blok pilihan dipindah dengan ketukan/seretan di teks. */
     var onTypeCursor: ((Int, Int) -> Unit)? = null
+    /** Tekan lama pada teks yang sedang diketik: tampilkan menu tindakan di dekat pilihan ([RectF] layar). */
+    var onTypeMenu: ((RectF) -> Unit)? = null
+    /** Menu tindakan teks PDF terpilih: tampilkan (true) atau sembunyikan (false). */
+    var onPdfMenu: ((Boolean) -> Unit)? = null
+    /** Halaman mulai digeser/diperbesar atau pin pilihan diseret: menu tindakan pilihan disembunyikan dulu. */
+    var onSelectionMenuHide: (() -> Unit)? = null
+
+    // ---- pin penanda awal dan akhir pilihan teks (teks ketik dan teks PDF) ----
+
+    /** Pin yang tampil: 0 tidak ada, 1 untuk teks ketik, 2 untuk teks PDF. */
+    private var pinsFor = 0
+    /** Letak pin di layar: x, bawah baris, tinggi baris. */
+    private val pinA = FloatArray(3)
+    private val pinB = FloatArray(3)
+    /** Pin yang sedang diseret: 0 tidak ada, 1 awal, 2 akhir. */
+    private var pinDrag = 0
+    /** Ujung pilihan yang diam selama pin diseret. */
+    private var pinFixed = 0
+    /** Jarak tegak dari jari ke tengah baris (piksel layar) supaya teks tidak tertutup jari. */
+    private var pinOffY = 0f
+    private val pinPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val pinPath = Path()
+    private val pinPts = FloatArray(4)
+    /** Tekan lama sudah memunculkan menu: angkat jari tidak lagi dihitung ketukan. */
+    private var selLong = false
+    /** Ketukan di dalam pilihan: kursor baru dipindah saat jari diangkat (supaya tekan lama tetap bisa). */
+    private var typeDeferTap = false
+    private val selLongPress = Runnable { fireSelectionLongPress() }
+
+    private fun pinRadius() = 9f * density
+
+    private fun drawPin(canvas: Canvas, x: Float, bottom: Float, lineH: Float) {
+        val r = pinRadius()
+        pinPaint.color = accentColor
+        pinPaint.style = Paint.Style.STROKE
+        pinPaint.strokeWidth = 2f * density
+        pinPaint.strokeCap = Paint.Cap.ROUND
+        canvas.drawLine(x, bottom - lineH, x, bottom, pinPaint)
+        pinPaint.style = Paint.Style.FILL
+        val cy = bottom + r * 1.35f
+        pinPath.rewind()
+        pinPath.moveTo(x, bottom)
+        pinPath.lineTo(x - r * 0.78f, cy - r * 0.6f)
+        pinPath.lineTo(x + r * 0.78f, cy - r * 0.6f)
+        pinPath.close()
+        canvas.drawPath(pinPath, pinPaint)
+        canvas.drawCircle(x, cy, r, pinPaint)
+        pinPaint.color = 0xFFFFFFFF.toInt()
+        canvas.drawCircle(x, cy, r * 0.32f, pinPaint)
+    }
+
+    /** Pin di dekat titik layar ini: 1 awal, 2 akhir, 0 tidak ada. */
+    private fun pinHit(x: Float, y: Float): Int {
+        if (pinsFor == 0) return 0
+        val reach = 26f * density
+        val r = pinRadius()
+        var best = 0
+        var bestD = reach
+        for ((k, pin) in listOf(pinA, pinB).withIndex()) {
+            if (pin[0].isNaN()) continue
+            val d = hypot(x - pin[0], y - (pin[1] + r * 1.35f))
+            if (d <= bestD) { bestD = d; best = k + 1 }
+        }
+        return best
+    }
+
+    /** Kotak layar yang meliputi kedua pin (untuk letak menu tindakan). */
+    private fun pinRect(): RectF? {
+        if (pinA[0].isNaN() || pinB[0].isNaN()) return null
+        val r = pinRadius()
+        return RectF(
+            min(pinA[0], pinB[0]), min(pinA[1] - pinA[2], pinB[1] - pinB[2]),
+            max(pinA[0], pinB[0]), max(pinA[1], pinB[1]) + r * 2.4f,
+        )
+    }
+
+    /** Letak pin teks ketik dari tata letak [lay] (dalam koordinat [typeMatrix]). */
+    private fun typePins(lay: android.text.Layout, a: Int, b: Int) {
+        if (a >= b || lay.lineCount == 0) { pinA[0] = Float.NaN; pinB[0] = Float.NaN; return }
+        val la = lay.getLineForOffset(a)
+        pinFrom(lay.getPrimaryHorizontal(a), lay.getLineTop(la).toFloat(), lay.getLineBottom(la).toFloat(), pinA)
+        val lb = lay.getLineForOffset(max(a, b - 1))
+        val xb = if (b >= lay.getLineEnd(lb)) lay.getLineRight(lb) else lay.getPrimaryHorizontal(b)
+        pinFrom(xb, lay.getLineTop(lb).toFloat(), lay.getLineBottom(lb).toFloat(), pinB)
+    }
+
+    private fun pinFrom(x: Float, top: Float, bottom: Float, out: FloatArray) {
+        pinPts[0] = x; pinPts[1] = top; pinPts[2] = x; pinPts[3] = bottom
+        typeMatrix.mapPoints(pinPts)
+        viewMatrix.mapPoints(pinPts)
+        out[0] = pinPts[2]
+        out[1] = pinPts[3]
+        out[2] = hypot(pinPts[2] - pinPts[0], pinPts[3] - pinPts[1])
+    }
+
+    private fun armSelectionLongPress() {
+        removeCallbacks(selLongPress)
+        selLong = false
+        postDelayed(selLongPress, ViewConfiguration.getLongPressTimeout().toLong())
+    }
+
+    private fun disarmSelectionLongPress() = removeCallbacks(selLongPress)
+
+    private fun fireSelectionLongPress() {
+        when (mode) {
+            Mode.TYPESEL -> {
+                val tt = typeTarget ?: return
+                if (typeMoved || pinDrag != 0 || typeCheckAt >= 0) return
+                selLong = true
+                typeDeferTap = false
+                val off = typeOffsetAt(downX, downY)
+                val lo = min(selA, selB)
+                val hi = max(selA, selB)
+                if (!(lo < hi && off in lo..hi)) {
+                    val (a, b) = wordAt(tt.text, off)
+                    if (a < b) onTypeCursor?.invoke(a, b) else onTypeCursor?.invoke(off, off)
+                }
+                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                reportTypeMenu()
+            }
+            Mode.PDFSEL -> {
+                if (pdfDragging || pinDrag != 0) return
+                selLong = true
+                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                onPdfMenu?.invoke(true)
+            }
+            else -> Unit
+        }
+    }
+
+    /** Letak pin (untuk pengujian): jenis, lalu x, bawah, tinggi pin awal dan akhir (piksel layar). */
+    fun pinInfo(): String = "$pinsFor ${pinA[0]} ${pinA[1]} ${pinA[2]} ${pinB[0]} ${pinB[1]} ${pinB[2]} ${pinRadius()}"
+
+    /** Munculkan menu tindakan teks ketik sekarang (mis. setelah Pilih semua). */
+    fun showTypeMenu() = reportTypeMenu()
+
+    /** Beri tahu letak menu tindakan teks ketik (di dekat pilihan, atau di dekat kursor). */
+    private fun reportTypeMenu() {
+        val tt = typeTarget ?: return
+        val lay = tt.layout()
+        tt.toPage(typeMatrix)
+        val n = tt.text.length
+        val a = min(selA, selB).coerceIn(0, n)
+        val b = max(selA, selB).coerceIn(0, n)
+        if (a < b) {
+            typePins(lay, a, b)
+        } else {
+            val line = lay.getLineForOffset(a)
+            pinFrom(lay.getPrimaryHorizontal(a), lay.getLineTop(line).toFloat(), lay.getLineBottom(line).toFloat(), pinA)
+            pinB[0] = pinA[0]; pinB[1] = pinA[1]; pinB[2] = pinA[2]
+        }
+        pinRect()?.let { onTypeMenu?.invoke(it) }
+        invalidate()
+    }
     /** Teks yang sedang diketik diketuk (misalnya supaya keyboard muncul lagi). */
     var onTypeTap: (() -> Unit)? = null
     /** Kotak centang di teks yang sedang diketik diketuk (posisinya di teks). */
@@ -3592,6 +3759,22 @@ class InkView(context: Context) : View(context) {
                 return
             }
         }
+        if (pinsFor == 1 && typeTarget != null && typeTarget !is CellTarget) {
+            val pin = pinHit(x, y)
+            if (pin != 0) {
+                mode = Mode.TYPESEL
+                typeCheckAt = -1
+                typeWord = false
+                typeDeferTap = false
+                selLong = false
+                pinDrag = pin
+                pinFixed = if (pin == 1) max(selA, selB) else min(selA, selB)
+                val p = if (pin == 1) pinA else pinB
+                pinOffY = (p[1] - p[2] / 2f) - y
+                onSelectionMenuHide?.invoke()
+                return
+            }
+        }
         if (insideType(x, y)) {
             typeDownInside(e, i)
             return
@@ -3641,6 +3824,8 @@ class InkView(context: Context) : View(context) {
         lastTypeTapX = x
         lastTypeTapY = y
         val tt = typeTarget ?: return
+        pinDrag = 0
+        typeDeferTap = false
         if (dbl) {
             // Ketuk dua kali: pilih satu kata.
             val (a, b) = wordAt(tt.text, off)
@@ -3651,12 +3836,25 @@ class InkView(context: Context) : View(context) {
         } else {
             typeWord = false
             typeAnchorOff = off
-            onTypeCursor?.invoke(off, off)
+            val lo = min(selA, selB)
+            val hi = max(selA, selB)
+            // Di dalam pilihan: pilihan tetap dulu (tekan lama memunculkan menu); kursor pindah saat jari diangkat.
+            if (lo < hi && off in lo..hi) typeDeferTap = true else onTypeCursor?.invoke(off, off)
+            armSelectionLongPress()
         }
     }
 
     private fun typeMove(x: Float, y: Float) {
+        if (pinDrag != 0) {
+            if (!typeMoved && hypot(x - downX, y - downY) < touchSlop / 2f) return
+            typeMoved = true
+            onTypeCursor?.invoke(pinFixed, typeOffsetAt(x, y + pinOffY))
+            return
+        }
+        if (selLong) return
         if (!typeMoved && hypot(x - downX, y - downY) < touchSlop) return
+        disarmSelectionLongPress()
+        typeDeferTap = false
         typeMoved = true
         if (typeCheckAt >= 0) {
             // Diseret dari kotak centang: jadi blok pilihan biasa.
@@ -3673,6 +3871,21 @@ class InkView(context: Context) : View(context) {
     }
 
     private fun typeUp() {
+        disarmSelectionLongPress()
+        if (pinDrag != 0) {
+            pinDrag = 0
+            // Selesai menyeret pin: menu tindakan muncul lagi di dekat pilihan.
+            reportTypeMenu()
+            return
+        }
+        if (selLong) {
+            selLong = false
+            return
+        }
+        if (typeDeferTap) {
+            typeDeferTap = false
+            if (!typeMoved) onTypeCursor?.invoke(typeAnchorOff, typeAnchorOff)
+        }
         val check = typeCheckAt
         typeCheckAt = -1
         if (check >= 0) {
@@ -3925,6 +4138,12 @@ class InkView(context: Context) : View(context) {
             canvas.drawLine(x, top, x, bottom, typePaint)
         }
         canvas.restore()
+        if (a < b && tt !is CellTarget) {
+            typePins(lay, a, b)
+            pinsFor = 1
+            drawPin(canvas, pinA[0], pinA[1], pinA[2])
+            drawPin(canvas, pinB[0], pinB[1], pinB[2])
+        }
         reportAnchor(typeBox, typeMatrix, lift)
     }
 
@@ -6340,11 +6559,38 @@ class InkView(context: Context) : View(context) {
         reportPdfSelection()
     }
 
+    /** Letak pin teks PDF di layar dari titik halaman. */
+    private fun pdfPinAt(x: Float, top: Float, bottom: Float, out: FloatArray) {
+        pinPts[0] = x; pinPts[1] = top; pinPts[2] = x; pinPts[3] = bottom
+        viewMatrix.mapPoints(pinPts)
+        out[0] = pinPts[2]
+        out[1] = pinPts[3]
+        out[2] = hypot(pinPts[2] - pinPts[0], pinPts[3] - pinPts[1])
+    }
+
     private fun pdfDown(e: MotionEvent, i: Int, stylus: Boolean) {
         activePointer = e.getPointerId(i)
         activeIsFinger = !stylus
         downX = e.getX(i)
         downY = e.getY(i)
+        selLong = false
+        pinDrag = 0
+        if (pinsFor == 2 && !pdfFormMode) {
+            val pin = pinHit(downX, downY)
+            val cur = pdfSelectionRange()
+            if (pin != 0 && cur != null) {
+                mode = Mode.PDFSEL
+                pinDrag = pin
+                pdfAnchor = if (pin == 1) cur.last else cur.first
+                pdfPrevFrom = pdfSelFrom
+                pdfPrevTo = pdfSelTo
+                pdfDragging = true
+                val p = if (pin == 1) pinA else pinB
+                pinOffY = (p[1] - p[2] / 2f) - downY
+                onSelectionMenuHide?.invoke()
+                return
+            }
+        }
         val pp = toPage(downX, downY)
         if (pdfFormMode) {
             val pad = 6f / scale
@@ -6364,6 +6610,8 @@ class InkView(context: Context) : View(context) {
             pdfDragging = false
             pdfPrevFrom = pdfSelFrom
             pdfPrevTo = pdfSelTo
+            // Tekan lama pada teks yang sudah terpilih: munculkan menu tindakannya.
+            if (pdfSelectionRange()?.contains(hit) == true) armSelectionLongPress()
             return
         }
         if (layer == null || layer.n == 0) post { onPdfNoText?.invoke() }
@@ -6374,10 +6622,12 @@ class InkView(context: Context) : View(context) {
     private fun pdfMove(e: MotionEvent) {
         val i = e.findPointerIndex(activePointer)
         if (i < 0) return
+        if (selLong) return
         if (!pdfDragging && hypot(e.getX(i) - downX, e.getY(i) - downY) < touchSlop) return
+        if (!pdfDragging) disarmSelectionLongPress()
         pdfDragging = true
         val layer = pdfLayer ?: return
-        val pp = toPage(e.getX(i), e.getY(i))
+        val pp = toPage(e.getX(i), e.getY(i) + (if (pinDrag != 0) pinOffY else 0f))
         val c = layer.charAt(pp.x, pp.y) ?: return
         if (pdfSelFrom != pdfAnchor || pdfSelTo != c) {
             pdfSelFrom = pdfAnchor
@@ -6387,6 +6637,21 @@ class InkView(context: Context) : View(context) {
     }
 
     private fun pdfUp(commit: Boolean) {
+        disarmSelectionLongPress()
+        if (selLong) {
+            selLong = false
+            pdfDragging = false
+            invalidate()
+            return
+        }
+        if (pinDrag != 0) {
+            pinDrag = 0
+            pdfDragging = false
+            invalidate()
+            reportPdfSelection()
+            onPdfMenu?.invoke(true)
+            return
+        }
         val layer = pdfLayer
         if (!commit || layer == null) {
             pdfCancelDrag()
@@ -6408,6 +6673,9 @@ class InkView(context: Context) : View(context) {
     }
 
     private fun pdfCancelDrag() {
+        disarmSelectionLongPress()
+        selLong = false
+        pinDrag = 0
         if (mode == Mode.PDFSEL && pdfDragging) {
             pdfSelFrom = pdfPrevFrom
             pdfSelTo = pdfPrevTo
@@ -6609,13 +6877,17 @@ class InkView(context: Context) : View(context) {
                 pdfPaint.style = Paint.Style.FILL
                 pdfPaint.color = (accentColor and 0x00FFFFFF) or 0x3D000000
                 for (rc in layer.rects(r.first, r.last)) canvas.drawRect(rc, pdfPaint)
-                // Pegangan kecil di awal dan akhir pilihan.
-                pdfPaint.color = accentColor
-                val rad = 4f * density / scale
+                // Pin penanda di awal dan akhir pilihan: bisa diseret untuk memperluas atau mempersempit pilihan.
                 val rs = layer.rects(r.first, r.last)
                 if (rs.isNotEmpty()) {
-                    canvas.drawCircle(rs.first().left, rs.first().top, rad, pdfPaint)
-                    canvas.drawCircle(rs.last().right, rs.last().bottom, rad, pdfPaint)
+                    pdfPinAt(rs.first().left, rs.first().top, rs.first().bottom, pinA)
+                    pdfPinAt(rs.last().right, rs.last().top, rs.last().bottom, pinB)
+                    pinsFor = 2
+                    canvas.save()
+                    canvas.concat(inverseMatrix)
+                    drawPin(canvas, pinA[0], pinA[1], pinA[2])
+                    drawPin(canvas, pinB[0], pinB[1], pinB[2])
+                    canvas.restore()
                 }
             }
         }
@@ -8449,6 +8721,7 @@ class InkView(context: Context) : View(context) {
 
     private fun startPan(e: MotionEvent, i: Int) {
         panTapAny = false
+        if (pinsFor != 0) onSelectionMenuHide?.invoke()
         if (!cacheValid) renderCache()
         pageBox(clampBox)
         panKeepLeft = clampBox.left
@@ -8470,6 +8743,7 @@ class InkView(context: Context) : View(context) {
 
     private fun startZoom(e: MotionEvent, skip: Int) {
         if (!measureFocus(e, skip)) return
+        if (pinsFor != 0) onSelectionMenuHide?.invoke()
         if (!cacheValid) renderCache()
         startScale = scale
         startTx = tx

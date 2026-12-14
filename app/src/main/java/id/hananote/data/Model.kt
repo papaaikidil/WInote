@@ -144,6 +144,8 @@ sealed class PageItem(val x: Float, val y: Float, val w: Float, val h: Float, va
     var anim: SlideAnim? = null
     /** Dikunci: tidak bisa digeser, diubah ukurannya, diputar, atau terhapus penghapus (isinya tetap bisa disunting). */
     var locked: Boolean = false
+    /** Teks ketik di sekitarnya mengalir minggir (seperti "Wrap text: Square" di Word). */
+    var wrap: Boolean = false
 
     /** Salinan dengan satu bekas penghapus lembut tambahan ([m] dalam koordinat isi benda). */
     fun withMask(m: Stroke): PageItem = placed(x, y, w, h).also { it.masks = masks.orEmpty() + m }
@@ -162,6 +164,7 @@ sealed class PageItem(val x: Float, val y: Float, val w: Float, val h: Float, va
         masks = src.masks
         anim = src.anim
         locked = src.locked
+        wrap = src.wrap
         return this
     }
 
@@ -1465,6 +1468,8 @@ data class Book(
     val locked: Boolean = false,
     /** Latar di dalam buku ([Backdrop]); kosong = sama dengan latar rak. */
     val backdrop: String = "",
+    /** Keterangan singkat isi buku, tampil di kepala layar isi buku. */
+    val desc: String = "",
 )
 
 data class Note(
@@ -1484,6 +1489,8 @@ data class Note(
     val pageNumbers: String = "",
     /** Dikunci: dibuka dengan sidik jari/wajah atau PIN HP; isi dan gambar kecilnya disembunyikan. */
     val locked: Boolean = false,
+    /** Header dan footer tiap halaman (lihat [HeadFootSpec]); kosong = tanpa. */
+    val headFoot: String = "",
 )
 
 /**
@@ -1848,6 +1855,11 @@ class TextItem(
     fun withBox(x: Float, width: Float) = keep(TextItem(x, y, width, text, size, color, font, align, runs, linePitch))
     /** Tata letak teks yang sudah dihitung, disimpan supaya tidak dihitung ulang tiap bingkai. */
     @Volatile var layout: StaticLayout? = null
+    /**
+     * Benda di halaman yang harus dihindari teks ini (l, t, r, b berurutan, satuan halaman); diisi saat halaman
+     * digambar ([id.hananote.ink.TextWrap]), tidak disimpan.
+     */
+    @Volatile var wrapRects: FloatArray? = null
 }
 
 /** Isi satu halaman: goresan, teks, dan benda tempelan. Daftar ini diubah langsung oleh kanvas. */
@@ -1914,5 +1926,46 @@ class StrokeBuilder(val tool: Tool, val color: Int, val width: Float) {
 
     fun build() = Stroke(tool, color, width, xs.copyOf(size), ys.copyOf(size), ps.copyOf(size)).also {
         if (size > 0 && ts[0] > 0L) it.times = ts.copyOf(size)
+    }
+}
+
+
+/**
+ * Header (atas) dan footer (bawah) tiap halaman catatan. [headAlign]/[footAlign]: 0 kiri, 1 tengah, 2 kanan.
+ * Isinya boleh memakai {judul}, {tanggal}, {hal}, dan {jumlah}.
+ */
+data class HeadFootSpec(
+    val head: String = "",
+    val foot: String = "",
+    val headAlign: Int = 0,
+    val footAlign: Int = 2,
+    val line: Boolean = true,
+    val skipFirst: Boolean = false,
+    val size: Float = 9f,
+) {
+    val empty: Boolean get() = head.isBlank() && foot.isBlank()
+
+    fun encode(): String = org.json.JSONObject()
+        .put("h", head).put("f", foot).put("ha", headAlign).put("fa", footAlign)
+        .put("l", line).put("s1", skipFirst).put("sz", size.toDouble()).toString()
+
+    /** Isi header/footer halaman ke-[index] (mulai 0) dari [total] halaman. */
+    fun fill(text: String, title: String, index: Int, total: Int, date: String): String =
+        text.replace("{judul}", title).replace("{tanggal}", date)
+            .replace("{hal}", (index + 1).toString()).replace("{jumlah}", total.toString())
+
+    companion object {
+        val ALIGNS = listOf("Kiri", "Tengah", "Kanan")
+
+        fun decode(s: String): HeadFootSpec? {
+            if (s.isBlank()) return null
+            return runCatching {
+                val o = org.json.JSONObject(s)
+                HeadFootSpec(
+                    o.optString("h", ""), o.optString("f", ""), o.optInt("ha", 0).coerceIn(0, 2), o.optInt("fa", 2).coerceIn(0, 2),
+                    o.optBoolean("l", true), o.optBoolean("s1", false), o.optDouble("sz", 9.0).toFloat().coerceIn(6f, 20f),
+                )
+            }.getOrNull()?.takeIf { !it.empty }
+        }
     }
 }

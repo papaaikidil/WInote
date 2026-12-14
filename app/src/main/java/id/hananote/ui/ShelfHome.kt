@@ -3,6 +3,8 @@
 package id.hananote.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.border
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.material3.AlertDialog
@@ -113,6 +115,12 @@ internal fun ShelfHeader(
     trailing: @Composable RowScope.() -> Unit,
     bottom: @Composable () -> Unit,
     onMeasured: (Int, Int) -> Unit = { _, _ -> },
+    /** Warna tulisan sapaan (atau judul buku); bawaannya putih. */
+    textColor: Color = Color.White,
+    /** Tombol di kiri atas (mis. kembali), menggantikan nama aplikasi. */
+    leading: (@Composable () -> Unit)? = null,
+    editLabel: String = "Ubah sapaan",
+    editDescription: String = "Sapaan, tahan lama untuk mengubah",
 ) {
     val cs = MaterialTheme.colorScheme
     val top = lerp(cs.primary, Color.Black, 0.12f)
@@ -177,7 +185,8 @@ internal fun ShelfHeader(
         Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp)) {
             Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
                 CompositionLocalProvider(LocalContentColor provides Color.White) {
-                    if (showBrand) {
+                    leading?.invoke()
+                    if (showBrand && leading == null) {
                         Text("WInote", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     }
                     Spacer(Modifier.weight(1f))
@@ -190,22 +199,22 @@ internal fun ShelfHeader(
                     .clip(RoundedCornerShape(12.dp))
                     .combinedClickable(
                         onClickLabel = null,
-                        onLongClickLabel = "Ubah sapaan",
+                        onLongClickLabel = editLabel,
                         onLongClick = onEditGreeting,
                         onClick = {},
                     )
-                    .semantics { contentDescription = "Sapaan, tahan lama untuk mengubah" },
+                    .semantics { contentDescription = editDescription },
             ) {
                 Text(
                     greeting,
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White,
+                    color = textColor,
                 )
                 if (subtitle.isNotBlank()) Text(
                     subtitle,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.92f),
+                    color = textColor.copy(alpha = 0.92f),
                 )
             }
             Spacer(Modifier.height(18.dp))
@@ -215,16 +224,32 @@ internal fun ShelfHeader(
     }
 }
 
-/** Ubah sapaan dan kalimat di bawahnya; kosongkan sapaan untuk sapaan otomatis menurut jam. */
+/** Pilihan warna tulisan sapaan (0 = putih bawaan). */
+internal val GREETING_COLORS = listOf(
+    0 to "Putih",
+    0xFF1F2430.toInt() to "Hitam",
+    0xFFFFF3C4.toInt() to "Krem",
+    0xFFFFD54F.toInt() to "Kuning",
+    0xFFFFB3C7.toInt() to "Merah muda",
+    0xFF1B5E20.toInt() to "Hijau tua",
+    0xFF0D3B66.toInt() to "Biru tua",
+)
+
+/** Warna tulisan sapaan dari pengaturan (0 = putih). */
+internal fun greetingColor(argb: Int): Color = if (argb == 0) Color.White else Color(argb)
+
+/** Ubah sapaan, kalimat di bawahnya, dan warnanya; kosongkan sapaan untuk sapaan otomatis menurut jam. */
 @Composable
-internal fun GreetingDialog(greeting: String, subtitle: String, onDismiss: () -> Unit, onSave: (String, String) -> Unit) {
+internal fun GreetingDialog(greeting: String, subtitle: String, color: Int, onDismiss: () -> Unit, onSave: (String, String, Int) -> Unit) {
     var g by remember { mutableStateOf(greeting) }
     var sub by remember { mutableStateOf(subtitle) }
+    var col by remember { mutableStateOf(color) }
+    var free by remember { mutableStateOf(color != 0 && GREETING_COLORS.none { it.first == color }) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Ubah sapaan") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = g, onValueChange = { g = it.take(60) },
                     label = { Text("Sapaan") },
@@ -239,20 +264,83 @@ internal fun GreetingDialog(greeting: String, subtitle: String, onDismiss: () ->
                     maxLines = 3,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                Text("Warna tulisan", style = MaterialTheme.typography.labelLarge)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    GREETING_COLORS.forEach { (argb, name) ->
+                        val on = !free && col == argb
+                        Box(
+                            Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(greetingColor(argb))
+                                .border(if (on) 3.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape)
+                                .clickable { col = argb; free = false }
+                                .semantics { contentDescription = "Warna $name" },
+                        )
+                    }
+                    Box(
+                        Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(Brush.sweepGradient(listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)))
+                            .border(if (free) 3.dp else 1.dp, if (free) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape)
+                            .clickable { free = !free }
+                            .semantics { contentDescription = "Warna bebas" },
+                    )
+                }
+                if (free) {
+                    AccentPalette(
+                        color = if (col == 0) 0xFFFFFFFF.toInt() else col,
+                        onChange = { c -> col = c or 0xFF000000.toInt() },
+                    )
+                }
+                // Contoh tulisan di atas warna hijau kepala beranda.
+                Box(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                        .background(Brush.verticalGradient(listOf(lerp(MaterialTheme.colorScheme.primary, Color.Black, 0.12f), lerp(MaterialTheme.colorScheme.primary, Color.White, 0.40f))))
+                        .padding(12.dp),
+                ) {
+                    Text(g.ifBlank { shelfGreeting() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = greetingColor(col))
+                }
                 Text(
-                    "Biarkan sapaan kosong supaya otomatis: Selamat pagi, siang, sore, atau malam menurut jam.",
+                    "Biarkan sapaan kosong supaya otomatis: Selamat pagi, siang, sore, atau malam menurut jam. Warnanya juga dipakai judul di dalam buku.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(g.trim(), sub.trim()) }) { Text("Simpan") } },
+        confirmButton = { TextButton(onClick = { onSave(g.trim(), sub.trim(), col) }) { Text("Simpan") } },
         dismissButton = {
             Row {
-                TextButton(onClick = { onSave("", "") }) { Text("Bawaan") }
+                TextButton(onClick = { onSave("", "", 0) }) { Text("Bawaan") }
                 TextButton(onClick = onDismiss) { Text("Batal") }
             }
         },
+    )
+}
+
+/** Ubah keterangan singkat isi buku (tampil di bawah judul buku). */
+@Composable
+internal fun BookDescDialog(title: String, desc: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var d by remember { mutableStateOf(desc) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Keterangan buku") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                OutlinedTextField(
+                    value = d, onValueChange = { d = it.take(200) },
+                    label = { Text("Buku ini tentang apa?") },
+                    placeholder = { Text("Mis. Catatan kuliah semester 3") },
+                    minLines = 2,
+                    maxLines = 4,
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Keterangan buku" },
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(d.trim()) }) { Text("Simpan") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
     )
 }
 

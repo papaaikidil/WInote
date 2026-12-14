@@ -78,6 +78,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import id.hananote.data.HighlighterColors
 import id.hananote.data.PageNumberSpec
+import id.hananote.data.HeadFootSpec
 import id.hananote.ink.PdfField
 import id.hananote.ink.PdfFieldBox
 import java.io.File
@@ -438,6 +439,91 @@ internal fun PageNumbersDialog(c: EditorController, onDismiss: () -> Unit) {
             }) { Text("Simpan") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
+    )
+}
+
+/** Header (atas) dan footer (bawah) tiap halaman catatan. */
+@Composable
+internal fun HeadFootDialog(c: EditorController, onDismiss: () -> Unit) {
+    val cur = c.headFootSpec
+    var head by remember { mutableStateOf(cur?.head ?: "{judul}") }
+    var foot by remember { mutableStateOf(cur?.foot ?: "{tanggal}") }
+    var headAlign by remember { mutableIntStateOf(cur?.headAlign ?: 0) }
+    var footAlign by remember { mutableIntStateOf(cur?.footAlign ?: 2) }
+    var line by remember { mutableStateOf(cur?.line ?: true) }
+    var skip by remember { mutableStateOf(cur?.skipFirst ?: false) }
+    var big by remember { mutableStateOf((cur?.size ?: 9f) > 10f) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Header & footer") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = head,
+                    onValueChange = { head = it.replace("\n", " ").take(120) },
+                    label = { Text("Header (atas)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Isi header" },
+                )
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    HeadFootSpec.ALIGNS.forEachIndexed { i, a -> ToolChip(selected = headAlign == i, onClick = { headAlign = i }, label = { Text(a) }) }
+                }
+                OutlinedTextField(
+                    value = foot,
+                    onValueChange = { foot = it.replace("\n", " ").take(120) },
+                    label = { Text("Footer (bawah)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Isi footer" },
+                )
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    HeadFootSpec.ALIGNS.forEachIndexed { i, a -> ToolChip(selected = footAlign == i, onClick = { footAlign = i }, label = { Text(a) }) }
+                }
+                Text("Sisipkan isian otomatis:", style = MaterialTheme.typography.labelLarge)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("{judul}" to "Judul", "{tanggal}" to "Tanggal", "{hal}" to "No. halaman", "{jumlah}" to "Jumlah hal.").forEach { (tag, name) ->
+                        ToolChip(selected = false, onClick = { foot = (foot.trimEnd() + " " + tag).trim() }, label = { Text("+ $name") })
+                    }
+                }
+                Text(
+                    "Tombol di atas menambah isian ke footer; ketik sendiri {judul}, {tanggal}, {hal}, atau {jumlah} di header bila perlu.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toggleable(value = line, role = Role.Switch, onValueChange = { line = it }),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Garis pemisah", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    Switch(checked = line, onCheckedChange = null)
+                }
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toggleable(value = skip, role = Role.Switch, onValueChange = { skip = it }),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Halaman pertama (sampul) tanpa header & footer", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    Switch(checked = skip, onCheckedChange = null)
+                }
+                ToolChip(selected = big, onClick = { big = !big }, label = { Text("Huruf besar") })
+                HorizontalDivider()
+                Text(
+                    "Tampil di tiap halaman catatan ini, ikut ekspor PDF/gambar dan cetak. Bila nomor halaman ada di pojok yang sama, pilih perataan lain supaya tidak bertumpuk.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                c.setHeadFoot(HeadFootSpec(head.trim(), foot.trim(), headAlign, footAlign, line, skip, if (big) 11f else 9f))
+                onDismiss()
+            }) { Text("Simpan") }
+        },
+        dismissButton = {
+            Row {
+                if (cur != null) TextButton(onClick = { c.setHeadFoot(null); onDismiss() }) { Text("Matikan") }
+                TextButton(onClick = onDismiss) { Text("Batal") }
+            }
+        },
     )
 }
 

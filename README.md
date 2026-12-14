@@ -2108,3 +2108,12 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 ## Perubahan 0.1.207
 
 - **Pas-foto latar beranda**: setelah memilih foto, muncul layar untuk menggeser dan mencubit foto di dalam bingkai berbentuk kepala beranda, lalu *Terapkan*. Yang tampak di bingkai itulah yang disimpan (putaran EXIF ikut diperhatikan). Bagian bawah ditandai karena akan memudar.
+
+## Perubahan 0.1.208
+
+- **Warna sapaan**: di dialog Ubah sapaan ada pilihan warna tulisan (7 warna siap pakai + palet bebas). Warnanya juga dipakai judul di dalam buku.
+- **Kepala bergambar di dalam buku**: layar isi buku memakai kepala seperti beranda (foto latar beranda atau gambar bawaan), judul buku besar, dan **keterangan buku** di bawahnya (tahan lama judul atau menu ⋮ → Ubah keterangan buku).
+- **Pin penanda pilihan teks**: saat memilih kata (teks ketik maupun teks PDF) muncul dua pin di awal dan akhir pilihan yang bisa diseret. Tekan lama pilihan memunculkan menu tindakan di dekatnya (teks ketik: Potong, Salin, Tempel, Pilih semua; PDF: Stabilo, Garis bawah, Coret, Salin, dst.).
+- **Lampiran**: Sisipkan → Lampiran menyimpan berkas apa saja di catatan; diketuk untuk dibuka dengan aplikasi lain.
+- **Header & footer**: Halaman → Header & footer, dengan isian otomatis {judul}, {tanggal}, {hal}, {jumlah}; ikut ekspor dan cetak.
+- **Teks minggir di sekitar gambar** (seperti Wrap Text di Word): foto baru otomatis membuat teks ketik di sekitarnya minggir; bisa dinyalakan/dimatikan per gambar lewat tombol *Teks minggir* saat gambar dipilih.

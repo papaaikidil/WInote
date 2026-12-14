@@ -518,6 +518,72 @@ object InkRenderer {
 
     private val numberPaint = ThreadLocal.withInitial { TextPaint(Paint.ANTI_ALIAS_FLAG) }
 
+    /** Header dan footer catatan yang sedang dibuka: diisi penyunting (id halaman → teks atas, teks bawah). */
+    object HeadFoot {
+        private class Entry(val spec: id.hananote.data.HeadFootSpec, val labels: Map<String, Pair<String, String>>)
+
+        private val owners = java.util.IdentityHashMap<Any, Entry>()
+        @Volatile private var byPage: Map<String, Triple<id.hananote.data.HeadFootSpec, String, String>> = emptyMap()
+
+        fun set(owner: Any, spec: id.hananote.data.HeadFootSpec?, labels: Map<String, Pair<String, String>>) = synchronized(owners) {
+            if (spec == null || labels.isEmpty()) owners.remove(owner) else owners[owner] = Entry(spec, labels)
+            rebuild()
+        }
+
+        fun labelsOf(owner: Any): Map<String, Pair<String, String>> = synchronized(owners) { owners[owner]?.labels ?: emptyMap() }
+
+        fun clear(owner: Any) = synchronized(owners) {
+            owners.remove(owner)
+            rebuild()
+        }
+
+        fun at(pageId: String): Triple<id.hananote.data.HeadFootSpec, String, String>? = byPage[pageId]
+
+        private fun rebuild() {
+            val m = HashMap<String, Triple<id.hananote.data.HeadFootSpec, String, String>>()
+            for (e in owners.values) for ((page, hf) in e.labels) m[page] = Triple(e.spec, hf.first, hf.second)
+            byPage = m
+        }
+    }
+
+    private fun drawHeadFoot(c: Canvas, page: PageMeta, dark: Boolean) {
+        val (spec, head, foot) = HeadFoot.at(page.id) ?: return
+        val tp = numberPaint.get()!!
+        tp.reset()
+        tp.isAntiAlias = true
+        tp.textSize = spec.size
+        tp.color = if (dark) 0xCCFFFFFF.toInt() else 0xCC33415C.toInt()
+        tp.typeface = android.graphics.Typeface.DEFAULT
+        val margin = maxOf(18f, spec.size * 2.2f)
+        val maxW = page.width - margin * 2
+        fun xFor(text: String, align: Int): Float {
+            val w = tp.measureText(text)
+            return when (align) {
+                1 -> (page.width - w) / 2f
+                2 -> page.width - margin - w
+                else -> margin
+            }
+        }
+        if (head.isNotBlank()) {
+            val shown = TextUtils.ellipsize(head, tp, maxW, TextUtils.TruncateAt.END).toString()
+            val y = margin + spec.size * 0.4f
+            c.drawText(shown, xFor(shown, spec.headAlign), y, tp)
+            if (spec.line) {
+                tp.strokeWidth = 0.6f
+                c.drawLine(margin, y + spec.size * 0.6f, page.width - margin, y + spec.size * 0.6f, tp)
+            }
+        }
+        if (foot.isNotBlank()) {
+            val shown = TextUtils.ellipsize(foot, tp, maxW, TextUtils.TruncateAt.END).toString()
+            val y = page.height - margin + spec.size * 0.35f
+            c.drawText(shown, xFor(shown, spec.footAlign), y, tp)
+            if (spec.line) {
+                tp.strokeWidth = 0.6f
+                c.drawLine(margin, y - spec.size * 1.3f, page.width - margin, y - spec.size * 1.3f, tp)
+            }
+        }
+    }
+
     private fun drawPageNumber(c: Canvas, page: PageMeta, paint: Paint, dark: Boolean) {
         val (spec, label) = PageNumbers.at(page.id) ?: return
         val tp = numberPaint.get()!!
@@ -556,6 +622,7 @@ object InkRenderer {
         val dark = isDark(tone)
         lightPaper.set(!dark)
         drawPageNumber(canvas, page, paint, dark)
+        drawHeadFoot(canvas, page, dark)
         paint.reset()
         paint.isAntiAlias = true
         paint.style = Paint.Style.FILL
@@ -636,12 +703,31 @@ object InkRenderer {
             s.setSpan(LinePitchSpan(pitch), 0, s.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
             body = s
         }
-        val l = aligned(StaticLayout.Builder.obtain(body, 0, body.length, p, w), t.align)
-            .setLineSpacing(0f, if (pitch > 0f) 1f else 1.15f)
-            .setIncludePad(false)
-            .build()
+        val wrap = t.wrapRects?.takeIf { it.size >= 4 }
+        if (wrap != null) {
+            // Baris yang sama sekali tidak muat di samping benda turun ke bawah benda itu.
+            val s = body as? SpannableString ?: SpannableString(body)
+            s.setSpan(TextWrap.PushSpan(t.y, t.x, t.x + t.width, wrap, TextWrap.minWidth(t), TextWrap.gap(t), pitch), 0, s.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
+            body = s
+        }
+        var l = buildText(body, p, w, t, pitch, null, null)
+        if (wrap != null) {
+            // Lekukan kiri/kanan tiap baris dihitung dari letak baris sebelumnya, diulang supaya letaknya mantap.
+            repeat(2) {
+                val ind = TextWrap.indents(t, l, p, wrap, w) ?: return@repeat
+                l = buildText(body, p, w, t, pitch, ind.first, ind.second)
+            }
+        }
         t.layout = l
         return l
+    }
+
+    private fun buildText(body: CharSequence, p: TextPaint, w: Int, t: TextItem, pitch: Float, left: IntArray?, right: IntArray?): StaticLayout {
+        val b = aligned(StaticLayout.Builder.obtain(body, 0, body.length, p, w), t.align)
+            .setLineSpacing(0f, if (pitch > 0f) 1f else 1.15f)
+            .setIncludePad(false)
+        if (left != null && right != null) b.setIndents(left, right)
+        return b.build()
     }
 
     /**
@@ -1131,7 +1217,7 @@ object InkRenderer {
                     isUnderlineText = true
                 }
                 val pad = item.h * 0.45f
-                val glyph = if (id.hananote.data.InternalLink.isInternal(item.url)) "📄 " else "🔗 "
+                val glyph = if (Attachments.isFile(item.url)) "📎 " else if (id.hananote.data.InternalLink.isInternal(item.url)) "📄 " else "🔗 "
                 val shown = TextUtils.ellipsize(glyph + item.label, tp, item.w - pad * 2, TextUtils.TruncateAt.END)
                 val baseline = t + item.h / 2f - (tp.descent() + tp.ascent()) / 2f
                 c.drawText(shown, 0, shown.length, l + pad, baseline, tp)
@@ -1415,6 +1501,7 @@ object InkRenderer {
     ) {
         val n = ss.size + ts.size + its.size
         if (n == 0) return
+        TextWrap.update(ts, its)
         val box = layerBox.get() ?: RectF()
         // Kuas penghapus lembut memudarkan isi di bawahnya, bukan kertasnya: isi digambar di lapisan sendiri.
         val soft = vectorSafe.get() != true && ss.any { it.tool == Tool.ERASER }

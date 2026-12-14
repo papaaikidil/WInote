@@ -777,6 +777,18 @@ class Repository private constructor(context: Context) {
     fun wordInfo(noteId: String): JSONObject? =
         File(File(notesRoot, noteId), WORD_INFO).takeIf { it.exists() }?.let { runCatching { JSONObject(it.readText()) }.getOrNull() }
 
+    /** Simpan header/footer catatan [id] (kosong = tanpa). */
+    fun setHeadFoot(id: String, spec: String) = synchronized(lock) {
+        _notes.value = _notes.value.map { if (it.id == id) it.copy(headFoot = spec, updated = System.currentTimeMillis()) else it }
+        saveNotes()
+    }
+
+    /** Simpan keterangan buku [id]. */
+    fun setBookDesc(id: String, desc: String) = synchronized(lock) {
+        _books.value = _books.value.map { if (it.id == id) it.copy(desc = desc.trim(), updated = System.currentTimeMillis()) else it }
+        saveBooks()
+    }
+
     /** Simpan pengaturan nomor halaman catatan [id] (kosong = tanpa nomor). */
     fun setPageNumbers(id: String, spec: String) = synchronized(lock) {
         _notes.value = _notes.value.map { if (it.id == id) it.copy(pageNumbers = spec) else it }
@@ -1779,6 +1791,7 @@ class Repository private constructor(context: Context) {
             parent = o.optString("parent", ""),
             locked = o.optBoolean("locked", false),
             backdrop = o.optString("backdrop", ""),
+            desc = o.optString("desc", ""),
         )
     }.getOrNull()
 
@@ -1790,6 +1803,7 @@ class Repository private constructor(context: Context) {
             art = o.optString("art", ""),
             pageNumbers = o.optString("pageNumbers", ""),
             locked = o.optBoolean("locked", false),
+            headFoot = o.optString("headFoot", ""),
         )
     }.getOrNull()
 
@@ -1800,6 +1814,7 @@ class Repository private constructor(context: Context) {
             .apply { if (b.parent.isNotBlank()) put("parent", b.parent) }
             .apply { if (b.locked) put("locked", true) }
             .apply { if (b.backdrop.isNotBlank()) put("backdrop", b.backdrop) }
+            .apply { if (b.desc.isNotBlank()) put("desc", b.desc) }
 
     private fun noteJson(n: Note): JSONObject =
         JSONObject().put("id", n.id).put("bookId", n.bookId).put("title", n.title)
@@ -1808,6 +1823,7 @@ class Repository private constructor(context: Context) {
             .apply { if (n.art.isNotEmpty()) put("art", n.art) }
             .apply { if (n.pageNumbers.isNotEmpty()) put("pageNumbers", n.pageNumbers) }
             .apply { if (n.locked) put("locked", true) }
+            .apply { if (n.headFoot.isNotEmpty()) put("headFoot", n.headFoot) }
 
     private fun parseBooks(f: File): List<Book> = readArray(f).mapNotNull { bookFrom(it) }
 
@@ -2011,6 +2027,7 @@ object PageIO {
             writeAnims(out, content)
             writeLocks(out, content)
             writeAudioMarks(out, content)
+            writeWraps(out, content)
         }
         if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
     }
@@ -2047,6 +2064,25 @@ object PageIO {
         content.strokes.forEachIndexed { i, s -> if (s.locked) { out.writeByte(0); out.writeLong(i.toLong()) } }
         content.texts.forEachIndexed { i, t -> if (t.locked) { out.writeByte(1); out.writeLong(i.toLong()) } }
         content.items.forEach { if (it.locked) { out.writeByte(2); out.writeLong(it.id) } }
+    }
+
+    /** Penanda bagian benda yang dihindari teks ("WRP1"), paling akhir; versi lama mengabaikannya. */
+    private const val WRAPS = 0x57525031
+
+    private fun writeWraps(out: DataOutputStream, content: PageContent) {
+        val n = content.items.count { it.wrap }
+        if (n == 0) return
+        out.writeInt(WRAPS)
+        out.writeInt(n)
+        content.items.forEach { if (it.wrap) out.writeLong(it.id) }
+    }
+
+    private fun readWrapsBody(inp: DataInputStream, items: List<PageItem>) {
+        val n = inp.readInt()
+        if (n < 0 || n > 10_000_000) return
+        val byId = HashMap<Long, PageItem>()
+        for (it in items) byId[it.id] = it
+        repeat(n) { byId[inp.readLong()]?.wrap = true }
     }
 
     /** Penanda bagian rekaman rapat ("AUD1"): goresan yang ditulis sambil merekam beserta detik rekamannya. */
@@ -2098,18 +2134,19 @@ object PageIO {
         }
     }
 
-    /** Bagian-bagian tambahan di ujung berkas: animasi slide lalu benda terkunci; masing-masing boleh tidak ada. */
+    /** Bagian-bagian tambahan di ujung berkas (animasi, kunci, rekaman, benda dihindari teks); masing-masing boleh tidak ada. */
     private fun readTail(inp: DataInputStream, strokes: List<Stroke>, texts: List<TextItem>, items: List<PageItem>) {
         var marker = try { inp.readInt() } catch (_: java.io.EOFException) { return }
-        if (marker == ANIMS) {
-            readAnimsBody(inp, strokes, texts, items)
+        while (true) {
+            when (marker) {
+                ANIMS -> readAnimsBody(inp, strokes, texts, items)
+                LOCKS -> readLocksBody(inp, strokes, texts, items)
+                AUDS -> if (runCatching { readAudioBody(inp, strokes) }.isFailure) return
+                WRAPS -> if (runCatching { readWrapsBody(inp, items) }.isFailure) return
+                else -> return
+            }
             marker = try { inp.readInt() } catch (_: java.io.EOFException) { return }
         }
-        if (marker == LOCKS) {
-            readLocksBody(inp, strokes, texts, items)
-            marker = try { inp.readInt() } catch (_: java.io.EOFException) { return }
-        }
-        if (marker == AUDS) runCatching { readAudioBody(inp, strokes) }
     }
 
     private fun readAnimsBody(inp: DataInputStream, strokes: List<Stroke>, texts: List<TextItem>, items: List<PageItem>) {
