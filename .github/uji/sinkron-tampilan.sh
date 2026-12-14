@@ -157,12 +157,19 @@ lihat 1-A-beranda
 # ---------- 2. perangkat lain mengubah tampilan (awan lebih baru), foto lokal hilang ----------
 adb shell "run-as $PKG cat files/uji-awan/tampilan.json" < /dev/null > /tmp/t.json
 python3 - <<'PY'
-import json
+import json, time
 o = json.load(open('/tmp/t.json'))
-o['stamp'] = 99999999999999
+now = int(time.time() * 1000)
+o.setdefault('t', {})
+# Perangkat lain hanya mengubah sapaan, warnanya, dan tampilan daftar; ia tidak punya foto latar.
 o['v']['sapaan'] = 'Halo dari perangkat lain'
 o['v']['sapaan_warna'] = -10496
 o['v']['rak_daftar'] = True
+o['v'].pop('kepala_beranda', None)
+o['t'].pop('kepala_beranda', None)
+for k in ('sapaan', 'sapaan_warna', 'rak_daftar'):
+    o['t'][k] = now
+o['stamp'] = now
 json.dump(o, open('/tmp/t2.json', 'w'))
 PY
 adb push /tmp/t2.json /data/local/tmp/t2.json >/dev/null

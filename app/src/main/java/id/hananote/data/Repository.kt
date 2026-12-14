@@ -540,10 +540,16 @@ class Repository private constructor(context: Context) {
         return v
     }
 
+    /** Waktu ubah tiap pengaturan tampilan di perangkat ini (kunci → ms); 0/tidak ada = belum pernah diubah. */
+    private fun keyStamps(): JSONObject =
+        runCatching { JSONObject(prefs.getString(DESIGN_KEY_STAMPS, null) ?: "{}") }.getOrElse { JSONObject() }
+
     private val designListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == null || key !in designKeys) return@OnSharedPreferenceChangeListener
         if (designValues().toString() == appliedDesign) return@OnSharedPreferenceChangeListener
-        prefs.edit().putLong(DESIGN_STAMP, System.currentTimeMillis()).apply()
+        val now = System.currentTimeMillis()
+        val ks = keyStamps().put(key, now)
+        prefs.edit().putString(DESIGN_KEY_STAMPS, ks.toString()).putLong(DESIGN_STAMP, now).apply()
         Sync.request(4_000)
     }
 
@@ -554,13 +560,66 @@ class Repository private constructor(context: Context) {
             val f = if (head.isNotEmpty()) File(appContext.filesDir, head) else null
             prefs.edit().putLong(DESIGN_STAMP, if (f != null && f.exists()) f.lastModified() else 1L).apply()
         }
+        if (!prefs.contains(DESIGN_KEY_STAMPS)) {
+            // Versi sebelumnya hanya punya satu waktu untuk semua: pakai untuk setiap pengaturan yang sudah diisi.
+            val base = prefs.getLong(DESIGN_STAMP, 1L)
+            val ks = JSONObject()
+            for (k in designKeys) if (prefs.contains(k)) ks.put(k, base)
+            prefs.edit().putString(DESIGN_KEY_STAMPS, ks.toString()).apply()
+        }
         prefs.registerOnSharedPreferenceChangeListener(designListener)
     }
 
     /** Waktu pengaturan tampilan di perangkat ini terakhir diubah. */
     fun designStamp(): Long = prefs.getLong(DESIGN_STAMP, 0L)
 
-    fun designJson(): JSONObject = JSONObject().put("stamp", designStamp()).put("v", designValues())
+    fun designJson(): JSONObject {
+        val ks = keyStamps()
+        val t = JSONObject()
+        for (k in designKeys) ks.optLong(k, 0L).takeIf { it > 0 }?.let { t.put(k, it) }
+        return JSONObject().put("stamp", designStamp()).put("v", designValues()).put("t", t)
+    }
+
+    /** Ringkasan isi pengaturan tampilan (nilai dan waktu tiap kunci) untuk membandingkan dua versi. */
+    fun designSignature(o: JSONObject?): String {
+        if (o == null) return ""
+        val v = o.optJSONObject("v") ?: JSONObject()
+        val t = o.optJSONObject("t")
+        val sb = StringBuilder()
+        for (k in designKeys) sb.append(k).append('=').append(v.opt(k)?.toString() ?: "").append('@').append(t?.optLong(k, 0L) ?: -1L).append(';')
+        return sb.toString()
+    }
+
+    /**
+     * Gabungkan pengaturan tampilan dari awan dengan milik perangkat ini, per pengaturan: yang terakhir diubah menang.
+     * Hasil: tampilan gabungan, dan apakah perangkat ini perlu memakainya (ada yang berubah di sini).
+     */
+    fun mergeDesign(remote: JSONObject?): Pair<JSONObject, Boolean> {
+        val lv = designValues()
+        val lt = keyStamps()
+        val rv = remote?.optJSONObject("v") ?: JSONObject()
+        val rt = remote?.optJSONObject("t")
+        val rBase = remote?.optLong("stamp", 0L) ?: 0L
+        val mv = JSONObject()
+        val mt = JSONObject()
+        var changed = false
+        var top = designStamp()
+        for (k in designKeys) {
+            val ls = lt.optLong(k, 0L)
+            // Versi lama di awan tidak punya waktu per pengaturan: pakai waktu keseluruhannya untuk yang ada isinya.
+            val rs = if (remote == null) 0L else if (rt != null) rt.optLong(k, 0L) else if (rv.has(k)) rBase else 0L
+            if (rs > ls) {
+                if (rv.has(k)) mv.put(k, rv.get(k))
+                mt.put(k, rs)
+                if ((lv.opt(k)?.toString() ?: "") != (rv.opt(k)?.toString() ?: "")) changed = true
+                if (rs > top) top = rs
+            } else {
+                if (lv.has(k)) mv.put(k, lv.get(k))
+                if (ls > 0) mt.put(k, ls)
+            }
+        }
+        return JSONObject().put("stamp", top).put("v", mv).put("t", mt) to changed
+    }
 
     /** Berkas foto kepala beranda di perangkat ini (potongan yang tampil, dan foto aslinya). */
     fun headerFile(name: String): File = File(appContext.filesDir, name)
@@ -580,6 +639,12 @@ class Repository private constructor(context: Context) {
             }
         }
         e.putLong(DESIGN_STAMP, o.optLong("stamp", System.currentTimeMillis()))
+        o.optJSONObject("t")?.let { t ->
+            // Waktu per pengaturan ikut yang dipakai (yang tidak ada di sini tetap dari perangkat ini).
+            val ks = keyStamps()
+            for (k in designKeys) if (t.has(k)) ks.put(k, t.optLong(k, 0L))
+            e.putString(DESIGN_KEY_STAMPS, ks.toString())
+        }
         appliedDesign = JSONObject(v.toString()).let { applied ->
             // Bentuk yang sama dengan designValues() setelah ditulis (urutan kunci mengikuti daftar).
             val out = JSONObject()
@@ -2006,6 +2071,8 @@ class Repository private constructor(context: Context) {
     companion object {
         /** Waktu pengaturan tampilan terakhir diubah (untuk sinkron: yang terbaru menang). */
         const val DESIGN_STAMP = "tampilan_diubah"
+        /** Waktu ubah tiap pengaturan tampilan (JSON kunci → ms): sinkron digabung per pengaturan. */
+        const val DESIGN_KEY_STAMPS = "tampilan_waktu"
 
         /** Kunci warna tulisan yang bisa diubah (urutan = urutan di dialog Warna tulisan). */
         val TEXT_COLOR_KEYS = listOf(

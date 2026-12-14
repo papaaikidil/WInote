@@ -646,38 +646,38 @@ private class SyncEngine(
     }
 
     /**
-     * Pengaturan tampilan (tema, latar rak, foto kepala beranda beserta foto aslinya, sapaan dan warnanya, kisi/daftar):
-     * satu berkas "tampilan.json"; yang terakhir diubah di perangkat mana pun dipakai di semua perangkat.
+     * Pengaturan tampilan (tema, latar rak, foto kepala beranda beserta foto aslinya, sapaan, warna dan huruf tulisan,
+     * kisi/daftar): satu berkas "tampilan.json". Digabung per pengaturan: yang terakhir diubah di perangkat mana pun
+     * dipakai di semua perangkat, tanpa menimpa pengaturan lain yang diubah di perangkat lain.
      */
     private fun syncDesign() {
         val name = "tampilan.json"
         val rf = byName[name]
         val localStamp = repo.designStamp()
-        var remote: JSONObject? = null
-        if (rf != null && rf.md5 != designMd5) remote = runCatching { JSONObject(store.getText(rf.id)) }.getOrNull()
-        val remoteStamp = if (rf == null) 0L else remote?.optLong("stamp", 0L) ?: designSeen
-        if (rf != null && remoteStamp > localStamp) {
-            val r = remote ?: JSONObject(store.getText(rf.id))
-            val v = r.optJSONObject("v")
-            val head = v?.optString("kepala_beranda").orEmpty()
+        val remoteChanged = rf != null && rf.md5 != designMd5
+        if (!remoteChanged && localStamp <= designSeen && rf != null) return
+        val remote = if (rf != null) JSONObject(store.getText(rf.id)) else null
+        val (merged, localChanged) = repo.mergeDesign(remote)
+        val v = merged.optJSONObject("v")
+        val head = v?.optString("kepala_beranda").orEmpty()
+        val bg = Backdrop.imageOf(v?.optString("latar_rak"))
+        if (localChanged) {
+            // Berkas foto lebih dulu, baru pengaturannya dipakai.
             if (head.isNotEmpty() && safe(head)) {
                 val f = repo.headerFile(head)
                 if (!f.exists()) byName["t-$head"]?.let { store.getFile(it.id, f) }
-                byName["t-asli-$head"]?.let { store.getFile(it.id, repo.headerOriginal) }
+                if (!repo.headerOriginal.exists() || head != repo.prefs.getString("kepala_beranda", "")) {
+                    byName["t-asli-$head"]?.let { store.getFile(it.id, repo.headerOriginal) }
+                }
             }
-            val bg = Backdrop.imageOf(v?.optString("latar_rak"))
             if (bg.isNotBlank() && safe(bg)) {
                 val f = File(repo.coversFolder, bg)
                 if (!f.exists()) byName["s-$bg"]?.let { store.getFile(it.id, f) }
             }
-            repo.applyDesign(r)
-            designMd5 = rf.md5
-            designSeen = r.optLong("stamp", remoteStamp)
+            repo.applyDesign(merged)
             down++
-        } else if (localStamp > remoteStamp) {
-            val j = repo.designJson()
-            val v = j.optJSONObject("v")
-            val head = v?.optString("kepala_beranda").orEmpty()
+        }
+        if (repo.designSignature(remote) != repo.designSignature(merged)) {
             if (head.isNotEmpty() && safe(head)) {
                 val f = repo.headerFile(head)
                 if (f.exists() && byName["t-$head"] == null) byName["t-$head"] = store.putFile("t-$head", null, "image/jpeg", f)
@@ -686,15 +686,13 @@ private class SyncEngine(
                     byName["t-asli-$head"] = store.putFile("t-asli-$head", null, "image/jpeg", asli)
                 }
             }
-            val bg = Backdrop.imageOf(v?.optString("latar_rak"))
             if (bg.isNotBlank() && safe(bg)) {
                 val f = File(repo.coversFolder, bg)
                 if (f.exists() && byName["s-$bg"] == null) byName["s-$bg"] = store.putFile("s-$bg", null, "application/octet-stream", f)
             }
-            val res = store.putText(name, rf?.id, j.toString())
+            val res = store.putText(name, rf?.id, merged.toString())
             byName[name] = res
             designMd5 = res.md5
-            designSeen = localStamp
             // Foto kepala lama di awan tidak dipakai lagi.
             for ((n, f) in byName.toList()) {
                 if (n.startsWith("t-") && n != "t-$head" && n != "t-asli-$head") {
@@ -705,8 +703,8 @@ private class SyncEngine(
             up++
         } else if (rf != null) {
             designMd5 = rf.md5
-            designSeen = remoteStamp
         }
+        designSeen = repo.designStamp()
     }
 
     // ---------------- catatan ----------------

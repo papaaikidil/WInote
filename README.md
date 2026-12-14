@@ -2131,3 +2131,7 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 ## Perubahan 0.1.211
 
 - **Warna & huruf tulisan**: menu Lainnya/Saya (dan ⋮ di dalam buku) → *Warna & huruf tulisan* untuk mengubah warna dan huruf (font bawaan, font tambahan, atau + Tambah font .ttf/.otf) sapaan, kalimat di bawahnya, judul Koleksi Buku, nama buku dan jumlah catatannya, judul dan keterangan di kepala buku, serta judul catatan dan tanggal/jumlah halamannya. Pilihan siap pakai, palet bebas, atau Bawaan (ikut tema). Ikut sinkron ke perangkat lain.
+
+## Perubahan 0.1.212
+
+- **Sinkron tampilan digabung per pengaturan**: sebelumnya perangkat yang terakhir mengubah apa saja menimpa seluruh tampilan di perangkat lain (mis. ganti warna tulisan di tablet bisa menghapus foto latar dari HP). Sekarang tiap pengaturan memakai nilai yang paling baru diubah, dari perangkat mana pun.
