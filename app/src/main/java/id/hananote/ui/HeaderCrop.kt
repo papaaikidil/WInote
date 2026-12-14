@@ -79,7 +79,14 @@ private fun bukaFotoKepala(file: File): Bitmap? = runCatching {
  * sama dengan kepala beranda; yang tampak di bingkai itulah yang disimpan.
  */
 @Composable
-internal fun HeaderCropDialog(source: File, aspect: Float, onCancel: () -> Unit, onDone: (Bitmap) -> Unit) {
+internal fun HeaderCropDialog(
+    source: File,
+    aspect: Float,
+    onCancel: () -> Unit,
+    /** Letak potongan sebelumnya (kiri, atas, kanan, bawah; 0..1 dari foto), untuk mengatur ulang posisi. */
+    initial: FloatArray? = null,
+    onDone: (Bitmap, FloatArray) -> Unit,
+) {
     val bmp by produceState<Bitmap?>(null, source) { value = withContext(Dispatchers.IO) { bukaFotoKepala(source) } }
     var fw by remember { mutableFloatStateOf(0f) }
     var fh by remember { mutableFloatStateOf(0f) }
@@ -90,9 +97,16 @@ internal fun HeaderCropDialog(source: File, aspect: Float, onCancel: () -> Unit,
     val s0 = if (b != null && fw > 0f) max(fw / b.width, fh / b.height) else 1f
     LaunchedEffect(b, fw, fh) {
         if (b != null && fw > 0f) {
-            sc = s0
-            ox = (fw - b.width * sc) / 2f
-            oy = (fh - b.height * sc) / 2f
+            val ini = initial?.takeIf { it.size == 4 && it[2] > it[0] && it[3] > it[1] }
+            if (ini != null) {
+                sc = (fw / ((ini[2] - ini[0]) * b.width)).coerceIn(s0, s0 * 6f)
+                ox = (-ini[0] * b.width * sc).coerceIn(fw - b.width * sc, 0f)
+                oy = (-ini[1] * b.height * sc).coerceIn(fh - b.height * sc, 0f)
+            } else {
+                sc = s0
+                ox = (fw - b.width * sc) / 2f
+                oy = (fh - b.height * sc) / 2f
+            }
         }
     }
     Dialog(onDismissRequest = onCancel, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
@@ -159,7 +173,9 @@ internal fun HeaderCropDialog(source: File, aspect: Float, onCancel: () -> Unit,
                             val h = (fh / sc).toInt().coerceIn(1, src.height - y)
                             var out = Bitmap.createBitmap(src, x, y, w, h)
                             if (out.width > 1600) out = Bitmap.createScaledBitmap(out, 1600, (out.height * 1600f / out.width).toInt().coerceAtLeast(1), true)
-                            onDone(out)
+                            val bw = src.width.toFloat()
+                            val bh = src.height.toFloat()
+                            onDone(out, floatArrayOf(x / bw, y / bh, (x + w) / bw, (y + h) / bh))
                         },
                     ) { Text("Terapkan") }
                 }

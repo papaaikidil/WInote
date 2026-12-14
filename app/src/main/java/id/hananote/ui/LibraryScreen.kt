@@ -96,6 +96,7 @@ import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Crop
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.filled.Slideshow
 import androidx.compose.material3.Badge
@@ -722,6 +723,9 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
     }
     var headAspect by remember { mutableStateOf(1.6f) }
     var cropSrc by remember { mutableStateOf<java.io.File?>(null) }
+    // Foto asli disimpan supaya posisinya bisa diatur ulang tanpa memilih foto lagi.
+    val headOriginal = remember { java.io.File(ctx.filesDir, "kepala_asli.jpg") }
+    val cropIsOriginal = cropSrc?.path == headOriginal.path
     val pickHead = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) headScope.launch {
             val tmp = java.io.File(ctx.cacheDir, "kepala_pilih_${System.currentTimeMillis()}.jpg")
@@ -738,13 +742,17 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
         HeaderCropDialog(
             source = src,
             aspect = headAspect,
-            onCancel = { runCatching { src.delete() }; cropSrc = null },
-            onDone = { bmp ->
+            initial = if (cropIsOriginal) repo.prefs.getString("kepala_potong", null)
+                ?.split(',')?.mapNotNull { it.toFloatOrNull() }?.takeIf { it.size == 4 }?.toFloatArray() else null,
+            onCancel = { if (!cropIsOriginal) runCatching { src.delete() }; cropSrc = null },
+            onDone = { bmp, rect ->
+                val fromOriginal = cropIsOriginal
                 headScope.launch {
                     val name = "kepala_${System.currentTimeMillis()}.jpg"
                     val ok = withContext(Dispatchers.IO) {
                         runCatching {
                             java.io.File(ctx.filesDir, name).outputStream().use { o -> bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, o) }
+                            if (!fromOriginal) src.copyTo(headOriginal, overwrite = true)
                             true
                         }.getOrDefault(false)
                     }
@@ -752,20 +760,35 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
                         val old = headName
                         if (old.isNotEmpty()) runCatching { java.io.File(ctx.filesDir, old).delete() }
                         headName = name
-                        repo.prefs.edit().putString("kepala_beranda", name).apply()
+                        repo.prefs.edit().putString("kepala_beranda", name).putString("kepala_potong", rect.joinToString(",")).apply()
                     }
-                    runCatching { src.delete() }
+                    if (!fromOriginal) runCatching { src.delete() }
                     cropSrc = null
                 }
             },
         )
     }
     val pickHeadPhoto = { runCatching { pickHead.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }; Unit }
+    /** Atur ulang posisi foto latar: dari foto aslinya (foto lama dari versi sebelumnya: dari potongannya sendiri). */
+    val adjustHead = {
+        if (headOriginal.exists()) cropSrc = headOriginal
+        else if (headName.isNotEmpty()) headScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching { java.io.File(ctx.filesDir, headName).copyTo(headOriginal, overwrite = true); true }.getOrDefault(false)
+            }
+            if (ok) {
+                repo.prefs.edit().remove("kepala_potong").apply()
+                cropSrc = headOriginal
+            }
+        }
+        Unit
+    }
     val resetHead = {
         val old = headName
         if (old.isNotEmpty()) runCatching { java.io.File(ctx.filesDir, old).delete() }
+        runCatching { headOriginal.delete() }
         headName = ""
-        repo.prefs.edit().remove("kepala_beranda").apply()
+        repo.prefs.edit().remove("kepala_beranda").remove("kepala_potong").apply()
     }
     var greetText by remember { mutableStateOf(repo.prefs.getString("sapaan", "") ?: "") }
     var subText by remember { mutableStateOf(repo.prefs.getString("sapaan_bawah", "") ?: "") }
@@ -827,6 +850,11 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
             onClick = { dismiss(); pickHeadPhoto() },
         )
         if (headName.isNotEmpty()) DropdownMenuItem(
+            text = { Text("Atur posisi foto") },
+            leadingIcon = { Icon(Icons.Filled.Crop, contentDescription = null) },
+            onClick = { dismiss(); adjustHead() },
+        )
+        if (headName.isNotEmpty()) DropdownMenuItem(
             text = { Text("Latar beranda bawaan") },
             leadingIcon = { Icon(Icons.Filled.Restore, contentDescription = null) },
             onClick = { dismiss(); resetHead() },
@@ -867,6 +895,7 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
                     SideEntry(Icons.Filled.Delete, "Sampah", badge = trashN) { actions.show(LibDialog.Trash) },
                     SideEntry(Icons.Filled.Palette, "Tampilan aplikasi") { actions.show(LibDialog.Theme) },
                     SideEntry(Icons.Filled.Wallpaper, "Ganti latar beranda") { pickHeadPhoto() },
+                    *(if (headName.isNotEmpty()) arrayOf(SideEntry(Icons.Filled.Crop, "Atur posisi foto") { adjustHead() }) else emptyArray<SideEntry>()),
                     SideEntry(Icons.Filled.Edit, "Ubah sapaan") { editGreet = true },
                 ),
                 onBook = { actions.selectBook(it.id) },
