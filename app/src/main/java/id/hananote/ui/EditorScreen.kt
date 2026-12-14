@@ -2756,7 +2756,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
         CrashLog.note("mind map baru")
         finishEditing(commit = true)
         v.endMapSession()
-        val color = repo.theme.value.accent.light.toInt()
+        val color = repo.theme.value.let { th -> id.hananote.ui.theme.accentTones(th.accent, th.customAccent)[0].toArgb() }
         val nodes = MindMaps.starter(color, MindMapRenderer.sizeOf)
         val probe = MindMapRenderer.toItem(nodes, 0f, 0f, 1f, true)
         val maxW = minOf(page.width * 0.92f, v.visibleWidth() * 0.9f)
@@ -2972,7 +2972,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
                 val img = File(v.context.filesDir, "foto1.png")
                 val name = "uji-foto1.png"
                 runCatching { img.copyTo(File(repo.noteDir(noteId), name), overwrite = true) }
-                val color = repo.theme.value.accent.light.toInt()
+                val color = repo.theme.value.let { th -> id.hananote.ui.theme.accentTones(th.accent, th.customAccent)[0].toArgb() }
                 var nodes = listOf(MindNode(0, -1, 0f, 0f, "Rencana Usaha", color, "Gambaran rencana usaha tahun ini: tiga bagian utama yang saling terkait."))
                 fun add(parent: Int, text: String, note: String = "", image: String = ""): Int {
                     val (next, id) = MindMaps.addChild(nodes, parent, MindMapRenderer.sizeOf)
@@ -3477,7 +3477,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
         val v = view ?: return
         val w = minOf(page.width * 0.8f, v.visibleWidth() * 0.85f).coerceAtLeast(160f)
         val h = w * 0.8f
-        val color = repo.theme.value.accent.light.toInt()
+        val color = repo.theme.value.let { th -> id.hananote.ui.theme.accentTones(th.accent, th.customAccent)[0].toArgb() }
         place({ x, y -> CalendarItem(x, y, w, h, year, month, color, mark) }, w, h)
     }
 
@@ -6793,7 +6793,7 @@ fun EditorScreen(
     if (isTablet) {
         TabletEditor(c, canvas, side, snackbar, onBack, insert, onDialog = { dialog = it }, typeRibbon = { TypeRibbon(c, fonts, addFont) })
     } else {
-        PhoneEditor(c, canvas, side, snackbar, onBack, insert, onDialog = { dialog = it }, onSheet = { sheet = it })
+        PhoneEditor(c, canvas, side, snackbar, onBack, insert, onDialog = { dialog = it }, onSheet = { sheet = it }, desk = Color(desk))
     }
 
     when (sheet) {
@@ -7860,6 +7860,8 @@ private fun PhoneEditor(
     insert: InsertActions,
     onDialog: (EditorDialog) -> Unit,
     onSheet: (EditorSheet) -> Unit,
+    /** Warna meja di sekitar kertas: dipakai juga untuk bilah judul dan pil fitur, supaya latarnya menyatu. */
+    desk: Color,
 ) {
     Scaffold(
         topBar = {
@@ -7892,20 +7894,19 @@ private fun PhoneEditor(
                         MoreMenu(c, onDialog, includePaper = true, includeRuler = false, phone = true)
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = desk, scrolledContainerColor = desk),
             )
             if (c.editingText == null && !c.readMode) {
-                Column(Modifier.background(MaterialTheme.colorScheme.surface)) {
+                Column(Modifier.background(desk)) {
                     // HP tegak: kelompok fitur berlipat; HP mendatar cukup lebar untuk satu baris.
                     FeatureBar(c, insert, onDialog, phone = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600)
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 }
             }
             }
         },
         bottomBar = { if (c.editingText == null && !c.focusMode && !c.readMode) PhoneDock(c, onOptions = { onSheet(EditorSheet.ToolOptions) }) },
         snackbarHost = { SnackbarHost(snackbar) },
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = desk,
     ) { pad ->
         val editing = c.editingText != null
         SideSplit(c, side, Modifier.padding(pad).fillMaxSize().then(if (editing) Modifier.imePadding() else Modifier)) {

@@ -104,6 +104,7 @@ class Repository private constructor(context: Context) {
             serifTitles = prefs.getBoolean("theme_serif", true),
             glass = prefs.getBoolean("theme_glass", true),
             glassClear = prefs.getInt("theme_glass_clear", 30),
+            customAccent = prefs.getInt("theme_custom_accent", 0),
         )
     )
     val theme: StateFlow<ThemeSettings> = _theme.asStateFlow()
@@ -187,6 +188,7 @@ class Repository private constructor(context: Context) {
             .putBoolean("theme_serif", t.serifTitles)
             .putBoolean("theme_glass", t.glass)
             .putInt("theme_glass_clear", t.glassClear)
+            .putInt("theme_custom_accent", t.customAccent)
             .apply()
     }
 

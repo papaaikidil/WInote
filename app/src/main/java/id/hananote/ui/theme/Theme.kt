@@ -1,5 +1,8 @@
 package id.hananote.ui.theme
 
+import id.hananote.data.Accent
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -71,24 +74,39 @@ fun isDarkTheme(settings: ThemeSettings): Boolean = when (settings.mode) {
     ThemeMode.DARK -> true
 }
 
+/**
+ * Empat nada warna utama: terang, wadah terang, gelap, wadah gelap. Warna bebas dari palet disesuaikan dulu
+ * supaya tulisan putih di atas tombol tetap terbaca (mode terang) dan tombol tetap menyala di mode gelap.
+ */
+fun accentTones(a: Accent, custom: Int): List<Color> {
+    if (custom == 0) return listOf(Color(a.light), Color(a.lightContainer), Color(a.dark), Color(a.darkContainer))
+    val c = Color(custom).copy(alpha = 1f)
+    var light = c
+    repeat(14) { if (light.luminance() > 0.30f) light = lerp(light, Color.Black, 0.12f) }
+    var darkP = c
+    repeat(14) { if (darkP.luminance() < 0.40f) darkP = lerp(darkP, Color.White, 0.12f) }
+    return listOf(light, lerp(c, Color.White, 0.80f), darkP, lerp(light, Color.Black, 0.45f))
+}
+
 /** Tema aplikasi mengikuti pilihan warna aksen, mode terang/gelap, dan gaya huruf judul. */
 @Composable
 fun HanaTheme(settings: ThemeSettings = ThemeSettings(), content: @Composable () -> Unit) {
     val a = settings.accent
     val dark = isDarkTheme(settings)
     val glass = Glass(on = settings.glass, clear = settings.glassClear, dark = dark)
+    val tones = accentTones(a, settings.customAccent)
     val base = if (dark) {
         DarkColors.copy(
-            primary = Color(a.dark),
+            primary = tones[2],
             onPrimary = Color(0xFF16171B),
-            primaryContainer = Color(a.darkContainer),
+            primaryContainer = tones[3],
             onPrimaryContainer = Color(0xFFF3F3F6),
         )
     } else {
         LightColors.copy(
-            primary = Color(a.light),
+            primary = tones[0],
             onPrimary = Color.White,
-            primaryContainer = Color(a.lightContainer),
+            primaryContainer = tones[1],
             onPrimaryContainer = Color(0xFF1A1C21),
         )
     }

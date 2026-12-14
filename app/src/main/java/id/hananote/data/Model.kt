@@ -1888,6 +1888,8 @@ data class ThemeSettings(
     val glass: Boolean = true,
     /** Transparansi panel kaca dalam persen, 0..60. */
     val glassClear: Int = 30,
+    /** Warna utama pilihan bebas dari palet (ARGB); 0 = pakai [accent]. */
+    val customAccent: Int = 0,
 )
 
 /** Penampung titik selama goresan masih ditulis. */

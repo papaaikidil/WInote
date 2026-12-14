@@ -1,8 +1,21 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 
 package id.hananote.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,7 +43,6 @@ import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Alarm
-import androidx.compose.material.icons.filled.Eco
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
@@ -82,66 +94,88 @@ internal fun shelfGreeting(): String {
     }
 }
 
+/** Kalimat bawaan di bawah sapaan. */
+internal const val SHELF_SUBTITLE = "Catat ide, rencana, dan hal pentingmu di sini."
+
 /**
- * Kepala beranda: langit dan perbukitan hijau yang digambar dengan kode (mengikuti warna tema),
- * sapaan, lalu [bottom] (tombol pintas). [trailing] = ikon di kanan atas.
+ * Kepala beranda: foto pilihan pengguna ([photo]) atau langit dan perbukitan yang digambar dengan kode
+ * (mengikuti warna tema). Bagian bawahnya selalu memudar ke latar di belakangnya, apa pun gambarnya.
+ * Tekan lama sapaan untuk mengubahnya ([onEditGreeting]). [trailing] = ikon di kanan atas, [bottom] = tombol pintas.
  */
 @Composable
 internal fun ShelfHeader(
     showBrand: Boolean,
+    photo: ImageBitmap?,
+    greeting: String,
+    subtitle: String,
+    onEditGreeting: () -> Unit,
     trailing: @Composable RowScope.() -> Unit,
     bottom: @Composable () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     val top = lerp(cs.primary, Color.Black, 0.12f)
     val mid = lerp(cs.primary, Color.White, 0.40f)
-    val bg = cs.background
+    val low = lerp(cs.primary, Color.White, 0.70f)
     val hillA = lerp(cs.primary, Color.White, 0.25f).copy(alpha = 0.55f)
     val hillB = cs.primary.copy(alpha = 0.40f)
     Box(Modifier.fillMaxWidth()) {
-        Canvas(Modifier.matchParentSize()) {
-            val w = size.width
-            val h = size.height
-            drawRect(Brush.verticalGradient(listOf(top, mid, bg), startY = 0f, endY = h))
-            val sun = Offset(w * 0.84f, h * 0.30f)
-            drawCircle(
-                Brush.radialGradient(listOf(Color.White.copy(alpha = 0.55f), Color.Transparent), center = sun, radius = h * 0.42f),
-                radius = h * 0.42f, center = sun,
-            )
-            fun hill(y0: Float, amp: Float, phase: Float, color: Color) {
-                val p = Path()
-                p.moveTo(0f, h)
-                val n = 28
-                for (i in 0..n) {
-                    val x = w * i / n
-                    p.lineTo(x, y0 - amp * sin(phase + i * 0.30f))
+        // Lapisan gambar dengan topeng gradasi: bawahnya benar-benar tembus pandang, jadi menyatu dengan latar rak.
+        Box(
+            Modifier
+                .matchParentSize()
+                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                .drawWithContent {
+                    drawContent()
+                    drawRect(
+                        Brush.verticalGradient(0f to Color.Black, 0.55f to Color.Black, 1f to Color.Transparent),
+                        blendMode = BlendMode.DstIn,
+                    )
+                },
+        ) {
+            if (photo != null) {
+                Image(photo, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
+                // Gelap tipis di atas supaya tulisan putih tetap terbaca di foto yang terang.
+                Box(
+                    Modifier.matchParentSize().background(
+                        Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.40f), Color.Black.copy(alpha = 0.10f)))
+                    )
+                )
+            } else Canvas(Modifier.matchParentSize()) {
+                val w = size.width
+                val h = size.height
+                drawRect(Brush.verticalGradient(listOf(top, mid, low), startY = 0f, endY = h))
+                val sun = Offset(w * 0.84f, h * 0.30f)
+                drawCircle(
+                    Brush.radialGradient(listOf(Color.White.copy(alpha = 0.55f), Color.Transparent), center = sun, radius = h * 0.42f),
+                    radius = h * 0.42f, center = sun,
+                )
+                fun hill(y0: Float, amp: Float, phase: Float, color: Color) {
+                    val p = Path()
+                    p.moveTo(0f, h)
+                    val n = 28
+                    for (i in 0..n) {
+                        val x = w * i / n
+                        p.lineTo(x, y0 - amp * sin(phase + i * 0.30f))
+                    }
+                    p.lineTo(w, h)
+                    p.close()
+                    drawPath(p, color)
                 }
-                p.lineTo(w, h)
-                p.close()
-                drawPath(p, color)
-            }
-            hill(h * 0.58f, h * 0.05f, 0.4f, hillA)
-            hill(h * 0.70f, h * 0.06f, 2.1f, hillB)
-            // Daun-daun di sudut kiri atas.
-            for (k in 0..5) {
-                val cx = w * (0.50f + 0.05f * k)
-                val cy = h * (0.04f + 0.035f * (k % 3))
-                rotate(35f + 22f * k, pivot = Offset(cx, cy)) {
-                    drawOval(Color.White.copy(alpha = 0.16f), topLeft = Offset(cx, cy), size = Size(h * 0.20f, h * 0.075f))
+                hill(h * 0.58f, h * 0.05f, 0.4f, hillA)
+                hill(h * 0.70f, h * 0.06f, 2.1f, hillB)
+                for (k in 0..5) {
+                    val cx = w * (0.50f + 0.05f * k)
+                    val cy = h * (0.04f + 0.035f * (k % 3))
+                    rotate(35f + 22f * k, pivot = Offset(cx, cy)) {
+                        drawOval(Color.White.copy(alpha = 0.16f), topLeft = Offset(cx, cy), size = Size(h * 0.20f, h * 0.075f))
+                    }
                 }
             }
-            // Memudar ke warna latar di bawah.
-            drawRect(
-                Brush.verticalGradient(listOf(Color.Transparent, bg), startY = h * 0.66f, endY = h),
-                topLeft = Offset(0f, h * 0.66f), size = Size(w, h * 0.34f),
-            )
         }
         Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp)) {
             Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
                 CompositionLocalProvider(LocalContentColor provides Color.White) {
                     if (showBrand) {
-                        Icon(Icons.Filled.Eco, contentDescription = null, modifier = Modifier.size(26.dp))
-                        Spacer(Modifier.width(8.dp))
                         Text("WInote", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     }
                     Spacer(Modifier.weight(1f))
@@ -149,22 +183,75 @@ internal fun ShelfHeader(
                 }
             }
             Spacer(Modifier.height(6.dp))
-            Text(
-                shelfGreeting(),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-            )
-            Text(
-                "Catat ide, rencana, dan hal pentingmu di sini.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.92f),
-            )
+            Column(
+                Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .combinedClickable(
+                        onClickLabel = null,
+                        onLongClickLabel = "Ubah sapaan",
+                        onLongClick = onEditGreeting,
+                        onClick = {},
+                    )
+                    .semantics { contentDescription = "Sapaan, tahan lama untuk mengubah" },
+            ) {
+                Text(
+                    greeting,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                )
+                if (subtitle.isNotBlank()) Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = 0.92f),
+                )
+            }
             Spacer(Modifier.height(18.dp))
             bottom()
             Spacer(Modifier.height(6.dp))
         }
     }
+}
+
+/** Ubah sapaan dan kalimat di bawahnya; kosongkan sapaan untuk sapaan otomatis menurut jam. */
+@Composable
+internal fun GreetingDialog(greeting: String, subtitle: String, onDismiss: () -> Unit, onSave: (String, String) -> Unit) {
+    var g by remember { mutableStateOf(greeting) }
+    var sub by remember { mutableStateOf(subtitle) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Ubah sapaan") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = g, onValueChange = { g = it.take(60) },
+                    label = { Text("Sapaan") },
+                    placeholder = { Text(shelfGreeting()) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = sub, onValueChange = { sub = it.take(120) },
+                    label = { Text("Kalimat di bawahnya") },
+                    placeholder = { Text(SHELF_SUBTITLE) },
+                    maxLines = 3,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    "Biarkan sapaan kosong supaya otomatis: Selamat pagi, siang, sore, atau malam menurut jam.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(g.trim(), sub.trim()) }) { Text("Simpan") } },
+        dismissButton = {
+            Row {
+                TextButton(onClick = { onSave("", "") }) { Text("Bawaan") }
+                TextButton(onClick = onDismiss) { Text("Batal") }
+            }
+        },
+    )
 }
 
 /** Tombol pintas: kartu (HP) atau pil (tablet). */
@@ -239,8 +326,8 @@ internal fun ShelfSectionBar(count: Int, compact: Boolean, onCompact: (Boolean) 
         Spacer(Modifier.weight(1f))
         Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f), shadowElevation = 1.dp) {
             Row(Modifier.padding(2.dp)) {
-                ToggleCell(Icons.Filled.GridView, "Sampul besar", !compact) { onCompact(false) }
-                ToggleCell(Icons.AutoMirrored.Filled.ViewList, "Sampul kecil", compact) { onCompact(true) }
+                ToggleCell(Icons.Filled.GridView, "Tampilan kisi", !compact) { onCompact(false) }
+                ToggleCell(Icons.AutoMirrored.Filled.ViewList, "Tampilan daftar", compact) { onCompact(true) }
             }
         }
     }
@@ -357,8 +444,6 @@ internal fun ShelfSidebar(
     ) {
         CompositionLocalProvider(LocalContentColor provides Color.White) {
             Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.Eco, contentDescription = null, modifier = Modifier.size(30.dp))
-                Spacer(Modifier.width(10.dp))
                 Text("WInote", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.height(14.dp))

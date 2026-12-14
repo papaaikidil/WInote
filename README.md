@@ -2097,3 +2097,10 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 ## Perubahan 0.1.204: panel fitur HP berupa kartu
 - Di HP, pil Sisipkan/Suara/Tulisan/Alat/Halaman/PDF kini timbul (bayangan lembut) dan pil yang terbuka berwarna hijau penuh. Isinya muncul sebagai kartu melayang dengan panah kecil ke pil itu, fitur tersusun 5 kolom dengan ikon di kotak lembut.
 - Ikon **Stiker** (kertas tempel) kini beda dari **Emoji** (wajah tersenyum). Tablet tidak berubah.
+
+## Perubahan 0.1.205: beranda bisa diatur, daftar buku, warna bebas
+- **Kepala beranda:** logo daun dihapus, tinggal tulisan **WInote**. Latarnya bisa diganti foto sendiri (Lainnya/Saya → **Ganti latar beranda**, kembali lewat **Latar beranda bawaan**). Bagian bawahnya selalu memudar ke latar rak, termasuk saat foto diganti.
+- **Sapaan bisa diubah:** tekan lama "Selamat pagi" (atau Lainnya → **Ubah sapaan**) untuk mengisi sapaan dan kalimat di bawahnya. Kosongkan sapaan untuk kembali otomatis menurut jam; tombol **Bawaan** mengembalikan keduanya.
+- **Tampilan daftar** buku yang sebenarnya: satu buku per baris (sampul kecil, judul, jumlah catatan), bisa di-scroll; tekan lama tetap membuka menu buku. Tablet: dua kolom.
+- **Warna utama bebas:** Tampilan → Warna utama → **Bebas** membuka palet: sentuh atau geser kotak warna dan pita corak, warnanya langsung dipakai di seluruh aplikasi. Warna yang terlalu terang disesuaikan otomatis supaya tulisan di tombol tetap terbaca.
+- **Layar menulis (HP):** latar bilah judul dan pil fitur kini sama dengan latar di sekitar kertas, tanpa garis pemisah.

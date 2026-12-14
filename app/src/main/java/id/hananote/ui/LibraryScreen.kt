@@ -7,6 +7,9 @@ import kotlin.math.roundToInt
 import androidx.compose.material3.Slider
 import id.hananote.word.WordException
 import android.content.Context
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.widthIn
@@ -706,7 +709,49 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
     val edge = with(LocalDensity.current) { 72.dp.toPx() }
     LaunchedEffect(reorder.dragKey) { reorder.autoScroll(gridState, edge) }
     val wide = wideScreen()
-    var compact by remember { mutableStateOf(repo.prefs.getBoolean("rak_ringkas", false)) }
+    var compact by remember { mutableStateOf(repo.prefs.getBoolean("rak_daftar", false)) }
+    // Kepala beranda: foto pilihan (nama berkas di filesDir) dan sapaan yang bisa diubah.
+    val ctx = LocalContext.current
+    val headScope = rememberCoroutineScope()
+    var headName by remember { mutableStateOf(repo.prefs.getString("kepala_beranda", "") ?: "") }
+    val headPhoto by produceState<ImageBitmap?>(null, headName) {
+        value = if (headName.isEmpty()) null else withContext(Dispatchers.IO) {
+            runCatching { id.hananote.ink.ImageCache.get(java.io.File(ctx.filesDir, headName), 1024)?.asImageBitmap() }.getOrNull()
+        }
+    }
+    val pickHead = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) headScope.launch {
+            val name = "kepala_${System.currentTimeMillis()}.jpg"
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    ctx.contentResolver.openInputStream(uri)!!.use { i -> java.io.File(ctx.filesDir, name).outputStream().use { o -> i.copyTo(o) } }
+                    true
+                }.getOrDefault(false)
+            }
+            if (ok) {
+                val old = headName
+                if (old.isNotEmpty()) runCatching { java.io.File(ctx.filesDir, old).delete() }
+                headName = name
+                repo.prefs.edit().putString("kepala_beranda", name).apply()
+            }
+        }
+    }
+    val pickHeadPhoto = { runCatching { pickHead.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }; Unit }
+    val resetHead = {
+        val old = headName
+        if (old.isNotEmpty()) runCatching { java.io.File(ctx.filesDir, old).delete() }
+        headName = ""
+        repo.prefs.edit().remove("kepala_beranda").apply()
+    }
+    var greetText by remember { mutableStateOf(repo.prefs.getString("sapaan", "") ?: "") }
+    var subText by remember { mutableStateOf(repo.prefs.getString("sapaan_bawah", "") ?: "") }
+    var editGreet by remember { mutableStateOf(false) }
+    if (editGreet) GreetingDialog(greetText, subText, onDismiss = { editGreet = false }) { g, sub ->
+        greetText = g
+        subText = sub
+        repo.prefs.edit().putString("sapaan", g).putString("sapaan_bawah", sub).apply()
+        editGreet = false
+    }
     val openTasks by Reminders.open.collectAsState()
     val late = openTasks.count { Reminders.remindAt(it.due) < System.currentTimeMillis() }
     val trashNotes by repo.trashNotes.collectAsState()
@@ -750,6 +795,21 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
             leadingIcon = { Icon(Icons.Filled.Palette, contentDescription = null) },
             onClick = { dismiss(); actions.show(LibDialog.Theme) },
         )
+        DropdownMenuItem(
+            text = { Text("Ganti latar beranda") },
+            leadingIcon = { Icon(Icons.Filled.Wallpaper, contentDescription = null) },
+            onClick = { dismiss(); pickHeadPhoto() },
+        )
+        if (headName.isNotEmpty()) DropdownMenuItem(
+            text = { Text("Latar beranda bawaan") },
+            leadingIcon = { Icon(Icons.Filled.Restore, contentDescription = null) },
+            onClick = { dismiss(); resetHead() },
+        )
+        DropdownMenuItem(
+            text = { Text("Ubah sapaan") },
+            leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+            onClick = { dismiss(); editGreet = true },
+        )
     }
     val addItems: @Composable ColumnScope.(() -> Unit) -> Unit = { dismiss ->
         DropdownMenuItem(
@@ -780,6 +840,8 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
                     SideEntry(Icons.Filled.Backup, "Cadangan") { actions.show(LibDialog.Backup) },
                     SideEntry(Icons.Filled.Delete, "Sampah", badge = trashN) { actions.show(LibDialog.Trash) },
                     SideEntry(Icons.Filled.Palette, "Tampilan aplikasi") { actions.show(LibDialog.Theme) },
+                    SideEntry(Icons.Filled.Wallpaper, "Ganti latar beranda") { pickHeadPhoto() },
+                    SideEntry(Icons.Filled.Edit, "Ubah sapaan") { editGreet = true },
                 ),
                 onBook = { actions.selectBook(it.id) },
             )
@@ -803,19 +865,23 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
             },
             containerColor = MaterialTheme.colorScheme.background,
         ) { pad ->
-            val cols = if (compact) gridColumns() + 2 else gridColumns()
-            val cellPad = if (compact) 6.dp else if (wide) 22.dp else 14.dp
+            val cols = if (compact) (if (wide) 2 else 1) else gridColumns()
+            val cellPad = if (wide) 22.dp else 14.dp
             LazyVerticalGrid(
                 columns = GridCells.Fixed(cols),
                 state = gridState,
                 modifier = Modifier.fillMaxSize().onGloballyPositioned { reorder.listBounds = rectInRoot(it) },
                 contentPadding = PaddingValues(top = pad.calculateTopPadding(), bottom = pad.calculateBottomPadding() + if (wide) 110.dp else 24.dp),
                 horizontalArrangement = Arrangement.spacedBy(0.dp),
-                verticalArrangement = Arrangement.spacedBy(if (wide) 30.dp else 22.dp),
+                verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else if (wide) 30.dp else 22.dp),
             ) {
                 item(key = "kepala", span = { GridItemSpan(maxLineSpan) }) {
                     ShelfHeader(
                         showBrand = !wide,
+                        photo = headPhoto,
+                        greeting = greetText.ifBlank { shelfGreeting() },
+                        subtitle = subText.ifBlank { SHELF_SUBTITLE },
+                        onEditGreeting = { editGreet = true },
                         trailing = {
                             if (wide) {
                                 Surface(
@@ -867,7 +933,7 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
                 item(key = "bagian", span = { GridItemSpan(maxLineSpan) }) {
                     ShelfSectionBar(shelf.size, compact) { c ->
                         compact = c
-                        repo.prefs.edit().putBoolean("rak_ringkas", c).apply()
+                        repo.prefs.edit().putBoolean("rak_daftar", c).apply()
                     }
                 }
                 itemsIndexed(shelf, key = { _, b -> b.id }) { i, b ->
@@ -877,6 +943,7 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
                             .padding(horizontal = cellPad),
                         actions = actions, reorder = reorder, index = i,
                         subCount = childBooks(all, b.id).size,
+                        row = compact,
                     )
                 }
             }
@@ -1323,23 +1390,24 @@ private fun BookTile(
     reorder: ReorderState,
     index: Int,
     subCount: Int = 0,
+    /** Tampilan daftar: sampul kecil di kiri, judul dan jumlah di kanan. */
+    row: Boolean = false,
 ) {
     var menu by remember { mutableStateOf(false) }
     val dragging = reorder.dragKey == book.id
     val isTarget = reorder.dragging && !dragging && reorder.target == index
     val cover = rememberCover(repo, book.cover)
-    Column(
-        modifier
-            .reorderItem(reorder, book.id, index)
-            .let {
-                if (actions.sel.active) it.clickable(onClickLabel = "Pilih atau batal pilih") { actions.sel.toggle(book.id) }
-                else it.clickable(onClickLabel = "Buka buku") { actions.selectBook(book.id) }
-                    // Tahan lalu geser untuk memindah; tahan lalu lepas untuk pilihan lain.
-                    .reorderOnLongPress(reorder, book.id) { menu = true }
-            },
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(Modifier.fillMaxWidth()) {
+    val tap = modifier
+        .reorderItem(reorder, book.id, index)
+        .let {
+            if (actions.sel.active) it.clickable(onClickLabel = "Pilih atau batal pilih") { actions.sel.toggle(book.id) }
+            else it.clickable(onClickLabel = "Buka buku") { actions.selectBook(book.id) }
+                // Tahan lalu geser untuk memindah; tahan lalu lepas untuk pilihan lain.
+                .reorderOnLongPress(reorder, book.id) { menu = true }
+        }
+    val countText = "$count catatan" + if (subCount > 0) " · $subCount sub-buku" else ""
+    val coverBox: @Composable (Modifier) -> Unit = { m ->
+        Box(m) {
             BookCover(
                 title = book.title,
                 subtitle = "",
@@ -1395,6 +1463,34 @@ private fun BookTile(
                 )
             }
         }
+    }
+    if (row) {
+        Row(
+            tap
+                .clip(RoundedCornerShape(16.dp))
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f))
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            coverBox(Modifier.width(58.dp))
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    book.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(countText, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        return
+    }
+    Column(tap, horizontalAlignment = Alignment.CenterHorizontally) {
+        coverBox(Modifier.fillMaxWidth())
         Spacer(Modifier.height(14.dp))
         Text(
             book.title,
@@ -1406,7 +1502,7 @@ private fun BookTile(
             modifier = Modifier.fillMaxWidth(),
         )
         Text(
-            "$count catatan" + if (subCount > 0) " · $subCount sub-buku" else "",
+            countText,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -2458,13 +2554,36 @@ private fun ThemeDialog(repo: Repository, onDismiss: () -> Unit) {
                     Text("  Ganti latar rak…")
                 }
                 Text("Warna utama", style = MaterialTheme.typography.labelLarge)
+                var palette by remember { mutableStateOf(t.customAccent != 0) }
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    // Warna bebas: membuka palet yang bisa disentuh dan digeser.
+                    Column(
+                        Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { palette = !palette }
+                            .padding(6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            if (t.customAccent != 0) Box(Modifier.size(44.dp).border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape))
+                            Box(
+                                Modifier.size(34.dp).clip(CircleShape).background(
+                                    if (t.customAccent != 0) androidx.compose.ui.graphics.SolidColor(Color(t.customAccent))
+                                    else Brush.sweepGradient(
+                                        listOf(Color(0xFFE53935), Color(0xFFFDD835), Color(0xFF43A047), Color(0xFF00ACC1), Color(0xFF3949AB), Color(0xFFD81B60), Color(0xFFE53935))
+                                    )
+                                )
+                            )
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text("Bebas", style = MaterialTheme.typography.labelSmall)
+                    }
                     Accent.entries.forEach { a ->
-                        val sel = a == t.accent
+                        val sel = a == t.accent && t.customAccent == 0
                         Column(
                             Modifier
                                 .clip(RoundedCornerShape(10.dp))
-                                .clickable { repo.setTheme(t.copy(accent = a)) }
+                                .clickable { repo.setTheme(t.copy(accent = a, customAccent = 0)) }
                                 .padding(6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
@@ -2476,6 +2595,17 @@ private fun ThemeDialog(repo: Repository, onDismiss: () -> Unit) {
                             Text(a.label, style = MaterialTheme.typography.labelSmall)
                         }
                     }
+                }
+                if (palette) {
+                    Text(
+                        "Sentuh atau geser di palet. Warna langsung dipakai di seluruh aplikasi.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    AccentPalette(
+                        color = if (t.customAccent != 0) t.customAccent else t.accent.light.toInt(),
+                        onChange = { c -> repo.setTheme(repo.theme.value.copy(customAccent = c or 0xFF000000.toInt())) },
+                    )
                 }
                 Text("Mode", style = MaterialTheme.typography.labelLarge)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
