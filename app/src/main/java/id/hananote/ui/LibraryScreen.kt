@@ -1099,10 +1099,49 @@ private fun BookScreen(
     val ctx = LocalContext.current
     val dv by repo.designVersion.collectAsState()
     val headName = remember(dv) { repo.prefs.getString("kepala_beranda", "") ?: "" }
-    val headPhoto by produceState<ImageBitmap?>(null, headName, dv) {
+    val homePhoto by produceState<ImageBitmap?>(null, headName, dv) {
         value = if (headName.isEmpty()) null else withContext(Dispatchers.IO) {
             runCatching { id.hananote.ink.ImageCache.get(java.io.File(ctx.filesDir, headName), 1024)?.asImageBitmap() }.getOrNull()
         }
+    }
+    // Foto kepala buku: pilihan sendiri untuk buku ini, lalu sampul foto bukunya, lalu foto latar beranda.
+    val bookPhoto = rememberCover(repo, book.head.ifBlank { book.cover })
+    val headPhoto = bookPhoto ?: homePhoto
+    var headAspect by remember { mutableStateOf(2.4f) }
+    var headCropSrc by remember { mutableStateOf<java.io.File?>(null) }
+    val headScope = rememberCoroutineScope()
+    val pickBookHead = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) headScope.launch {
+            val tmp = java.io.File(ctx.cacheDir, "kepala_buku_${System.currentTimeMillis()}.jpg")
+            val ok = withContext(Dispatchers.IO) {
+                runCatching { ctx.contentResolver.openInputStream(uri)!!.use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }; true }.getOrDefault(false)
+            }
+            if (ok) headCropSrc = tmp
+        }
+    }
+    val origFile = book.headOrig.takeIf { it.isNotBlank() }?.let { repo.coverFile(it) }
+    headCropSrc?.let { src ->
+        val fromOrig = origFile != null && src.path == origFile.path
+        HeaderCropDialog(
+            source = src,
+            aspect = headAspect,
+            initial = if (fromOrig) book.headCrop.split(',').mapNotNull { it.toFloatOrNull() }.takeIf { it.size == 4 }?.toFloatArray() else null,
+            onCancel = { if (!fromOrig && src.parentFile == ctx.cacheDir) runCatching { src.delete() }; headCropSrc = null },
+            onDone = { bmp, rect ->
+                headScope.launch {
+                    val res = withContext(Dispatchers.IO) {
+                        runCatching {
+                            val shown = repo.saveCoverBitmap(bmp, "hd_")
+                            val orig = if (fromOrig) book.headOrig else (repo.importRawCover(src, "hdo_") ?: "")
+                            shown to orig
+                        }.getOrNull()
+                    }
+                    if (res != null) repo.setBookHead(book.id, res.first, res.second, rect.joinToString(","))
+                    if (src.parentFile == ctx.cacheDir) runCatching { src.delete() }
+                    headCropSrc = null
+                }
+            },
+        )
     }
     val titleColor = remember(dv) { greetingColor(repo.prefs.getInt("sapaan_warna", 0)) }
     var editDesc by remember { mutableStateOf(false) }
@@ -1126,6 +1165,7 @@ private fun BookScreen(
             },
             editLabel = "Ubah keterangan buku",
             editDescription = "Judul dan keterangan buku, tahan lama untuk mengubah keterangan",
+            onMeasured = { w, h -> if (h > 0) headAspect = w.toFloat() / h },
             trailing = {
                 IconButton(onClick = actions.search) { Icon(Icons.Filled.Search, contentDescription = "Cari catatan") }
                 if (book.manualNotes) {
@@ -1147,6 +1187,26 @@ private fun BookScreen(
                             leadingIcon = { Icon(Icons.Filled.Description, contentDescription = null) },
                             onClick = { menu = false; editDesc = true },
                         )
+                        DropdownMenuItem(
+                            text = { Text("Ganti foto kepala buku") },
+                            leadingIcon = { Icon(Icons.Filled.Wallpaper, contentDescription = null) },
+                            onClick = { menu = false; runCatching { pickBookHead.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } },
+                        )
+                        if (book.head.isNotBlank()) {
+                            DropdownMenuItem(
+                                text = { Text("Atur posisi foto kepala") },
+                                leadingIcon = { Icon(Icons.Filled.Crop, contentDescription = null) },
+                                onClick = {
+                                    menu = false
+                                    headCropSrc = origFile?.takeIf { it.exists() } ?: repo.coverFile(book.head)?.takeIf { it.exists() }
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Foto kepala bawaan") },
+                                leadingIcon = { Icon(Icons.Filled.Restore, contentDescription = null) },
+                                onClick = { menu = false; repo.setBookHead(book.id, "", "", "") },
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text("Ubah nama & sampul") },
                             leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },

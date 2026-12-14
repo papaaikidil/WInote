@@ -406,6 +406,8 @@ class Repository private constructor(context: Context) {
         _trashBooks.value.forEach { used.add(it.book.cover) }
         _books.value.forEach { used.add(Backdrop.imageOf(it.backdrop)) }
         _trashBooks.value.forEach { used.add(Backdrop.imageOf(it.book.backdrop)) }
+        _books.value.forEach { used.add(it.head); used.add(it.headOrig) }
+        _trashBooks.value.forEach { used.add(it.book.head); used.add(it.book.headOrig) }
         used.add(Backdrop.imageOf(prefs.getString("latar_rak", "")))
         val old = System.currentTimeMillis() - 60 * 60 * 1000L
         coversDir.listFiles()?.forEach { f ->
@@ -861,10 +863,33 @@ class Repository private constructor(context: Context) {
     }
 
     /** Simpan keterangan buku [id]. */
-    fun setBookDesc(id: String, desc: String) = synchronized(lock) {
-        _books.value = _books.value.map { if (it.id == id) it.copy(desc = desc.trim(), updated = System.currentTimeMillis()) else it }
-        saveBooks()
+    fun setBookDesc(id: String, desc: String) {
+        synchronized(lock) {
+            _books.value = _books.value.map { if (it.id == id) it.copy(desc = desc.trim(), updated = System.currentTimeMillis()) else it }
+            saveBooks()
+        }
+        Sync.request(2_000)
     }
+
+    /** Foto kepala layar isi buku [id] ([head] kosong = kembali ke bawaan: sampul foto atau foto beranda). */
+    fun setBookHead(id: String, head: String, orig: String, crop: String) {
+        synchronized(lock) {
+            _books.value = _books.value.map {
+                if (it.id == id) it.copy(head = head, headOrig = if (head.isEmpty()) "" else orig, headCrop = if (head.isEmpty()) "" else crop, updated = System.currentTimeMillis())
+                else it
+            }
+            saveBooks()
+        }
+        Sync.request(2_000)
+    }
+
+    /** Salin berkas foto apa adanya ke folder sampul (ikut sinkron). Hasil: nama berkas, atau null. */
+    fun importRawCover(src: File, prefix: String): String? = runCatching {
+        val name = prefix + UUID.randomUUID().toString() + ".jpg"
+        coversDir.mkdirs()
+        src.copyTo(File(coversDir, name), overwrite = true)
+        name
+    }.getOrNull()
 
     /** Simpan pengaturan nomor halaman catatan [id] (kosong = tanpa nomor). */
     fun setPageNumbers(id: String, spec: String) = synchronized(lock) {
@@ -1869,6 +1894,9 @@ class Repository private constructor(context: Context) {
             locked = o.optBoolean("locked", false),
             backdrop = o.optString("backdrop", ""),
             desc = o.optString("desc", ""),
+            head = o.optString("head", ""),
+            headOrig = o.optString("headOrig", ""),
+            headCrop = o.optString("headCrop", ""),
         )
     }.getOrNull()
 
@@ -1892,6 +1920,7 @@ class Repository private constructor(context: Context) {
             .apply { if (b.locked) put("locked", true) }
             .apply { if (b.backdrop.isNotBlank()) put("backdrop", b.backdrop) }
             .apply { if (b.desc.isNotBlank()) put("desc", b.desc) }
+            .apply { if (b.head.isNotBlank()) put("head", b.head).put("headOrig", b.headOrig).put("headCrop", b.headCrop) }
 
     private fun noteJson(n: Note): JSONObject =
         JSONObject().put("id", n.id).put("bookId", n.bookId).put("title", n.title)

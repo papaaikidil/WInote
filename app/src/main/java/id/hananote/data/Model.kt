@@ -1470,6 +1470,11 @@ data class Book(
     val backdrop: String = "",
     /** Keterangan singkat isi buku, tampil di kepala layar isi buku. */
     val desc: String = "",
+    /** Foto kepala layar isi buku (potongan yang tampil, di folder sampul); kosong = sampul foto atau foto beranda. */
+    val head: String = "",
+    /** Foto asli kepala buku (untuk mengatur ulang posisinya), dan letak potongannya "kiri,atas,kanan,bawah" (0..1). */
+    val headOrig: String = "",
+    val headCrop: String = "",
 )
 
 data class Note(

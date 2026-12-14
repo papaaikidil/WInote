@@ -2119,3 +2119,7 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 - **Atur posisi foto latar beranda**: menu Lainnya/Saya → *Atur posisi foto* membuka lagi layar pas-foto dari foto aslinya, di posisi terakhir, tanpa memilih foto ulang.
 - **Tampilan ikut sinkron Google Drive**: tema (warna, mode, gaya kaca), latar rak, foto latar beranda beserta foto aslinya dan posisinya, sapaan dan warnanya, serta tampilan kisi/daftar sama di semua perangkat. Yang terakhir diubah di perangkat mana pun yang dipakai.
 - **Teks minggir di sekitar gambar** (seperti Wrap Text di Word): foto baru otomatis membuat teks ketik di sekitarnya minggir; bisa dinyalakan/dimatikan per gambar lewat tombol *Teks minggir* saat gambar dipilih.
+
+## Perubahan 0.1.209
+
+- **Foto kepala per buku**: kepala layar isi buku otomatis memakai sampul foto buku itu (bila sampulnya foto), selain itu foto latar beranda. Lewat menu ⋮ bisa *Ganti foto kepala buku* (geser/cubit seperti di beranda), *Atur posisi foto kepala*, dan *Foto kepala bawaan*. Ikut sinkron ke perangkat lain.

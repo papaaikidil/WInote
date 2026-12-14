@@ -544,7 +544,7 @@ private class SyncEngine(
     private fun syncCovers() {
         for (b in repo.syncLocal().books) {
             // Gambar sampul dan gambar latar di dalam buku.
-            for (cover in listOf(b.cover, Backdrop.imageOf(b.backdrop))) {
+            for (cover in listOf(b.cover, Backdrop.imageOf(b.backdrop), b.head, b.headOrig)) {
                 if (cover.isBlank() || !safe(cover)) continue
                 val f = File(repo.coversFolder, cover)
                 val name = "s-$cover"
