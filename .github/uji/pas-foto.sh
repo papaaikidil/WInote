@@ -93,7 +93,8 @@ if m:
     d,l,t,r,b=m[0]; print((int(l)+int(r))//2,(int(t)+int(b))//2)
 PY
 read X Y < /tmp/tap.txt
-if [ -n "$X" ]; then adb shell input tap $X $Y; sleep 4; fi
+[ -z "$X" ] && { X=110; Y=545; }
+adb shell input tap $X $Y; sleep 5
 lihat 3-pas-foto
 read L T R B < <(find_bounds "Bingkai foto, geser dan cubit untuk mengatur")
 if [ -n "$L" ]; then
