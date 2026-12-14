@@ -1,0 +1,80 @@
+12-14 03:03:49.845  2139  2192 I earchbox:search: Background young concurrent copying GC freed 56176(3465KB) AllocSpace objects, 0(0B) LOS objects, 43% free, 17MB/30MB, paused 64us,24us total 897.999ms
+12-14 03:03:49.852   311   311 I Zygote  : Process 7841 exited cleanly (0)
+12-14 03:03:49.855   526  2114 I ActivityManager: Process com.google.android.apps.maps:server_recovery_process (pid 7841) has died: fg  RCVR
+12-14 03:03:49.855   526   560 I libprocessgroup: Successfully killed process cgroup uid 10138 pid 7841 in 0ms
+12-14 03:03:49.888  1145  7833 I OpenGLRenderer: Davey! duration=1041ms; Flags=0, FrameTimelineVsyncId=9539, IntendedVsync=334284585690, Vsync=334301252356, InputEventId=0, HandleInputStart=334310055105, AnimationStart=334310055396, PerformTraversalsStart=334310055797, DrawStart=334689917066, FrameDeadline=334934585664, FrameInterval=334310052270, FrameStartTime=16666666, SyncQueued=334689929089, SyncStart=334902055486, IssueDrawCommandsStart=334902216676, SwapBuffers=335225765390, FrameCompleted=335537752533, DequeueBufferDuration=281499274, QueueBufferDuration=17325976, GpuCompleted=335256206632, SwapBuffersCompleted=335537752533, DisplayPresentTime=0, CommandSubmissionCompleted=335225765390, 
+12-14 03:03:49.902  6542  7693 I PTCommittedOperation: Receive new configuration for com.google.android.gms.signin
+12-14 03:03:49.907   526   559 D CompatibilityChangeReporter: Compat change id reported: 143937733; UID 10138; state: ENABLED
+12-14 03:03:49.920  6560  7715 W ModuleInitIntentOp: Dropping unexpected action com.google.android.gms.phenotype.COMMITTED
+12-14 03:03:49.920  6560  7715 W ModuleInitIntentOp: Dropping unexpected action com.google.android.gms.phenotype.COMMITTED
+12-14 03:03:49.921  6560  7715 W ModuleInitIntentOp: Dropping unexpected action com.google.android.gms.phenotype.COMMITTED
+12-14 03:03:49.924   311   311 D Zygote  : Forked child process 7876
+12-14 03:03:49.924   526   559 I ActivityManager: Start proc 7876:com.google.android.apps.maps:server_recovery_process/u0a138 for broadcast {com.google.android.apps.maps/com.google.android.apps.gmm.plugins.serverrecovery.PhenotypeServerRecoveryHandlerImpl}
+12-14 03:03:49.927  6560  6902 V Backup  : [PhenotypeConfigIO] Phenotype broadcast received for different package
+12-14 03:03:49.932  6560  7719 I MlBenchmarkInstaller: Intent: com.google.android.gms.phenotype.COMMITTED [CONTEXT service_id=340 ]
+12-14 03:03:49.932  6560  7719 I MlBenchmarkInstaller: COMMITTED Extra package name: com.google.android.gms.signin [CONTEXT service_id=340 ]
+12-14 03:03:49.941  6560  6902 W ModuleInitIntentOp: Dropping unexpected action com.google.android.gms.phenotype.COMMITTED
+12-14 03:03:49.942  6560  6902 I GmsSyncPolicyEngine: Periodic sync 1 disabled by policy, cancelled.
+12-14 03:03:49.950  6560  6902 I GmsSyncPolicyEngine: Periodic sync 2 disabled by policy, cancelled.
+12-14 03:03:49.951  6560  7866 I SyncIntentOperation: Handling the intent: Intent { act=com.google.android.gms.phenotype.COMMITTED flg=0x10 pkg=com.google.android.gms cmp=com.google.android.gms/.chimera.GmsIntentOperationService (has extras) }. [CONTEXT service_id=80 ]
+12-14 03:03:49.951  6560  7715 I MdiSyncModule: flag handling is skipping irrelevant intent.
+--
+12-14 03:03:50.308  7876  7876 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-14 03:03:50.348   311   311 I Zygote  : Process 7876 exited cleanly (0)
+12-14 03:03:50.348  6542  7863 I NamespaceManager: Package com.android.refreshratecontrol name not found! Using module version.
+12-14 03:03:50.348  6542  7863 I NamespaceManager: Package com.google.oslo name not found! Using module version.
+12-14 03:03:50.348   526  2114 I ActivityManager: Process com.google.android.apps.maps:server_recovery_process (pid 7876) has died: fg  RCVR
+12-14 03:03:50.351   526   560 I libprocessgroup: Successfully killed process cgroup uid 10138 pid 7876 in 0ms
+12-14 03:03:50.353  6542  7863 I NamespaceManager: Package com.android.media name not found! Using module version.
+12-14 03:03:50.353  6542  7863 I NamespaceManager: Package com.android.media.swcodec name not found! Using module version.
+12-14 03:03:50.353  6542  7863 I NamespaceManager: Package com.android.neuralnetworks name not found! Using module version.
+12-14 03:03:50.353  6542  7863 I NamespaceManager: Package com.android.media name not found! Using module version.
+12-14 03:03:50.355  6542  7863 I NamespaceManager: Package 1 name not found! Using module version.
+12-14 03:03:50.355  6542  7863 I NamespaceManager: Package rkpd name not found! Using module version.
+12-14 03:03:50.355  6542  7863 I NamespaceManager: Package com.google.android.devicelockcontroller name not found! Using module version.
+12-14 03:03:50.355  6542  7863 I NamespaceManager: Package com.google.android.healthfitness name not found! Using module version.
+12-14 03:03:50.356  6542  7863 I NamespaceManager: Package android.companion name not found! Using module version.
+12-14 03:03:50.356  6542  7863 I NamespaceManager: Package com.google.android.healthfitness name not found! Using module version.
+12-14 03:03:50.356  6542  7863 I NamespaceManager: Package com.google.android.aicore name not found! Using module version.
+12-14 03:03:50.356  6542  7863 I NamespaceManager: Package com.google.android.apps.agentunderstander name not found! Using module version.
+12-14 03:03:50.356  6542  7863 I NamespaceManager: Package com.google.android.audioproxy name not found! Using module version.
+12-14 03:03:50.356  6542  7863 I NamespaceManager: Package com.google.android.healthfitness name not found! Using module version.
+12-14 03:03:50.359  6542  7863 I NamespaceManager: Package com.google.android.apps.pixel.psi name not found! Using module version.
+--
+12-14 03:04:07.914  8028  8028 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-14 03:04:07.919  8028  8028 I AndroidRuntime: Using default boot image
+12-14 03:04:07.919  8028  8028 I AndroidRuntime: Leaving lock profiling enabled
+12-14 03:04:07.922  8028  8028 I app_process: Core platform API reporting enabled, enforcing=false
+12-14 03:04:07.922  8028  8028 I app_process: Using CollectorTypeCC GC.
+12-14 03:04:07.934   526  1940 D OomAdjuster: Not killing cached processes
+12-14 03:04:08.020  8028  8028 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+12-14 03:04:08.020  8028  8028 D app_process: I18n APEX ICU file found: /apex/com.android.i18n/etc/icu/icudt70l.dat
+12-14 03:04:08.025  8028  8028 W app_process: Unexpected CPU variant for x86: x86_64.
+12-14 03:04:08.025  8028  8028 W app_process: Known variants: atom, sandybridge, silvermont, kabylake, default
+12-14 03:04:08.028  8028  8028 W app_process: ClassLoaderContext classpath size mismatch. expected=0, found=1 (PCL[] | PCL[/system/framework/android.test.runner.jar*2649186567])
+12-14 03:04:08.043  8028  8028 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-14 03:04:08.058  1876  3092 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-14 03:04:08.078   526   526 D BatterySaverPolicy: accessibility changed to true, updating policy.
+12-14 03:04:08.100  8028  8044 V UiAutomation: Init UiAutomation@c554f17[id=11, flags=0]
+12-14 03:04:08.105  1876  2020 I AiAiEcho: Predicting[0]: 
+12-14 03:04:08.106  1876  2020 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-14 03:04:08.118  1876  3092 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-14 03:04:08.125  2139  2732 I A       : NGA disabled due to not being eligible.
+12-14 03:04:08.127  1876  2020 I AiAiEcho: Predicting[0]: 
+12-14 03:04:08.127  1876  2020 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-14 03:04:08.138  1876  2020 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-14 03:04:08.139  5081  5081 V SafetyCenterAccessibilityListener: accessibility event occurred, safety center feature not enabled.
+12-14 03:04:08.143  1876  2020 I AiAiEcho: Predicting[0]: 
+12-14 03:04:08.143  1876  2020 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-14 03:04:08.147  1876  2020 I AiAiEcho: Predicting[0]: 
+12-14 03:04:08.149  1876  2020 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-14 03:04:08.149  1876  2020 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-14 03:04:08.150  1876  2020 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-14 03:04:08.150  1876  2020 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-14 03:04:08.150  1876  2020 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-14 03:04:08.151  1876  2020 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+--
+12-14 03:04:09.383  8028  8028 D AndroidRuntime: Shutting down VM
+12-14 03:04:09.567  7795  7918 D EGL_emulation: app_time_stats: avg=3066.51ms min=566.90ms max=5566.11ms count=2
+12-14 03:04:10.267  6560  6560 D BoundBrokerSvc: onUnbind: Intent { act=com.google.android.gms.auth.cryptauth.cryptauthservice.START dat=chimera-action:/... cmp=com.google.android.gms/.chimera.GmsBoundBrokerService }
+12-14 03:04:10.561     0     0 I logd    : logdr: UID=2000 GID=2000 PID=8048 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns

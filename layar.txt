@@ -1,0 +1,1 @@
+layar 2560 x 1800, density 320
