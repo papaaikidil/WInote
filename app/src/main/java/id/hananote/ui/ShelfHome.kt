@@ -3,6 +3,11 @@
 package id.hananote.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.Image
@@ -587,5 +592,44 @@ private fun SideRow(e: SideEntry) {
         }
         Spacer(Modifier.width(14.dp))
         Text(e.label, style = MaterialTheme.typography.bodyLarge, color = fg, fontWeight = if (e.selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+    }
+}
+
+
+/**
+ * Status bar di atas kepala bergambar: selama kepala masih terlihat, ikon status bar putih di atas fotonya; setelah
+ * digulir lewat, status bar diberi alas warna latar dan ikonnya kembali seperti biasa.
+ */
+@Composable
+internal fun HeaderStatusBar(grid: androidx.compose.foundation.lazy.grid.LazyGridState) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val top = WindowInsets.statusBars.getTop(density)
+    // Kepala dianggap masih terlihat selama bagian fotonya yang tidak memudar masih di bawah status bar.
+    val headerVisible by remember(grid, top) {
+        androidx.compose.runtime.derivedStateOf {
+            val info = grid.layoutInfo
+            val f = info.visibleItemsInfo.firstOrNull()
+            info.totalItemsCount == 0 || (f != null && f.key == "kepala" && f.offset.y + f.size.height * 0.55f > top)
+        }
+    }
+    val view = androidx.compose.ui.platform.LocalView.current
+    val bg = MaterialTheme.colorScheme.background
+    val darkTheme = bg.luminance() < 0.5f
+    DisposableEffect(headerVisible, darkTheme) {
+        var ctx: android.content.Context? = view.context
+        while (ctx is android.content.ContextWrapper && ctx !is android.app.Activity) ctx = ctx.baseContext
+        val window = (ctx as? android.app.Activity)?.window
+        val c = window?.let { androidx.core.view.WindowCompat.getInsetsController(it, view) }
+        val before = c?.isAppearanceLightStatusBars
+        c?.isAppearanceLightStatusBars = !headerVisible && !darkTheme
+        onDispose { if (c != null && before != null) c.isAppearanceLightStatusBars = before }
+    }
+    if (!headerVisible) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .windowInsetsTopHeight(WindowInsets.statusBars)
+                .background(bg.copy(alpha = 0.96f)),
+        )
     }
 }

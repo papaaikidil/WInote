@@ -928,7 +928,8 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
                 columns = GridCells.Fixed(cols),
                 state = gridState,
                 modifier = Modifier.fillMaxSize().onGloballyPositioned { reorder.listBounds = rectInRoot(it) },
-                contentPadding = PaddingValues(top = pad.calculateTopPadding(), bottom = pad.calculateBottomPadding() + if (wide) 110.dp else 24.dp),
+                // Kepala bergambar naik sampai tepi atas layar (di belakang status bar).
+                contentPadding = PaddingValues(top = if (actions.sel.active) pad.calculateTopPadding() else 0.dp, bottom = pad.calculateBottomPadding() + if (wide) 110.dp else 24.dp),
                 horizontalArrangement = Arrangement.spacedBy(0.dp),
                 verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else if (wide) 30.dp else 22.dp),
             ) {
@@ -1006,6 +1007,7 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
                     )
                 }
             }
+            if (!actions.sel.active) HeaderStatusBar(gridState)
         }
     }
 }
@@ -1150,6 +1152,7 @@ private fun BookScreen(
         editDesc = false
     }
     val side = if (wide) 40.dp else 20.dp
+    val notesGrid = rememberLazyGridState()
     val header: @Composable () -> Unit = {
         ShelfHeader(
             showBrand = false,
@@ -1292,7 +1295,8 @@ private fun BookScreen(
             bookId = book.id,
             notes = notesOrder(notes.filter { it.bookId == book.id }, book.manualNotes),
             thumbs = thumbs,
-            padding = PaddingValues(start = side, end = side, top = pad.calculateTopPadding(), bottom = pad.calculateBottomPadding() + 110.dp),
+            padding = PaddingValues(start = side, end = side, top = if (actions.sel.active) pad.calculateTopPadding() else 0.dp, bottom = pad.calculateBottomPadding() + 110.dp),
+            gridState = notesGrid,
             actions = actions,
             onCreate = { actions.show(LibDialog.NewNote(book.id)) },
             header = {
@@ -1309,6 +1313,7 @@ private fun BookScreen(
                 }
             },
         )
+        if (!actions.sel.active) HeaderStatusBar(notesGrid)
     }
 }
 
@@ -1683,6 +1688,7 @@ private fun NotesGrid(
     actions: LibActions,
     onCreate: () -> Unit,
     header: (@Composable () -> Unit)? = null,
+    gridState: androidx.compose.foundation.lazy.grid.LazyGridState = rememberLazyGridState(),
 ) {
     if (notes.isEmpty()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding)) {
@@ -1710,7 +1716,6 @@ private fun NotesGrid(
         }
         return
     }
-    val gridState = rememberLazyGridState()
     val reorder = remember(bookId) { ReorderState() }
     bindReorder(reorder, notes, { it.pinned }, { it.id }) { ids -> actions.reorderNotes(bookId, ids) }
     val edge = with(LocalDensity.current) { 72.dp.toPx() }
