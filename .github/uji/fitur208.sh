@@ -179,6 +179,28 @@ lihat 15-pdf-pin-diseret
 pin_letak
 tekan_lama_pilihan
 lihat 16-pdf-tekan-lama
+# ---- 7b. atur posisi foto latar beranda (foto lama tanpa foto asli) ----
+taruh_berkas /tmp/foto1.png kepala_uji.jpg
+adb shell am force-stop $PKG; sleep 2
+adb shell "run-as $PKG cat shared_prefs/hana_prefs.xml" > /tmp/prefs.xml
+python3 - <<'PY'
+s = open('/tmp/prefs.xml').read()
+s = s.replace('</map>', '    <string name="kepala_beranda">kepala_uji.jpg</string>\n</map>')
+open('/tmp/prefs2.xml', 'w').write(s)
+PY
+adb push /tmp/prefs2.xml /data/local/tmp/prefs2.xml >/dev/null
+adb shell "run-as $PKG cp /data/local/tmp/prefs2.xml shared_prefs/hana_prefs.xml"
+adb shell am start -W -n $PKG/id.hananote.MainActivity >/dev/null 2>&1; sleep 9
+tap_node "Lainnya" 2
+tap_node "Atur posisi foto" 4
+lihat 16b-atur-posisi
+read L T R B < <(find_bounds "Bingkai foto, geser dan cubit untuk mengatur")
+if [ -n "$L" ]; then adb shell input swipe $(( (L+R)/2 )) $(( T + (B-T)/4 )) $(( (L+R)/2 )) $(( T + (B-T)*3/4 )) 700; sleep 2; fi
+tap_node "Terapkan" 4
+tap_node "Lainnya" 2
+tap_node "Atur posisi foto" 4
+lihat 16c-atur-lagi-posisi-terakhir
+tap_node "Batal" 2
 # ---- 8. layar HP ----
 adb shell wm size 1080x2340; adb shell wm density 420; sleep 3
 adb shell am force-stop $PKG; sleep 2
