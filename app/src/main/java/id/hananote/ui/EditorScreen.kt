@@ -4966,11 +4966,11 @@ class EditorController(private val repo: Repository, val noteId: String) {
 
     /** Pilihan teks PDF yang aktif (bilah aksinya tampil di atas kanvas). */
     var pdfSel by mutableStateOf<PdfSelection?>(null)
+        private set
     /** Menu tindakan teks PDF terpilih sedang tampil (disembunyikan saat pin diseret atau halaman digeser). */
     var pdfMenu by mutableStateOf(true)
     /** Menu tindakan teks ketik (salin, potong, tempel) di dekat kotak layar ini; null = tersembunyi. */
     var typeMenu by mutableStateOf<RectF?>(null)
-        private set
     /** Mode isi formulir PDF: kolom-kolom formulir tampil dan bisa diketuk. */
     var pdfForm by mutableStateOf(false)
         private set
