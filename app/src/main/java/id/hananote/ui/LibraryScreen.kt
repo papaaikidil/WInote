@@ -719,22 +719,45 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
             runCatching { id.hananote.ink.ImageCache.get(java.io.File(ctx.filesDir, headName), 1024)?.asImageBitmap() }.getOrNull()
         }
     }
+    var headAspect by remember { mutableStateOf(1.6f) }
+    var cropSrc by remember { mutableStateOf<java.io.File?>(null) }
     val pickHead = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) headScope.launch {
-            val name = "kepala_${System.currentTimeMillis()}.jpg"
+            val tmp = java.io.File(ctx.cacheDir, "kepala_pilih_${System.currentTimeMillis()}.jpg")
             val ok = withContext(Dispatchers.IO) {
                 runCatching {
-                    ctx.contentResolver.openInputStream(uri)!!.use { i -> java.io.File(ctx.filesDir, name).outputStream().use { o -> i.copyTo(o) } }
+                    ctx.contentResolver.openInputStream(uri)!!.use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }
                     true
                 }.getOrDefault(false)
             }
-            if (ok) {
-                val old = headName
-                if (old.isNotEmpty()) runCatching { java.io.File(ctx.filesDir, old).delete() }
-                headName = name
-                repo.prefs.edit().putString("kepala_beranda", name).apply()
-            }
+            if (ok) cropSrc = tmp
         }
+    }
+    cropSrc?.let { src ->
+        HeaderCropDialog(
+            source = src,
+            aspect = headAspect,
+            onCancel = { runCatching { src.delete() }; cropSrc = null },
+            onDone = { bmp ->
+                headScope.launch {
+                    val name = "kepala_${System.currentTimeMillis()}.jpg"
+                    val ok = withContext(Dispatchers.IO) {
+                        runCatching {
+                            java.io.File(ctx.filesDir, name).outputStream().use { o -> bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, o) }
+                            true
+                        }.getOrDefault(false)
+                    }
+                    if (ok) {
+                        val old = headName
+                        if (old.isNotEmpty()) runCatching { java.io.File(ctx.filesDir, old).delete() }
+                        headName = name
+                        repo.prefs.edit().putString("kepala_beranda", name).apply()
+                    }
+                    runCatching { src.delete() }
+                    cropSrc = null
+                }
+            },
+        )
     }
     val pickHeadPhoto = { runCatching { pickHead.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }; Unit }
     val resetHead = {
@@ -882,6 +905,7 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
                         greeting = greetText.ifBlank { shelfGreeting() },
                         subtitle = subText.ifBlank { SHELF_SUBTITLE },
                         onEditGreeting = { editGreet = true },
+                        onMeasured = { w, h -> if (h > 0) headAspect = w.toFloat() / h },
                         trailing = {
                             if (wide) {
                                 Surface(

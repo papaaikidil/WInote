@@ -2104,3 +2104,7 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 - **Tampilan daftar** buku yang sebenarnya: satu buku per baris (sampul kecil, judul, jumlah catatan), bisa di-scroll; tekan lama tetap membuka menu buku. Tablet: dua kolom.
 - **Warna utama bebas:** Tampilan → Warna utama → **Bebas** membuka palet: sentuh atau geser kotak warna dan pita corak; contoh warnanya berubah mengikuti jari dan dipakai di seluruh aplikasi saat jari diangkat. Warna yang terlalu terang disesuaikan otomatis supaya tulisan di tombol tetap terbaca.
 - **Layar menulis (HP):** latar bilah judul dan pil fitur kini sama dengan latar di sekitar kertas, tanpa garis pemisah.
+
+## Perubahan 0.1.207
+
+- **Pas-foto latar beranda**: setelah memilih foto, muncul layar untuk menggeser dan mencubit foto di dalam bingkai berbentuk kepala beranda, lalu *Terapkan*. Yang tampak di bingkai itulah yang disimpan (putaran EXIF ikut diperhatikan). Bagian bawah ditandai karena akan memudar.

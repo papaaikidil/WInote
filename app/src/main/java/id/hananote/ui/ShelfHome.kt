@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
@@ -111,6 +112,7 @@ internal fun ShelfHeader(
     onEditGreeting: () -> Unit,
     trailing: @Composable RowScope.() -> Unit,
     bottom: @Composable () -> Unit,
+    onMeasured: (Int, Int) -> Unit = { _, _ -> },
 ) {
     val cs = MaterialTheme.colorScheme
     val top = lerp(cs.primary, Color.Black, 0.12f)
@@ -118,7 +120,7 @@ internal fun ShelfHeader(
     val low = lerp(cs.primary, Color.White, 0.70f)
     val hillA = lerp(cs.primary, Color.White, 0.25f).copy(alpha = 0.55f)
     val hillB = cs.primary.copy(alpha = 0.40f)
-    Box(Modifier.fillMaxWidth()) {
+    Box(Modifier.fillMaxWidth().onSizeChanged { onMeasured(it.width, it.height) }) {
         // Lapisan gambar dengan topeng gradasi: bawahnya benar-benar tembus pandang, jadi menyatu dengan latar rak.
         Box(
             Modifier
