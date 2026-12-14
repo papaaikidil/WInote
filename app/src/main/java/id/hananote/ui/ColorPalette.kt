@@ -1,6 +1,8 @@
 package id.hananote.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -46,7 +48,17 @@ fun AccentPalette(color: Int, onChange: (Int) -> Unit, modifier: Modifier = Modi
     fun emit() = send(android.graphics.Color.HSVToColor(floatArrayOf(h, s, v)))
     val hue = Color(android.graphics.Color.HSVToColor(floatArrayOf(h, 1f, 1f)))
     val outline = MaterialTheme.colorScheme.outlineVariant
+    val current = Color(android.graphics.Color.HSVToColor(floatArrayOf(h, s, v)))
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Contoh warna: berubah langsung mengikuti jari.
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(40.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(current)
+                .border(1.dp, outline, RoundedCornerShape(12.dp)),
+        )
         Canvas(
             Modifier
                 .fillMaxWidth()
@@ -59,7 +71,6 @@ fun AccentPalette(color: Int, onChange: (Int) -> Unit, modifier: Modifier = Modi
                         fun at(p: Offset) {
                             s = (p.x / size.width).coerceIn(0f, 1f)
                             v = (1f - p.y / size.height).coerceIn(0f, 1f)
-                            emit()
                         }
                         val down = awaitFirstDown()
                         down.consume()
@@ -71,6 +82,8 @@ fun AccentPalette(color: Int, onChange: (Int) -> Unit, modifier: Modifier = Modi
                             ch.consume()
                             at(ch.position)
                         }
+                        // Warna dipasang ke aplikasi saat jari diangkat, supaya geseran tidak terputus.
+                        emit()
                     }
                 },
         ) {
@@ -90,7 +103,6 @@ fun AccentPalette(color: Int, onChange: (Int) -> Unit, modifier: Modifier = Modi
                     awaitEachGesture {
                         fun at(p: Offset) {
                             h = (p.x / size.width * 360f).coerceIn(0f, 359.9f)
-                            emit()
                         }
                         val down = awaitFirstDown()
                         down.consume()
@@ -102,6 +114,8 @@ fun AccentPalette(color: Int, onChange: (Int) -> Unit, modifier: Modifier = Modi
                             ch.consume()
                             at(ch.position)
                         }
+                        // Warna dipasang ke aplikasi saat jari diangkat, supaya geseran tidak terputus.
+                        emit()
                     }
                 },
         ) {

@@ -2598,7 +2598,7 @@ private fun ThemeDialog(repo: Repository, onDismiss: () -> Unit) {
                 }
                 if (palette) {
                     Text(
-                        "Sentuh atau geser di palet. Warna langsung dipakai di seluruh aplikasi.",
+                        "Sentuh atau geser di palet. Saat jari diangkat, warnanya dipakai di seluruh aplikasi.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
