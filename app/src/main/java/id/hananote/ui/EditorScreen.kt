@@ -7268,7 +7268,7 @@ private fun FeatureBar(c: EditorController, insert: InsertActions, onDialog: (Ed
                 // HP: panel kartu melayang dengan panah kecil ke pil yang sedang terbuka.
                 if (phone) {
                     val col = listOf("Sisipkan", "Suara", "Tulisan", "Alat", "Halaman", "PDF").indexOf(target).coerceAtLeast(0) % 3
-                    val cardColor = MaterialTheme.colorScheme.surface
+                    val cardColor = MaterialTheme.colorScheme.surface.copy(alpha = 1f)
                     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         for (k in 0..2) {
                             Box(Modifier.weight(1f).height(9.dp), contentAlignment = Alignment.BottomCenter) {
@@ -7288,7 +7288,7 @@ private fun FeatureBar(c: EditorController, insert: InsertActions, onDialog: (Ed
                         .padding(horizontal = 8.dp)
                         .padding(bottom = 10.dp)
                         .shadow(6.dp, RoundedCornerShape(28.dp))
-                        .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(28.dp))
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 1f), RoundedCornerShape(28.dp))
                 ) {
                     val tileW = ((LocalConfiguration.current.screenWidthDp - 16 - 20) / 5).coerceAtLeast(56).dp
                     CompositionLocalProvider(LocalFeatureTile provides tileW) {
@@ -7410,7 +7410,7 @@ private fun FeaturePill(
 ) {
     val open = c.isGroupOpen(label)
     val bg = if (compact && open) MaterialTheme.colorScheme.primary
-        else if (compact) MaterialTheme.colorScheme.surface
+        else if (compact) MaterialTheme.colorScheme.surface.copy(alpha = 1f)
         else if (open) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
     val fg = if (compact && open) MaterialTheme.colorScheme.onPrimary
         else if (compact) MaterialTheme.colorScheme.onSurface
