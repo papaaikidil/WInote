@@ -1,0 +1,60 @@
+12-14 04:30:56.557  1695  2065 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-14 04:30:56.557  1851  2154 I A       : NGA disabled due to not being eligible.
+12-14 04:30:56.557  1695  2065 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-14 04:30:56.558  1695  2065 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-14 04:30:56.558  1695  2065 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-14 04:30:56.558  1695  2065 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-14 04:30:56.580   379   398 W TransactionTracing: Could not find layer handle 0x777c0dce8eb0
+12-14 04:30:57.424  6745  6745 D TaplEvents: TIS / TouchInteractionService.onInputEvent: MotionEvent { action=ACTION_DOWN, actionButton=0, id[0]=0, x[0]=1438.0, y[0]=1526.0, toolType[0]=TOOL_TYPE_FINGER, buttonState=0, classification=NONE, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=155388, downTime=155388, deviceId=-1, source=0x1002, displayId=0, eventId=-229489861 }
+12-14 04:30:57.427  6745  6745 D TaplEvents: TIS / TouchInteractionService.onInputEvent: MotionEvent { action=ACTION_UP, actionButton=0, id[0]=0, x[0]=1438.0, y[0]=1526.0, toolType[0]=TOOL_TYPE_FINGER, buttonState=0, classification=NONE, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=155388, downTime=155388, deviceId=-1, source=0x1002, displayId=0, eventId=-704722232 }
+12-14 04:30:57.437   511  2917 D CoreBackPreview: Window{5854412 u0 id.hananote.app/id.hananote.MainActivity}: Setting back callback null
+12-14 04:30:57.442   511  2917 W InputManager-JNI: Input channel object '5854412 id.hananote.app/id.hananote.MainActivity (client)' was disposed without first being removed with the input manager!
+12-14 04:30:57.448   379   398 W TransactionTracing: Could not find layer handle 0x777c0dce9210
+12-14 04:30:57.448   379   398 W TransactionTracing: Could not find layer handle 0x777c0dce9330
+12-14 04:30:57.450   511   533 V WindowManager: Unknown focus tokens, dropping reportFocusChanged
+12-14 04:30:57.474   817   904 D EGL_emulation: app_time_stats: avg=4101.53ms min=4101.53ms max=4101.53ms count=1
+--
+12-14 04:31:09.164  7726  7726 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-14 04:31:09.167  7726  7726 I AndroidRuntime: Using default boot image
+12-14 04:31:09.167  7726  7726 I AndroidRuntime: Leaving lock profiling enabled
+12-14 04:31:09.168  7726  7726 I app_process: Core platform API reporting enabled, enforcing=false
+12-14 04:31:09.168  7726  7726 I app_process: Using CollectorTypeCC GC.
+12-14 04:31:09.244  7726  7726 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+12-14 04:31:09.244  7726  7726 D app_process: I18n APEX ICU file found: /apex/com.android.i18n/etc/icu/icudt70l.dat
+12-14 04:31:09.252  7726  7726 W app_process: Unexpected CPU variant for x86: x86_64.
+12-14 04:31:09.252  7726  7726 W app_process: Known variants: atom, sandybridge, silvermont, kabylake, default
+12-14 04:31:09.254  7726  7726 W app_process: ClassLoaderContext classpath size mismatch. expected=0, found=1 (PCL[] | PCL[/system/framework/android.test.runner.jar*2649186567])
+12-14 04:31:09.266  7726  7726 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-14 04:31:09.274  7726  7742 V UiAutomation: Init UiAutomation@432b16c[id=5, flags=0]
+12-14 04:31:09.275  1695  2114 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-14 04:31:09.277   511   511 D BatterySaverPolicy: accessibility changed to true, updating policy.
+12-14 04:31:09.280  1695  2114 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-14 04:31:09.282  1695  2065 I AiAiEcho: Predicting[0]: 
+12-14 04:31:09.283  1695  2065 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-14 04:31:09.286  1695  2065 I AiAiEcho: Predicting[0]: 
+12-14 04:31:09.286  1695  2065 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-14 04:31:09.286  1695  2065 I AiAiEcho: Predicting[0]: 
+12-14 04:31:09.286  1695  2065 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-14 04:31:09.286  1695  2065 I AiAiEcho: Predicting[0]: 
+12-14 04:31:09.286  1695  2065 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-14 04:31:09.287  1695  2065 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-14 04:31:09.289  1695  2065 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-14 04:31:09.289  1695  2065 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-14 04:31:09.289  1695  2065 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-14 04:31:09.289  1695  2065 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-14 04:31:09.289  1695  2065 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-14 04:31:09.289  1695  2065 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-14 04:31:09.289  1695  2065 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+--
+12-14 04:31:10.315  7726  7726 D AndroidRuntime: Shutting down VM
+12-14 04:31:10.317  1851  2154 I A       : NGA disabled due to not being eligible.
+12-14 04:31:10.317  1695  2065 I AiAiEcho: Predicting[0]: 
+12-14 04:31:10.317  1695  2065 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-14 04:31:10.317  1695  2065 I AiAiEcho: Predicting[0]: 
+12-14 04:31:10.318  1695  2065 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-14 04:31:10.318  1695  2065 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-14 04:31:10.318  1695  2065 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-14 04:31:10.318  1695  2065 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-14 04:31:10.318  1695  2065 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-14 04:31:10.320   511  1830 D OomAdjuster: Not killing cached processes
+12-14 04:31:11.351     0     0 I logd    : logdr: UID=2000 GID=2000 PID=7745 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns

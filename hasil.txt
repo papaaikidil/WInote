@@ -1,0 +1,27 @@
+=== perangkat A ===
+=== perangkat A ===
+-- prefs (A-awal):
+    <long name="tampilan_diubah" value="1" />
+    <string name="sapaan">Halo dari A</string>
+    <string name="kepala_beranda">kepala_uji.jpg</string>
+    <long name="tampilan_diubah" value="1000" />
+sinkron A : 2 terkirim | ada 0, awan 0, belum 0
+-- awan:
+ 44
+253 b-5a63abb0-8e34-4be6-8759-2d5e43d4d4a3.json
+20679 t-kepala_uji.jpg
+77 tampilan.json
+-- tampilan.json di awan:
+{"stamp":1000,"v":{"kepala_beranda":"kepala_uji.jpg","sapaan":"Halo dari A"}}
+=== perangkat A ===
+sinkron A : 1 diterima | ada 0, awan 0, belum 0
+-- prefs (A-setelah-terima):
+    <int name="sapaan_warna" value="-10496" />
+    <string name="sapaan">Halo dari perangkat lain</string>
+    <string name="kepala_beranda">kepala_uji.jpg</string>
+    <boolean name="rak_daftar" value="true" />
+    <long name="tampilan_diubah" value="99999999999999" />
+-- foto kepala lokal: kepala_uji.jpg 
+sinkron A : 1 diterima | ada 0, awan 0, belum 0
+-- tampilan.json di awan setelah ubah lokal:
+{"stamp": 99999999999999, "v": {"kepala_beranda": "kepala_uji.jpg", "sapaan": "Halo dari perangkat lain", "sapaan_warna": -10496, "rak_daftar": true}}
