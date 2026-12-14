@@ -2130,4 +2130,4 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 
 ## Perubahan 0.1.211
 
-- **Warna tulisan**: menu Lainnya/Saya (dan ⋮ di dalam buku) → *Warna tulisan* untuk mengubah warna sapaan, kalimat di bawahnya, judul Koleksi Buku, nama buku dan jumlah catatannya, judul dan keterangan di kepala buku, serta judul catatan dan tanggal/jumlah halamannya. Pilihan siap pakai, palet bebas, atau Bawaan (ikut tema). Ikut sinkron ke perangkat lain.
+- **Warna & huruf tulisan**: menu Lainnya/Saya (dan ⋮ di dalam buku) → *Warna & huruf tulisan* untuk mengubah warna dan huruf (font bawaan, font tambahan, atau + Tambah font .ttf/.otf) sapaan, kalimat di bawahnya, judul Koleksi Buku, nama buku dan jumlah catatannya, judul dan keterangan di kepala buku, serta judul catatan dan tanggal/jumlah halamannya. Pilihan siap pakai, palet bebas, atau Bawaan (ikut tema). Ikut sinkron ke perangkat lain.

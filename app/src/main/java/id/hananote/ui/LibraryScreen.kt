@@ -616,8 +616,9 @@ fun LibraryScreen(
         if (custom) BackdropLayer(repo, bg, Modifier.matchParentSize())
         val scheme = MaterialTheme.colorScheme
         val textColorMap by repo.textColors.collectAsState()
+        val textFontMap by repo.textFonts.collectAsState()
         MaterialTheme(colorScheme = if (custom) scheme.copy(background = Color.Transparent) else scheme, typography = MaterialTheme.typography) {
-          CompositionLocalProvider(LocalTextColors provides TextColors(textColorMap)) {
+          CompositionLocalProvider(LocalTextColors provides TextColors(textColorMap, textFontMap)) {
             if (current == null) ShelfScreen(repo, shelf, counts, actions, books)
             else if (!NoteLock.canSeeBook(repo, current.id, unlocked, books)) LockedBookScreen(current, onBack = { onSelectBook(up) }, onUnlocked = {
                 NoteLock.markBooksOpen(repo.lockedBooksFor(current.id))
@@ -803,7 +804,16 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
     val greetColor = textColorMap["sapaan_warna"] ?: 0
     var editGreet by remember { mutableStateOf(false) }
     var editTextColors by remember { mutableStateOf(false) }
-    if (editTextColors) TextColorsDialog(textColorMap, onChange = { k, c -> repo.setTextColor(k, c) }, onReset = { repo.resetTextColors() }, onDismiss = { editTextColors = false })
+    val addTextFont = rememberAddTextFont(repo)
+    if (editTextColors) {
+        val fm by repo.textFonts.collectAsState()
+        val fl by repo.fonts.collectAsState()
+        TextColorsDialog(
+            textColorMap, fm, fl,
+            onChange = { k, c -> repo.setTextColor(k, c) }, onFont = { k, f -> repo.setTextFont(k, f) }, onAddFont = addTextFont,
+            onReset = { repo.resetTextColors() }, onDismiss = { editTextColors = false },
+        )
+    }
     if (editGreet) GreetingDialog(greetText, subText, greetColor, onDismiss = { editGreet = false }) { g, sub, col ->
         greetText = g
         subText = sub
@@ -875,7 +885,7 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
             onClick = { dismiss(); editGreet = true },
         )
         DropdownMenuItem(
-            text = { Text("Warna tulisan") },
+            text = { Text("Warna & huruf tulisan") },
             leadingIcon = { Icon(Icons.Filled.FormatColorText, contentDescription = null) },
             onClick = { dismiss(); editTextColors = true },
         )
@@ -912,7 +922,7 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
                     SideEntry(Icons.Filled.Wallpaper, "Ganti latar beranda") { pickHeadPhoto() },
                     *(if (headName.isNotEmpty()) arrayOf(SideEntry(Icons.Filled.Crop, "Atur posisi foto") { adjustHead() }) else emptyArray<SideEntry>()),
                     SideEntry(Icons.Filled.Edit, "Ubah sapaan") { editGreet = true },
-                    SideEntry(Icons.Filled.FormatColorText, "Warna tulisan") { editTextColors = true },
+                    SideEntry(Icons.Filled.FormatColorText, "Warna & huruf tulisan") { editTextColors = true },
                 ),
                 onBook = { actions.selectBook(it.id) },
             )
@@ -956,6 +966,8 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
                         onEditGreeting = { editGreet = true },
                         textColor = greetingColor(greetColor),
                         subtitleColor = LocalTextColors.current.pick("warna_sapaan_bawah", greetingColor(greetColor).copy(alpha = 0.92f)),
+                        titleFont = LocalTextColors.current.family("sapaan_warna"),
+                        subtitleFont = LocalTextColors.current.family("warna_sapaan_bawah"),
                         onMeasured = { w, h -> if (h > 0) headAspect = w.toFloat() / h },
                         trailing = {
                             if (wide) {
@@ -1163,9 +1175,16 @@ private fun BookScreen(
     val tcLocal = LocalTextColors.current
     val titleColor = tcLocal.pick("warna_judul_isi", greetingColor(repo.textColors.collectAsState().value["sapaan_warna"] ?: 0))
     var editTextColors by remember { mutableStateOf(false) }
+    val addTextFont = rememberAddTextFont(repo)
     if (editTextColors) {
         val m by repo.textColors.collectAsState()
-        TextColorsDialog(m, onChange = { k, c -> repo.setTextColor(k, c) }, onReset = { repo.resetTextColors() }, onDismiss = { editTextColors = false })
+        val fm by repo.textFonts.collectAsState()
+        val fl by repo.fonts.collectAsState()
+        TextColorsDialog(
+            m, fm, fl,
+            onChange = { k, c -> repo.setTextColor(k, c) }, onFont = { k, f -> repo.setTextFont(k, f) }, onAddFont = addTextFont,
+            onReset = { repo.resetTextColors() }, onDismiss = { editTextColors = false },
+        )
     }
     var editDesc by remember { mutableStateOf(false) }
     if (editDesc) BookDescDialog(book.title, book.desc, onDismiss = { editDesc = false }) { d ->
@@ -1183,6 +1202,8 @@ private fun BookScreen(
             onEditGreeting = { editDesc = true },
             textColor = titleColor,
             subtitleColor = tcLocal.pick("warna_ket_isi", titleColor.copy(alpha = 0.92f)),
+            titleFont = tcLocal.family("warna_judul_isi"),
+            subtitleFont = tcLocal.family("warna_ket_isi"),
             leading = {
                 IconButton(onClick = onUp) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = if (parentTitle != null) "Kembali ke $parentTitle" else "Kembali ke rak")
@@ -1213,7 +1234,7 @@ private fun BookScreen(
                             onClick = { menu = false; editDesc = true },
                         )
                         DropdownMenuItem(
-                            text = { Text("Warna tulisan") },
+                            text = { Text("Warna & huruf tulisan") },
                             leadingIcon = { Icon(Icons.Filled.FormatColorText, contentDescription = null) },
                             onClick = { menu = false; editTextColors = true },
                         )
@@ -1674,11 +1695,12 @@ private fun BookTile(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = LocalTextColors.current.pick("warna_nama_buku", Color.Unspecified),
+                    fontFamily = LocalTextColors.current.family("warna_nama_buku"),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(2.dp))
-                Text(countText, style = MaterialTheme.typography.labelMedium, color = LocalTextColors.current.pick("warna_info_buku", MaterialTheme.colorScheme.onSurfaceVariant))
+                Text(countText, style = MaterialTheme.typography.labelMedium, color = LocalTextColors.current.pick("warna_info_buku", MaterialTheme.colorScheme.onSurfaceVariant), fontFamily = LocalTextColors.current.family("warna_info_buku"))
             }
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -1692,6 +1714,7 @@ private fun BookTile(
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Normal,
             color = LocalTextColors.current.pick("warna_nama_buku", Color.Unspecified),
+                    fontFamily = LocalTextColors.current.family("warna_nama_buku"),
             textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -1701,6 +1724,7 @@ private fun BookTile(
             countText,
             style = MaterialTheme.typography.labelSmall,
             color = LocalTextColors.current.pick("warna_info_buku", MaterialTheme.colorScheme.onSurfaceVariant),
+            fontFamily = LocalTextColors.current.family("warna_info_buku"),
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -1864,6 +1888,7 @@ private fun NoteCard(
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Normal,
             color = LocalTextColors.current.pick("warna_judul_catatan", Color.Unspecified),
+                    fontFamily = LocalTextColors.current.family("warna_judul_catatan"),
             textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -1873,6 +1898,7 @@ private fun NoteCard(
             if (note.art.isNotEmpty()) "${formatWhen(note.updated)} · Gambar" else "${formatWhen(note.updated)} · ${note.pageCount} halaman",
             style = MaterialTheme.typography.labelSmall,
             color = LocalTextColors.current.pick("warna_info_catatan", MaterialTheme.colorScheme.onSurfaceVariant),
+            fontFamily = LocalTextColors.current.family("warna_info_catatan"),
             textAlign = TextAlign.Center,
             maxLines = 1,
             modifier = Modifier.fillMaxWidth(),
@@ -2926,4 +2952,25 @@ data class PaperChoice(
             return if (r % 1f == 0f) r.toInt().toString() else r.toString().replace('.', ',')
         }
     }
+}
+
+
+/** Impor font (.ttf/.otf) dari dialog Warna & huruf tulisan, lalu langsung dipakai untuk tulisan [key] yang sedang diatur. */
+@Composable
+private fun rememberAddTextFont(repo: Repository): (String) -> Unit {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var target by remember { mutableStateOf("") }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching { repo.importFont(ctx.applicationContext, uri) }.getOrNull() }
+            val entry = r?.added?.firstOrNull()
+            val msg = if (entry != null) {
+                if (target.isNotEmpty()) repo.setTextFont(target, entry.id)
+                "Font “${entry.name}” ditambahkan."
+            } else r?.error ?: "Berkas itu bukan font yang bisa dipakai. Pilih berkas .ttf atau .otf."
+            android.widget.Toast.makeText(ctx, msg, android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+    return { key -> target = key; runCatching { pick.launch(arrayOf("*/*")) } }
 }

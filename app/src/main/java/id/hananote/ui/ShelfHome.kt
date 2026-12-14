@@ -87,6 +87,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import id.hananote.data.Book
+import id.hananote.data.FontRegistry
+import id.hananote.data.FontEntry
 import java.time.LocalTime
 import kotlin.math.sin
 
@@ -128,6 +130,8 @@ internal fun ShelfHeader(
     editDescription: String = "Sapaan, tahan lama untuk mengubah",
     /** Warna kalimat di bawah judul; bawaannya warna judul yang sedikit lebih pudar. */
     subtitleColor: Color = textColor.copy(alpha = 0.92f),
+    titleFont: androidx.compose.ui.text.font.FontFamily? = null,
+    subtitleFont: androidx.compose.ui.text.font.FontFamily? = null,
 ) {
     val cs = MaterialTheme.colorScheme
     val top = lerp(cs.primary, Color.Black, 0.12f)
@@ -217,11 +221,13 @@ internal fun ShelfHeader(
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     color = textColor,
+                    fontFamily = titleFont,
                 )
                 if (subtitle.isNotBlank()) Text(
                     subtitle,
                     style = MaterialTheme.typography.bodyMedium,
                     color = subtitleColor,
+                    fontFamily = subtitleFont,
                 )
             }
             Spacer(Modifier.height(18.dp))
@@ -415,12 +421,13 @@ internal fun ShelfSectionBar(count: Int, compact: Boolean, onCompact: (Boolean) 
         val head = tc.pick("warna_judul_bagian", LocalContentColor.current)
         Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null, modifier = Modifier.size(24.dp), tint = head)
         Spacer(Modifier.width(8.dp))
-        Text("Koleksi Buku", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = head)
+        Text("Koleksi Buku", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = head, fontFamily = tc.family("warna_judul_bagian"))
         Spacer(Modifier.width(8.dp))
         Text(
             "· $count buku",
             style = MaterialTheme.typography.labelLarge,
             color = if (tc.has("warna_judul_bagian")) head.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant,
+            fontFamily = tc.family("warna_judul_bagian"),
         )
         Spacer(Modifier.weight(1f))
         Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f), shadowElevation = 1.dp) {
@@ -639,10 +646,254 @@ internal fun HeaderStatusBar(grid: androidx.compose.foundation.lazy.grid.LazyGri
 }
 
 
-/** Warna tulisan pilihan pengguna di beranda dan daftar catatan (0 atau tidak ada = bawaan tema). */
-internal class TextColors(private val m: Map<String, Int>) {
+/**
+ * Warna dan huruf tulisan pilihan pengguna di beranda dan daftar catatan (tidak ada = bawaan tema). Kunci
+ * selalu kunci warna (mis. "warna_nama_buku"); hurufnya dicari lewat [id.hananote.data.Repository.fontKeyFor].
+ */
+internal class TextColors(private val m: Map<String, Int>, private val f: Map<String, String> = emptyMap()) {
     fun has(key: String) = (m[key] ?: 0) != 0
     fun pick(key: String, default: Color): Color = m[key]?.takeIf { it != 0 }?.let { Color(it) } ?: default
+    fun family(key: String): androidx.compose.ui.text.font.FontFamily? =
+        f[id.hananote.data.Repository.fontKeyFor(key)]?.let { fontFamilyOf(it) }
+}
+
+private val familyCache = java.util.concurrent.ConcurrentHashMap<String, androidx.compose.ui.text.font.FontFamily>()
+
+/** Keluarga huruf Compose dari id font WInote ("sys:…" atau "file:…"); null bila berkasnya belum ada. */
+internal fun fontFamilyOf(fontId: String): androidx.compose.ui.text.font.FontFamily? {
+    if (fontId.isEmpty()) return null
+    familyCache[fontId]?.let { return it }
+    if (fontId.startsWith("file:")) {
+        val f = FontRegistry.dir?.let { java.io.File(it, fontId.removePrefix("file:")) }
+        if (f == null || !f.exists()) return null
+    }
+    val fam = runCatching { androidx.compose.ui.text.font.FontFamily(FontRegistry.typeface(fontId)) }.getOrNull() ?: return null
+    familyCache[fontId] = fam
+    return fam
+}
+
+internal val LocalTextColors = androidx.compose.runtime.staticCompositionLocalOf { TextColors(emptyMap()) }
+
+/** Pilihan warna siap pakai untuk tulisan (0 = bawaan). */
+private val TEXT_SWATCHES = listOf(
+    0 to "Bawaan",
+    0xFFFFFFFF.toInt() to "Putih",
+    0xFF1F2430.toInt() to "Hitam",
+    0xFF6E3A5E.toInt() to "Anggur",
+    0xFFFFF3C4.toInt() to "Krem",
+    0xFFFFD54F.toInt() to "Kuning",
+    0xFFFFB3C7.toInt() to "Merah muda",
+    0xFF1B5E20.toInt() to "Hijau tua",
+    0xFF0D3B66.toInt() to "Biru tua",
+)
+
+private val TEXT_COLOR_ROWS = listOf(
+    Triple("Beranda", "sapaan_warna", "Sapaan (Selamat pagi…)"),
+    Triple("Beranda", "warna_sapaan_bawah", "Kalimat di bawah sapaan"),
+    Triple("Beranda", "warna_judul_bagian", "Judul Koleksi Buku"),
+    Triple("Beranda", "warna_nama_buku", "Nama buku"),
+    Triple("Beranda", "warna_info_buku", "Jumlah catatan di bawah nama buku"),
+    Triple("Di dalam buku", "warna_judul_isi", "Judul buku"),
+    Triple("Di dalam buku", "warna_ket_isi", "Keterangan buku"),
+    Triple("Di dalam buku", "warna_judul_catatan", "Judul catatan"),
+    Triple("Di dalam buku", "warna_info_catatan", "Tanggal dan jumlah halaman catatan"),
+)
+
+/** Atur warna dan huruf setiap tulisan di beranda dan di daftar catatan; perubahan langsung terlihat dan ikut sinkron. */
+@Composable
+internal fun TextColorsDialog(
+    colors: Map<String, Int>,
+    fonts: Map<String, String>,
+    fontList: List<FontEntry>,
+    onChange: (String, Int) -> Unit,
+    onFont: (String, String) -> Unit,
+    onAddFont: (String) -> Unit,
+    onReset: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var open by remember { mutableStateOf<String?>(null) }
+    var free by remember { mutableStateOf(false) }
+    val allFonts = remember(fontList) { FontRegistry.builtIn + fontList.filter { it.imported } }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Warna & huruf tulisan") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                var group = ""
+                for ((g, key, label) in TEXT_COLOR_ROWS) {
+                    if (g != group) {
+                        group = g
+                        Text(g, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
+                    }
+                    val cur = colors[key] ?: 0
+                    val fontKey = id.hananote.data.Repository.fontKeyFor(key)
+                    val curFont = fonts[fontKey].orEmpty()
+                    val fontName = if (curFont.isEmpty()) "Huruf bawaan" else allFonts.firstOrNull { it.id == curFont }?.name ?: "Huruf lain"
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(onClickLabel = "Atur $label") { open = if (open == key) null else key; free = false }
+                            .semantics { contentDescription = "Atur $label" }
+                            .padding(horizontal = 8.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(label, style = MaterialTheme.typography.bodyMedium, fontFamily = fontFamilyOf(curFont), modifier = Modifier.weight(1f))
+                        Text(fontName, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.width(10.dp))
+                        if (cur == 0) {
+                            Box(Modifier.size(26.dp).clip(CircleShape).border(1.dp, MaterialTheme.colorScheme.outline, CircleShape), contentAlignment = Alignment.Center) {
+                                Text("A", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        } else {
+                            Box(Modifier.size(26.dp).clip(CircleShape).background(Color(cur)).border(1.dp, MaterialTheme.colorScheme.outline, CircleShape))
+                        }
+                    }
+                    if (open == key) {
+                        Text("Warna", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
+                        Row(
+                            Modifier.horizontalScroll(rememberScrollState()).padding(start = 8.dp, top = 4.dp, bottom = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            for ((argb, name) in TEXT_SWATCHES) {
+                                val on = !free && cur == argb
+                                Box(
+                                    Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(if (argb == 0) MaterialTheme.colorScheme.surfaceVariant else Color(argb))
+                                        .border(if (on) 3.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape)
+                                        .clickable { free = false; onChange(key, argb) }
+                                        .semantics { contentDescription = "Warna $name" },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (argb == 0) Text("A", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                            Box(
+                                Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(Brush.sweepGradient(listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)))
+                                    .border(if (free) 3.dp else 1.dp, if (free) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape)
+                                    .clickable { free = !free }
+                                    .semantics { contentDescription = "Warna bebas" },
+                            )
+                        }
+                        if (free) {
+                            AccentPalette(
+                                color = if (cur == 0) 0xFF6E3A5E.toInt() else cur,
+                                onChange = { c -> onChange(key, c or 0xFF000000.toInt()) },
+                                modifier = Modifier.padding(start = 8.dp, bottom = 8.dp),
+                            )
+                        }
+                        Text("Huruf", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
+                        Row(
+                            Modifier.horizontalScroll(rememberScrollState()).padding(start = 8.dp, top = 4.dp, bottom = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            FontChip("Bawaan", null, curFont.isEmpty()) { onFont(fontKey, "") }
+                            for (fe in allFonts) {
+                                FontChip(fe.name, fontFamilyOf(fe.id), curFont == fe.id) { onFont(fontKey, fe.id) }
+                            }
+                            FontChip("+ Tambah font", null, false) { onAddFont(fontKey) }
+                        }
+                    }
+                }
+                Text(
+                    "Bawaan mengikuti tema (gelap di mode terang, terang di mode gelap). Font tambahan berupa berkas .ttf atau .otf. Semua pilihan ikut tersinkron ke perangkat lain.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Selesai") } },
+        dismissButton = { TextButton(onClick = onReset) { Text("Semua bawaan") } },
+    )
+}
+
+@Composable
+private fun FontChip(label: String, family: androidx.compose.ui.text.font.FontFamily?, selected: Boolean, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (selected) cs.primaryContainer else cs.surfaceVariant.copy(alpha = 0.6f))
+            .border(if (selected) 2.dp else 0.dp, if (selected) cs.primary else Color.Transparent, RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = "Huruf $label" }
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        Text(label, fontFamily = family, style = MaterialTheme.typography.bodyMedium, color = if (selected) cs.onPrimaryContainer else cs.onSurface, maxLines = 1)
+    }
+}
+
+/**
+ * Status bar di atas kepala bergambar: selama kepala masih terlihat, ikon status bar putih di atas fotonya; setelah
+ * digulir lewat, status bar diberi alas warna latar dan ikonnya kembali seperti biasa.
+ */
+@Composable
+internal fun HeaderStatusBar(grid: androidx.compose.foundation.lazy.grid.LazyGridState) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val top = WindowInsets.statusBars.getTop(density)
+    // Kepala dianggap masih terlihat selama bagian fotonya yang tidak memudar masih di bawah status bar.
+    val headerVisible by remember(grid, top) {
+        androidx.compose.runtime.derivedStateOf {
+            val info = grid.layoutInfo
+            val f = info.visibleItemsInfo.firstOrNull()
+            info.totalItemsCount == 0 || (f != null && f.key == "kepala" && f.offset.y + f.size.height * 0.55f > top)
+        }
+    }
+    val view = androidx.compose.ui.platform.LocalView.current
+    val bg = MaterialTheme.colorScheme.background
+    val darkTheme = bg.luminance() < 0.5f
+    DisposableEffect(headerVisible, darkTheme) {
+        var ctx: android.content.Context? = view.context
+        while (ctx is android.content.ContextWrapper && ctx !is android.app.Activity) ctx = ctx.baseContext
+        val window = (ctx as? android.app.Activity)?.window
+        val c = window?.let { androidx.core.view.WindowCompat.getInsetsController(it, view) }
+        val before = c?.isAppearanceLightStatusBars
+        c?.isAppearanceLightStatusBars = !headerVisible && !darkTheme
+        onDispose { if (c != null && before != null) c.isAppearanceLightStatusBars = before }
+    }
+    if (!headerVisible) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .windowInsetsTopHeight(WindowInsets.statusBars)
+                .background(bg.copy(alpha = 0.96f)),
+        )
+    }
+}
+
+
+/**
+ * Warna dan huruf tulisan pilihan pengguna di beranda dan daftar catatan (tidak ada = bawaan tema). Kunci
+ * selalu kunci warna (mis. "warna_nama_buku"); hurufnya dicari lewat [id.hananote.data.Repository.fontKeyFor].
+ */
+internal class TextColors(private val m: Map<String, Int>, private val f: Map<String, String> = emptyMap()) {
+    fun has(key: String) = (m[key] ?: 0) != 0
+    fun pick(key: String, default: Color): Color = m[key]?.takeIf { it != 0 }?.let { Color(it) } ?: default
+    fun family(key: String): androidx.compose.ui.text.font.FontFamily? =
+        f[id.hananote.data.Repository.fontKeyFor(key)]?.let { fontFamilyOf(it) }
+}
+
+private val familyCache = java.util.concurrent.ConcurrentHashMap<String, androidx.compose.ui.text.font.FontFamily>()
+
+/** Keluarga huruf Compose dari id font WInote ("sys:…" atau "file:…"); null bila berkasnya belum ada. */
+internal fun fontFamilyOf(fontId: String): androidx.compose.ui.text.font.FontFamily? {
+    if (fontId.isEmpty()) return null
+    familyCache[fontId]?.let { return it }
+    if (fontId.startsWith("file:")) {
+        val f = FontRegistry.dir?.let { java.io.File(it, fontId.removePrefix("file:")) }
+        if (f == null || !f.exists()) return null
+    }
+    val fam = runCatching { androidx.compose.ui.text.font.FontFamily(FontRegistry.typeface(fontId)) }.getOrNull() ?: return null
+    familyCache[fontId] = fam
+    return fam
 }
 
 internal val LocalTextColors = androidx.compose.runtime.staticCompositionLocalOf { TextColors(emptyMap()) }

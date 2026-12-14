@@ -61,21 +61,27 @@ for k in $(seq 1 60); do adb shell service check activity 2>/dev/null | grep -q 
 python3 -m pip install --quiet --break-system-packages pillow >/dev/null 2>&1 || python3 -m pip install --quiet pillow >/dev/null 2>&1
 adb shell am start -W -n $PKG/id.hananote.MainActivity >/dev/null 2>&1; sleep 9
 tap_node "Lainnya" 2
-tap_node "Warna tulisan" 3
-lihat 1-dialog-warna
-tap_node "Pilih warna Nama buku" 2
-tap_node "Warna Anggur" 2
-tap_node "Pilih warna Judul Koleksi Buku" 2
-tap_node "Warna Biru tua" 2
+tap_node "Warna & huruf tulisan" 3
+tap_node "Atur Sapaan (Selamat pagi…)" 2
+tap_node "Warna Kuning" 1
+tap_node "Huruf Sambung" 2
+lihat 1-dialog-sapaan
+tap_node "Atur Nama buku" 2
+tap_node "Warna Anggur" 1
+tap_node "Huruf Serif" 2
+tap_node "Atur Judul Koleksi Buku" 2
+tap_node "Warna Biru tua" 1
+tap_node "Huruf Tebal" 2
 lihat 2-dialog-dipilih
 tap_node "Selesai" 3
-lihat 3-beranda-berwarna
+lihat 3-beranda-warna-huruf
 tap_node "Buku Pertama" 4
 tap_node "Pilihan buku" 2
-tap_node "Warna tulisan" 3
-tap_node "Pilih warna Judul buku" 2
-tap_node "Warna Kuning" 2
+tap_node "Warna & huruf tulisan" 3
+tap_node "Atur Judul buku" 2
+tap_node "Warna Kuning" 1
+tap_node "Huruf Santai" 2
 tap_node "Selesai" 3
-lihat 4-isi-buku-berwarna
+lihat 4-isi-buku-warna-huruf
 adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime" -A20 | tail -60 > $OUT/logcat.txt
 echo selesai
