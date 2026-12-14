@@ -711,11 +711,13 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
     val edge = with(LocalDensity.current) { 72.dp.toPx() }
     LaunchedEffect(reorder.dragKey) { reorder.autoScroll(gridState, edge) }
     val wide = wideScreen()
-    var compact by remember { mutableStateOf(repo.prefs.getBoolean("rak_daftar", false)) }
+    // Pengaturan tampilan bisa berubah dari perangkat lain (sinkron): dibaca ulang saat versinya naik.
+    val dv by repo.designVersion.collectAsState()
+    var compact by remember(dv) { mutableStateOf(repo.prefs.getBoolean("rak_daftar", false)) }
     // Kepala beranda: foto pilihan (nama berkas di filesDir) dan sapaan yang bisa diubah.
     val ctx = LocalContext.current
     val headScope = rememberCoroutineScope()
-    var headName by remember { mutableStateOf(repo.prefs.getString("kepala_beranda", "") ?: "") }
+    var headName by remember(dv) { mutableStateOf(repo.prefs.getString("kepala_beranda", "") ?: "") }
     val headPhoto by produceState<ImageBitmap?>(null, headName) {
         value = if (headName.isEmpty()) null else withContext(Dispatchers.IO) {
             runCatching { id.hananote.ink.ImageCache.get(java.io.File(ctx.filesDir, headName), 1024)?.asImageBitmap() }.getOrNull()
@@ -790,9 +792,9 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
         headName = ""
         repo.prefs.edit().remove("kepala_beranda").remove("kepala_potong").apply()
     }
-    var greetText by remember { mutableStateOf(repo.prefs.getString("sapaan", "") ?: "") }
-    var subText by remember { mutableStateOf(repo.prefs.getString("sapaan_bawah", "") ?: "") }
-    var greetColor by remember { mutableStateOf(repo.prefs.getInt("sapaan_warna", 0)) }
+    var greetText by remember(dv) { mutableStateOf(repo.prefs.getString("sapaan", "") ?: "") }
+    var subText by remember(dv) { mutableStateOf(repo.prefs.getString("sapaan_bawah", "") ?: "") }
+    var greetColor by remember(dv) { mutableStateOf(repo.prefs.getInt("sapaan_warna", 0)) }
     var editGreet by remember { mutableStateOf(false) }
     if (editGreet) GreetingDialog(greetText, subText, greetColor, onDismiss = { editGreet = false }) { g, sub, col ->
         greetText = g
@@ -1095,13 +1097,14 @@ private fun BookScreen(
     val parentTitle = path.getOrNull(path.size - 2)?.title
     // Kepala bergambar seperti beranda: foto latar beranda (atau gambar bawaan), judul, dan keterangan buku.
     val ctx = LocalContext.current
-    val headName = remember { repo.prefs.getString("kepala_beranda", "") ?: "" }
+    val dv by repo.designVersion.collectAsState()
+    val headName = remember(dv) { repo.prefs.getString("kepala_beranda", "") ?: "" }
     val headPhoto by produceState<ImageBitmap?>(null, headName) {
         value = if (headName.isEmpty()) null else withContext(Dispatchers.IO) {
             runCatching { id.hananote.ink.ImageCache.get(java.io.File(ctx.filesDir, headName), 1024)?.asImageBitmap() }.getOrNull()
         }
     }
-    val titleColor = remember { greetingColor(repo.prefs.getInt("sapaan_warna", 0)) }
+    val titleColor = remember(dv) { greetingColor(repo.prefs.getInt("sapaan_warna", 0)) }
     var editDesc by remember { mutableStateOf(false) }
     if (editDesc) BookDescDialog(book.title, book.desc, onDismiss = { editDesc = false }) { d ->
         repo.setBookDesc(book.id, d)

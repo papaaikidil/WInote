@@ -2117,4 +2117,5 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 - **Lampiran**: Sisipkan → Lampiran menyimpan berkas apa saja di catatan; diketuk untuk dibuka dengan aplikasi lain.
 - **Header & footer**: Halaman → Header & footer, dengan isian otomatis {judul}, {tanggal}, {hal}, {jumlah}; ikut ekspor dan cetak.
 - **Atur posisi foto latar beranda**: menu Lainnya/Saya → *Atur posisi foto* membuka lagi layar pas-foto dari foto aslinya, di posisi terakhir, tanpa memilih foto ulang.
+- **Tampilan ikut sinkron Google Drive**: tema (warna, mode, gaya kaca), latar rak, foto latar beranda beserta foto aslinya dan posisinya, sapaan dan warnanya, serta tampilan kisi/daftar sama di semua perangkat. Yang terakhir diubah di perangkat mana pun yang dipakai.
 - **Teks minggir di sekitar gambar** (seperti Wrap Text di Word): foto baru otomatis membuat teks ketik di sekitarnya minggir; bisa dinyalakan/dimatikan per gambar lewat tombol *Teks minggir* saat gambar dipilih.

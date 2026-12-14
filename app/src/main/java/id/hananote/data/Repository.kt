@@ -97,16 +97,16 @@ class Repository private constructor(context: Context) {
     val trashNotes: StateFlow<List<TrashedNote>> = _trashNotes.asStateFlow()
     val trashBooks: StateFlow<List<TrashedBook>> = _trashBooks.asStateFlow()
 
-    private val _theme = MutableStateFlow(
-        ThemeSettings(
-            accent = runCatching { Accent.valueOf(prefs.getString("theme_accent", "HANA") ?: "HANA") }.getOrDefault(Accent.HANA),
-            mode = runCatching { ThemeMode.valueOf(prefs.getString("theme_mode", "SYSTEM") ?: "SYSTEM") }.getOrDefault(ThemeMode.SYSTEM),
-            serifTitles = prefs.getBoolean("theme_serif", true),
-            glass = prefs.getBoolean("theme_glass", true),
-            glassClear = prefs.getInt("theme_glass_clear", 30),
-            customAccent = prefs.getInt("theme_custom_accent", 0),
-        )
+    private fun loadTheme() = ThemeSettings(
+        accent = runCatching { Accent.valueOf(prefs.getString("theme_accent", "HANA") ?: "HANA") }.getOrDefault(Accent.HANA),
+        mode = runCatching { ThemeMode.valueOf(prefs.getString("theme_mode", "SYSTEM") ?: "SYSTEM") }.getOrDefault(ThemeMode.SYSTEM),
+        serifTitles = prefs.getBoolean("theme_serif", true),
+        glass = prefs.getBoolean("theme_glass", true),
+        glassClear = prefs.getInt("theme_glass_clear", 30),
+        customAccent = prefs.getInt("theme_custom_accent", 0),
     )
+
+    private val _theme = MutableStateFlow(loadTheme())
     val theme: StateFlow<ThemeSettings> = _theme.asStateFlow()
 
     // ---------- font ----------
@@ -483,6 +483,83 @@ class Repository private constructor(context: Context) {
     fun setShelfBackdrop(spec: String) {
         prefs.edit().putString("latar_rak", spec).apply()
         shelfBackdrop.value = spec
+    }
+
+    // ---------- pengaturan tampilan (ikut sinkron antarperangkat) ----------
+
+    /** Pengaturan tampilan yang ikut Google Drive: tema, latar rak, kepala beranda, sapaan, kisi/daftar. */
+    private val designKeys = listOf(
+        "theme_accent", "theme_mode", "theme_serif", "theme_glass", "theme_glass_clear", "theme_custom_accent",
+        "latar_rak", "kepala_beranda", "kepala_potong", "sapaan", "sapaan_bawah", "sapaan_warna", "rak_daftar",
+    )
+
+    /** Naik setiap kali pengaturan tampilan diganti dari perangkat lain (layar membaca ulang pengaturannya). */
+    val designVersion = MutableStateFlow(0)
+
+    /** Isi pengaturan tampilan yang terakhir diterima dari awan; perubahan sama tidak dihitung perubahan baru. */
+    @Volatile private var appliedDesign = ""
+
+    private fun designValues(): JSONObject {
+        val all = prefs.all
+        val v = JSONObject()
+        for (k in designKeys) all[k]?.let { v.put(k, it) }
+        return v
+    }
+
+    private val designListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == null || key !in designKeys) return@OnSharedPreferenceChangeListener
+        if (designValues().toString() == appliedDesign) return@OnSharedPreferenceChangeListener
+        prefs.edit().putLong(DESIGN_STAMP, System.currentTimeMillis()).apply()
+        Sync.request(4_000)
+    }
+
+    init {
+        if (!prefs.contains(DESIGN_STAMP)) {
+            // Pertama kali: perangkat yang sudah memasang foto latar beranda dianggap paling baru.
+            val head = prefs.getString("kepala_beranda", "").orEmpty()
+            val f = if (head.isNotEmpty()) File(appContext.filesDir, head) else null
+            prefs.edit().putLong(DESIGN_STAMP, if (f != null && f.exists()) f.lastModified() else 1L).apply()
+        }
+        prefs.registerOnSharedPreferenceChangeListener(designListener)
+    }
+
+    /** Waktu pengaturan tampilan di perangkat ini terakhir diubah. */
+    fun designStamp(): Long = prefs.getLong(DESIGN_STAMP, 0L)
+
+    fun designJson(): JSONObject = JSONObject().put("stamp", designStamp()).put("v", designValues())
+
+    /** Berkas foto kepala beranda di perangkat ini (potongan yang tampil, dan foto aslinya). */
+    fun headerFile(name: String): File = File(appContext.filesDir, name)
+    val headerOriginal: File get() = File(appContext.filesDir, "kepala_asli.jpg")
+
+    /** Pakai pengaturan tampilan dari perangkat lain (berkas fotonya sudah diunduh lebih dulu). */
+    fun applyDesign(o: JSONObject) {
+        val v = o.optJSONObject("v") ?: return
+        val oldHead = prefs.getString("kepala_beranda", "").orEmpty()
+        val e = prefs.edit()
+        for (k in designKeys) {
+            if (!v.has(k)) { e.remove(k); continue }
+            when (val x = v.get(k)) {
+                is Boolean -> e.putBoolean(k, x)
+                is Number -> e.putInt(k, x.toInt())
+                else -> e.putString(k, x.toString())
+            }
+        }
+        e.putLong(DESIGN_STAMP, o.optLong("stamp", System.currentTimeMillis()))
+        appliedDesign = JSONObject(v.toString()).let { applied ->
+            // Bentuk yang sama dengan designValues() setelah ditulis (urutan kunci mengikuti daftar).
+            val out = JSONObject()
+            for (k in designKeys) if (applied.has(k)) out.put(k, applied.get(k))
+            out.toString()
+        }
+        e.commit()
+        appliedDesign = designValues().toString()
+        val newHead = prefs.getString("kepala_beranda", "").orEmpty()
+        if (oldHead.isNotEmpty() && oldHead != newHead) runCatching { headerFile(oldHead).delete() }
+        if (newHead.isEmpty()) runCatching { headerOriginal.delete() }
+        _theme.value = loadTheme()
+        shelfBackdrop.value = prefs.getString("latar_rak", "").orEmpty()
+        designVersion.value = designVersion.value + 1
     }
 
     /** Gambar latar dari galeri (diperkecil, di folder sampul supaya ikut sinkron). Hasil: nama berkas. */
@@ -1864,6 +1941,8 @@ class Repository private constructor(context: Context) {
     }
 
     companion object {
+        /** Waktu pengaturan tampilan terakhir diubah (untuk sinkron: yang terbaru menang). */
+        const val DESIGN_STAMP = "tampilan_diubah"
         /** Pengaturan uji (hanya APK debug): isi files/uji.json, atau null. */
         fun testConfig(context: Context): JSONObject? {
             val debug = (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0

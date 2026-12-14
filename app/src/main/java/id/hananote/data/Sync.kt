@@ -327,6 +327,9 @@ private class SyncEngine(
     private val stickers = HashSet<String>()
     /** Font impor yang ada di sini dan di awan saat sinkron terakhir (untuk mengenali font yang dihapus). */
     private val fonts = HashSet<String>()
+    /** Pengaturan tampilan di awan saat sinkron terakhir: md5 berkasnya dan waktu ubahnya. */
+    private var designMd5 = ""
+    private var designSeen = 0L
     private var device = ""
     /** Nama perangkat seperti di Pengaturan (misalnya "Xiaomi Pad 7"), untuk judul salinan bentrok. */
     private val deviceName = runCatching {
@@ -360,6 +363,8 @@ private class SyncEngine(
             read(o.optJSONObject("books"), books)
             o.optJSONArray("stickers")?.let { a -> for (i in 0 until a.length()) stickers.add(a.optString(i)) }
             o.optJSONArray("fonts")?.let { a -> for (i in 0 until a.length()) fonts.add(a.optString(i)) }
+            designMd5 = o.optString("designMd5")
+            designSeen = o.optLong("designSeen", 0L)
         }
     }
 
@@ -373,6 +378,7 @@ private class SyncEngine(
         val o = JSONObject().put("device", device).put("notes", write(notes)).put("books", write(books))
             .put("stickers", org.json.JSONArray(stickers.sorted()))
             .put("fonts", org.json.JSONArray(fonts.sorted()))
+            .put("designMd5", designMd5).put("designSeen", designSeen)
         val t = File(stateFile.parentFile, stateFile.name + ".tmp")
         t.writeText(o.toString())
         if (!t.renameTo(stateFile)) {
@@ -401,6 +407,7 @@ private class SyncEngine(
             save()
             syncFonts()
             syncStickers()
+            guard("tampilan") { syncDesign() }
         } finally {
             save()
             tmp.deleteRecursively()
@@ -636,6 +643,70 @@ private class SyncEngine(
             }
         }
         if (changed) repo.refreshStickers()
+    }
+
+    /**
+     * Pengaturan tampilan (tema, latar rak, foto kepala beranda beserta foto aslinya, sapaan dan warnanya, kisi/daftar):
+     * satu berkas "tampilan.json"; yang terakhir diubah di perangkat mana pun dipakai di semua perangkat.
+     */
+    private fun syncDesign() {
+        val name = "tampilan.json"
+        val rf = byName[name]
+        val localStamp = repo.designStamp()
+        var remote: JSONObject? = null
+        if (rf != null && rf.md5 != designMd5) remote = runCatching { JSONObject(store.getText(rf.id)) }.getOrNull()
+        val remoteStamp = if (rf == null) 0L else remote?.optLong("stamp", 0L) ?: designSeen
+        if (rf != null && remoteStamp > localStamp) {
+            val r = remote ?: JSONObject(store.getText(rf.id))
+            val v = r.optJSONObject("v")
+            val head = v?.optString("kepala_beranda").orEmpty()
+            if (head.isNotEmpty() && safe(head)) {
+                val f = repo.headerFile(head)
+                if (!f.exists()) byName["t-$head"]?.let { store.getFile(it.id, f) }
+                byName["t-asli-$head"]?.let { store.getFile(it.id, repo.headerOriginal) }
+            }
+            val bg = Backdrop.imageOf(v?.optString("latar_rak"))
+            if (bg.isNotBlank() && safe(bg)) {
+                val f = File(repo.coversFolder, bg)
+                if (!f.exists()) byName["s-$bg"]?.let { store.getFile(it.id, f) }
+            }
+            repo.applyDesign(r)
+            designMd5 = rf.md5
+            designSeen = r.optLong("stamp", remoteStamp)
+            down++
+        } else if (localStamp > remoteStamp) {
+            val j = repo.designJson()
+            val v = j.optJSONObject("v")
+            val head = v?.optString("kepala_beranda").orEmpty()
+            if (head.isNotEmpty() && safe(head)) {
+                val f = repo.headerFile(head)
+                if (f.exists() && byName["t-$head"] == null) byName["t-$head"] = store.putFile("t-$head", null, "image/jpeg", f)
+                val asli = repo.headerOriginal
+                if (asli.exists() && asli.length() < 25L * 1024 * 1024 && byName["t-asli-$head"] == null) {
+                    byName["t-asli-$head"] = store.putFile("t-asli-$head", null, "image/jpeg", asli)
+                }
+            }
+            val bg = Backdrop.imageOf(v?.optString("latar_rak"))
+            if (bg.isNotBlank() && safe(bg)) {
+                val f = File(repo.coversFolder, bg)
+                if (f.exists() && byName["s-$bg"] == null) byName["s-$bg"] = store.putFile("s-$bg", null, "application/octet-stream", f)
+            }
+            val res = store.putText(name, rf?.id, j.toString())
+            byName[name] = res
+            designMd5 = res.md5
+            designSeen = localStamp
+            // Foto kepala lama di awan tidak dipakai lagi.
+            for ((n, f) in byName.toList()) {
+                if (n.startsWith("t-") && n != "t-$head" && n != "t-asli-$head") {
+                    runCatching { store.delete(f.id) }
+                    byName.remove(n)
+                }
+            }
+            up++
+        } else if (rf != null) {
+            designMd5 = rf.md5
+            designSeen = remoteStamp
+        }
     }
 
     // ---------------- catatan ----------------
