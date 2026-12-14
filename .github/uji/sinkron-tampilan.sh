@@ -126,7 +126,7 @@ prefs_tulis() { # tambahkan baris ke shared_prefs (aplikasi harus berhenti dulu)
   python3 - "$1" <<'PY'
 import sys
 s = open('/tmp/prefs.xml').read()
-s = s.replace('</map>', sys.argv[1] + '\n</map>')
+s = s.replace('</map>', sys.argv[1].replace('\\n', '\n') + '\n</map>')
 open('/tmp/prefs2.xml', 'w').write(s)
 PY
   adb push /tmp/prefs2.xml /data/local/tmp/prefs2.xml >/dev/null
