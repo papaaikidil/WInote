@@ -2123,3 +2123,7 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 ## Perubahan 0.1.209
 
 - **Foto kepala per buku**: kepala layar isi buku otomatis memakai sampul foto buku itu (bila sampulnya foto), selain itu foto latar beranda. Lewat menu ⋮ bisa *Ganti foto kepala buku* (geser/cubit seperti di beranda), *Atur posisi foto kepala*, dan *Foto kepala bawaan*. Ikut sinkron ke perangkat lain.
+
+## Perubahan 0.1.210
+
+- **Kepala bergambar sampai tepi atas layar**: foto latar di beranda dan di dalam buku naik ke belakang status bar (ikon jam/baterai putih di atas foto). Setelah digulir, status bar diberi alas warna latar dan ikonnya kembali gelap.
