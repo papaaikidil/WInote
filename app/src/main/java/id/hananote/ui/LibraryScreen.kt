@@ -718,7 +718,7 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
     val ctx = LocalContext.current
     val headScope = rememberCoroutineScope()
     var headName by remember(dv) { mutableStateOf(repo.prefs.getString("kepala_beranda", "") ?: "") }
-    val headPhoto by produceState<ImageBitmap?>(null, headName) {
+    val headPhoto by produceState<ImageBitmap?>(null, headName, dv) {
         value = if (headName.isEmpty()) null else withContext(Dispatchers.IO) {
             runCatching { id.hananote.ink.ImageCache.get(java.io.File(ctx.filesDir, headName), 1024)?.asImageBitmap() }.getOrNull()
         }
@@ -1099,7 +1099,7 @@ private fun BookScreen(
     val ctx = LocalContext.current
     val dv by repo.designVersion.collectAsState()
     val headName = remember(dv) { repo.prefs.getString("kepala_beranda", "") ?: "" }
-    val headPhoto by produceState<ImageBitmap?>(null, headName) {
+    val headPhoto by produceState<ImageBitmap?>(null, headName, dv) {
         value = if (headName.isEmpty()) null else withContext(Dispatchers.IO) {
             runCatching { id.hananote.ink.ImageCache.get(java.io.File(ctx.filesDir, headName), 1024)?.asImageBitmap() }.getOrNull()
         }
