@@ -2762,6 +2762,13 @@ class InkView(context: Context) : View(context) {
             settleNow()
             invalidateCache(); return
         }
+        if (s.tool == Tool.BUBBLE) {
+            // Gelembung menyatu dengan goresan di dekatnya: gambar ulang daerahnya, bukan hanya goresan barunya.
+            val r = RectF()
+            objBounds(s, r)
+            refreshRegion(r)
+            return
+        }
         c.save()
         c.concat(viewMatrix)
         c.clipRect(0f, 0f, p.width, p.height)
