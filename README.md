@@ -2146,3 +2146,11 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 - **Menu samping tablet bisa disembunyikan**: tombol di pojok menu samping menyembunyikannya, tombol ☰ di kepala beranda memunculkannya lagi (tersimpan di perangkat ini).
 - **Gaya tulisan** (dulu Warna & huruf tulisan): sekarang juga mengatur **ukuran** tiap tulisan (60–200%), dan menu samping tablet ikut bisa diatur warna, huruf, dan ukurannya.
 - **Ukuran tulisan aplikasi**: Tampilan aplikasi → Ukuran tulisan aplikasi (80–140%) untuk seluruh menu, tombol, dan daftar; isi catatan di kertas tidak ikut berubah.
+
+## Perubahan 0.1.215
+
+- **5 paket stiker baru** (123 stiker, gaya senada dengan koleksi lama): Pita & label (pita judul kosong, label, kertas tempel, selotip hias termasuk motif kawung, polaroid, daftar tugas), Sekolah (PR, Kuis, UTS/UAS, Deadline!, label mata pelajaran, alat tulis), Kata semangat (Gas!, Mager, Healing dulu, Bismillah, …), Mood & cuaca (wajah mood, cuaca, pelacak minum air dan kebiasaan), Ramadan & Lebaran (pelacak puasa 30 hari, ketupat, bedug, lentera, THR, ucapan).
+- **Menu stiker per tema**: pilihan tema tampil semua (tidak perlu digeser), dibagi "Milikku" dan "Koleksi bawaan".
+- **Terakhir dipakai & Sering dipakai**: stiker yang baru/sering ditempel langsung ada di depan (khusus perangkat ini).
+- **Tema stiker sendiri**: "Tema baru" untuk membuat tema, isi dengan gambar dari galeri atau tekan lama stiker di koleksi bawaan lalu pilih temanya; tema bisa diganti nama dan dihapus. Tema dan isinya ikut tersinkron lewat Google Drive.
+- Stiker memanjang (pita, label) ditempel sedikit lebih panjang supaya tulisannya terbaca.
