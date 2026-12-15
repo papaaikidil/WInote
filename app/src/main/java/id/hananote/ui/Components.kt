@@ -247,6 +247,14 @@ private fun DrawScope.drawTool(tool: Tool, ink: Color) {
                 moveTo(cx - bw / 2, d(2f)); lineTo(cx + bw / 2, d(7f)); lineTo(cx + bw / 2, d(9.5f)); lineTo(cx - bw / 2, d(4.5f)); close()
             }, ink)
         }
+        Tool.BUBBLE -> {
+            // Pena gelembung: badan bulat putih bergaris luar, ujungnya bergaris luar tebal.
+            val bw = d(9f)
+            drawRoundRect(ink, Offset(cx - bw / 2, d(13f)), Size(bw, h), CornerRadius(d(4f)))
+            drawRoundRect(Color.White, Offset(cx - bw / 2 + d(1.8f), d(15f)), Size(bw - d(3.6f), h), CornerRadius(d(2.4f)))
+            drawCircle(ink, radius = d(5.5f), center = Offset(cx, d(7.5f)))
+            drawCircle(Color.White, radius = d(3.1f), center = Offset(cx, d(7.5f)))
+        }
         Tool.LINE -> Unit // bentuk punya ikon sendiri (ShapeGlyph)
         Tool.TAPE -> Unit // selotip punya ikon sendiri (TapeGlyph)
     }

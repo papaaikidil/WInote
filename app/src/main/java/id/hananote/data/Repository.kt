@@ -2407,6 +2407,7 @@ object PageIO {
             writeLocks(out, content)
             writeAudioMarks(out, content)
             writeWraps(out, content)
+            writeBubbles(out, content)
         }
         if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
     }
@@ -2447,6 +2448,26 @@ object PageIO {
 
     /** Penanda bagian benda yang dihindari teks ("WRP1"), paling akhir; versi lama mengabaikannya. */
     private const val WRAPS = 0x57525031
+
+    /** Warna isi dan tebal garis luar goresan gelembung ("BUB1"). */
+    private const val BUBBLES = 0x42554231
+
+    private fun writeBubbles(out: DataOutputStream, content: PageContent) {
+        val n = content.strokes.count { it.tool == Tool.BUBBLE }
+        if (n == 0) return
+        out.writeInt(BUBBLES)
+        out.writeInt(n)
+        content.strokes.forEachIndexed { i, s -> if (s.tool == Tool.BUBBLE) { out.writeInt(i); out.writeInt(s.fill); out.writeFloat(s.edge) } }
+    }
+
+    private fun readBubblesBody(inp: DataInputStream, strokes: List<Stroke>) {
+        val n = inp.readInt()
+        if (n < 0 || n > 10_000_000) return
+        repeat(n) {
+            val i = inp.readInt(); val f = inp.readInt(); val e = inp.readFloat()
+            strokes.getOrNull(i)?.let { it.fill = f; it.edge = if (e.isFinite()) e.coerceIn(0f, 40f) else 3f }
+        }
+    }
 
     private fun writeWraps(out: DataOutputStream, content: PageContent) {
         val n = content.items.count { it.wrap }
@@ -2522,6 +2543,7 @@ object PageIO {
                 LOCKS -> readLocksBody(inp, strokes, texts, items)
                 AUDS -> if (runCatching { readAudioBody(inp, strokes) }.isFailure) return
                 WRAPS -> if (runCatching { readWrapsBody(inp, items) }.isFailure) return
+                BUBBLES -> if (runCatching { readBubblesBody(inp, strokes) }.isFailure) return
                 else -> return
             }
             marker = try { inp.readInt() } catch (_: java.io.EOFException) { return }

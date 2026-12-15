@@ -141,6 +141,9 @@ class InkView(context: Context) : View(context) {
     var tool: Tool = Tool.PEN
     var color: Int = 0xFF1F2430.toInt()
     var baseWidth: Float = 2f
+    /** Gelembung: warna isi dan tebal garis luar untuk goresan baru. */
+    var bubbleFill: Int = 0xFFFFFFFF.toInt()
+    var bubbleEdge: Float = 3f
     var eraserWidth: Float = 12f
     /** Cara penghapus bekerja: kuas halus, sebagian, atau goresan utuh. */
     var eraserMode: EraserMode = EraserMode.PARTIAL
@@ -2885,7 +2888,7 @@ class InkView(context: Context) : View(context) {
                 // Pratinjau kuas penghapus: sapuan berwarna kertas; hasil sebenarnya tampil saat diangkat.
                 InkRenderer.drawSoftErase(canvas, Color.alpha(b.color) / 255f, b.width, b.xs, b.ys, b.ps, b.size, livePaint, p.paperColor)
             } else {
-                InkRenderer.drawPoints(canvas, b.tool, b.color, b.width, b.xs, b.ys, b.ps, b.size, livePaint, livePath)
+                InkRenderer.drawPoints(canvas, b.tool, b.color, b.width, b.xs, b.ys, b.ps, b.size, livePaint, livePath, b.fill, b.edge)
                 drawPrediction(canvas, b)
             }
         }
@@ -6024,7 +6027,7 @@ class InkView(context: Context) : View(context) {
         mode = Mode.DRAW
         onStrokeStarted?.invoke()
         rulerEdge = nearRulerEdge(e.getX(i), e.getY(i))
-        builder = StrokeBuilder(tool, color, baseWidth)
+        builder = StrokeBuilder(tool, color, baseWidth).also { it.fill = bubbleFill; it.edge = bubbleEdge }
         smoothP = if (finger) 0.5f else e.getPressure(i).coerceIn(0.05f, 1f)
         addPoint(e.getX(i), e.getY(i), e.getPressure(i), true, e.eventTime)
         armAutoShape(e.getX(i), e.getY(i))
@@ -6083,7 +6086,7 @@ class InkView(context: Context) : View(context) {
         for (k in 0 until b.size) sum += b.ps[k]
         val p = if (b.size > 0) (sum / b.size).coerceIn(0.2f, 1f) else 0.5f
         val pts = shape.path(max(1.5f / scale, 0.6f))
-        val nb = StrokeBuilder(b.tool, b.color, b.width)
+        val nb = StrokeBuilder(b.tool, b.color, b.width).also { it.fill = b.fill; it.edge = b.edge }
         var k = 0
         while (k + 1 < pts.size) { nb.add(pts[k], pts[k + 1], p); k += 2 }
         if (nb.size > 0) builder = nb
@@ -6396,7 +6399,7 @@ class InkView(context: Context) : View(context) {
         mode = Mode.DRAW
         onStrokeStarted?.invoke()
         rulerEdge = nearRulerEdge(downX, downY)
-        builder = StrokeBuilder(tool, color, baseWidth)
+        builder = StrokeBuilder(tool, color, baseWidth).also { it.fill = bubbleFill; it.edge = bubbleEdge }
         smoothP = if (activeIsFinger) 0.5f else tapeDownP.coerceIn(0.05f, 1f)
         addPoint(downX, downY, tapeDownP, true, tapeDownT)
         addPoint(e.getX(i), e.getY(i), e.getPressure(i), false, e.eventTime)
@@ -7116,7 +7119,7 @@ class InkView(context: Context) : View(context) {
             // Potongan dari sapuan ini yang terpotong lagi cukup dibuang; goresan asli dicatat untuk urungkan.
             if (erasePieceSet.remove(s)) erasePieces.remove(s) else erased.add(idx to s)
             val made = pieces.map { p ->
-                Stroke(s.tool, s.color, s.width, p.xs, p.ys, p.ps).also { it.group = s.group; it.z = s.z; it.masks = s.masks; it.anim = s.anim; it.locked = s.locked; it.audio = s.audio }
+                Stroke(s.tool, s.color, s.width, p.xs, p.ys, p.ps).also { it.fill = s.fill; it.edge = s.edge; it.group = s.group; it.z = s.z; it.masks = s.masks; it.anim = s.anim; it.locked = s.locked; it.audio = s.audio }
             }
             if (made.isNotEmpty()) strokes.addAll(idx, made)
             erasePieces.addAll(made)
@@ -8035,7 +8038,7 @@ class InkView(context: Context) : View(context) {
         for (i in strokes.indices.reversed()) {
             val s = strokes[i]
             if (s !in sSet || s.color == color || s.tool == Tool.ERASER) continue
-            val n = Stroke(s.tool, color, s.width, s.xs, s.ys, s.ps).also { it.group = s.group; it.z = s.z; it.masks = s.masks; it.anim = s.anim; it.locked = s.locked; it.audio = s.audio }
+            val n = Stroke(s.tool, color, s.width, s.xs, s.ys, s.ps).also { it.fill = s.fill; it.edge = s.edge; it.group = s.group; it.z = s.z; it.masks = s.masks; it.anim = s.anim; it.locked = s.locked; it.audio = s.audio }
             strokes[i] = n
             rs.add(i to s); ns.add(n); nsAt.add(i)
         }
@@ -8116,6 +8119,8 @@ class InkView(context: Context) : View(context) {
         val xs = FloatArray(s.size) { pts[it * 2] }
         val ys = FloatArray(s.size) { pts[it * 2 + 1] }
         return Stroke(s.tool, s.color, s.width * widthScale, xs, ys, s.ps.copyOf()).also {
+            it.fill = s.fill
+            it.edge = s.edge * widthScale
             it.group = s.group
             it.z = s.z
 

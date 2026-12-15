@@ -625,7 +625,7 @@ class SlideView(
         for (st in l.ink) {
             if (budget <= 0) break
             val n = min(budget, st.size)
-            InkRenderer.drawPoints(c, st.tool, st.color, st.width, st.xs, st.ys, st.ps, n, inkPaint, inkPath)
+            InkRenderer.drawPoints(c, st.tool, st.color, st.width, st.xs, st.ys, st.ps, n, inkPaint, inkPath, st.fill, st.edge)
             budget -= st.size
         }
         c.restoreToCount(save)

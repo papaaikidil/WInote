@@ -22,22 +22,24 @@ enum class Tool(val label: String) {
     /** Selotip hafalan: bukan goresan, hanya menyimpan warna dan ketebalan alat Selotip. */
     TAPE("Selotip"),
     /** Qalam untuk khat Arab: ujung pipih ±70°, tarikan mendatar tebal dan alif ramping. */
-    QALAM("Qalam");
+    QALAM("Qalam"),
+    /** Huruf gelembung: isi berwarna dengan garis luar; goresan yang bertemu menyatu tanpa garis di antaranya. */
+    BUBBLE("Gelembung");
 
     val minWidth: Float
         get() = when (this) {
             PEN -> 0.8f; PENCIL -> 0.6f; BRUSH -> 2f; MARKER -> 2f; HIGHLIGHTER -> 6f; ERASER -> 4f; LINE -> 0.8f
-            WATERCOLOR -> 4f; TAPE -> 4f; QALAM -> 2f
+            WATERCOLOR -> 4f; TAPE -> 4f; QALAM -> 2f; BUBBLE -> 6f
         }
     val maxWidth: Float
         get() = when (this) {
             PEN -> 8f; PENCIL -> 6f; BRUSH -> 24f; MARKER -> 16f; HIGHLIGHTER -> 30f; ERASER -> 40f; LINE -> 12f
-            WATERCOLOR -> 48f; TAPE -> 60f; QALAM -> 30f
+            WATERCOLOR -> 48f; TAPE -> 60f; QALAM -> 30f; BUBBLE -> 60f
         }
     val defaultWidth: Float
         get() = when (this) {
             PEN -> 2f; PENCIL -> 1.6f; BRUSH -> 6f; MARKER -> 5f; HIGHLIGHTER -> 14f; ERASER -> 12f; LINE -> 2f
-            WATERCOLOR -> 16f; TAPE -> 16f; QALAM -> 5f
+            WATERCOLOR -> 16f; TAPE -> 16f; QALAM -> 5f; BUBBLE -> 18f
         }
     /** Tiga ukuran cepat yang ditampilkan di bilah alat. */
     val presets: List<Float>
@@ -52,6 +54,7 @@ enum class Tool(val label: String) {
             WATERCOLOR -> listOf(8f, 16f, 30f)
             TAPE -> listOf(10f, 16f, 28f)
             QALAM -> listOf(3.5f, 5f, 8f)
+            BUBBLE -> listOf(10f, 18f, 30f)
         }
 
     /** Alat yang digambar di bawah teks dan tulisan (seperti cat di atas kertas). */
@@ -62,7 +65,7 @@ enum class Tool(val label: String) {
 
     companion object {
         /** Alat yang tampil di baki, berurutan. */
-        val tray = listOf(PEN, PENCIL, BRUSH, QALAM, WATERCOLOR, MARKER, HIGHLIGHTER, ERASER)
+        val tray = listOf(PEN, PENCIL, BRUSH, QALAM, BUBBLE, WATERCOLOR, MARKER, HIGHLIGHTER, ERASER)
     }
 }
 
@@ -1773,8 +1776,15 @@ class Stroke(
     /** Ditulis saat merekam rapat: detik rekaman ketika goresan ini ditulis. */
     var audio: AudioMark? = null
 
+    /** Gelembung: warna isi (warna garis luarnya adalah [color]). */
+    var fill: Int = 0xFFFFFFFF.toInt()
+    /** Gelembung: tebal garis luar di tiap sisi, dalam satuan halaman. */
+    var edge: Float = 3f
+
     /** Salinan dengan titik yang sama, lengkap dengan kelompok, lapisan, bekas penghapus, animasi, dan kuncinya. */
     fun copyAll(): Stroke = Stroke(tool, color, width, xs, ys, ps).also {
+        it.fill = fill
+        it.edge = edge
         it.group = group
         it.z = z
         it.times = times
@@ -1795,7 +1805,7 @@ class Stroke(
                 if (x < l) l = x; if (x > r) r = x
                 if (y < t) t = y; if (y > b) b = y
             }
-            val pad = width * 1.2f + 1f
+            val pad = width * 1.2f + 1f + (if (tool == Tool.BUBBLE) 18f else 0f)
             bounds.set(l - pad, t - pad, r + pad, b + pad)
         }
     }
@@ -1915,6 +1925,9 @@ data class ThemeSettings(
 
 /** Penampung titik selama goresan masih ditulis. */
 class StrokeBuilder(val tool: Tool, val color: Int, val width: Float) {
+    /** Gelembung: warna isi dan tebal garis luar. */
+    var fill: Int = 0xFFFFFFFF.toInt()
+    var edge: Float = 3f
     var xs = FloatArray(256); private set
     var ys = FloatArray(256); private set
     var ps = FloatArray(256); private set
@@ -1934,6 +1947,8 @@ class StrokeBuilder(val tool: Tool, val color: Int, val width: Float) {
     }
 
     fun build() = Stroke(tool, color, width, xs.copyOf(size), ys.copyOf(size), ps.copyOf(size)).also {
+        it.fill = fill
+        it.edge = edge
         if (size > 0 && ts[0] > 0L) it.times = ts.copyOf(size)
     }
 }

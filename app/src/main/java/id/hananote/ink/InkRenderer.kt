@@ -75,6 +75,7 @@ object InkRenderer {
         Tool.WATERCOLOR -> base * (0.45f + 0.85f * p)
         Tool.TAPE -> base
         Tool.QALAM -> base * (0.72f + 0.4f * p)
+        Tool.BUBBLE -> base
     }
 
     private val darkenMode = PorterDuffXfermode(PorterDuff.Mode.DARKEN)
@@ -156,7 +157,44 @@ object InkRenderer {
         tool == Tool.MARKER || tool == Tool.HIGHLIGHTER || tool == Tool.PENCIL || tool == Tool.LINE
 
     fun drawStroke(canvas: Canvas, s: Stroke, paint: Paint, path: Path) {
-        drawPoints(canvas, s.tool, s.color, s.width, s.xs, s.ys, s.ps, s.size, paint, path)
+        drawPoints(canvas, s.tool, s.color, s.width, s.xs, s.ys, s.ps, s.size, paint, path, s.fill, s.edge)
+    }
+
+    /** Jalur halus goresan gelembung (sama dengan spidol: lengkung lewat titik tengah ruas). */
+    private fun bubblePath(xs: FloatArray, ys: FloatArray, n: Int, path: Path) {
+        path.rewind()
+        path.moveTo(xs[0], ys[0])
+        if (n == 1) { path.lineTo(xs[0] + 0.01f, ys[0]); return }
+        for (i in 1 until n - 1) path.quadTo(xs[i], ys[i], (xs[i] + xs[i + 1]) / 2f, (ys[i] + ys[i + 1]) / 2f)
+        path.lineTo(xs[n - 1], ys[n - 1])
+    }
+
+    /** Satu lapis gelembung: garis luar ([outline] true) atau isinya. */
+    private fun bubblePass(canvas: Canvas, s: Stroke, outline: Boolean, paint: Paint, path: Path) {
+        if (s.size == 0) return
+        bubblePath(s.xs, s.ys, s.size, path)
+        paint.reset()
+        paint.isAntiAlias = true
+        paint.style = Paint.Style.STROKE
+        paint.strokeJoin = Paint.Join.ROUND
+        paint.strokeCap = Paint.Cap.ROUND
+        if (outline) {
+            paint.color = s.color
+            paint.strokeWidth = s.width + 2f * s.edge.coerceAtLeast(0f)
+        } else {
+            paint.color = s.fill
+            paint.strokeWidth = s.width
+        }
+        canvas.drawPath(path, paint)
+    }
+
+    /**
+     * Gelembung yang berurutan digambar bersama: semua garis luarnya dulu, baru semua isinya. Jadi goresan
+     * yang bertemu atau bersilangan menyatu, garis luar yang satu tertutup isi yang lain.
+     */
+    private fun drawBubbles(canvas: Canvas, run: List<Stroke>, paint: Paint, path: Path) {
+        for (s in run) if (s.edge > 0f) bubblePass(canvas, s, true, paint, path)
+        for (s in run) bubblePass(canvas, s, false, paint, path)
     }
 
     /** Ukuran gambar yang dipakai untuk [item] pada skala tampilan [scale]. */
@@ -184,8 +222,17 @@ object InkRenderer {
         n: Int,
         paint: Paint,
         path: Path,
+        fill: Int = 0xFFFFFFFF.toInt(),
+        edge: Float = 3f,
     ) {
         if (n == 0) return
+        if (tool == Tool.BUBBLE) {
+            val s = Stroke(tool, color, width, xs, ys, ps).also { it.fill = fill; it.edge = edge }
+            // [Stroke] membaca seluruh larik; untuk pratinjau (n lebih kecil dari larik) salin dulu.
+            val t = if (n == xs.size) s else Stroke(tool, color, width, xs.copyOf(n), ys.copyOf(n), ps.copyOf(n)).also { it.fill = fill; it.edge = edge }
+            drawBubbles(canvas, listOf(t), paint, path)
+            return
+        }
         if (tool == Tool.ERASER) {
             // Bekas kuas penghapus lembut (kekuatannya disimpan di alfa warna).
             drawSoftErase(canvas, Color.alpha(color) / 255f, width, xs, ys, ps, n, paint, null)
@@ -1514,7 +1561,24 @@ object InkRenderer {
         all.sortWith(compareBy { layerZ(it) })
         // Bekas kuas penghapus lembut tidak bisa ditulis sebagai vektor PDF (halaman seperti itu dijadikan gambar).
         val useMasks = vectorSafe.get() != true
-        for (o in all) {
+        var skipTo = -1
+        for ((oi, o) in all.withIndex()) {
+            if (oi < skipTo) continue
+            if (o is Stroke && o.tool == Tool.BUBBLE) {
+                // Gelembung yang berurutan menyatu: satu putaran garis luar, lalu satu putaran isi.
+                var e = oi
+                val run = ArrayList<Stroke>()
+                while (e < all.size) {
+                    val x = all[e]
+                    if (x is Stroke && x.tool == Tool.BUBBLE) {
+                        if (vis == null || RectF.intersects(x.bounds, vis)) run.add(x)
+                        e++
+                    } else break
+                }
+                skipTo = e
+                if (run.isNotEmpty()) drawBubbles(c, run, strokePaint, path)
+                continue
+            }
             when (o) {
                 is PageItem -> {
                     // Selotip hafalan selalu di atas semua isi halaman, digambar paling akhir.

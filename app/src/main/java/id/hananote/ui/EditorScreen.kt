@@ -1594,6 +1594,15 @@ class EditorController(private val repo: Repository, val noteId: String) {
         prefs.edit().putInt("color_${t.name}", c).apply()
     }
 
+    /** Warna isi gelembung dan tebal garis luarnya (garis luar memakai warna alat). */
+    var bubbleFill by mutableStateOf(prefs.getInt("bubble_fill", 0xFFFFFFFF.toInt()))
+        private set
+    var bubbleEdge by mutableStateOf(prefs.getFloat("bubble_edge", 3f))
+        private set
+
+    fun setBubbleFill(c: Int) { bubbleFill = c; prefs.edit().putInt("bubble_fill", c).apply() }
+    fun setBubbleEdge(w: Float) { bubbleEdge = w.coerceIn(0f, 14f); prefs.edit().putFloat("bubble_edge", bubbleEdge).apply() }
+
     fun setWidth(w: Float) {
         val t = styleTool
         val v = w.coerceIn(t.minWidth, t.maxWidth)
@@ -5417,6 +5426,8 @@ class EditorController(private val repo: Repository, val noteId: String) {
             val xs = FloatArray(s.size) { oldH - s.ys[it] }
             val ys = FloatArray(s.size) { s.xs[it] }
             return Stroke(s.tool, s.color, s.width, xs, ys, s.ps).also { n ->
+                n.fill = s.fill
+                n.edge = s.edge
                 n.group = s.group
                 n.z = s.z
                 n.anim = s.anim
@@ -6507,6 +6518,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
             Tool.WATERCOLOR -> WatercolorColors[0]
             Tool.ERASER -> 0xFF000000.toInt()
             Tool.TAPE -> TapeColors[0]
+            Tool.BUBBLE -> 0xFF1F2430.toInt()
         }
     }
 }
@@ -6652,6 +6664,7 @@ private sealed interface EditorDialog {
     data object Paper : EditorDialog
     data object Rename : EditorDialog
     data object CustomColor : EditorDialog
+    data object CustomFill : EditorDialog
     data object ClearPage : EditorDialog
     data class DeletePage(val index: Int) : EditorDialog
     data object InsertLink : EditorDialog
@@ -6882,6 +6895,8 @@ fun EditorScreen(
                 v.readOnly = c.readMode
                 v.color = c.colorOf(c.styleTool)
                 v.baseWidth = c.widthOf(c.styleTool)
+                v.bubbleFill = c.bubbleFill
+                v.bubbleEdge = c.bubbleEdge
                 v.eraserWidth = c.widthOf(Tool.ERASER)
                 v.eraserMode = c.eraserMode
                 v.eraserStrength = c.eraserStrength
@@ -7044,7 +7059,7 @@ fun EditorScreen(
 
     when (sheet) {
         EditorSheet.ToolOptions -> ModalBottomSheet(onDismissRequest = { sheet = null }) {
-            ToolOptions(c, onCustom = { dialog = EditorDialog.CustomColor })
+            ToolOptions(c, onCustom = { dialog = EditorDialog.CustomColor }, onCustomFill = { dialog = EditorDialog.CustomFill })
         }
         EditorSheet.Pages -> ModalBottomSheet(onDismissRequest = { sheet = null }) {
             PagesSheet(c, onDialog = { dialog = it }, onDone = { sheet = null })
@@ -7107,6 +7122,10 @@ fun EditorScreen(
             initial = c.colorOf(c.styleTool),
             onDismiss = { dialog = null },
         ) { c.setColor(it); dialog = null }
+        EditorDialog.CustomFill -> ColorPickerDialog(
+            initial = c.bubbleFill,
+            onDismiss = { dialog = null },
+        ) { c.setBubbleFill(it); dialog = null }
         EditorDialog.Anim -> {
             val sel = c.selection
             AnimDialog(
@@ -8208,7 +8227,7 @@ private fun PhoneEditor(
 }
 
 /** Alat tulis yang dikumpulkan di satu tombol dok HP (Stabilo dan Penghapus punya tombol sendiri). */
-val PhonePens = listOf(Tool.PEN, Tool.PENCIL, Tool.BRUSH, Tool.QALAM, Tool.WATERCOLOR, Tool.MARKER)
+val PhonePens = listOf(Tool.PEN, Tool.PENCIL, Tool.BRUSH, Tool.QALAM, Tool.BUBBLE, Tool.WATERCOLOR, Tool.MARKER)
 
 /**
  * Dok alat di HP: tujuh tombol selebar jari. Pena dan kawan-kawannya di satu tombol (ketuk lagi untuk memilih alat
@@ -8329,7 +8348,7 @@ private fun PhonePenSlot(c: EditorController, onOptions: () -> Unit, modifier: M
 }
 
 @Composable
-private fun ToolOptions(c: EditorController, onCustom: () -> Unit) {
+private fun ToolOptions(c: EditorController, onCustom: () -> Unit, onCustomFill: () -> Unit = {}) {
     Column(
         Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -8383,6 +8402,7 @@ private fun ToolOptions(c: EditorController, onCustom: () -> Unit) {
             valueRange = c.styleTool.minWidth..c.styleTool.maxWidth,
         )
         if (c.mode != InputMode.TAPE) StrokePreview(c, Modifier.fillMaxWidth().height(44.dp))
+        if (c.styleTool == Tool.BUBBLE && c.mode != InputMode.TAPE && c.mode != InputMode.SHAPE) BubbleOptions(c, 28, onCustomFill)
     }
 }
 
@@ -8821,6 +8841,11 @@ private fun ToolSettingsPicker(c: EditorController, onDialog: (EditorDialog) -> 
                     )
                     if (!eraser && c.mode != InputMode.TAPE) StrokePreview(c, Modifier.fillMaxWidth().height(40.dp).padding(horizontal = 12.dp))
                 }
+                if (t == Tool.BUBBLE && c.mode != InputMode.TAPE && c.mode != InputMode.SHAPE) {
+                    Column(Modifier.padding(horizontal = 12.dp)) {
+                        BubbleOptions(c, 26) { open = false; onDialog(EditorDialog.CustomFill) }
+                    }
+                }
                 Spacer(Modifier.height(6.dp))
             }
         }
@@ -8965,6 +8990,26 @@ private fun ColorChoices(c: EditorController, dot: Int, onCustom: () -> Unit) {
     CustomColorDot(onCustom, size = dot.dp)
 }
 
+/** Gelembung: warna isi dan tebal garis luar (warna garis luarnya adalah warna alat di atas). */
+@Composable
+private fun BubbleOptions(c: EditorController, dot: Int, onCustomFill: () -> Unit) {
+    val fills = listOf(0xFFFFFFFF.toInt(), 0xFFFFF3B0.toInt(), 0xFFFFD6E0.toInt(), 0xFFCDEBFF.toInt(), 0xFFD3F5C7.toInt(), 0xFFE4D6FF.toInt(), 0xFFFFD9A8.toInt(), 0xFF1F2430.toInt())
+    val cur = c.bubbleFill
+    Text("Warna isi", style = MaterialTheme.typography.labelLarge)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        fills.forEach { col -> ColorDot(Color(col), col == cur, { c.setBubbleFill(col) }, size = dot.dp, description = "Warna isi") }
+        if (cur !in fills) ColorDot(Color(cur), true, {}, size = dot.dp, description = "Warna isi sendiri")
+        CustomColorDot(onCustomFill, size = dot.dp)
+    }
+    Text("Tebal garis luar · ${"%.1f".format(c.bubbleEdge)}", style = MaterialTheme.typography.labelLarge)
+    Slider(
+        value = c.bubbleEdge,
+        onValueChange = { c.setBubbleEdge(it) },
+        valueRange = 0f..14f,
+        modifier = Modifier.semantics { contentDescription = "Tebal garis luar gelembung" },
+    )
+}
+
 /** Penghapus sebagian atau goresan utuh. */
 @Composable
 private fun EraserModeChoices(c: EditorController) {
@@ -9082,6 +9127,20 @@ private fun StrokePreview(c: EditorController, modifier: Modifier) {
     val color = if (tool == Tool.ERASER) MaterialTheme.colorScheme.outline else Color(c.colorOf(tool))
     val w = c.widthOf(tool)
     Canvas(modifier) {
+        if (tool == Tool.BUBBLE) {
+            val px = (w * 1.2f).dp.toPx().coerceAtMost(size.height * 0.62f)
+            val e = (c.bubbleEdge * 1.2f).dp.toPx()
+            val pth = androidx.compose.ui.graphics.Path().apply {
+                moveTo(size.width * 0.08f, size.height * 0.5f)
+                for (s in 1..24) {
+                    val t = s / 24f
+                    lineTo(size.width * (0.08f + 0.84f * t), size.height * (0.5f + kotlin.math.sin(t * 6.28f) * 0.18f))
+                }
+            }
+            drawPath(pth, color, style = androidx.compose.ui.graphics.drawscope.Stroke(px + 2f * e, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            drawPath(pth, Color(c.bubbleFill), style = androidx.compose.ui.graphics.drawscope.Stroke(px, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            return@Canvas
+        }
         val px = (w * 1.6f).dp.toPx().coerceAtMost(size.height * 0.9f)
         val alpha = when (tool) { Tool.HIGHLIGHTER -> 0.38f; Tool.WATERCOLOR -> 0.4f; Tool.PENCIL -> 0.75f; else -> 1f }
         val y = size.height / 2f
