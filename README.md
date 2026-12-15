@@ -2163,3 +2163,7 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 
 - **Kuas Gelembung di mode catatan** (menu alat tulis → Gelembung): huruf berisi warna dengan garis luar. Goresan yang bertemu atau bersilangan menyatu tanpa garis di antaranya.
 - Bisa diatur: **warna garis luar** (warna alat), **warna isi** (palet + warna sendiri), dan **tebal garis luar** (0–14). Pengaturan diingat; goresan lama tetap memakai warnanya sendiri. Tersimpan di berkas halaman dengan penanda tambahan "BUB1", jadi versi lama tetap bisa membuka catatannya.
+
+## Perubahan 0.1.218
+
+- **Isi gelembung bisa transparan**: penggeser "Isi terlihat" (0–100%) di panel ketebalan kuas Gelembung. Di 0% isinya bening dan hanya garis luarnya yang tampak; bagian dalam benar-benar berlubang, jadi kertas dan tulisan di bawahnya terlihat. Warna isi bisa dipilih tanpa mengubah tingkat keterlihatannya.
