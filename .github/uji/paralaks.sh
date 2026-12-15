@@ -151,6 +151,8 @@ perangkat A
 adb shell wm size 1080x2340; adb shell wm density 420; sleep 3
 adb shell am start -W -n $PKG/id.hananote.MainActivity >/dev/null 2>&1; sleep 5
 lihat 1-awal
+tap_node "Buku Pertama" 4 || echo BUKU-TIDAK-ADA
+lihat 1b-buku
 adb shell input swipe 540 1700 540 1400 400; sleep 2
 lihat 2-gulir-300
 adb shell input swipe 540 1700 540 1100 400; sleep 2
