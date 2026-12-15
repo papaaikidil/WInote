@@ -2154,3 +2154,7 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 - **Terakhir dipakai & Sering dipakai**: stiker yang baru/sering ditempel langsung ada di depan (khusus perangkat ini).
 - **Tema stiker sendiri**: "Tema baru" untuk membuat tema, isi dengan gambar dari galeri atau tekan lama stiker di koleksi bawaan lalu pilih temanya; tema bisa diganti nama dan dihapus. Tema dan isinya ikut tersinkron lewat Google Drive.
 - Stiker memanjang (pita, label) ditempel sedikit lebih panjang supaya tulisannya terbaca.
+
+## Perubahan 0.1.216
+
+- **Buku bacaan dengan bar kemajuan**: tahan kartu catatan → "Tandai sebagai buku bacaan". Kartunya menampilkan bar kemajuan dan keterangan ("Dibaca 40% · hal. 12/30", "Selesai dibaca"). Makin ke kanan berarti makin banyak yang dibaca; penuh di halaman terakhir. Datanya dari halaman terakhir dibaca di Mode baca (tercatat otomatis tiap pindah halaman, khusus perangkat ini).
