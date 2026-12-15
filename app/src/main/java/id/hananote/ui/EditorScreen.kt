@@ -8991,6 +8991,7 @@ private fun ColorChoices(c: EditorController, dot: Int, onCustom: () -> Unit) {
 }
 
 /** Gelembung: warna isi dan tebal garis luar (warna garis luarnya adalah warna alat di atas). */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BubbleOptions(c: EditorController, dot: Int, onCustomFill: () -> Unit) {
     val fills = listOf(0xFFFFFFFF.toInt(), 0xFFFFF3B0.toInt(), 0xFFFFD6E0.toInt(), 0xFFCDEBFF.toInt(), 0xFFD3F5C7.toInt(), 0xFFE4D6FF.toInt(), 0xFFFFD9A8.toInt(), 0xFF1F2430.toInt())
