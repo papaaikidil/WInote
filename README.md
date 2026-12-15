@@ -2168,6 +2168,10 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 
 - **Isi gelembung bisa transparan**: penggeser "Isi terlihat" (0–100%) di panel ketebalan kuas Gelembung. Di 0% isinya bening dan hanya garis luarnya yang tampak; bagian dalam benar-benar berlubang, jadi kertas dan tulisan di bawahnya terlihat. Warna isi bisa dipilih tanpa mengubah tingkat keterlihatannya.
 
+## Perubahan 0.1.221
+
+- Foto latar kepala beranda dan kepala buku kini berparalaks: saat daftar digulir, foto bergeser lebih lambat (sekitar 60% kecepatan isi) daripada tulisan dan kartu, jadi terasa berlapis.
+
 ## Perubahan 0.1.220
 
 - Posisi halaman terakhir dibaca kini ikut sinkron antar perangkat (berkas `bacaan.json` di awan). Bar buku bacaan di HP dan tablet jadi sama; bila dibaca di dua perangkat, yang terbaru menang.
