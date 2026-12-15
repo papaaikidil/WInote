@@ -984,10 +984,64 @@ class Repository private constructor(context: Context) {
     val readTick: StateFlow<Int> = _readTick.asStateFlow()
 
     /** Catat halaman terakhir dibaca (indeks, mulai 0) untuk bar kemajuan baca. */
-    fun recordReadPos(noteId: String, index: Int) {
-        if (prefs.getInt("lastreadn_$noteId", -1) == index) return
-        prefs.edit().putInt("lastreadn_$noteId", index).apply()
-        _readTick.value = _readTick.value + 1
+    fun recordReadPos(noteId: String, index: Int, pageId: String? = null) {
+        val same = prefs.getInt("lastreadn_$noteId", -1) == index
+        if (same && (pageId == null || prefs.getString("lastread_$noteId", null) == pageId)) return
+        val now = System.currentTimeMillis()
+        prefs.edit().apply {
+            putInt("lastreadn_$noteId", index)
+            if (pageId != null) putString("lastread_$noteId", pageId)
+            putLong("lastreadt_$noteId", now)
+        }.apply()
+        if (!same) _readTick.value = _readTick.value + 1
+        Sync.request(8_000)
+    }
+
+    /** Waktu catatan terakhir tercatat dibaca di perangkat ini (0 = belum pernah). */
+    fun readStampMax(): Long = _notes.value.maxOfOrNull { prefs.getLong("lastreadt_${it.id}", 0L) } ?: 0L
+
+    /** Posisi baca semua catatan dalam bentuk {idCatatan: [indeks, idHalaman, waktu]}. */
+    private fun readPosJson(): JSONObject {
+        val o = JSONObject()
+        for (n in _notes.value) {
+            val t = prefs.getLong("lastreadt_${n.id}", 0L)
+            if (t <= 0L) continue
+            o.put(n.id, JSONArray().put(prefs.getInt("lastreadn_${n.id}", -1)).put(prefs.getString("lastread_${n.id}", "") ?: "").put(t))
+        }
+        return o
+    }
+
+    /**
+     * Gabungkan posisi baca dari awan: untuk tiap catatan, yang paling baru dibaca menang. Hasil: (gabungan,
+     * apakah perangkat ini berubah).
+     */
+    fun mergeReadPos(remote: JSONObject?): Pair<JSONObject, Boolean> {
+        val mine = readPosJson()
+        val merged = JSONObject()
+        var changed = false
+        val ids = HashSet<String>().apply { mine.keys().forEach { add(it) }; remote?.keys()?.forEach { add(it) } }
+        val ed = prefs.edit()
+        for (id in ids) {
+            val m = mine.optJSONArray(id); val r = remote?.optJSONArray(id)
+            val mt = m?.optLong(2) ?: 0L; val rt = r?.optLong(2) ?: 0L
+            if (r != null && rt > mt) {
+                merged.put(id, r)
+                if (_notes.value.any { it.id == id }) {
+                    ed.putInt("lastreadn_$id", r.optInt(0, -1)).putLong("lastreadt_$id", rt)
+                    r.optString(1).takeIf { it.isNotEmpty() }?.let { ed.putString("lastread_$id", it) }
+                    changed = true
+                }
+            } else if (m != null) merged.put(id, m)
+            else if (r != null) merged.put(id, r)
+        }
+        if (changed) { ed.apply(); _readTick.value = _readTick.value + 1 }
+        return merged to changed
+    }
+
+    /** Sidik yang tidak bergantung pada urutan kunci, supaya dua perangkat tidak saling menimpa tanpa henti. */
+    fun readPosSignature(o: JSONObject?): String {
+        if (o == null) return ""
+        return o.keys().asSequence().sorted().joinToString("|") { k -> k + "=" + o.optJSONArray(k)?.toString() }
     }
 
     /** Indeks halaman terakhir dibaca (mulai 0), atau -1 bila belum pernah. */

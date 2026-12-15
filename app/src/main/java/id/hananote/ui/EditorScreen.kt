@@ -603,7 +603,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
         view?.readOnly = on
         if (on) prefs.edit().putBoolean("read_$noteId", true).apply() else prefs.edit().remove("read_$noteId").apply()
         if (on) prefs.edit().putString("lastread_$noteId", page.id).apply()
-        if (on) repo.recordReadPos(noteId, index)
+        if (on) repo.recordReadPos(noteId, index, page.id)
         if (on) {
             // Dimuat ulang tiap masuk Mode baca: urutan halaman mungkin berubah saat menyunting.
             marksLoaded = false
@@ -5134,7 +5134,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
         }
         if (readMode) {
             prefs.edit().putString("lastread_$noteId", page.id).apply()
-            repo.recordReadPos(noteId, index)
+            repo.recordReadPos(noteId, index, page.id)
             if (resumePageId == page.id) resumeIndex = null
         }
         if (readMode) ensureMarks()

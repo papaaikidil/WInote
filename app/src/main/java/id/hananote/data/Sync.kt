@@ -408,6 +408,7 @@ private class SyncEngine(
             syncFonts()
             syncStickers()
             guard("tampilan") { syncDesign() }
+            guard("posisi baca") { syncReadPos() }
         } finally {
             save()
             tmp.deleteRecursively()
@@ -650,6 +651,28 @@ private class SyncEngine(
      * kisi/daftar): satu berkas "tampilan.json". Digabung per pengaturan: yang terakhir diubah di perangkat mana pun
      * dipakai di semua perangkat, tanpa menimpa pengaturan lain yang diubah di perangkat lain.
      */
+    private var readMd5 = ""
+    private var readSeen = 0L
+
+    /** Posisi terakhir dibaca tiap catatan: satu berkas kecil, yang paling baru dibaca di perangkat mana pun menang. */
+    private fun syncReadPos() {
+        val name = "bacaan.json"
+        val rf = byName[name]
+        val localStamp = repo.readStampMax()
+        val remoteChanged = rf != null && rf.md5 != readMd5
+        if (!remoteChanged && localStamp <= readSeen && rf != null) return
+        val remote = if (rf != null) runCatching { JSONObject(store.getText(rf.id)) }.getOrNull() else null
+        val (merged, localChanged) = repo.mergeReadPos(remote)
+        if (localChanged) down++
+        if (merged.length() > 0 && repo.readPosSignature(remote) != repo.readPosSignature(merged)) {
+            val res = store.putText(name, rf?.id, merged.toString())
+            byName[name] = res
+            readMd5 = res.md5
+            up++
+        } else if (rf != null) readMd5 = rf.md5
+        readSeen = repo.readStampMax()
+    }
+
     private fun syncDesign() {
         val name = "tampilan.json"
         val rf = byName[name]
