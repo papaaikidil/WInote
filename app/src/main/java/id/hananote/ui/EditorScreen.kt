@@ -9993,6 +9993,7 @@ private const val STK_MINE = "saya"
  * Menu stiker: kertas tempel berwarna, stiker yang terakhir/sering dipakai, "Stiker saya" dan tema-tema buatan
  * sendiri, serta koleksi bawaan per tema. Tekan lama stiker untuk memasukkannya ke tema sendiri.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StickerDialog(
     stickers: List<File>,
@@ -10070,7 +10071,7 @@ private fun StickerDialog(
                 }
                 HorizontalDivider()
                 Text("Milikku", style = MaterialTheme.typography.labelLarge)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ToolChip(
                         selected = tab == STK_RECENT, onClick = { select(STK_RECENT) }, label = { Text("Terakhir dipakai") },
                         leadingIcon = { Icon(Icons.Filled.History, contentDescription = null, modifier = Modifier.size(18.dp)) },
@@ -10087,7 +10088,7 @@ private fun StickerDialog(
                     )
                 }
                 Text("Koleksi bawaan", style = MaterialTheme.typography.labelLarge)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     BundledStickers.packs.forEach { (id, nama) ->
                         ToolChip(selected = tab == "b:$id", onClick = { select("b:$id") }, label = { Text(nama) })
                     }
