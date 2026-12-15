@@ -973,6 +973,26 @@ class Repository private constructor(context: Context) {
     fun wordInfo(noteId: String): JSONObject? =
         File(File(notesRoot, noteId), WORD_INFO).takeIf { it.exists() }?.let { runCatching { JSONObject(it.readText()) }.getOrNull() }
 
+    /** Tandai catatan [id] sebagai buku bacaan (atau lepas tandanya). */
+    fun setNoteReading(id: String, on: Boolean) = synchronized(lock) {
+        _notes.value = _notes.value.map { if (it.id == id) it.copy(reading = on, updated = System.currentTimeMillis()) else it }
+        saveNotes()
+    }
+
+    private val _readTick = MutableStateFlow(0)
+    /** Naik tiap halaman terakhir dibaca berubah, supaya bar kemajuan di kartu ikut diperbarui. */
+    val readTick: StateFlow<Int> = _readTick.asStateFlow()
+
+    /** Catat halaman terakhir dibaca (indeks, mulai 0) untuk bar kemajuan baca. */
+    fun recordReadPos(noteId: String, index: Int) {
+        if (prefs.getInt("lastreadn_$noteId", -1) == index) return
+        prefs.edit().putInt("lastreadn_$noteId", index).apply()
+        _readTick.value = _readTick.value + 1
+    }
+
+    /** Indeks halaman terakhir dibaca (mulai 0), atau -1 bila belum pernah. */
+    fun readPos(noteId: String): Int = prefs.getInt("lastreadn_$noteId", -1)
+
     /** Simpan header/footer catatan [id] (kosong = tanpa). */
     fun setHeadFoot(id: String, spec: String) = synchronized(lock) {
         _notes.value = _notes.value.map { if (it.id == id) it.copy(headFoot = spec, updated = System.currentTimeMillis()) else it }
@@ -2130,6 +2150,7 @@ class Repository private constructor(context: Context) {
             pageNumbers = o.optString("pageNumbers", ""),
             locked = o.optBoolean("locked", false),
             headFoot = o.optString("headFoot", ""),
+            reading = o.optBoolean("reading", false),
         )
     }.getOrNull()
 
@@ -2151,6 +2172,7 @@ class Repository private constructor(context: Context) {
             .apply { if (n.pageNumbers.isNotEmpty()) put("pageNumbers", n.pageNumbers) }
             .apply { if (n.locked) put("locked", true) }
             .apply { if (n.headFoot.isNotEmpty()) put("headFoot", n.headFoot) }
+            .apply { if (n.reading) put("reading", true) }
 
     private fun parseBooks(f: File): List<Book> = readArray(f).mapNotNull { bookFrom(it) }
 

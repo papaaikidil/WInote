@@ -192,6 +192,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Locale
+import androidx.compose.foundation.layout.fillMaxHeight
 
 private sealed interface LibDialog {
     data object Theme : LibDialog
@@ -1871,6 +1872,11 @@ private fun NoteCard(
                     leadingIcon = { Icon(Icons.Filled.PushPin, contentDescription = null) },
                     onClick = { menu = false; actions.pinNote(note, !note.pinned) },
                 )
+                if (note.art.isEmpty()) DropdownMenuItem(
+                    text = { Text(if (note.reading) "Bukan buku bacaan lagi" else "Tandai sebagai buku bacaan") },
+                    leadingIcon = { Icon(Icons.Filled.MenuBook, contentDescription = null) },
+                    onClick = { menu = false; repo.setNoteReading(note.id, !note.reading) },
+                )
                 DropdownMenuItem(
                     text = { Text(if (note.locked) "Lepas kunci" else "Kunci catatan") },
                     leadingIcon = { Icon(if (note.locked) Icons.Filled.LockOpen else Icons.Filled.Lock, contentDescription = null) },
@@ -1914,6 +1920,32 @@ private fun NoteCard(
             maxLines = 1,
             modifier = Modifier.fillMaxWidth(),
         )
+        if (note.reading && note.art.isEmpty()) {
+            val tick by repo.readTick.collectAsState()
+            val pos = remember(note.id, tick) { repo.readPos(note.id) }
+            val total = note.pageCount.coerceAtLeast(1)
+            val frac = if (pos < 0) 0f else ((pos + 1).toFloat() / total).coerceIn(0f, 1f)
+            val pct = (frac * 100).toInt()
+            val label = if (pos < 0) "Belum mulai dibaca" else if (pos + 1 >= total) "Selesai dibaca" else "Dibaca $pct% · hal. ${pos + 1}/$total"
+            Spacer(Modifier.height(6.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth(0.82f)
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))
+                    .semantics { contentDescription = "Kemajuan membaca: $label" },
+            ) {
+                Box(Modifier.fillMaxHeight().fillMaxWidth(frac).background(MaterialTheme.colorScheme.primary))
+            }
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
     }
 }
 

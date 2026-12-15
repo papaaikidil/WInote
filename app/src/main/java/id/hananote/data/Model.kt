@@ -1496,6 +1496,8 @@ data class Note(
     val locked: Boolean = false,
     /** Header dan footer tiap halaman (lihat [HeadFootSpec]); kosong = tanpa. */
     val headFoot: String = "",
+    /** Ditandai sebagai buku bacaan: kartunya menampilkan bar kemajuan membaca. */
+    val reading: Boolean = false,
 )
 
 /**
