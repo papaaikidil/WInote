@@ -2158,3 +2158,8 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 ## Perubahan 0.1.216
 
 - **Buku bacaan dengan bar kemajuan**: tahan kartu catatan → "Tandai sebagai buku bacaan". Kartunya menampilkan bar kemajuan dan keterangan ("Dibaca 40% · hal. 12/30", "Selesai dibaca"). Makin ke kanan berarti makin banyak yang dibaca; penuh di halaman terakhir. Datanya dari halaman terakhir dibaca di Mode baca (tercatat otomatis tiap pindah halaman, khusus perangkat ini).
+
+## Perubahan 0.1.217
+
+- **Kuas Gelembung di mode catatan** (menu alat tulis → Gelembung): huruf berisi warna dengan garis luar. Goresan yang bertemu atau bersilangan menyatu tanpa garis di antaranya.
+- Bisa diatur: **warna garis luar** (warna alat), **warna isi** (palet + warna sendiri), dan **tebal garis luar** (0–14). Pengaturan diingat; goresan lama tetap memakai warnanya sendiri. Tersimpan di berkas halaman dengan penanda tambahan "BUB1", jadi versi lama tetap bisa membuka catatannya.
