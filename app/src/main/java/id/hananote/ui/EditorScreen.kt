@@ -1600,7 +1600,17 @@ class EditorController(private val repo: Repository, val noteId: String) {
     var bubbleEdge by mutableStateOf(prefs.getFloat("bubble_edge", 3f))
         private set
 
-    fun chooseBubbleFill(c: Int) { bubbleFill = c; prefs.edit().putInt("bubble_fill", c).apply() }
+    /** Warna isi baru; tingkat keterlihatan (alfa) yang sedang dipakai dipertahankan. */
+    fun chooseBubbleFill(c: Int) {
+        bubbleFill = (c and 0xFFFFFF) or (bubbleFill and 0xFF000000.toInt())
+        prefs.edit().putInt("bubble_fill", bubbleFill).apply()
+    }
+    /** Keterlihatan isi 0..1 (0 = bening, hanya garis luar). */
+    fun chooseBubbleOpacity(o: Float) {
+        val a = (o.coerceIn(0f, 1f) * 255f + 0.5f).toInt()
+        bubbleFill = (bubbleFill and 0xFFFFFF) or (a shl 24)
+        prefs.edit().putInt("bubble_fill", bubbleFill).apply()
+    }
     fun chooseBubbleEdge(w: Float) { bubbleEdge = w.coerceIn(0f, 14f); prefs.edit().putFloat("bubble_edge", bubbleEdge).apply() }
 
     fun setWidth(w: Float) {
@@ -8998,10 +9008,19 @@ private fun BubbleOptions(c: EditorController, dot: Int, onCustomFill: () -> Uni
     val cur = c.bubbleFill
     Text("Warna isi", style = MaterialTheme.typography.labelLarge)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        fills.forEach { col -> ColorDot(Color(col), col == cur, { c.chooseBubbleFill(col) }, size = dot.dp, description = "Warna isi") }
-        if (cur !in fills) ColorDot(Color(cur), true, {}, size = dot.dp, description = "Warna isi sendiri")
+        val rgb = cur and 0xFFFFFF
+        fills.forEach { col -> ColorDot(Color(col), (col and 0xFFFFFF) == rgb, { c.chooseBubbleFill(col) }, size = dot.dp, description = "Warna isi") }
+        if (fills.none { (it and 0xFFFFFF) == rgb }) ColorDot(Color(cur or 0xFF000000.toInt()), true, {}, size = dot.dp, description = "Warna isi sendiri")
         CustomColorDot(onCustomFill, size = dot.dp)
     }
+    val op = ((cur ushr 24) and 0xFF) / 255f
+    Text("Isi terlihat · ${(op * 100 + 0.5f).toInt()}%" + if (op < 0.01f) " (bening)" else "", style = MaterialTheme.typography.labelLarge)
+    Slider(
+        value = op,
+        onValueChange = { c.chooseBubbleOpacity(it) },
+        valueRange = 0f..1f,
+        modifier = Modifier.semantics { contentDescription = "Keterlihatan isi gelembung" },
+    )
     Text("Tebal garis luar · ${"%.1f".format(c.bubbleEdge)}", style = MaterialTheme.typography.labelLarge)
     Slider(
         value = c.bubbleEdge,
@@ -9138,8 +9157,13 @@ private fun StrokePreview(c: EditorController, modifier: Modifier) {
                     lineTo(size.width * (0.08f + 0.84f * t), size.height * (0.5f + kotlin.math.sin(t * 6.28f) * 0.18f))
                 }
             }
-            drawPath(pth, color, style = androidx.compose.ui.graphics.drawscope.Stroke(px + 2f * e, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
-            drawPath(pth, Color(c.bubbleFill), style = androidx.compose.ui.graphics.drawscope.Stroke(px, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            drawIntoCanvas { cv ->
+                val save = cv.nativeCanvas.saveLayer(null, null)
+                drawPath(pth, color, style = androidx.compose.ui.graphics.drawscope.Stroke(px + 2f * e, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                drawPath(pth, Color.Black, style = androidx.compose.ui.graphics.drawscope.Stroke(px, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round), blendMode = androidx.compose.ui.graphics.BlendMode.Clear)
+                drawPath(pth, Color(c.bubbleFill), style = androidx.compose.ui.graphics.drawscope.Stroke(px, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                cv.nativeCanvas.restoreToCount(save)
+            }
             return@Canvas
         }
         val px = (w * 1.6f).dp.toPx().coerceAtMost(size.height * 0.9f)

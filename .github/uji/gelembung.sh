@@ -73,9 +73,16 @@ adb shell input swipe 1300 520 1500 520 300; sleep 1
 adb shell input swipe 1500 520 1500 820 300; sleep 1
 adb shell input swipe 1500 820 1300 820 300; sleep 2
 lihat 03-gambar
-# Buka pengaturan alat (ketuk lagi alat aktif) untuk melihat warna isi dan tebal garis luar.
-tap_node "6,3 mm" 3 || tap_node "Gelembung" 3 || true
+# Buka panel ketebalan, geser "Isi terlihat" ke ~40%, lalu gambar lagi di atas garis kertas.
+tap_node "6,3 mm" 3 || true
+read X Y < <(find_node "Keterlihatan isi gelembung")
+echo "slider: $X $Y" | tee -a $OUT/hasil.txt
+adb shell input swipe $X $Y $(( X - $(dp 60) )) $Y 400; sleep 2
 lihat 04-pengaturan
+adb shell input keyevent 4; sleep 2
+adb shell input swipe 700 900 1000 1250 500; sleep 1
+adb shell input swipe 1000 900 700 1250 500; sleep 2
+lihat 05-transparan
 adb shell "run-as $PKG cat files/hana/crash.txt" < /dev/null > $OUT/crash.txt 2>/dev/null
 adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime" -A20 | tail -60 > $OUT/logcat.txt
 echo selesai

@@ -170,7 +170,9 @@ object InkRenderer {
     }
 
     /** Satu lapis gelembung: garis luar ([outline] true) atau isinya. */
-    private fun bubblePass(canvas: Canvas, s: Stroke, outline: Boolean, paint: Paint, path: Path) {
+    private val clearMode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
+
+    private fun bubblePass(canvas: Canvas, s: Stroke, outline: Boolean, paint: Paint, path: Path, clear: Boolean = false) {
         if (s.size == 0) return
         bubblePath(s.xs, s.ys, s.size, path)
         paint.reset()
@@ -178,7 +180,12 @@ object InkRenderer {
         paint.style = Paint.Style.STROKE
         paint.strokeJoin = Paint.Join.ROUND
         paint.strokeCap = Paint.Cap.ROUND
-        if (outline) {
+        if (clear) {
+            // Lubangi bagian dalam supaya isi yang transparan menampakkan kertas, bukan garis luar di bawahnya.
+            paint.color = 0xFF000000.toInt()
+            paint.xfermode = clearMode
+            paint.strokeWidth = s.width
+        } else if (outline) {
             paint.color = s.color
             paint.strokeWidth = s.width + 2f * s.edge.coerceAtLeast(0f)
         } else {
@@ -193,8 +200,20 @@ object InkRenderer {
      * yang bertemu atau bersilangan menyatu, garis luar yang satu tertutup isi yang lain.
      */
     private fun drawBubbles(canvas: Canvas, run: List<Stroke>, paint: Paint, path: Path) {
+        val see = run.any { Color.alpha(it.fill) < 255 }
+        if (!see) {
+            for (s in run) if (s.edge > 0f) bubblePass(canvas, s, true, paint, path)
+            for (s in run) bubblePass(canvas, s, false, paint, path)
+            return
+        }
+        // Isi transparan: garis luar, lubangi bagian dalam, lalu isi dengan warna setengah tembus, semua di satu lapisan.
+        val rb = RectF(run[0].bounds)
+        for (s in run) rb.union(s.bounds)
+        val save = canvas.saveLayer(rb, null)
         for (s in run) if (s.edge > 0f) bubblePass(canvas, s, true, paint, path)
+        for (s in run) bubblePass(canvas, s, false, paint, path, clear = true)
         for (s in run) bubblePass(canvas, s, false, paint, path)
+        canvas.restoreToCount(save)
     }
 
     /** Ukuran gambar yang dipakai untuk [item] pada skala tampilan [scale]. */
