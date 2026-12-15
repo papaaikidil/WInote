@@ -1874,7 +1874,7 @@ private fun NoteCard(
                 )
                 if (note.art.isEmpty()) DropdownMenuItem(
                     text = { Text(if (note.reading) "Bukan buku bacaan lagi" else "Tandai sebagai buku bacaan") },
-                    leadingIcon = { Icon(Icons.Filled.MenuBook, contentDescription = null) },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null) },
                     onClick = { menu = false; repo.setNoteReading(note.id, !note.reading) },
                 )
                 DropdownMenuItem(
