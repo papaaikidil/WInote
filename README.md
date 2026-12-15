@@ -2167,3 +2167,7 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 ## Perubahan 0.1.218
 
 - **Isi gelembung bisa transparan**: penggeser "Isi terlihat" (0–100%) di panel ketebalan kuas Gelembung. Di 0% isinya bening dan hanya garis luarnya yang tampak; bagian dalam benar-benar berlubang, jadi kertas dan tulisan di bawahnya terlihat. Warna isi bisa dipilih tanpa mengubah tingkat keterlihatannya.
+
+## Perubahan 0.1.219
+
+- **Perbaikan kuas Gelembung**: goresan baru langsung menyatu dengan goresan di dekatnya begitu pena diangkat. Sebelumnya baru menyatu setelah layar digambar ulang (zoom atau geser). Penyebab: goresan baru hanya ditambahkan ke gambar sementara, tidak digambar ulang bersama goresan tetangganya.
