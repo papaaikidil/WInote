@@ -452,6 +452,9 @@ import java.util.Locale
 import java.util.UUID
 import java.io.FileOutputStream
 import kotlin.math.abs
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Star
+import id.hananote.data.StickerTheme
 
 // =====================================================================
 // Pengendali editor: halaman, alat tulis, dan penyimpanan otomatis.
@@ -718,6 +721,13 @@ class EditorController(private val repo: Repository, val noteId: String) {
         private set
     val fonts get() = repo.fonts
     val stickers get() = repo.stickers
+    val stickerThemes get() = repo.stickerThemes
+    val stickerUse get() = repo.stickerUse
+    val stickerFolder: File get() = repo.stickersFolder
+    /** Tab menu stiker yang terakhir dibuka (selama editor terbuka). */
+    var stickerTab: String? = null
+    /** Tema tujuan gambar yang sedang dipilih dari galeri (null = "Stiker saya"). */
+    var stickerTarget: String? = null
 
     /** Bahasa tulisan tangan yang dibaca: otomatis, otomatis + Arab, Indonesia, Inggris, atau Arab. */
     var inkLanguage by mutableStateOf(Handwriting.language)
@@ -3459,17 +3469,30 @@ class EditorController(private val repo: Repository, val noteId: String) {
 
     // ---------- stiker gambar ----------
 
-    fun addStickers(context: Context, uris: List<Uri>) {
+    fun addStickers(context: Context, uris: List<Uri>, themeId: String? = null) {
         if (uris.isEmpty()) return
         main.launch {
             val added = withContext(Dispatchers.IO) {
-                uris.count { runCatching { repo.addSticker(context.applicationContext, it) }.getOrDefault(false) }
+                uris.count { runCatching { repo.addSticker(context.applicationContext, it, themeId) }.getOrDefault(false) }
             }
             notice = if (added > 0) "$added gambar ditambahkan ke menu stiker." else "Gambar tidak bisa dibuka. Coba pilih gambar lain."
         }
     }
 
     fun deleteSticker(f: File) { repo.deleteSticker(f) }
+
+    fun createStickerTheme(name: String): String = repo.createStickerTheme(name)
+    fun renameStickerTheme(id: String, name: String) = repo.renameStickerTheme(id, name)
+    fun deleteStickerTheme(id: String) = repo.deleteStickerTheme(id)
+
+    /** Masukkan stiker (bawaan atau sendiri) ke tema [themeId]; null = "Stiker saya". */
+    fun putStickerInTheme(f: File, themeId: String?, themeName: String) {
+        val key = repo.stickerKey(f) ?: return
+        main.launch {
+            val ok = withContext(Dispatchers.IO) { runCatching { repo.putStickerInTheme(f, key, themeId) }.getOrDefault(false) }
+            notice = if (ok) "Stiker dimasukkan ke “$themeName”." else "Stiker tidak bisa dimasukkan ke tema."
+        }
+    }
 
     /** Simpan gambar yang dipilih ke menu stiker, supaya bisa ditempel lagi di catatan lain. */
     fun saveImageAsSticker() {
@@ -3483,6 +3506,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
 
     /** Tempel stiker gambar berukuran kecil di tengah layar; bisa langsung digeser dan diputar. */
     fun insertImageSticker(f: File) {
+        runCatching { repo.recordStickerUse(f) }
         main.launch {
             val res = withContext(Dispatchers.IO) { runCatching { repo.placeSticker(noteId, f) }.getOrNull() }
             if (res == null) {
@@ -3490,7 +3514,9 @@ class EditorController(private val repo: Repository, val noteId: String) {
                 return@launch
             }
             val (file, iw, ih) = res
-            val longest = 150f
+            // Stiker memanjang (pita, label) sedikit lebih panjang supaya tulisannya tetap terbaca.
+            val aspect = maxOf(iw, ih).toFloat() / minOf(iw, ih).coerceAtLeast(1)
+            val longest = (150f * kotlin.math.sqrt(aspect)).coerceAtMost(240f)
             val k = longest / maxOf(iw, ih).coerceAtLeast(1)
             val w = (iw * k).coerceAtLeast(24f)
             val h = (ih * k).coerceAtLeast(24f)
@@ -6785,7 +6811,7 @@ fun EditorScreen(
         if (uri != null) c.attachFile(context, uri)
     }
     val pickStickers = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { uris ->
-        c.addStickers(context, uris)
+        c.addStickers(context, uris, c.stickerTarget)
     }
     // Simpan hasil ekspor: satu berkas lewat "Simpan sebagai", beberapa berkas ke folder pilihan.
     val savePng = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.PNG.mime)) { c.saveExportTo(context, it) }
@@ -7162,13 +7188,27 @@ fun EditorScreen(
         EditorDialog.InsertTable -> TableDialog(onDismiss = { dialog = null }) { r, k -> c.insertTable(r, k); dialog = null }
         EditorDialog.InsertSticker -> {
             val stickers by c.stickers.collectAsState()
+            val themes by c.stickerThemes.collectAsState()
+            val usage by c.stickerUse.collectAsState()
             StickerDialog(
                 stickers = stickers,
+                themes = themes,
+                usage = usage,
+                userDir = c.stickerFolder,
+                initialTab = c.stickerTab,
+                onTab = { c.stickerTab = it },
                 onDismiss = { dialog = null },
                 onPickColor = { col -> c.insertSticker(col); dialog = null },
                 onPickImage = { f -> c.insertImageSticker(f); dialog = null },
-                onAddImages = { pickStickers.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                onAddImages = { theme ->
+                    c.stickerTarget = theme
+                    pickStickers.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                },
                 onDelete = { f -> c.deleteSticker(f) },
+                onCreateTheme = { n -> c.createStickerTheme(n) },
+                onRenameTheme = { id, n -> c.renameStickerTheme(id, n) },
+                onDeleteTheme = { id -> c.deleteStickerTheme(id) },
+                onPutInTheme = { f, id, n -> c.putStickerInTheme(f, id, n) },
             )
         }
         EditorDialog.Export -> ExportDialog(c, onDismiss = { dialog = null })
@@ -9945,22 +9985,70 @@ private fun Stepper(label: String, value: Int, range: IntRange, onChange: (Int) 
     }
 }
 
-/** Menu stiker: kertas tempel berwarna dan gambar-gambar yang sudah ditambahkan sendiri. */
+private const val STK_RECENT = "terakhir"
+private const val STK_FREQ = "sering"
+private const val STK_MINE = "saya"
+
+/**
+ * Menu stiker: kertas tempel berwarna, stiker yang terakhir/sering dipakai, "Stiker saya" dan tema-tema buatan
+ * sendiri, serta koleksi bawaan per tema. Tekan lama stiker untuk memasukkannya ke tema sendiri.
+ */
 @Composable
 private fun StickerDialog(
     stickers: List<File>,
+    themes: List<StickerTheme>,
+    usage: Map<String, Pair<Int, Long>>,
+    userDir: File,
+    initialTab: String?,
+    onTab: (String) -> Unit,
     onDismiss: () -> Unit,
     onPickColor: (Int) -> Unit,
     onPickImage: (File) -> Unit,
-    onAddImages: () -> Unit,
+    onAddImages: (String?) -> Unit,
     onDelete: (File) -> Unit,
+    onCreateTheme: (String) -> String,
+    onRenameTheme: (String, String) -> Unit,
+    onDeleteTheme: (String) -> Unit,
+    onPutInTheme: (File, String?, String) -> Unit,
 ) {
+    val ctx = LocalContext.current
+    var tab by rememberSaveable {
+        mutableStateOf(initialTab ?: if (usage.isNotEmpty()) STK_RECENT else "b:" + BundledStickers.packs[0].first)
+    }
+    fun select(t: String) { tab = t; onTab(t) }
+    // Tema yang sudah dihapus (mis. dari perangkat lain): kembali ke "Stiker saya".
+    LaunchedEffect(themes) { if (tab.startsWith("t:") && themes.none { "t:" + it.id == tab }) select(STK_MINE) }
     var toDelete by remember { mutableStateOf<File?>(null) }
+    var action by remember { mutableStateOf<File?>(null) }
+    var nameFor by remember { mutableStateOf<String?>(null) }
+    var assignAfterCreate by remember { mutableStateOf<File?>(null) }
+    var themeToDelete by remember { mutableStateOf<StickerTheme?>(null) }
+    val theme = themes.firstOrNull { "t:" + it.id == tab }
+    val tiles by produceState(emptyList<File>(), tab, stickers, themes, usage) {
+        value = withContext(Dispatchers.IO) {
+            when {
+                tab == STK_RECENT -> usage.entries.sortedByDescending { it.value.second }
+                    .mapNotNull { BundledStickers.resolve(ctx, it.key, userDir) }.take(24)
+                tab == STK_FREQ -> usage.entries.filter { it.value.first >= 2 }
+                    .sortedWith(compareByDescending<Map.Entry<String, Pair<Int, Long>>> { it.value.first }.thenByDescending { it.value.second })
+                    .mapNotNull { BundledStickers.resolve(ctx, it.key, userDir) }.take(24)
+                tab == STK_MINE -> {
+                    val grouped = themes.flatMap { it.files }.toHashSet()
+                    stickers.filter { it.name !in grouped }
+                }
+                tab.startsWith("t:") -> themes.firstOrNull { "t:" + it.id == tab }?.files.orEmpty()
+                    .map { File(userDir, it) }.filter { it.isFile }
+                tab.startsWith("b:") -> BundledStickers.files(ctx, tab.removePrefix("b:"))
+                else -> emptyList()
+            }
+        }
+    }
+    val own = tab == STK_MINE || theme != null
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Stiker") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Kertas tempel", style = MaterialTheme.typography.labelLarge)
                 Text(
                     "Bisa ditulisi pena seperti biasa.",
@@ -9981,50 +10069,64 @@ private fun StickerDialog(
                     }
                 }
                 HorizontalDivider()
+                Text("Milikku", style = MaterialTheme.typography.labelLarge)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ToolChip(
+                        selected = tab == STK_RECENT, onClick = { select(STK_RECENT) }, label = { Text("Terakhir dipakai") },
+                        leadingIcon = { Icon(Icons.Filled.History, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    )
+                    ToolChip(
+                        selected = tab == STK_FREQ, onClick = { select(STK_FREQ) }, label = { Text("Sering dipakai") },
+                        leadingIcon = { Icon(Icons.Filled.Star, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    )
+                    ToolChip(selected = tab == STK_MINE, onClick = { select(STK_MINE) }, label = { Text("Stiker saya") })
+                    themes.forEach { t -> ToolChip(selected = tab == "t:" + t.id, onClick = { select("t:" + t.id) }, label = { Text(t.name) }) }
+                    ToolChip(
+                        selected = false, onClick = { assignAfterCreate = null; nameFor = "" }, label = { Text("Tema baru") },
+                        leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    )
+                }
                 Text("Koleksi bawaan", style = MaterialTheme.typography.labelLarge)
-                val ctx = LocalContext.current
-                var pack by rememberSaveable { mutableStateOf(BundledStickers.packs[0].first) }
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     BundledStickers.packs.forEach { (id, nama) ->
-                        ToolChip(selected = pack == id, onClick = { pack = id }, label = { Text(nama) })
-                    }
-                }
-                val bundled by produceState(emptyList<File>(), pack) {
-                    value = withContext(Dispatchers.IO) { BundledStickers.files(ctx, pack) }
-                }
-                val brows = (bundled.size + 3) / 4
-                for (r in 0 until brows) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (k in 0 until 4) {
-                            val i = r * 4 + k
-                            Box(Modifier.weight(1f).aspectRatio(1f)) {
-                                if (i < bundled.size) {
-                                    val f = bundled[i]
-                                    StickerTile(f, onClick = { onPickImage(f) }, onLongClick = {})
-                                }
-                            }
-                        }
+                        ToolChip(selected = tab == "b:$id", onClick = { select("b:$id") }, label = { Text(nama) })
                     }
                 }
                 HorizontalDivider()
-                Text("Stiker gambar", style = MaterialTheme.typography.labelLarge)
-                Text(
-                    if (stickers.isEmpty()) "Tambahkan gambar dari galeri sekali, lalu tinggal ketuk untuk menempelkannya kapan saja. Gambar PNG tembus pandang paling cocok."
-                    else "Ketuk untuk menempel. Tekan lama untuk menghapus dari menu.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                val rows = (stickers.size + 1 + 3) / 4
-                for (r in 0 until rows) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (k in 0 until 4) {
-                            val i = r * 4 + k
-                            Box(Modifier.weight(1f).aspectRatio(1f)) {
-                                when {
-                                    i == 0 -> AddStickerTile(onAddImages)
-                                    i - 1 < stickers.size -> {
-                                        val f = stickers[i - 1]
-                                        StickerTile(f, onClick = { onPickImage(f) }, onLongClick = { toDelete = f })
+                val hint = when {
+                    tab == STK_RECENT -> if (tiles.isEmpty()) "Stiker yang terakhir ditempel akan muncul di sini." else null
+                    tab == STK_FREQ -> if (tiles.isEmpty()) "Stiker yang sering ditempel akan muncul di sini." else null
+                    tab == STK_MINE -> if (tiles.isEmpty()) "Tambahkan gambar dari galeri sekali, lalu tinggal ketuk untuk menempelkannya kapan saja. Gambar PNG tembus pandang paling cocok."
+                    else "Ketuk untuk menempel. Tekan lama untuk memindah ke tema atau menghapus."
+                    theme != null -> "Isi dengan gambar dari galeri, atau tekan lama stiker di koleksi bawaan lalu pilih tema ini."
+                    else -> "Tekan lama stiker untuk memasukkannya ke tema sendiri."
+                }
+                if (hint != null) {
+                    Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (theme != null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = { nameFor = theme.id }) { Text("Ganti nama") }
+                        TextButton(onClick = { themeToDelete = theme }) { Text("Hapus tema", color = MaterialTheme.colorScheme.error) }
+                    }
+                }
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val cols = (maxWidth / 84.dp).toInt().coerceIn(3, 6)
+                    val n = tiles.size + if (own) 1 else 0
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (r in 0 until (n + cols - 1) / cols) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                for (k in 0 until cols) {
+                                    val i = r * cols + k
+                                    val j = if (own) i - 1 else i
+                                    Box(Modifier.weight(1f).aspectRatio(1f)) {
+                                        when {
+                                            own && i == 0 -> AddStickerTile { onAddImages(theme?.id) }
+                                            j in tiles.indices -> {
+                                                val f = tiles[j]
+                                                StickerTile(f, onClick = { onPickImage(f) }, onLongClick = { action = f })
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -10035,6 +10137,71 @@ private fun StickerDialog(
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Tutup") } },
     )
+    action?.let { f ->
+        val mine = f.parentFile == userDir
+        val current = if (mine) themes.firstOrNull { f.name in it.files }?.id else null
+        AlertDialog(
+            onDismissRequest = { action = null },
+            title = { Text(if (mine) "Atur stiker ini" else "Masukkan ke tema sendiri") },
+            text = {
+                Column {
+                    Text("Masukkan ke:", style = MaterialTheme.typography.labelLarge)
+                    if (!mine || current != null) {
+                        TextButton(onClick = { onPutInTheme(f, null, "Stiker saya"); action = null }) { Text("Stiker saya") }
+                    }
+                    themes.filter { it.id != current }.forEach { t ->
+                        TextButton(onClick = { onPutInTheme(f, t.id, t.name); action = null }) { Text(t.name) }
+                    }
+                    TextButton(onClick = { assignAfterCreate = f; nameFor = ""; action = null }) { Text("+ Tema baru…") }
+                    if (mine) {
+                        HorizontalDivider(Modifier.padding(vertical = 6.dp))
+                        TextButton(onClick = { toDelete = f; action = null }) {
+                            Text("Hapus dari menu", color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { action = null }) { Text("Batal") } },
+        )
+    }
+    nameFor?.let { id ->
+        var text by remember(id) { mutableStateOf(if (id.isEmpty()) "" else themes.firstOrNull { it.id == id }?.name.orEmpty()) }
+        val close = { nameFor = null; assignAfterCreate = null }
+        AlertDialog(
+            onDismissRequest = close,
+            title = { Text(if (id.isEmpty()) "Tema stiker baru" else "Ganti nama tema") },
+            text = {
+                OutlinedTextField(
+                    value = text, onValueChange = { text = it.take(30) }, singleLine = true,
+                    label = { Text("Nama tema") }, placeholder = { Text("mis. Favoritku") },
+                )
+            },
+            confirmButton = {
+                TextButton(enabled = text.isNotBlank(), onClick = {
+                    if (id.isEmpty()) {
+                        val nid = onCreateTheme(text)
+                        assignAfterCreate?.let { onPutInTheme(it, nid, text.trim()) }
+                        select("t:$nid")
+                    } else onRenameTheme(id, text)
+                    close()
+                }) { Text(if (id.isEmpty()) "Buat" else "Simpan") }
+            },
+            dismissButton = { TextButton(onClick = close) { Text("Batal") } },
+        )
+    }
+    themeToDelete?.let { t ->
+        AlertDialog(
+            onDismissRequest = { themeToDelete = null },
+            title = { Text("Hapus tema “${t.name}”?") },
+            text = { Text("Stiker di dalamnya ikut terhapus dari menu. Stiker yang sudah ditempel di catatan tetap aman.") },
+            confirmButton = {
+                TextButton(onClick = { onDeleteTheme(t.id); themeToDelete = null; select(STK_MINE) }) {
+                    Text("Hapus", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { themeToDelete = null }) { Text("Batal") } },
+        )
+    }
     toDelete?.let { f ->
         AlertDialog(
             onDismissRequest = { toDelete = null },

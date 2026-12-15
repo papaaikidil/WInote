@@ -494,7 +494,7 @@ class Repository private constructor(context: Context) {
     /** Pengaturan tampilan yang ikut Google Drive: tema, latar rak, kepala beranda, sapaan, kisi/daftar. */
     private val designKeys = listOf(
         "theme_accent", "theme_mode", "theme_serif", "theme_glass", "theme_glass_clear", "theme_custom_accent",
-        "latar_rak", "kepala_beranda", "kepala_potong", "sapaan", "sapaan_bawah", "rak_daftar",
+        "latar_rak", "kepala_beranda", "kepala_potong", "sapaan", "sapaan_bawah", "rak_daftar", STICKER_THEMES,
     ) + TEXT_COLOR_KEYS + TEXT_FONT_KEYS + TEXT_SIZE_KEYS
 
     /** Warna tulisan di beranda dan daftar catatan (kunci → ARGB; tidak ada atau 0 = bawaan tema). */
@@ -677,6 +677,7 @@ class Repository private constructor(context: Context) {
         textFonts.value = loadTextFonts()
         textSizes.value = loadTextSizes()
         shelfBackdrop.value = prefs.getString("latar_rak", "").orEmpty()
+        _stickerThemes.value = loadStickerThemes()
         designVersion.value = designVersion.value + 1
     }
 
@@ -1305,10 +1306,11 @@ class Repository private constructor(context: Context) {
             .sortedByDescending { it.lastModified() }
 
     /** Tambahkan gambar ke menu stiker (diperkecil, tembus pandangnya tetap). */
-    fun addSticker(context: Context, uri: Uri): Boolean {
+    fun addSticker(context: Context, uri: Uri, themeId: String? = null): Boolean {
         val bmp = decodeOriented(context, uri, 768) ?: return false
-        saveBitmap(bmp, stickersDir, "stk_")
+        val name = saveBitmap(bmp, stickersDir, "stk_")
         bmp.recycle()
+        if (themeId != null) moveSticker(name, themeId)
         _stickers.value = scanStickers()
         Sync.request(2_000)
         return true
@@ -1332,8 +1334,111 @@ class Repository private constructor(context: Context) {
 
     fun deleteSticker(f: File) {
         if (f.parentFile == stickersDir) f.delete()
+        if (_stickerThemes.value.any { f.name in it.files }) moveSticker(f.name, null)
         _stickers.value = scanStickers()
         Sync.request(2_000)
+    }
+
+    // ---------- tema stiker buatan sendiri (ikut sinkron bersama pengaturan tampilan) ----------
+
+    private val _stickerThemes = MutableStateFlow(loadStickerThemes())
+    /** Tema stiker buatan sendiri; stiker yang tidak masuk tema mana pun ada di "Stiker saya". */
+    val stickerThemes: StateFlow<List<StickerTheme>> = _stickerThemes.asStateFlow()
+
+    private fun loadStickerThemes(): List<StickerTheme> = runCatching {
+        val a = JSONArray(prefs.getString(STICKER_THEMES, null) ?: "[]")
+        (0 until a.length()).mapNotNull { i ->
+            val o = a.optJSONObject(i) ?: return@mapNotNull null
+            val f = o.optJSONArray("f")
+            StickerTheme(o.optString("id"), o.optString("n"), (0 until (f?.length() ?: 0)).map { f!!.optString(it) })
+        }.filter { it.id.isNotEmpty() }
+    }.getOrDefault(emptyList())
+
+    private fun saveStickerThemes(list: List<StickerTheme>) {
+        val a = JSONArray()
+        list.forEach { t -> a.put(JSONObject().put("id", t.id).put("n", t.name).put("f", JSONArray(t.files))) }
+        prefs.edit().putString(STICKER_THEMES, a.toString()).apply()
+        _stickerThemes.value = list
+        Sync.request(2_000)
+    }
+
+    /** Buat tema stiker baru. Hasil: id temanya. */
+    fun createStickerTheme(name: String): String {
+        val id = "t" + System.currentTimeMillis().toString(36)
+        saveStickerThemes(_stickerThemes.value + StickerTheme(id, name.trim().ifEmpty { "Tema baru" }, emptyList()))
+        return id
+    }
+
+    fun renameStickerTheme(id: String, name: String) {
+        if (name.isBlank()) return
+        saveStickerThemes(_stickerThemes.value.map { if (it.id == id) it.copy(name = name.trim()) else it })
+    }
+
+    /** Hapus tema beserta stiker di dalamnya dari menu (stiker yang sudah ditempel di catatan tetap ada). */
+    fun deleteStickerTheme(id: String) {
+        val t = _stickerThemes.value.firstOrNull { it.id == id } ?: return
+        t.files.forEach { n -> File(stickersDir, n).takeIf { it.parentFile == stickersDir }?.delete() }
+        saveStickerThemes(_stickerThemes.value.filter { it.id != id })
+        _stickers.value = scanStickers()
+    }
+
+    /** Pindahkan stiker [name] (di folder stiker) ke tema [themeId]; null = "Stiker saya" (tanpa tema). */
+    fun moveSticker(name: String, themeId: String?) {
+        saveStickerThemes(_stickerThemes.value.map { t ->
+            val rest = t.files - name
+            if (t.id == themeId) t.copy(files = listOf(name) + rest) else t.copy(files = rest)
+        })
+    }
+
+    /**
+     * Masukkan stiker ke tema: stiker bawaan ([key] "b:paket/berkas") disalin dulu ke folder stiker supaya ikut
+     * sinkron; stiker sendiri ("u:berkas") cukup dipindah. [themeId] null = "Stiker saya".
+     */
+    fun putStickerInTheme(src: File, key: String, themeId: String?): Boolean {
+        val name = when {
+            key.startsWith("b:") -> "stk_b_" + key.removePrefix("b:").replace('/', '_')
+            key.startsWith("u:") -> key.removePrefix("u:")
+            else -> return false
+        }
+        val dst = File(stickersDir, name)
+        if (!dst.exists()) {
+            if (!src.isFile) return false
+            src.copyTo(dst)
+            _stickers.value = scanStickers()
+            Sync.request(2_000)
+        }
+        moveSticker(name, themeId)
+        return true
+    }
+
+    // ---------- stiker yang terakhir / sering dipakai (khusus perangkat ini) ----------
+
+    private val _stickerUse = MutableStateFlow(loadStickerUse())
+    /** Kunci stiker ("b:paket/berkas" atau "u:berkas") → (berapa kali dipakai, terakhir dipakai). */
+    val stickerUse: StateFlow<Map<String, Pair<Int, Long>>> = _stickerUse.asStateFlow()
+
+    private fun loadStickerUse(): Map<String, Pair<Int, Long>> = runCatching {
+        val o = JSONObject(prefs.getString(STICKER_USE, null) ?: "{}")
+        o.keys().asSequence().associateWith { k -> o.getJSONArray(k).let { it.optInt(0) to it.optLong(1) } }
+    }.getOrDefault(emptyMap())
+
+    /** Kunci riwayat untuk berkas stiker: dari koleksi bawaan atau dari folder stiker sendiri. */
+    fun stickerKey(f: File): String? = when {
+        f.parentFile == stickersDir -> "u:" + f.name
+        f.parentFile?.parentFile?.name == "stiker_bawaan" -> "b:" + f.parentFile!!.name + "/" + f.name
+        else -> null
+    }
+
+    fun recordStickerUse(f: File) {
+        val key = stickerKey(f) ?: return
+        val m = _stickerUse.value.toMutableMap()
+        val (n, _) = m[key] ?: (0 to 0L)
+        m[key] = (n + 1) to System.currentTimeMillis()
+        val kept = m.entries.sortedByDescending { it.value.second }.take(120).associate { it.key to it.value }
+        val o = JSONObject()
+        kept.forEach { (k, v) -> o.put(k, JSONArray().put(v.first).put(v.second)) }
+        prefs.edit().putString(STICKER_USE, o.toString()).apply()
+        _stickerUse.value = kept
     }
 
     // ---------- pustaka latar kertas ----------
@@ -2104,6 +2209,10 @@ class Repository private constructor(context: Context) {
         )
 
         /** Kunci ukuran tulisan (persen), sejajar dengan [TEXT_COLOR_KEYS]. */
+        /** Tema stiker buatan sendiri (JSON), ikut sinkron bersama pengaturan tampilan. */
+        const val STICKER_THEMES = "tema_stiker"
+        /** Riwayat pakai stiker (JSON), khusus perangkat ini. */
+        const val STICKER_USE = "stiker_pakai"
         val TEXT_SIZE_KEYS = listOf(
             "ukuran_sapaan", "ukuran_sapaan_bawah", "ukuran_judul_bagian", "ukuran_nama_buku", "ukuran_info_buku",
             "ukuran_judul_isi", "ukuran_ket_isi", "ukuran_judul_catatan", "ukuran_info_catatan", "ukuran_menu_samping",

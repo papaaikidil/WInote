@@ -1976,3 +1976,6 @@ data class HeadFootSpec(
         }
     }
 }
+
+/** Tema stiker buatan sendiri: nama dan berkas-berkas stiker (di folder stiker) yang masuk ke dalamnya. */
+data class StickerTheme(val id: String, val name: String, val files: List<String>)
