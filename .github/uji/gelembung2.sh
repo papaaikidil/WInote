@@ -65,9 +65,9 @@ tap_node "Pena" 3 || tap_node "Pensil" 3
 tap_node "Gelembung" 3 || echo "GELEMBUNG TIDAK ADA" | tee -a $OUT/hilang.txt
 # Geser sedikit lalu berhenti supaya cache layar sudah valid, lalu gambar tiga goresan bersilangan.
 sleep 3
-adb shell input swipe 900 600 1250 600 400; sleep 2
-adb shell input swipe 1075 450 1075 800 400; sleep 2
-adb shell input swipe 900 450 1250 800 400; sleep 2
+adb shell input swipe 1000 900 1500 900 400; sleep 2
+adb shell input swipe 1250 700 1250 1150 400; sleep 2
+adb shell input swipe 1000 700 1500 1150 400; sleep 2
 shot 01-langsung
 adb shell "run-as $PKG cat files/hana/crash.txt" < /dev/null > $OUT/crash.txt 2>/dev/null
 adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime" -A20 | tail -60 > $OUT/logcat.txt
