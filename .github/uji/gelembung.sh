@@ -62,8 +62,10 @@ python3 -m pip install --quiet --break-system-packages pillow >/dev/null 2>&1 ||
 adb shell am start -W -n $PKG/id.hananote.MainActivity -a id.hananote.action.NEW_NOTE >/dev/null 2>&1
 sleep 9
 lihat 01-awal
+tap_node "Pena" 3 || tap_node "Pensil" 3
+lihat 02-menu-alat
 tap_node "Gelembung" 3 || echo "GELEMBUNG TIDAK ADA" | tee -a $OUT/hilang.txt
-lihat 02-alat
+lihat 02b-alat
 # Dua goresan bersilangan (huruf "X") dan satu huruf melengkung, di kertas.
 adb shell input swipe 800 500 1100 800 500; sleep 1
 adb shell input swipe 1100 500 800 800 500; sleep 1
