@@ -976,6 +976,7 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
                         titleFont = LocalTextColors.current.family("sapaan_warna"),
                         subtitleFont = LocalTextColors.current.family("warna_sapaan_bawah"),
                         onMeasured = { w, h -> if (h > 0) headAspect = w.toFloat() / h },
+                        scroll = { if (gridState.firstVisibleItemIndex == 0) gridState.firstVisibleItemScrollOffset else 6000 },
                         trailing = {
                             if (wide) {
                                 Surface(
@@ -1222,6 +1223,7 @@ private fun BookScreen(
             editLabel = "Ubah keterangan buku",
             editDescription = "Judul dan keterangan buku, tahan lama untuk mengubah keterangan",
             onMeasured = { w, h -> if (h > 0) headAspect = w.toFloat() / h },
+            scroll = { if (notesGrid.firstVisibleItemIndex == 0) notesGrid.firstVisibleItemScrollOffset else 6000 },
             trailing = {
                 IconButton(onClick = actions.search) { Icon(Icons.Filled.Search, contentDescription = "Cari catatan") }
                 if (book.manualNotes) {

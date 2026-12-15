@@ -155,6 +155,8 @@ internal fun ShelfHeader(
     /** Kunci gaya tulisan judul dan kalimat di bawahnya (untuk ukuran pilihan pengguna). */
     titleKey: String = "sapaan_warna",
     subtitleKey: String = "warna_sapaan_bawah",
+    /** Jarak gulir daftar (piksel) yang sudah lewat; foto latar bergerak lebih lambat dari isi (paralaks). */
+    scroll: () -> Int = { 0 },
 ) {
     val cs = MaterialTheme.colorScheme
     val top = lerp(cs.primary, Color.Black, 0.12f)
@@ -177,7 +179,12 @@ internal fun ShelfHeader(
         ) {
             // Gambar berhenti sedikit di atas dasar kotak (bagian yang sudah tembus pandang), supaya tepi bawahnya
             // tidak pernah tampil sebagai garis.
-            Box(Modifier.fillMaxWidth().fillMaxHeight(0.96f)) {
+            Box(
+                Modifier.fillMaxWidth().fillMaxHeight(0.96f)
+                    // Paralaks: foto turun pelan seiring isi naik, jadi tampak bergeser hanya ~60% kecepatan isi.
+                    // Celah di atasnya selalu berada di atas tepi layar, jadi tidak terlihat.
+                    .graphicsLayer { if (photo != null) translationY = scroll().coerceIn(0, 6000) * 0.4f }
+            ) {
             if (photo != null) {
                 Image(photo, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
                 // Gelap tipis di atas supaya tulisan putih tetap terbaca di foto yang terang.
