@@ -1600,8 +1600,8 @@ class EditorController(private val repo: Repository, val noteId: String) {
     var bubbleEdge by mutableStateOf(prefs.getFloat("bubble_edge", 3f))
         private set
 
-    fun setBubbleFill(c: Int) { bubbleFill = c; prefs.edit().putInt("bubble_fill", c).apply() }
-    fun setBubbleEdge(w: Float) { bubbleEdge = w.coerceIn(0f, 14f); prefs.edit().putFloat("bubble_edge", bubbleEdge).apply() }
+    fun chooseBubbleFill(c: Int) { bubbleFill = c; prefs.edit().putInt("bubble_fill", c).apply() }
+    fun chooseBubbleEdge(w: Float) { bubbleEdge = w.coerceIn(0f, 14f); prefs.edit().putFloat("bubble_edge", bubbleEdge).apply() }
 
     fun setWidth(w: Float) {
         val t = styleTool
@@ -7125,7 +7125,7 @@ fun EditorScreen(
         EditorDialog.CustomFill -> ColorPickerDialog(
             initial = c.bubbleFill,
             onDismiss = { dialog = null },
-        ) { c.setBubbleFill(it); dialog = null }
+        ) { c.chooseBubbleFill(it); dialog = null }
         EditorDialog.Anim -> {
             val sel = c.selection
             AnimDialog(
@@ -8998,14 +8998,14 @@ private fun BubbleOptions(c: EditorController, dot: Int, onCustomFill: () -> Uni
     val cur = c.bubbleFill
     Text("Warna isi", style = MaterialTheme.typography.labelLarge)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        fills.forEach { col -> ColorDot(Color(col), col == cur, { c.setBubbleFill(col) }, size = dot.dp, description = "Warna isi") }
+        fills.forEach { col -> ColorDot(Color(col), col == cur, { c.chooseBubbleFill(col) }, size = dot.dp, description = "Warna isi") }
         if (cur !in fills) ColorDot(Color(cur), true, {}, size = dot.dp, description = "Warna isi sendiri")
         CustomColorDot(onCustomFill, size = dot.dp)
     }
     Text("Tebal garis luar · ${"%.1f".format(c.bubbleEdge)}", style = MaterialTheme.typography.labelLarge)
     Slider(
         value = c.bubbleEdge,
-        onValueChange = { c.setBubbleEdge(it) },
+        onValueChange = { c.chooseBubbleEdge(it) },
         valueRange = 0f..14f,
         modifier = Modifier.semantics { contentDescription = "Tebal garis luar gelembung" },
     )
