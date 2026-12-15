@@ -74,7 +74,7 @@ adb shell input swipe 1500 520 1500 820 300; sleep 1
 adb shell input swipe 1500 820 1300 820 300; sleep 2
 lihat 03-gambar
 # Buka pengaturan alat (ketuk lagi alat aktif) untuk melihat warna isi dan tebal garis luar.
-tap_node "0,7 mm" 3 || tap_node "1,8 mm" 3 || true
+tap_node "6,3 mm" 3 || tap_node "Gelembung" 3 || true
 lihat 04-pengaturan
 adb shell "run-as $PKG cat files/hana/crash.txt" < /dev/null > $OUT/crash.txt 2>/dev/null
 adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime" -A20 | tail -60 > $OUT/logcat.txt
