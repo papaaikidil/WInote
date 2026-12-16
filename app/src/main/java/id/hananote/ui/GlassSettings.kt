@@ -72,7 +72,7 @@ import kotlin.math.roundToInt
 
 /** Nilai bawaan gaya kaca (tombol "Bawaan"). */
 private fun ThemeSettings.glassDefaults() = copy(
-    liquidBlur = 24, glassClear = 40, liquidShine = 80, liquidRefract = 2, liquidTint = "DAUN",
+    liquidBlur = 24, glassClear = 40, liquidSee = Glass.SEE_DEFAULT, liquidShine = 80, liquidRefract = 2, liquidTint = "DAUN",
     reduceClear = false, liquidSaver = true,
 )
 
@@ -111,8 +111,16 @@ internal fun GlassStyleDialog(repo: Repository, onDismiss: () -> Unit) {
             GlassSlider("Kekuatan blur", "$blur dp", blur.toFloat(), 0f..40f, 19, ink,
                 onChange = { blur = ((it / 2f).roundToInt() * 2).coerceIn(0, 40) },
                 onDone = { set { s -> s.copy(liquidBlur = blur) } })
-            GlassSlider("Bening", "${t.glassClear}%", t.glassClear.toFloat(), 0f..Glass.MAX_CLEAR.toFloat(), Glass.MAX_CLEAR / 2 - 1, ink,
-                onChange = { v -> set { it.copy(glassClear = ((v / 2f).roundToInt() * 2).coerceIn(0, Glass.MAX_CLEAR)) } })
+            GlassSlider(
+                "Transparansi tombol",
+                when { t.liquidSee <= 5 -> "${t.liquidSee}% · padat"; t.liquidSee >= 95 -> "${t.liquidSee}% · bening"; else -> "${t.liquidSee}%" },
+                t.liquidSee.toFloat(), 0f..100f, 19, ink,
+                onChange = { v -> set { it.copy(liquidSee = ((v / 5f).roundToInt() * 5).coerceIn(0, 100)) } },
+            )
+            Text(
+                "0% = tombol dan panel tidak transparan (paling mudah dibaca di atas kertas atau foto). 100% = paling bening.",
+                style = MaterialTheme.typography.bodySmall, color = soft,
+            )
             GlassSlider("Kilau tepi", "${t.liquidShine}%", t.liquidShine.toFloat(), 0f..100f, 19, ink,
                 onChange = { v -> set { it.copy(liquidShine = ((v / 5f).roundToInt() * 5).coerceIn(0, 100)) } })
             val lensOk = android.os.Build.VERSION.SDK_INT >= 33

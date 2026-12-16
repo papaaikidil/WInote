@@ -1947,6 +1947,8 @@ data class ThemeSettings(
     val liquidRefract: Int = 2,
     /** Saat mode hemat baterai menyala, kaca diganti versi ringan (khusus perangkat ini). */
     val liquidSaver: Boolean = true,
+    /** Transparansi tombol dan panel kaca: 0 = tidak transparan (padat), 100 = paling bening. */
+    val liquidSee: Int = 70,
     /** Lengkung sudut kertas di layar 0..100 (0 = kotak); -1 = otomatis (bulat di Liquid Glass). */
     val paperCorner: Int = -1,
     /** Ring di tepi kiri kertas: 1 ya, 0 tidak, -1 otomatis (ya di Liquid Glass). */

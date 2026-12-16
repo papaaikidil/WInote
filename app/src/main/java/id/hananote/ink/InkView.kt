@@ -574,6 +574,10 @@ class InkView(context: Context) : View(context) {
     /** Lembaran melengkung (Android 10 ke atas: butuh drawVertices di akselerasi perangkat keras). */
     private val canCurl = android.os.Build.VERSION.SDK_INT >= 29
     private val curlDuration = 640L
+    /** Saat menyunting: halaman lama bergeser keluar dan halaman baru masuk dari samping (bukan dibalik). */
+    private var turnSlide = false
+    private val slideDuration = 520L
+    private val slideEase = android.view.animation.PathInterpolator(0.33f, 0f, 0.12f, 1f)
     private val curl = CurlMesh()
     /** Gambar halaman yang dibalik (dengan tepi 1 px transparan supaya tepinya halus) dan kotaknya di layar. */
     private var curlSheet: Bitmap? = null
@@ -2978,6 +2982,10 @@ class InkView(context: Context) : View(context) {
         if (needsFit) fit()
         if (!eraseDirtyEmpty && cacheValid && !gestureActive && !settling && !viewStale) flushEraseDirty()
         if (!cacheValid && !gestureActive) renderCache()
+        if (turnSlide && turnSnap != null) {
+            drawPageSlide(canvas, p)
+            if (turnSnap != null) return
+        }
 
         val bmp = cache
         if (gestureActive || settling || viewStale) {
@@ -8330,8 +8338,9 @@ class InkView(context: Context) : View(context) {
      * datang dari kiri menutupnya (mundur), seperti membuka lembaran buku.
      */
     fun beginPageTurn(dir: Int) {
-        // Animasi membalik seperti buku hanya di Mode baca; saat menyunting halaman langsung berganti.
-        if (!readOnly) return
+        if (dir == 0) return
+        // Mode baca: dibalik seperti buku. Saat menyunting (atau halaman diputar): bergeser ke samping.
+        if (!readOnly || rot != 0f) { beginPageSlide(dir); return }
         val p = page ?: return
         if (gestureActive || width == 0 || height == 0 || rot != 0f) return
         settleNow()
@@ -8351,9 +8360,65 @@ class InkView(context: Context) : View(context) {
         if (canCurl && dir > 0) makeCurlSheet(c, turnRect, p.paperColor)
     }
 
+    /** Halaman sekarang disimpan (dengan ring dan pita kertasnya) lalu digeser keluar saat halaman baru dipasang. */
+    private fun beginPageSlide(dir: Int) {
+        val p = page ?: return
+        if (gestureActive || width == 0 || height == 0) return
+        val motion = runCatching {
+            android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        }.getOrDefault(1f)
+        if (motion <= 0f) return
+        settleNow()
+        if (!cacheValid || viewStale) blockingImages { renderCache() }
+        val c = cache ?: return
+        if (!cacheValid) return
+        endPageTurn()
+        val snap = runCatching { c.copy(Bitmap.Config.ARGB_8888, true) }.getOrNull() ?: return
+        runCatching { drawPaperDecor(Canvas(snap), p) }
+        turnSnap = snap
+        turnSlide = true
+        turnDir = if (dir > 0) 1 else -1
+        turnArmed = false
+        turnStart = 0L
+        turnAsked = SystemClock.uptimeMillis()
+        slideLength = (slideDuration * motion.coerceIn(0.5f, 3f)).toLong()
+    }
+
+    private var slideLength = 520L
+
+    /** Geser: halaman lama keluar ke satu sisi, halaman baru masuk dari sisi lain dengan jeda kecil di antaranya. */
+    private fun drawPageSlide(canvas: Canvas, p: PageMeta) {
+        val snap = turnSnap ?: return
+        val now = SystemClock.uptimeMillis()
+        if (!turnArmed) {
+            if (now - turnAsked > 1500L) { endPageTurn(); return }
+            canvas.drawColor(deskColor)
+            canvas.drawBitmap(snap, 0f, 0f, null)
+            postInvalidateOnAnimation()
+            return
+        }
+        if (turnStart == 0L) turnStart = now
+        val raw = ((now - turnStart).toFloat() / slideLength).coerceIn(0f, 1f)
+        val t = slideEase.getInterpolation(raw)
+        val span = width + 28f * density
+        canvas.drawColor(deskColor)
+        val cur = cache
+        canvas.save()
+        canvas.translate(turnDir * span * (1f - t), 0f)
+        if (cur != null && cacheValid) canvas.drawBitmap(cur, 0f, 0f, null)
+        drawPaperDecor(canvas, p)
+        canvas.restore()
+        canvas.save()
+        canvas.translate(-turnDir * span * t, 0f)
+        canvas.drawBitmap(snap, 0f, 0f, null)
+        canvas.restore()
+        if (raw >= 1f) endPageTurn() else postInvalidateOnAnimation()
+    }
+
     private fun endPageTurn() {
         turnSnap?.recycle()
         turnSnap = null
+        turnSlide = false
         turnArmed = false
         // Tidak di-recycle: bisa jadi masih dipakai bingkai yang sedang digambar.
         curlSheet = null

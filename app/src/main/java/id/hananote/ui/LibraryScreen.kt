@@ -2946,7 +2946,7 @@ private fun ThemeDialog(repo: Repository, onDismiss: () -> Unit) {
                         Text("  Atur gaya kaca…")
                     }
                     Text(
-                        "Blur ${t.liquidBlur} dp · bening ${t.glassClear}% · kilau ${t.liquidShine}% · bias ${t.liquidRefract} · " +
+                        "Blur ${t.liquidBlur} dp · transparansi ${t.liquidSee}% · kilau ${t.liquidShine}% · bias ${t.liquidRefract} · " +
                             (LIQUID_TINTS.firstOrNull { it.first == t.liquidTint }?.second ?: "Daun"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

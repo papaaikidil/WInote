@@ -1049,6 +1049,8 @@ class EditorController(private val repo: Repository, val noteId: String) {
         pendingInk.clear()
         flush()
         reindexChanged()
+        // Pindah halaman: bergeser halus ke samping (Mode baca: dibalik seperti buku).
+        if (target != index && index in pages.indices) v.beginPageTurn(if (target > index) 1 else -1)
         index = target
         prefs.edit().putInt("page_$noteId", target).apply()
         val meta = pages[target]
@@ -1120,7 +1122,6 @@ class EditorController(private val repo: Repository, val noteId: String) {
             return
         }
         CrashLog.note("balik halaman ${if (dir > 0) "maju" else "mundur"}")
-        view?.beginPageTurn(dir)
         showPage(target)
     }
 
@@ -5631,7 +5632,6 @@ class EditorController(private val repo: Repository, val noteId: String) {
         resumeIndex = null
         resumePageId = null
         if (i in pages.indices && i != index) {
-            view?.beginPageTurn(if (i > index) 1 else -1)
             showPage(i)
         }
     }
@@ -5781,7 +5781,6 @@ class EditorController(private val repo: Repository, val noteId: String) {
         if (target < 0) return
         if (target != index) {
             markReveal = m
-            view?.beginPageTurn(if (target > index) 1 else -1)
             showPage(target)
         } else {
             revealMark(m)
@@ -6364,7 +6363,6 @@ class EditorController(private val repo: Repository, val noteId: String) {
         pages.add(at, p)
         pageContent[p.id] = PageContent()
         repo.savePages(noteId, pages.toList())
-        if (at == index + 1) view?.beginPageTurn(1)
         showPage(at)
     }
 
