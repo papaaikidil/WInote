@@ -645,14 +645,21 @@ fun LibraryScreen(
     // Latar: milik buku ini, atau buku induk terdekat yang punya latar, atau latar rak.
     val bg = if (current == null) shelfBg else bookPath(books, current.id).lastOrNull { it.backdrop.isNotBlank() }?.backdrop ?: shelfBg
     val custom = Backdrop.parse(bg).kind != Backdrop.Kind.DEFAULT
-    Box(Modifier.fillMaxSize()) {
+    // Liquid Glass: kaca (menu samping, label judul, menu) memburamkan latar yang benar-benar tampil (foto, warna,
+    // atau gradasi rak/buku), bukan hutan bawaan, supaya warnanya tidak kehijauan di atas foto.
+    var libSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    val libGlass = rememberLibraryGlass(repo, bg, libSize)
+    Box(Modifier.fillMaxSize().onSizeChanged { libSize = it }) {
         if (custom) BackdropLayer(repo, bg, Modifier.matchParentSize())
         val scheme = MaterialTheme.colorScheme
         val textColorMap by repo.textColors.collectAsState()
         val textFontMap by repo.textFonts.collectAsState()
         val textSizeMap by repo.textSizes.collectAsState()
         MaterialTheme(colorScheme = if (custom) scheme.copy(background = Color.Transparent) else scheme, typography = MaterialTheme.typography) {
-          CompositionLocalProvider(LocalTextColors provides TextColors(textColorMap, textFontMap, textSizeMap)) {
+          CompositionLocalProvider(
+              LocalTextColors provides TextColors(textColorMap, textFontMap, textSizeMap),
+              id.hananote.ui.theme.LocalLiquidBackdrop provides (libGlass ?: id.hananote.ui.theme.LocalLiquidBackdrop.current),
+          ) {
             if (current == null) ShelfScreen(repo, shelf, counts, actions, books)
             else if (!NoteLock.canSeeBook(repo, current.id, unlocked, books)) LockedBookScreen(current, onBack = { onSelectBook(up) }, onUnlocked = {
                 NoteLock.markBooksOpen(repo.lockedBooksFor(current.id))
@@ -1508,8 +1515,11 @@ private fun SearchScreen(repo: Repository, onClose: () -> Unit, onOpen: (SearchH
     val shelfBg by repo.shelfBackdrop.collectAsState()
     val customBg = Backdrop.parse(shelfBg).kind != Backdrop.Kind.DEFAULT
     val lq = LocalGlass.current.liquid
-    Box(Modifier.fillMaxSize()) {
+    var searchSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    val searchGlass = rememberLibraryGlass(repo, shelfBg, searchSize)
+    Box(Modifier.fillMaxSize().onSizeChanged { searchSize = it }) {
     if (customBg) BackdropLayer(repo, shelfBg, Modifier.matchParentSize())
+    CompositionLocalProvider(id.hananote.ui.theme.LocalLiquidBackdrop provides (searchGlass ?: id.hananote.ui.theme.LocalLiquidBackdrop.current)) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -1576,6 +1586,7 @@ private fun SearchScreen(repo: Repository, onClose: () -> Unit, onOpen: (SearchH
             }
             items(hits.size) { i -> SearchRow(hits[i], onOpen) }
         }
+    }
     }
     }
 }
@@ -3123,4 +3134,13 @@ private fun rememberAddTextFont(repo: Repository): (String) -> Unit {
         }
     }
     return { key -> target = key; runCatching { pick.launch(arrayOf("*/*")) } }
+}
+
+/** Latar buram kaca dari latar rak atau buku (foto, warna, gradasi); null = latar bawaan (hutan) dipakai. */
+@Composable
+private fun rememberLibraryGlass(repo: Repository, spec: String, size: androidx.compose.ui.unit.IntSize): id.hananote.ui.theme.LiquidBackdrop? {
+    val g = LocalGlass.current
+    val b = remember(spec) { Backdrop.parse(spec) }
+    val own = b.kind == Backdrop.Kind.IMAGE || b.kind == Backdrop.Kind.COLOR || b.kind == Backdrop.Kind.GRADIENT
+    return rememberWriteGlass(repo, b, g.dark, size, enabled = g.liquid && own)
 }

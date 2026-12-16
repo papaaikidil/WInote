@@ -12241,7 +12241,7 @@ private fun WriteBackdrop(repo: id.hananote.data.Repository, b: id.hananote.data
 }
 
 /** Gambar latar layar menulis ke kanvas [c] (untuk kaca buram di editor), sama dengan yang tampil di layar. */
-private fun paintWriteBackdrop(c: android.graphics.Canvas, w: Float, h: Float, b: id.hananote.data.Backdrop, dark: Boolean, img: android.graphics.Bitmap?) {
+internal fun paintWriteBackdrop(c: android.graphics.Canvas, w: Float, h: Float, b: id.hananote.data.Backdrop, dark: Boolean, img: android.graphics.Bitmap?) {
     val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
     val bg = if (dark) 0xFF121317.toInt() else 0xFFF4F5F7.toInt()
     when (b.kind) {
@@ -12271,9 +12271,12 @@ private fun paintWriteBackdrop(c: android.graphics.Canvas, w: Float, h: Float, b
     if (dim > 0f) c.drawColor(((dim * 255).toInt().coerceIn(0, 255) shl 24) or (bg and 0xFFFFFF))
 }
 
-/** Latar buram untuk kaca di editor, dibuat sekali per latar dan ukuran layar (di latar, bukan saat menulis). */
+/**
+ * Latar buram untuk kaca, dibuat sekali per latar dan ukuran layar (di latar, bukan saat menulis): editor (latar
+ * menulis) serta beranda, isi buku, dan pencarian (latar rak atau latar buku).
+ */
 @Composable
-private fun rememberWriteGlass(
+internal fun rememberWriteGlass(
     repo: id.hananote.data.Repository, b: id.hananote.data.Backdrop, dark: Boolean, size: androidx.compose.ui.unit.IntSize, enabled: Boolean,
 ): id.hananote.ui.theme.LiquidBackdrop? {
     val blurPx = LocalGlass.current.blur * LocalDensity.current.density

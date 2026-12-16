@@ -1,5 +1,5 @@
 #!/bin/bash
-# Label kaca di bawah sampul buku dan catatan, di atas foto latar terang-gelap (HP).
+# Label kaca dan menu samping memburamkan foto latar rak (bukan hutan hijau); sakelar label di Gaya tulisan.
 set -x
 PKG=id.hananote.app
 OUT=uji-hasil
@@ -93,6 +93,8 @@ lihat label-aktif
 adb shell input swipe $((W/2)) $((H*75/100)) $((W/2)) $((H*45/100)) 600; sleep 3
 lihat label-aktif-bawah
 # Matikan lewat Gaya tulisan.
+for k in 1 2 3; do adb shell input swipe $((W/2)) $((H*30/100)) $((W/2)) $((H*85/100)) 400; sleep 1; done
+sleep 2
 tap_node "Lainnya" 3
 tap_node "Gaya tulisan (warna, huruf, ukuran)" 3 && {
   lihat gaya-tulisan
@@ -109,7 +111,11 @@ prefs_tulis '    <int name="theme_liquid_see" value="20" />'
 mulai 10
 adb shell input swipe $((W/2)) $((H*75/100)) $((W/2)) $((H*45/100)) 600; sleep 3
 lihat label-padat
-adb shell wm size reset; adb shell wm density reset
+adb shell am force-stop $PKG; sleep 1
+adb shell wm size reset; adb shell wm density reset; sleep 4
+W=2560; H=1800
+mulai 10
+lihat tablet-menu-samping
 adb shell "run-as $PKG cat files/hana/crash.txt" < /dev/null > $OUT/crash.txt 2>/dev/null
 adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime" -A25 | tail -100 > $OUT/logcat.txt
 echo selesai
