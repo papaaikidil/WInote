@@ -532,7 +532,9 @@ class Repository private constructor(context: Context) {
     private val designKeys = listOf(
         "theme_accent", "theme_mode", "theme_serif", "theme_glass", "theme_glass_clear", "theme_custom_accent",
         "theme_liquid", "theme_liquid_blur", "theme_liquid_shine", "theme_liquid_tint", "theme_liquid_refract", "theme_liquid_see", "theme_liquid_see_bar",
+        "theme_text_scale", "theme_reduce_clear", "tray_compact",
         "kertas_sudut", "kertas_ring", "kertas_pita", "kertas_bening",
+        "paper_tpl", "paper_size", "paper_land", "paper_color", "paper_custom_w", "paper_custom_h",
         "latar_rak", "latar_tulis", "kepala_beranda", "kepala_potong", "sapaan", "sapaan_bawah", "rak_daftar", STICKER_THEMES,
     ) + TEXT_COLOR_KEYS + TEXT_FONT_KEYS + TEXT_SIZE_KEYS
 
@@ -584,6 +586,11 @@ class Repository private constructor(context: Context) {
 
     /** Naik setiap kali pengaturan tampilan diganti dari perangkat lain (layar membaca ulang pengaturannya). */
     val designVersion = MutableStateFlow(0)
+
+    /** Foto latar (beranda atau layar menulis) baru selesai diunduh: layar yang memakainya memuat ulang gambarnya. */
+    fun backdropFilesArrived() {
+        designVersion.value = designVersion.value + 1
+    }
 
     /** Isi pengaturan tampilan yang terakhir diterima dari awan; perubahan sama tidak dihitung perubahan baru. */
     @Volatile private var appliedDesign = ""

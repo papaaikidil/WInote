@@ -2168,6 +2168,13 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 
 - **Isi gelembung bisa transparan**: penggeser "Isi terlihat" (0–100%) di panel ketebalan kuas Gelembung. Di 0% isinya bening dan hanya garis luarnya yang tampak; bagian dalam benar-benar berlubang, jadi kertas dan tulisan di bawahnya terlihat. Warna isi bisa dipilih tanpa mengubah tingkat keterlihatannya.
 
+## Perubahan 0.1.235
+
+Tampilan disinkronkan lebih lengkap antarperangkat (lewat Google Drive, yang terakhir diubah di perangkat mana pun dipakai di semua):
+- **Foto latar layar menulis** kini ikut terkirim. Sebelumnya hanya pilihannya yang tersinkron, berkas fotonya tidak, jadi perangkat lain jatuh ke latar bawaan. Foto yang sudah dipasang sebelum versi ini ikut dikirim pada sinkron berikutnya, dan layar yang sedang terbuka memuat ulang fotonya begitu tiba.
+- Ikut sinkron juga: ukuran tulisan aplikasi, "Kurangi transparansi", bilah alat ringkas/dijajarkan, dan kertas bawaan untuk catatan baru (pola, ukuran, arah, warna).
+- Tetap khusus perangkat: "Ikut mode hemat baterai" (mengikuti baterai perangkat itu) dan buka/tutup menu samping beranda.
+
 ## Perubahan 0.1.234
 
 Transparansi dipisah jadi dua slider di Tampilan aplikasi › Atur gaya kaca…:

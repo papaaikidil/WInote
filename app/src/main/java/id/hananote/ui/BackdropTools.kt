@@ -36,6 +36,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -95,7 +96,9 @@ internal fun BackdropLayer(repo: Repository, spec: String, modifier: Modifier = 
                 Box(Modifier.fillMaxSize().background(Brush.linearGradient(cs.map { Color(it) })))
             }
             Backdrop.Kind.IMAGE -> {
-                val img by produceState(initialValue = BackdropCache.peek(b.image), b.image) {
+                // Foto yang baru tiba dari perangkat lain (designVersion naik) dimuat ulang.
+                val dv by repo.designVersion.collectAsState()
+                val img by produceState(initialValue = BackdropCache.peek(b.image), b.image, dv) {
                     value = BackdropCache.peek(b.image) ?: withContext(Dispatchers.IO) {
                         runCatching { BackdropCache.load(b.image, repo.coverFile(b.image)) }.getOrNull()
                     }

@@ -673,17 +673,27 @@ private class SyncEngine(
         readSeen = repo.readStampMax()
     }
 
+    /** Nama berkas foto dari spesifikasi latar (beranda, layar menulis) yang aman dipakai sebagai nama berkas. */
+    private fun designImages(vararg specs: String?): List<String> =
+        specs.map { Backdrop.imageOf(it) }.filter { it.isNotBlank() && safe(it) }.distinct()
+
+    /** Ada foto latar yang dipakai tetapi belum ada di perangkat ini atau belum ada di awan. */
+    private fun designImagesPending(): Boolean =
+        designImages(repo.prefs.getString("latar_rak", ""), repo.prefs.getString("latar_tulis", "")).any { n ->
+            File(repo.coversFolder, n).exists() != (byName["s-$n"] != null)
+        }
+
     private fun syncDesign() {
         val name = "tampilan.json"
         val rf = byName[name]
         val localStamp = repo.designStamp()
         val remoteChanged = rf != null && rf.md5 != designMd5
-        if (!remoteChanged && localStamp <= designSeen && rf != null) return
+        if (!remoteChanged && localStamp <= designSeen && rf != null && !designImagesPending()) return
         val remote = if (rf != null) JSONObject(store.getText(rf.id)) else null
         val (merged, localChanged) = repo.mergeDesign(remote)
         val v = merged.optJSONObject("v")
         val head = v?.optString("kepala_beranda").orEmpty()
-        val bg = Backdrop.imageOf(v?.optString("latar_rak"))
+        val images = designImages(v?.optString("latar_rak"), v?.optString("latar_tulis"))
         if (localChanged) {
             // Berkas foto lebih dulu, baru pengaturannya dipakai.
             if (head.isNotEmpty() && safe(head)) {
@@ -693,13 +703,25 @@ private class SyncEngine(
                     byName["t-asli-$head"]?.let { store.getFile(it.id, repo.headerOriginal) }
                 }
             }
-            if (bg.isNotBlank() && safe(bg)) {
+            for (bg in images) {
                 val f = File(repo.coversFolder, bg)
                 if (!f.exists()) byName["s-$bg"]?.let { store.getFile(it.id, f) }
             }
             repo.applyDesign(merged)
             down++
         }
+        // Foto latar beranda dan latar layar menulis: yang belum ada di awan dikirim, yang belum ada di sini diambil
+        // (juga bila pengaturannya sendiri tidak berubah, mis. foto latar menulis dari versi yang belum menyinkronkannya).
+        var arrived = false
+        for (bg in images) {
+            val f = File(repo.coversFolder, bg)
+            val r = byName["s-$bg"]
+            guard("latar $bg") {
+                if (f.exists() && r == null) byName["s-$bg"] = store.putFile("s-$bg", null, "application/octet-stream", f)
+                else if (!f.exists() && r != null) { store.getFile(r.id, f); arrived = true }
+            }
+        }
+        if (arrived && !localChanged) repo.backdropFilesArrived()
         if (repo.designSignature(remote) != repo.designSignature(merged)) {
             if (head.isNotEmpty() && safe(head)) {
                 val f = repo.headerFile(head)
@@ -708,10 +730,6 @@ private class SyncEngine(
                 if (asli.exists() && asli.length() < 25L * 1024 * 1024 && byName["t-asli-$head"] == null) {
                     byName["t-asli-$head"] = store.putFile("t-asli-$head", null, "image/jpeg", asli)
                 }
-            }
-            if (bg.isNotBlank() && safe(bg)) {
-                val f = File(repo.coversFolder, bg)
-                if (f.exists() && byName["s-$bg"] == null) byName["s-$bg"] = store.putFile("s-$bg", null, "application/octet-stream", f)
             }
             val res = store.putText(name, rf?.id, merged.toString())
             byName[name] = res

@@ -12277,7 +12277,8 @@ private fun rememberWriteGlass(
     repo: id.hananote.data.Repository, b: id.hananote.data.Backdrop, dark: Boolean, size: androidx.compose.ui.unit.IntSize, enabled: Boolean,
 ): id.hananote.ui.theme.LiquidBackdrop? {
     val blurPx = LocalGlass.current.blur * LocalDensity.current.density
-    val state = androidx.compose.runtime.produceState<id.hananote.ui.theme.LiquidBackdrop?>(null, b, dark, size, blurPx, enabled) {
+    val dv by repo.designVersion.collectAsState()
+    val state = androidx.compose.runtime.produceState<id.hananote.ui.theme.LiquidBackdrop?>(null, b, dark, size, blurPx, enabled, dv) {
         value = if (!enabled || size.width <= 0 || size.height <= 0) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             runCatching {
                 val img = if (b.kind == id.hananote.data.Backdrop.Kind.IMAGE) repo.coverFile(b.image)?.takeIf { it.exists() }?.let { f ->
