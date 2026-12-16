@@ -2168,6 +2168,14 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 
 - **Isi gelembung bisa transparan**: penggeser "Isi terlihat" (0–100%) di panel ketebalan kuas Gelembung. Di 0% isinya bening dan hanya garis luarnya yang tampak; bagian dalam benar-benar berlubang, jadi kertas dan tulisan di bawahnya terlihat. Warna isi bisa dipilih tanpa mengubah tingkat keterlihatannya.
 
+## Perubahan 0.1.228
+
+- **Kelompok baru "Presentasi"** di bilah fitur editor: Putar slide, Animasi, Papan tulis, dan Laser (pindah dari Alat).
+- **Tombol "Asisten AI"** sejajar dengan Sisipkan sampai Presentasi, langsung membuka panel AI.
+- **Kertas** (Pengaturan kertas) dan **Berdampingan** pindah ke kelompok Halaman.
+- **Menu titik tiga** di editor tidak lagi mengulang fitur yang sudah ada di bilah atas, jadi pendek dan tidak terpotong di tablet mendatar. Isinya sekarang Hapus halaman dan Bersihkan halaman (di HP ditambah Daftar isi dan Mode baca).
+- HP: kelompok fitur tersusun 4 × 2 (tulisan sedikit lebih kecil, tanpa panah) supaya delapan tombol muat tanpa baris tambahan.
+
 ## Perubahan 0.1.227
 
 - **Teks minggir di sekitar bingkai (pigura) dan bentuk**: bingkai baru langsung membuat teks ketik di sekitarnya minggir. Bingkai lama dan bentuk bisa dinyalakan lewat tombol "Teks minggir" di bilah pilihan.

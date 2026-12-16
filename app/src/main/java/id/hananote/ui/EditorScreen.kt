@@ -7595,12 +7595,16 @@ private fun FeatureBar(c: EditorController, insert: InsertActions, onDialog: (Ed
             Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
+            // 4 × 2: tujuh kelompok dan tombol Asisten AI, tanpa baris tambahan yang memakan ruang menulis.
             listOf(
-                listOf("Sisipkan" to Icons.Filled.AddCircle, "Suara" to Icons.Filled.Mic, "Tulisan" to Icons.Filled.TextFields),
-                listOf("Alat" to Icons.Filled.Straighten, "Halaman" to Icons.Filled.AutoStories, "PDF" to Icons.Filled.PictureAsPdf),
+                listOf("Sisipkan" to Icons.Filled.AddCircle, "Suara" to Icons.Filled.Mic, "Tulisan" to Icons.Filled.TextFields, "Alat" to Icons.Filled.Straighten),
+                listOf("Halaman" to Icons.Filled.AutoStories, "PDF" to Icons.Filled.PictureAsPdf, "Presentasi" to Icons.Filled.Slideshow, AI_PILL to Icons.Filled.AutoAwesome),
             ).forEach { line ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    line.forEach { (label, icon) -> FeaturePill(c, label, icon, Modifier.weight(1f), compact = true) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    line.forEach { (label, icon) ->
+                        if (label == AI_PILL) AiPill(Modifier.weight(1f), compact = true)
+                        else FeaturePill(c, label, icon, Modifier.weight(1f), compact = true)
+                    }
                 }
             }
         } else Row(
@@ -7618,6 +7622,8 @@ private fun FeatureBar(c: EditorController, insert: InsertActions, onDialog: (Ed
             FeaturePill(c, "Alat", Icons.Filled.Straighten)
             FeaturePill(c, "Halaman", Icons.Filled.AutoStories)
             FeaturePill(c, "PDF", Icons.Filled.PictureAsPdf)
+            FeaturePill(c, "Presentasi", Icons.Filled.Slideshow)
+            AiPill()
             Spacer(Modifier.width(8.dp))
         }
         // Saat menutup, isi kelompok terakhir tetap tampil sampai baris selesai naik.
@@ -7635,10 +7641,10 @@ private fun FeatureBar(c: EditorController, insert: InsertActions, onDialog: (Ed
                 if (!phone) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
                 // HP: panel kartu melayang dengan panah kecil ke pil yang sedang terbuka.
                 if (phone) {
-                    val col = listOf("Sisipkan", "Suara", "Tulisan", "Alat", "Halaman", "PDF").indexOf(target).coerceAtLeast(0) % 3
+                    val col = PHONE_GROUPS.indexOf(target).coerceAtLeast(0) % 4
                     val cardColor = if (LocalGlass.current.liquid) Color.White.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surface.copy(alpha = 1f)
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (k in 0..2) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        for (k in 0..3) {
                             Box(Modifier.weight(1f).height(9.dp), contentAlignment = Alignment.BottomCenter) {
                                 if (k == col) Canvas(Modifier.size(width = 18.dp, height = 9.dp)) {
                                     val path = androidx.compose.ui.graphics.Path().apply {
@@ -7734,17 +7740,19 @@ private fun FeatureGroupButtons(c: EditorController, group: String?, insert: Ins
             FeatureButton(Icons.Filled.Straighten, "Penggaris", active = c.ruler, onClick = { c.toggleRuler() })
             FeatureButton(Icons.Filled.Category, "Bentuk otomatis", active = c.autoShape, onClick = { c.toggleAutoShape() })
             FeatureButton(Icons.Filled.Style, "Kartu hafalan", onClick = { onDialog(EditorDialog.Flashcards) })
+            FeatureButton(Icons.Filled.TouchApp, "Jari", active = c.fingerDraws, onClick = { c.toggleFinger() })
+            FeatureButton(Icons.Filled.Share, "Ekspor", onClick = { onDialog(EditorDialog.Export) })
+        }
+        "Presentasi" -> {
             val ctx = LocalContext.current
             FeatureButton(Icons.Filled.PlayCircle, "Putar slide", onClick = { c.startSlideShow(ctx) })
             FeatureButton(Icons.Filled.Animation, "Animasi", active = c.animView, onClick = { c.toggleAnimView() })
             FeatureButton(Icons.Filled.CastForEducation, "Papan tulis", active = c.presenting, onClick = { if (c.presenting) c.stopPresentation() else c.startPresentation(ctx) })
-            FeatureButton(Icons.Filled.VerticalSplit, "Berdampingan", active = c.sideNote != null, onClick = { if (c.sideNote != null) c.closeSide() else onDialog(EditorDialog.SideNote) })
             FeatureButton(Icons.Filled.Adjust, "Laser", active = c.laserOn, onClick = { c.toggleLaser() })
-            FeatureButton(Icons.Filled.TouchApp, "Jari", active = c.fingerDraws, onClick = { c.toggleFinger() })
-            FeatureButton(Icons.Filled.Tune, "Kertas", onClick = { onDialog(EditorDialog.Paper) })
-            FeatureButton(Icons.Filled.Share, "Ekspor", onClick = { onDialog(EditorDialog.Export) })
         }
         "Halaman" -> {
+            FeatureButton(Icons.Filled.Tune, "Kertas", onClick = { onDialog(EditorDialog.Paper) })
+            FeatureButton(Icons.Filled.VerticalSplit, "Berdampingan", active = c.sideNote != null, onClick = { if (c.sideNote != null) c.closeSide() else onDialog(EditorDialog.SideNote) })
             FeatureButton(Icons.Filled.PostAdd, "Tambah", onClick = { c.addPage() })
             FeatureButton(Icons.Filled.ContentCopy, "Duplikat", onClick = { c.duplicatePage() })
             FeatureButton(Icons.Filled.PictureAsPdf, "Impor PDF", onClick = insert.pdf)
@@ -7794,7 +7802,7 @@ private fun FeaturePill(
         val turn by animateFloatAsState(if (open) 180f else 0f, tween(220), label = "panah")
         Row(
             modifier
-                .height(40.dp)
+                .height(if (compact) 38.dp else 40.dp)
                 .then(
                     if (open) Modifier.liquid(RoundedCornerShape(20.dp), slice = false, tint = tint, float = true)
                     else if (compact) Modifier.liquid(RoundedCornerShape(20.dp), float = true, probe = probe)
@@ -7802,14 +7810,20 @@ private fun FeaturePill(
                 )
                 .clip(RoundedCornerShape(20.dp))
                 .toolClick(if (open) "Sembunyikan $label" else "Tampilkan $label") { c.toggleGroup(label) }
-                .padding(start = 12.dp, end = 8.dp),
+                .padding(start = if (compact) 4.dp else 12.dp, end = if (compact) 4.dp else 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = if (compact) Arrangement.Center else Arrangement.Start,
         ) {
-            Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(label, style = MaterialTheme.typography.labelLarge, color = fg, maxLines = 1, fontWeight = if (open) FontWeight.SemiBold else FontWeight.Medium)
-            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = fg, modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = turn })
+            Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(if (compact) 15.dp else 18.dp))
+            Spacer(Modifier.width(if (compact) 4.dp else 6.dp))
+            Text(
+                label,
+                style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
+                color = fg, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                fontWeight = if (open) FontWeight.SemiBold else FontWeight.Medium,
+            )
+            // HP (4 kolom): panah kecil dihilangkan supaya tulisan muat.
+            if (!compact) Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = fg, modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = turn })
         }
         return
     }
@@ -7827,19 +7841,57 @@ private fun FeaturePill(
             .clip(RoundedCornerShape(20.dp))
             .background(bg)
             .toolClick(if (open) "Sembunyikan $label" else "Tampilkan $label") { c.toggleGroup(label) }
-            .padding(start = 10.dp, end = 6.dp),
+            .padding(start = if (compact) 4.dp else 10.dp, end = if (compact) 4.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = if (compact) Arrangement.Center else Arrangement.Start,
     ) {
-        Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(label, style = MaterialTheme.typography.labelLarge, color = fg, maxLines = 1)
-        // Panah ke bawah: tombolnya akan turun; berputar ke atas saat terbuka.
-        Icon(
+        Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(if (compact) 15.dp else 18.dp))
+        Spacer(Modifier.width(if (compact) 4.dp else 6.dp))
+        Text(label, style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge, color = fg, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+        // Panah ke bawah: tombolnya akan turun; berputar ke atas saat terbuka. HP (4 kolom): tanpa panah supaya muat.
+        if (!compact) Icon(
             Icons.Filled.KeyboardArrowDown,
             contentDescription = null,
             tint = fg,
             modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = turn },
+        )
+    }
+}
+
+private const val AI_PILL = "Asisten AI"
+/** Urutan kelompok di HP (4 kolom), untuk panah kecil ke pil yang terbuka. */
+private val PHONE_GROUPS = listOf("Sisipkan", "Suara", "Tulisan", "Alat", "Halaman", "PDF", "Presentasi")
+
+/**
+ * Tombol Asisten AI sejajar dengan kelompok fitur. Isinya satu saja, jadi langsung membuka panel AI (tidak
+ * membuka deretan tombol), dengan ikon kilau supaya tampak berbeda dari kelompok.
+ */
+@Composable
+private fun AiPill(modifier: Modifier = Modifier, compact: Boolean = false) {
+    val g = LocalGlass.current
+    val cs = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(20.dp)
+    val tint = if (g.liquid) glassTint().let { if (it == Color.Unspecified) cs.primary else it } else Color.Unspecified
+    val fg = if (g.liquid) Color.White else cs.onSecondaryContainer
+    Row(
+        modifier
+            .height(if (compact) 38.dp else 40.dp)
+            .then(
+                if (g.liquid) Modifier.liquid(shape, slice = false, tint = tint, float = true)
+                else Modifier.then(if (compact) Modifier.shadow(3.dp, shape) else Modifier).clip(shape).background(cs.secondaryContainer)
+            )
+            .clip(shape)
+            .toolClick(AI_PILL) { AiPanel.open() }
+            .padding(horizontal = if (compact) 4.dp else 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = fg, modifier = Modifier.size(if (compact) 15.dp else 18.dp))
+        Spacer(Modifier.width(if (compact) 4.dp else 6.dp))
+        Text(
+            if (compact) "AI" else AI_PILL,
+            style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
+            color = fg, maxLines = 1, softWrap = false, fontWeight = FontWeight.SemiBold,
         )
     }
 }
@@ -10009,95 +10061,7 @@ private fun MoreMenu(
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
             }
-            DropdownMenuItem(
-                text = { Text("Asisten AI") },
-                leadingIcon = { Icon(Icons.Filled.AutoAwesome, null) },
-                onClick = { open = false; AiPanel.open() },
-            )
-            if (includePaper) {
-                DropdownMenuItem(
-                    text = { Text("Pengaturan kertas") },
-                    leadingIcon = { Icon(Icons.Filled.Tune, null) },
-                    onClick = { open = false; onDialog(EditorDialog.Paper) },
-                )
-            }
-            if (includeRuler) {
-                DropdownMenuItem(
-                    text = { Text("Teks otomatis") },
-                    leadingIcon = { Icon(Icons.Filled.TextFields, null) },
-                    trailingIcon = { Switch(checked = c.autoText, onCheckedChange = null) },
-                    onClick = { open = false; c.toggleAutoText() },
-                )
-                DropdownMenuItem(
-                    text = { Text("Penggaris") },
-                    leadingIcon = { Icon(Icons.Filled.Straighten, null) },
-                    trailingIcon = { Switch(checked = c.ruler, onCheckedChange = null) },
-                    onClick = { open = false; c.toggleRuler() },
-                )
-            }
-            DropdownMenuItem(
-                text = { Text("Ekspor (PNG, JPG, Word)") },
-                leadingIcon = { Icon(Icons.Filled.Share, null) },
-                onClick = { open = false; onDialog(EditorDialog.Export) },
-            )
-            DropdownMenuItem(
-                text = { Text("Kartu hafalan") },
-                leadingIcon = { Icon(Icons.Filled.Style, null) },
-                onClick = { open = false; onDialog(EditorDialog.Flashcards) },
-            )
-            val ctx = LocalContext.current
-            DropdownMenuItem(
-                text = { Text("Putar slide") },
-                leadingIcon = { Icon(Icons.Filled.PlayCircle, null) },
-                onClick = { open = false; c.startSlideShow(ctx) },
-            )
-            DropdownMenuItem(
-                text = { Text(if (c.animView) "Tutup animasi & transisi" else "Animasi & transisi") },
-                leadingIcon = { Icon(Icons.Filled.Animation, null) },
-                onClick = { open = false; c.toggleAnimView() },
-            )
-            DropdownMenuItem(
-                text = { Text(if (c.presenting) "Selesai papan tulis" else "Papan tulis") },
-                leadingIcon = { Icon(Icons.Filled.CastForEducation, null) },
-                onClick = { open = false; if (c.presenting) c.stopPresentation() else c.startPresentation(ctx) },
-            )
-            DropdownMenuItem(
-                text = { Text(if (c.sideNote != null) "Tutup catatan di samping" else "Catatan berdampingan") },
-                leadingIcon = { Icon(Icons.Filled.VerticalSplit, null) },
-                onClick = { open = false; if (c.sideNote != null) c.closeSide() else onDialog(EditorDialog.SideNote) },
-            )
-            DropdownMenuItem(
-                text = { Text("Laser") },
-                leadingIcon = { Icon(Icons.Filled.Adjust, null) },
-                trailingIcon = { Switch(checked = c.laserOn, onCheckedChange = null) },
-                onClick = { open = false; c.toggleLaser() },
-            )
-            DropdownMenuItem(
-                text = {
-                    Column {
-                        Text("Bahasa tulisan")
-                        Text(c.inkLanguage.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                },
-                leadingIcon = { Icon(Icons.Filled.Translate, null) },
-                onClick = { open = false; onDialog(EditorDialog.InkLang) },
-            )
-            HorizontalDivider()
-            DropdownMenuItem(
-                text = { Text("Tambah halaman") },
-                leadingIcon = { Icon(Icons.Filled.Add, null) },
-                onClick = { open = false; c.addPage() },
-            )
-            DropdownMenuItem(
-                text = { Text("Transisi halaman") },
-                leadingIcon = { Icon(Icons.Filled.Animation, null) },
-                onClick = { open = false; onDialog(EditorDialog.Transition) },
-            )
-            DropdownMenuItem(
-                text = { Text("Duplikat halaman") },
-                leadingIcon = { Icon(Icons.Filled.ContentCopy, null) },
-                onClick = { open = false; c.duplicatePage() },
-            )
+            // Yang sudah ada di bilah atas (AI, kelompok fitur) tidak diulang di sini, supaya menu ini pendek.
             DropdownMenuItem(
                 text = { Text("Hapus halaman") },
                 leadingIcon = { Icon(Icons.Filled.Delete, null) },
@@ -10107,13 +10071,6 @@ private fun MoreMenu(
                 text = { Text("Bersihkan halaman") },
                 leadingIcon = { Icon(Icons.Filled.DeleteSweep, null) },
                 onClick = { open = false; onDialog(EditorDialog.ClearPage) },
-            )
-            HorizontalDivider()
-            DropdownMenuItem(
-                text = { Text("Jari untuk menulis") },
-                leadingIcon = { Icon(Icons.Filled.TouchApp, null) },
-                trailingIcon = { Switch(checked = c.fingerDraws, onCheckedChange = null) },
-                onClick = { c.toggleFinger() },
             )
         }
     }
