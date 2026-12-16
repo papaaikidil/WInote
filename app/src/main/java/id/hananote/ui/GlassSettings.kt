@@ -112,13 +112,14 @@ internal fun GlassStyleDialog(repo: Repository, onDismiss: () -> Unit) {
                 onChange = { blur = ((it / 2f).roundToInt() * 2).coerceIn(0, 40) },
                 onDone = { set { s -> s.copy(liquidBlur = blur) } })
             GlassSlider(
-                "Transparansi tombol",
+                "Transparansi tombol dan bilah",
                 when { t.liquidSee <= 5 -> "${t.liquidSee}% · padat"; t.liquidSee >= 95 -> "${t.liquidSee}% · bening"; else -> "${t.liquidSee}%" },
                 t.liquidSee.toFloat(), 0f..100f, 19, ink,
                 onChange = { v -> set { it.copy(liquidSee = ((v / 5f).roundToInt() * 5).coerceIn(0, 100)) } },
             )
             Text(
-                "0% = tombol dan panel tidak transparan (paling mudah dibaca di atas kertas atau foto). 100% = paling bening.",
+                "Untuk wadah tombol, tombol Sisipkan sampai AI, bilah kuas di bawah, tombol halaman ‹ ›, dan panel kaca lain. " +
+                    "0% = padat (paling mudah dibaca di atas foto), 70% = bawaan, 100% = paling bening.",
                 style = MaterialTheme.typography.bodySmall, color = soft,
             )
             GlassSlider("Kilau tepi", "${t.liquidShine}%", t.liquidShine.toFloat(), 0f..100f, 19, ink,

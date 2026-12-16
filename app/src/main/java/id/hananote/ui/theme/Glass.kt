@@ -421,11 +421,12 @@ fun Modifier.liquid(
                     val brush = fillBrush ?: if (clearStyle) clearBrush else milkyBrush
                     drawRect(brush)
                     // Transparansi tombol rendah: lapisan warna padat di atas kaca (warna kaca berwarna, kaca gelap,
-                    // atau kaca susu). Isi khusus yang sudah rapat (menu, dialog) tidak ikut.
+                    // atau kaca susu). Kaca dengan isi khusus (ubin fitur di dalam wadah, sorotan, menu) tidak ikut:
+                    // wadahnya sendiri sudah memadat, jadi ubinnya tetap terlihat sebagai ubin.
                     if (solidK > 0f) {
                         val over = when {
                             tint != Color.Unspecified -> tint
-                            fill != Color.Unspecified -> if (fill.alpha < 0.8f) fill.copy(alpha = 1f) else Color.Unspecified
+                            fill != Color.Unspecified -> Color.Unspecified
                             clearStyle -> if (g.dark) Color(0xFF1A2420) else Color(0xFF2C3530)
                             else -> Color(0xFFF7FAF2)
                         }
