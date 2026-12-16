@@ -7755,9 +7755,8 @@ private fun FeatureGroupButtons(c: EditorController, group: String?, insert: Ins
         "Halaman" -> {
             FeatureButton(Icons.Filled.Tune, "Kertas", onClick = { onDialog(EditorDialog.Paper) })
             FeatureButton(Icons.Filled.VerticalSplit, "Berdampingan", active = c.sideNote != null, onClick = { if (c.sideNote != null) c.closeSide() else onDialog(EditorDialog.SideNote) })
-            FeatureButton(Icons.Filled.PostAdd, "Tambah", onClick = { c.addPage() })
+            // Tambah halaman ada di pil halaman (pojok kanan bawah); impor PDF ada di kelompok PDF.
             FeatureButton(Icons.Filled.ContentCopy, "Duplikat", onClick = { c.duplicatePage() })
-            FeatureButton(Icons.Filled.PictureAsPdf, "Impor PDF", onClick = insert.pdf)
             FeatureButton(Icons.Filled.FormatListNumbered, "Nomor hal.", active = c.pageNumberSpec != null, onClick = { onDialog(EditorDialog.PageNumbers) })
             FeatureButton(Icons.Filled.ViewDay, "Header & footer", active = c.headFootSpec != null, onClick = { onDialog(EditorDialog.HeadFoot) })
             FeatureButton(Icons.Filled.Animation, "Transisi", onClick = { onDialog(EditorDialog.Transition) })
@@ -7772,8 +7771,8 @@ private fun FeatureGroupButtons(c: EditorController, group: String?, insert: Ins
             FeatureButton(Icons.Filled.CheckBox, "Formulir", active = c.mode == InputMode.PDF && c.pdfForm, onClick = { c.togglePdfForm() })
             FeatureButton(Icons.Filled.Gesture, "Tanda tangan", onClick = { c.openSignature() })
             FeatureButton(Icons.Filled.Rotate90DegreesCw, "Putar", onClick = { c.rotatePage() })
-            FeatureButton(Icons.Filled.MergeType, "Gabung PDF", onClick = insert.pdf)
-            FeatureButton(Icons.Filled.Share, "Ekspor hal.", onClick = { onDialog(EditorDialog.Export) })
+            // Satu tombol untuk memasukkan PDF (baru atau digabung ke catatan ini); ekspor ada di kelompok Alat.
+            FeatureButton(Icons.Filled.MergeType, "Impor PDF", onClick = insert.pdf)
         }
         else -> Unit
     }
@@ -8202,11 +8201,7 @@ private fun PagesRail(c: EditorController, onDialog: (EditorDialog) -> Unit, mod
                 )
             }
         }
-        if (!c.readMode) TextButton(onClick = { c.addPage() }, modifier = Modifier.fillMaxWidth().padding(8.dp)) {
-            Icon(Icons.Filled.Add, contentDescription = null)
-            Spacer(Modifier.width(4.dp))
-            Text("Halaman")
-        }
+        // Tambah halaman: tombol + di pil halaman (pojok kanan bawah), tidak diulang di sini.
     }
     }
 }

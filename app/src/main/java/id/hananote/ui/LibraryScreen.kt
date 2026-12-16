@@ -3,6 +3,7 @@
 package id.hananote.ui
 
 import id.hananote.ui.theme.Glass
+import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.FloatingActionButtonDefaults
@@ -871,13 +872,9 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
     val newNote = { actions.show(LibDialog.PickBook(false)) }
     val scan = { actions.show(LibDialog.PickBook(true)) }
     val agenda = { actions.show(LibDialog.Deadlines) }
-    // Menu "Lainnya" / "Saya": semua fitur beranda yang tidak punya tombol sendiri.
+    // Menu "Lainnya": semua fitur beranda yang tidak punya tombol sendiri (Cari sudah ada di kepala). Saat menu
+    // samping tablet terbuka, tombol Lainnya disembunyikan karena semua isinya sudah ada di menu samping.
     val moreItems: @Composable ColumnScope.(() -> Unit) -> Unit = { dismiss ->
-        DropdownMenuItem(
-            text = { Text("Cari catatan") },
-            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-            onClick = { dismiss(); actions.search() },
-        )
         DropdownMenuItem(
             text = { Text(syncText) },
             leadingIcon = { Icon(Icons.Filled.CloudSync, contentDescription = null) },
@@ -956,7 +953,6 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
                 books = shelf,
                 items = listOf(
                     SideEntry(if (liquidOn) Icons.Outlined.Home else Icons.Filled.Home, "Beranda", selected = true) {},
-                    SideEntry(if (liquidOn) Icons.Outlined.Search else Icons.Filled.Search, "Cari") { actions.search() },
                     SideEntry(if (liquidOn) Icons.Outlined.Alarm else Icons.Filled.Alarm, "Agenda", badge = late) { agenda() },
                     SideEntry(if (liquidOn) Icons.Outlined.CloudSync else Icons.Filled.CloudSync, syncText) { actions.show(LibDialog.Sync) },
                     SideEntry(if (liquidOn) Icons.Outlined.Backup else Icons.Filled.Backup, "Cadangan") { actions.show(LibDialog.Backup) },
@@ -964,6 +960,7 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
                     SideEntry(if (liquidOn) Icons.Outlined.Palette else Icons.Filled.Palette, "Tampilan aplikasi") { actions.show(LibDialog.Theme) },
                     SideEntry(if (liquidOn) Icons.Outlined.Wallpaper else Icons.Filled.Wallpaper, "Ganti latar beranda") { pickHeadPhoto() },
                     *(if (headName.isNotEmpty()) arrayOf(SideEntry(if (liquidOn) Icons.Outlined.Crop else Icons.Filled.Crop, "Atur posisi foto") { adjustHead() }) else emptyArray<SideEntry>()),
+                    *(if (headName.isNotEmpty()) arrayOf(SideEntry(if (liquidOn) Icons.Outlined.Restore else Icons.Filled.Restore, "Latar beranda bawaan") { resetHead() }) else emptyArray<SideEntry>()),
                     SideEntry(if (liquidOn) Icons.Outlined.Edit else Icons.Filled.Edit, "Ubah sapaan") { editGreet = true },
                     SideEntry(if (liquidOn) Icons.Outlined.FormatColorText else Icons.Filled.FormatColorText, "Gaya tulisan") { editTextColors = true },
                 ),
@@ -1032,10 +1029,13 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
                                     ShelfQuick(if (liquidOn) Icons.Outlined.Edit else Icons.Filled.Edit, "Catatan Baru", { newNote() }, primary = true, pill = true)
                                     ShelfQuick(if (liquidOn) Icons.AutoMirrored.Outlined.MenuBook else Icons.AutoMirrored.Filled.MenuBook, "Buku Baru", { newBook() }, pill = true)
                                     ShelfQuick(if (liquidOn) Icons.Outlined.DocumentScanner else Icons.Filled.DocumentScanner, "Pindai", { scan() }, pill = true)
-                                    ShelfQuick(if (liquidOn) Icons.Outlined.Alarm else Icons.Filled.Alarm, "Agenda", { agenda() }, badge = late, pill = true)
-                                    Box {
-                                        ShelfQuick(if (liquidOn) Icons.Outlined.Apps else Icons.Filled.Apps, "Lainnya", { more = true }, pill = true)
-                                        DropdownMenu(expanded = more, onDismissRequest = { more = false }) { moreItems(this) { more = false } }
+                                    // Menu samping terbuka: Agenda dan semua isi Lainnya sudah ada di sana, jadi tidak diulang.
+                                    if (!sideOpen) {
+                                        ShelfQuick(if (liquidOn) Icons.Outlined.Alarm else Icons.Filled.Alarm, "Agenda", { agenda() }, badge = late, pill = true)
+                                        Box {
+                                            ShelfQuick(if (liquidOn) Icons.Outlined.Apps else Icons.Filled.Apps, "Lainnya", { more = true }, pill = true)
+                                            DropdownMenu(expanded = more, onDismissRequest = { more = false }) { moreItems(this) { more = false } }
+                                        }
                                     }
                                 }
                             } else {
@@ -1252,7 +1252,6 @@ private fun BookScreen(
             scroll = { if (notesGrid.firstVisibleItemIndex == 0) notesGrid.firstVisibleItemScrollOffset else 6000 },
             trailing = {
                 HeadButton(actions.search, "Cari catatan", Icons.Filled.Search)
-                if (book.manualNotes) HeadButton({ actions.autoNoteOrder(book.id) }, "Urutkan menurut terakhir diubah", Icons.Filled.Update)
                 AddMenu(
                     firstLabel = "Catatan baru", onFirst = { actions.show(LibDialog.NewNote(book.id)) }, repo = repo, bookId = book.id,
                     onSubBook = { actions.show(LibDialog.NewBook(book.id)) },
@@ -1296,11 +1295,6 @@ private fun BookScreen(
                             text = { Text("Ubah nama & sampul") },
                             leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
                             onClick = { menu = false; actions.show(LibDialog.EditBook(book)) },
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Sub-buku baru") },
-                            leadingIcon = { Icon(Icons.Filled.CreateNewFolder, contentDescription = null) },
-                            onClick = { menu = false; actions.show(LibDialog.NewBook(book.id)) },
                         )
                         DropdownMenuItem(
                             text = { Text("Pindahkan buku ke…") },
@@ -1364,24 +1358,6 @@ private fun BookScreen(
         topBar = {
             if (actions.sel.active) SelectionBar(actions, children, notes.filter { it.bookId == book.id })
         },
-        floatingActionButton = {
-            AddMenu(
-                firstLabel = "Catatan baru", onFirst = { actions.show(LibDialog.NewNote(book.id)) }, repo = repo, bookId = book.id,
-                onSubBook = { actions.show(LibDialog.NewBook(book.id)) },
-            ) { open ->
-                val lq = LocalGlass.current.liquid
-                val tint = glassTint()
-                FloatingActionButton(
-                    onClick = open, shape = CircleShape,
-                    containerColor = if (lq) Color.Transparent else FloatingActionButtonDefaults.containerColor,
-                    contentColor = if (lq) onGlassTint() else contentColorFor(FloatingActionButtonDefaults.containerColor),
-                    elevation = if (lq) FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp) else FloatingActionButtonDefaults.elevation(),
-                    modifier = if (lq) Modifier.liquid(CircleShape, slice = false, tint = if (tint == Color.Unspecified) MaterialTheme.colorScheme.primary else tint, float = true) else Modifier,
-                ) {
-                    Icon(Icons.Filled.Add, contentDescription = "Tambah catatan atau gambar")
-                }
-            }
-        },
         containerColor = MaterialTheme.colorScheme.background,
     ) { pad ->
         NotesGrid(
@@ -1389,7 +1365,7 @@ private fun BookScreen(
             bookId = book.id,
             notes = notesOrder(notes.filter { it.bookId == book.id }, book.manualNotes),
             thumbs = thumbs,
-            padding = PaddingValues(start = side, end = side, top = if (actions.sel.active) pad.calculateTopPadding() else 0.dp, bottom = pad.calculateBottomPadding() + 110.dp),
+            padding = PaddingValues(start = side, end = side, top = if (actions.sel.active) pad.calculateTopPadding() else 0.dp, bottom = pad.calculateBottomPadding() + 32.dp),
             gridState = notesGrid,
             actions = actions,
             onCreate = { actions.show(LibDialog.NewNote(book.id)) },
@@ -1818,16 +1794,11 @@ private fun NotesGrid(
                 )
                 Text("Buku ini masih kosong", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Buat catatan pertama, lalu mulai menulis.",
+                    "Ketuk + di kanan atas untuk membuat catatan pertama.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
-                FilledTonalButton(onClick = onCreate) {
-                    Icon(Icons.Filled.Add, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Catatan baru")
-                }
             }
         }
         }

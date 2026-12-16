@@ -2168,6 +2168,13 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 
 - **Isi gelembung bisa transparan**: penggeser "Isi terlihat" (0–100%) di panel ketebalan kuas Gelembung. Di 0% isinya bening dan hanya garis luarnya yang tampak; bagian dalam benar-benar berlubang, jadi kertas dan tulisan di bawahnya terlihat. Warna isi bisa dipilih tanpa mengubah tingkat keterlihatannya.
 
+## Perubahan 0.1.231
+
+Tidak ada lagi dua tombol dengan fungsi yang sama di layar yang sama:
+- **Isi buku**: tombol + bulat di pojok kanan bawah dihapus (sudah ada + di kepala). Tombol urutkan di kepala dihapus (ada di menu titik tiga). "Sub-buku baru" hanya di menu + . Buku kosong tidak lagi punya tombol "Catatan baru" sendiri, hanya petunjuk ke + di atas.
+- **Beranda**: "Cari catatan" keluar dari menu Lainnya (sudah ada tombol cari di kepala). Tablet dengan menu samping terbuka: "Cari" keluar dari menu samping (ada kolom cari), tombol pintas Agenda dan Lainnya disembunyikan karena isinya sudah ada di menu samping; "Latar beranda bawaan" ditambahkan ke menu samping. Saat menu samping disembunyikan, Agenda dan Lainnya muncul lagi.
+- **Editor**: tambah halaman hanya lewat + di pil halaman (dihapus dari kelompok Halaman dan dari bawah daftar halaman tablet). Impor PDF hanya di kelompok PDF (satu tombol, untuk PDF baru maupun digabung). Ekspor hanya di kelompok Alat.
+
 ## Perubahan 0.1.230
 
 - Tombol kaca dalam satu bilah (bilah atas editor HP: kembali, cari, layar penuh, titik tiga, dan kelompok fitur; serta urungkan, ulangi, dan pil halaman di bawah) kini selalu bergaya sama. Sebelumnya tiap tombol mengukur terang latar di belakangnya sendiri, jadi di latar foto yang belang (mis. dinding batu) sebagian tombol jadi kaca susu putih dan tampak seperti sedang menyala. Sekarang satu bilah memakai satu ukuran terang bersama.
