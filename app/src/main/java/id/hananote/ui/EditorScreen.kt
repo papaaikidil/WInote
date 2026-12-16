@@ -3,6 +3,7 @@
 package id.hananote.ui
 
 import id.hananote.ui.theme.LocalGlass
+import id.hananote.ui.theme.effective
 import androidx.compose.ui.semantics.stateDescription
 import id.hananote.ui.theme.probeLum
 import id.hananote.ui.theme.LIGHT_BEHIND
@@ -7408,7 +7409,7 @@ private fun TabletEditor(
             val focus = c.focusMode
             // Liquid Glass: judul, kelompok fitur, dan bilah alat menjadi satu kapsul kaca yang melayang di atas latar.
             val capProbe = remember { GlassProbe() }
-            GlassInk(dark = lq && !focus && (LocalGlass.current.dark || capProbe.dark)) { _ ->
+            GlassInk(dark = lq && !focus && (LocalGlass.current.dark || capProbe.effective().dark)) { _ ->
             Column(
                 if (lq && !focus) Modifier.padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 8.dp).liquid(RoundedCornerShape(28.dp), float = true, probe = capProbe)
                 else Modifier
@@ -7667,7 +7668,7 @@ private fun FeatureBar(c: EditorController, insert: InsertActions, onDialog: (Ed
                             if (LocalGlass.current.liquid) Modifier.liquid(RoundedCornerShape(28.dp), float = true, probe = cardProbe)
                             else Modifier.shadow(6.dp, RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surface.copy(alpha = 1f), RoundedCornerShape(28.dp))
                         )
-                ) { GlassInk(dark = LocalGlass.current.liquid && (LocalGlass.current.dark || cardProbe.dark)) { _ ->
+                ) { GlassInk(dark = LocalGlass.current.liquid && (LocalGlass.current.dark || cardProbe.effective().dark)) { _ ->
                     val tileW = ((LocalConfiguration.current.screenWidthDp - 16 - 20) / 5).coerceAtLeast(56).dp
                     CompositionLocalProvider(LocalFeatureTile provides tileW) {
                         run { val g = target
@@ -7799,7 +7800,7 @@ private fun FeaturePill(
         // Tulisan pil: putih di pil terbuka dan di kaca bening di atas latar gelap; di dalam kapsul ikut warna kapsul.
         val fg = if (open) Color.White
             else if (!compact) LocalContentColor.current
-            else if (g.dark || probe.dark) Color.White else Color(0xFF1C2A1E)
+            else if (g.dark || probe.effective().dark) Color.White else Color(0xFF1C2A1E)
         val turn by animateFloatAsState(if (open) 180f else 0f, tween(220), label = "panah")
         Row(
             modifier
@@ -7877,7 +7878,7 @@ private fun AiPill(modifier: Modifier = Modifier, compact: Boolean = false) {
     val probe = remember { GlassProbe() }
     val fg = if (!g.liquid) (if (compact) cs.onSurface else cs.onSurfaceVariant)
         else if (!compact) LocalContentColor.current
-        else if (g.dark || probe.dark) Color.White else Color(0xFF1C2A1E)
+        else if (g.dark || probe.effective().dark) Color.White else Color(0xFF1C2A1E)
     val accent = (if (g.liquid) glassTint().let { if (it == Color.Unspecified) cs.primary else it } else cs.primary)
         .let { if (fg == Color.White) androidx.compose.ui.graphics.lerp(it, Color.White, 0.35f) else it }
     Row(
@@ -8186,7 +8187,7 @@ private fun PagesRail(c: EditorController, onDialog: (EditorDialog) -> Unit, mod
     LaunchedEffect(reorder.dragKey) { reorder.autoScroll(state, edge) }
     val lq = LocalGlass.current.liquid
     val probe = remember { GlassProbe() }
-    GlassInk(dark = lq && (LocalGlass.current.dark || probe.dark)) { _ ->
+    GlassInk(dark = lq && (LocalGlass.current.dark || probe.effective().dark)) { _ ->
     Column(if (lq) modifier.liquid(RoundedCornerShape(24.dp), float = true, probe = probe) else modifier.background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))) {
         LazyColumn(
             Modifier.weight(1f).onGloballyPositioned { reorder.listBounds = rectInRoot(it) },
@@ -8354,11 +8355,12 @@ private fun PhoneEditor(
 ) {
     val lq = LocalGlass.current.liquid
     val topProbe = remember { GlassProbe() }
+    val bottomProbe = remember { GlassProbe() }
     Scaffold(
         topBar = {
             // Liquid Glass: tombol bulat kaca; tulisan putih di atas latar gelap, gelap di atas latar terang.
-            if (!c.focusMode) GlassInk(dark = lq && (LocalGlass.current.dark || topProbe.dark)) { topInk ->
-            CompositionLocalProvider(LocalBubbleButtons provides lq) {
+            if (!c.focusMode) GlassInk(dark = lq && (LocalGlass.current.dark || topProbe.effective().dark)) { topInk ->
+            CompositionLocalProvider(LocalBubbleButtons provides lq, id.hananote.ui.theme.LocalGlassGroup provides (if (lq) topProbe else null)) {
             Column(Modifier.then(if (lq) Modifier.probeLum(topProbe) else Modifier)) {
             TopAppBar(
                 navigationIcon = {
@@ -8426,10 +8428,11 @@ private fun PhoneEditor(
             } else if (c.readMode) {
                 PagePill(c, Modifier.align(Alignment.BottomEnd).padding(12.dp).navigationBarsPadding(), onPages = { onSheet(EditorSheet.Pages) })
             } else Row(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp)
+                    .then(if (lq) Modifier.probeLum(bottomProbe) else Modifier),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
-            ) {
+            ) { CompositionLocalProvider(id.hananote.ui.theme.LocalGlassGroup provides (if (lq) bottomProbe else null)) {
                 // Urungkan dan ulangi di dekat ibu jari. Liquid Glass: dua tombol bulat kaca yang terpisah.
                 if (lq) Row {
                     CompositionLocalProvider(LocalBubbleButtons provides true) {
@@ -8443,7 +8446,7 @@ private fun PhoneEditor(
                     }
                 }
                 PagePill(c, Modifier, onPages = { onSheet(EditorSheet.Pages) })
-            }
+            } }
         }
         }
     }
@@ -8460,7 +8463,7 @@ private fun EdIconButton(onClick: () -> Unit, enabled: Boolean = true, content: 
         return
     }
     val probe = remember { GlassProbe() }
-    GlassInk(dark = g.dark || probe.dark) {
+    GlassInk(dark = g.dark || probe.effective().dark) {
         Box(
             Modifier
                 .padding(horizontal = 3.dp)

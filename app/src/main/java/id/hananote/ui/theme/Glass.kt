@@ -306,7 +306,8 @@ fun Modifier.liquid(
     // Terang latar di balik kaca (0..1, -1 = belum diukur): kaca di atas latar gelap dibuat bening, di atas latar
     // terang dibuat kaca susu, supaya tulisan selalu terbaca apa pun latarnya.
     val ownProbe = remember { GlassProbe() }
-    val lum = probe ?: ownProbe
+    val group = LocalGlassGroup.current
+    val lum = group ?: probe ?: ownProbe
     // Kaca berwarna tetap pekat warnanya; slider Bening hanya sedikit menipiskannya.
     val ta = if (g.reduce) 0.96f else (0.9f - g.clear.coerceIn(0, Glass.MAX_CLEAR) * 0.004f).coerceIn(0.6f, 0.92f)
     val fillBrush: Brush? = when {
@@ -333,7 +334,8 @@ fun Modifier.liquid(
             val p = it.positionOnScreen() - origin()
             pos.value = p
             val b = back
-            if (b != null && useSlice) lum.lum = sampleLum(b, p, it.size.width.toFloat(), it.size.height.toFloat())
+            // Di dalam kelompok, terang latar diukur oleh kelompoknya, bukan oleh tiap kaca.
+            if (b != null && useSlice && group == null) lum.lum = sampleLum(b, p, it.size.width.toFloat(), it.size.height.toFloat())
         }
         .drawWithCache {
             val outline = shape.createOutline(size, layoutDirection, this)
@@ -424,6 +426,18 @@ fun Modifier.probeLum(probe: GlassProbe): Modifier {
         probe.lum = sampleLum(back, it.positionOnScreen() - origin(), it.size.width.toFloat(), it.size.height.toFloat())
     }
 }
+
+/**
+ * Kaca yang tampil sebagai satu kelompok (mis. semua tombol di bilah atas editor): semuanya memakai satu ukuran
+ * terang latar milik kelompok, jadi gayanya seragam. Tanpa ini, tombol di atas bagian latar yang lebih terang jadi
+ * kaca susu sendiri dan tampak seperti sedang menyala.
+ */
+val LocalGlassGroup = androidx.compose.runtime.compositionLocalOf<GlassProbe?> { null }
+
+/** Ukuran terang latar yang dipakai: milik kelompok bila ada, selain itu milik kaca ini sendiri. */
+@Composable
+@ReadOnlyComposable
+fun GlassProbe.effective(): GlassProbe = LocalGlassGroup.current ?: this
 
 /** Batas terang latar: di atasnya kaca jadi kaca susu bertulisan gelap. */
 const val LIGHT_BEHIND = 0.62f
@@ -582,7 +596,7 @@ fun GlassSurface(
         return
     }
     // Kaca bening di atas latar gelap: tulisan dan ikon di dalamnya jadi putih (warna tema di-dalam-kan sementara).
-    GlassInk(dark = g.dark || probe.dark) { ink ->
+    GlassInk(dark = g.dark || probe.effective().dark) { ink ->
         Surface(m, shape, Color.Transparent, ink, 0.dp, 0.dp, null, content)
     }
 }

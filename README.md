@@ -2168,6 +2168,10 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 
 - **Isi gelembung bisa transparan**: penggeser "Isi terlihat" (0–100%) di panel ketebalan kuas Gelembung. Di 0% isinya bening dan hanya garis luarnya yang tampak; bagian dalam benar-benar berlubang, jadi kertas dan tulisan di bawahnya terlihat. Warna isi bisa dipilih tanpa mengubah tingkat keterlihatannya.
 
+## Perubahan 0.1.230
+
+- Tombol kaca dalam satu bilah (bilah atas editor HP: kembali, cari, layar penuh, titik tiga, dan kelompok fitur; serta urungkan, ulangi, dan pil halaman di bawah) kini selalu bergaya sama. Sebelumnya tiap tombol mengukur terang latar di belakangnya sendiri, jadi di latar foto yang belang (mis. dinding batu) sebagian tombol jadi kaca susu putih dan tampak seperti sedang menyala. Sekarang satu bilah memakai satu ukuran terang bersama.
+
 ## Perubahan 0.1.229
 
 - Tombol fitur yang sedang menyala (mis. Jari, Penggaris, Bentuk otomatis, Otomatis, Huruf besar, Laser, Animasi) kini jelas beda: kotak berwarna penuh (warna kaca atau warna utama), ikon putih, titik kecil di pojok, dan tulisan tebal. Sebelumnya warnanya pucat sehingga hampir sama dengan yang mati.
