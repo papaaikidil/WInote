@@ -1,6 +1,7 @@
 package id.hananote.ui
 
 import id.hananote.ui.theme.glassBorder
+import id.hananote.ui.theme.GlassSurface
 import id.hananote.ui.theme.glassShadow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -64,7 +65,7 @@ fun NoteSearchBar(c: EditorController, modifier: Modifier = Modifier) {
     var showList by remember { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
     val hasHits = c.searchHits.isNotEmpty()
-    Surface(
+    GlassSurface(
         modifier.widthIn(max = 680.dp).fillMaxWidth().padding(horizontal = 12.dp),
         shape = RoundedCornerShape(22.dp),
         tonalElevation = 4.dp,

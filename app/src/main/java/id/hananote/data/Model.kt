@@ -1921,6 +1921,14 @@ data class ThemeSettings(
     val customAccent: Int = 0,
     /** Ukuran semua tulisan aplikasi dalam persen (80..140), di atas ukuran huruf sistem HP. */
     val textScale: Int = 100,
+    /** Gaya Liquid Glass: latar hutan, kaca buram dengan kilau dan bias di tepi. */
+    val liquid: Boolean = false,
+    /** Kekuatan buram kaca Liquid Glass (dp, 0..40). */
+    val liquidBlur: Int = 24,
+    /** Kilau tepi kaca Liquid Glass dalam persen (0..100). */
+    val liquidShine: Int = 80,
+    /** Kurangi transparansi: panel hampir padat (khusus perangkat ini). */
+    val reduceClear: Boolean = false,
 )
 
 /** Penampung titik selama goresan masih ditulis. */

@@ -1,6 +1,7 @@
 package id.hananote.ui
 
 import id.hananote.ui.theme.glassBorder
+import id.hananote.ui.theme.GlassSurface
 import id.hananote.ui.theme.glassShadow
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -113,7 +114,7 @@ internal fun PdfToolOptions(c: EditorController) {
 internal fun PdfActionBar(c: EditorController, modifier: Modifier) {
     val sel = c.pdfSel ?: return
     val context = LocalContext.current
-    Surface(modifier.padding(horizontal = 8.dp), shape = RoundedCornerShape(50), tonalElevation = 4.dp, shadowElevation = glassShadow(6.dp), border = glassBorder()) {
+    GlassSurface(modifier.padding(horizontal = 8.dp), shape = RoundedCornerShape(50), tonalElevation = 4.dp, shadowElevation = glassShadow(6.dp), border = glassBorder()) {
         Row(
             Modifier.horizontalScroll(rememberScrollState()).padding(start = 14.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -532,7 +533,7 @@ internal fun HeadFootDialog(c: EditorController, onDismiss: () -> Unit) {
 internal fun ResumeReadingChip(c: EditorController, modifier: Modifier) {
     val i = c.resumeIndex ?: return
     // Satu baris saja, juga di ponsel sempit: bila tidak muat, bilahnya bisa digeser, bukan tulisannya turun.
-    Surface(modifier.padding(horizontal = 8.dp), shape = RoundedCornerShape(50), tonalElevation = 4.dp, shadowElevation = glassShadow(6.dp), border = glassBorder(), color = MaterialTheme.colorScheme.primaryContainer) {
+    GlassSurface(modifier.padding(horizontal = 8.dp), shape = RoundedCornerShape(50), tonalElevation = 4.dp, shadowElevation = glassShadow(6.dp), border = glassBorder(), color = MaterialTheme.colorScheme.primaryContainer) {
         Row(
             Modifier.height(44.dp).horizontalScroll(rememberScrollState()).padding(start = 14.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,

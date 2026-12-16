@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
@@ -94,7 +97,10 @@ fun accentTones(a: Accent, custom: Int): List<Color> {
 fun HanaTheme(settings: ThemeSettings = ThemeSettings(), content: @Composable () -> Unit) {
     val a = settings.accent
     val dark = isDarkTheme(settings)
-    val glass = Glass(on = settings.glass, clear = settings.glassClear, dark = dark)
+    val glass = Glass(
+        on = settings.glass || settings.liquid, clear = settings.glassClear, dark = dark,
+        liquid = settings.liquid, blur = settings.liquidBlur, shine = settings.liquidShine / 100f, reduce = settings.reduceClear,
+    )
     val tones = accentTones(a, settings.customAccent)
     val base = if (dark) {
         DarkColors.copy(
@@ -115,7 +121,8 @@ fun HanaTheme(settings: ThemeSettings = ThemeSettings(), content: @Composable ()
     // Warna dasar tetap putih/hitam supaya pemeriksaan terang-gelap berdasarkan luminansi tetap benar.
     val scheme = if (!glass.on) base else base.copy(
         background = if (dark) Color.Black.copy(alpha = 0f) else Color.White.copy(alpha = 0f),
-        surface = (if (dark) Color(0xFF1A1D27) else Color(0xFFF8FAFF)).copy(alpha = glass.alpha),
+        surface = (if (glass.liquid) (if (dark) Color(0xFF16261B) else Color(0xFFF7FAF2))
+            else if (dark) Color(0xFF1A1D27) else Color(0xFFF8FAFF)).copy(alpha = glass.alpha),
     )
     MaterialTheme(
         colorScheme = scheme,
@@ -126,8 +133,24 @@ fun HanaTheme(settings: ThemeSettings = ThemeSettings(), content: @Composable ()
         val scaled = remember(d, settings.textScale) {
             androidx.compose.ui.unit.Density(d.density, d.fontScale * settings.textScale.coerceIn(80, 140) / 100f)
         }
-        CompositionLocalProvider(LocalGlass provides glass, androidx.compose.ui.platform.LocalDensity provides scaled) {
-            Box(Modifier.fillMaxSize().glassBackdrop(glass)) { content() }
+        // Liquid Glass: latar hutan dan salinan buramnya dibuat sekali per ukuran jendela (bukan tiap bingkai),
+        // jadi kaca buram tidak menambah beban saat menulis.
+        var root by remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+        val blurPx = glass.blur * d.density
+        val liquid = remember(glass.liquid, glass.dark, root, blurPx) {
+            if (!glass.liquid || root.width <= 0 || root.height <= 0) null
+            else runCatching { LiquidScene.build(root.width, root.height, glass.dark, blurPx) }.getOrNull()
+        }
+        CompositionLocalProvider(
+            LocalGlass provides glass,
+            LocalLiquidBackdrop provides liquid,
+            androidx.compose.ui.platform.LocalDensity provides scaled,
+        ) {
+            Box(
+                Modifier.fillMaxSize()
+                    .then(if (glass.liquid) Modifier.onSizeChanged { root = it } else Modifier)
+                    .glassBackdrop(glass, liquid)
+            ) { content() }
         }
     }
 }

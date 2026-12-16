@@ -5,6 +5,7 @@ package id.hananote.ui
 import id.hananote.ui.theme.Glass
 import kotlin.math.roundToInt
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import id.hananote.word.WordException
 import android.content.Context
 import androidx.compose.ui.graphics.Brush
@@ -2888,10 +2889,52 @@ private fun ThemeDialog(repo: Repository, onDismiss: () -> Unit) {
                 }
                 Text("Gaya tampilan", style = MaterialTheme.typography.labelLarge)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = t.glass, onClick = { repo.setTheme(t.copy(glass = true)) }, label = { Text("Kaca") })
-                    FilterChip(selected = !t.glass, onClick = { repo.setTheme(t.copy(glass = false)) }, label = { Text("Tampilan lama") })
+                    FilterChip(
+                        selected = t.liquid,
+                        onClick = {
+                            // Pertama kali memilih Liquid Glass dengan warna bawaan: warna utama ikut hijau daun.
+                            val acc = if (t.accent == id.hananote.data.Accent.HANA && t.customAccent == 0) id.hananote.data.Accent.DAUN else t.accent
+                            repo.setTheme(t.copy(glass = true, liquid = true, accent = acc, glassClear = if (t.liquid) t.glassClear else maxOf(t.glassClear, 40)))
+                        },
+                        label = { Text("Liquid Glass") },
+                    )
+                    FilterChip(selected = t.glass && !t.liquid, onClick = { repo.setTheme(t.copy(glass = true, liquid = false)) }, label = { Text("Kaca") })
+                    FilterChip(selected = !t.glass && !t.liquid, onClick = { repo.setTheme(t.copy(glass = false, liquid = false)) }, label = { Text("Tampilan lama") })
                 }
-                if (t.glass) {
+                if (t.liquid) {
+                    Text("Buram kaca: ${t.liquidBlur} dp", style = MaterialTheme.typography.bodyMedium)
+                    Slider(
+                        value = t.liquidBlur.toFloat(),
+                        onValueChange = { v -> repo.setTheme(repo.theme.value.copy(liquidBlur = ((v / 2f).roundToInt() * 2).coerceIn(0, 40))) },
+                        valueRange = 0f..40f,
+                        steps = 19,
+                        modifier = Modifier.semantics { contentDescription = "Buram kaca" },
+                    )
+                    Text("Kilau tepi: ${t.liquidShine}%", style = MaterialTheme.typography.bodyMedium)
+                    Slider(
+                        value = t.liquidShine.toFloat(),
+                        onValueChange = { v -> repo.setTheme(repo.theme.value.copy(liquidShine = ((v / 5f).roundToInt() * 5).coerceIn(0, 100))) },
+                        valueRange = 0f..100f,
+                        steps = 19,
+                        modifier = Modifier.semantics { contentDescription = "Kilau tepi kaca" },
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Kurangi transparansi", style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                "Panel hampir padat, tulisan paling mudah dibaca. Khusus perangkat ini.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = t.reduceClear,
+                            onCheckedChange = { repo.setTheme(repo.theme.value.copy(reduceClear = it)) },
+                            modifier = Modifier.semantics { contentDescription = "Kurangi transparansi" },
+                        )
+                    }
+                }
+                if (t.glass || t.liquid) {
                     Text(
                         "Transparansi kaca: ${t.glassClear}%",
                         style = MaterialTheme.typography.bodyMedium,
@@ -2903,7 +2946,8 @@ private fun ThemeDialog(repo: Repository, onDismiss: () -> Unit) {
                         steps = Glass.MAX_CLEAR / 5 - 1,
                     )
                     Text(
-                        "0% = padat dan paling mudah dibaca. Gaya kaca ini tanpa efek blur, jadi tetap ringan dan tidak memperlambat pena.",
+                        if (t.liquid) "0% = padat. Latar hutan dan buramnya dibuat sekali saja, jadi kaca tidak memperlambat pena."
+                        else "0% = padat dan paling mudah dibaca. Gaya kaca ini tanpa efek blur, jadi tetap ringan dan tidak memperlambat pena.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

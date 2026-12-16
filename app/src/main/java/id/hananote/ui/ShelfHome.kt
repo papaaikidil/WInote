@@ -82,6 +82,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.RectangleShape
+import id.hananote.ui.theme.LocalGlass
+import id.hananote.ui.theme.LiquidScene
+import id.hananote.ui.theme.liquid
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -159,6 +165,8 @@ internal fun ShelfHeader(
     scroll: () -> Int = { 0 },
 ) {
     val cs = MaterialTheme.colorScheme
+    val liquidOn = LocalGlass.current.liquid
+    val liquidDark = LocalGlass.current.dark
     val top = lerp(cs.primary, Color.Black, 0.12f)
     val mid = lerp(cs.primary, Color.White, 0.40f)
     val low = lerp(cs.primary, Color.White, 0.70f)
@@ -193,6 +201,9 @@ internal fun ShelfHeader(
                         Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.40f), Color.Black.copy(alpha = 0.10f)))
                     )
                 )
+            } else if (liquidOn) Canvas(Modifier.matchParentSize()) {
+                // Liquid Glass: kepala bawaan berupa hutan berbokeh yang memudar ke latar.
+                drawIntoCanvas { LiquidScene.paint(it.nativeCanvas, size.width, size.height, dark = liquidDark, vivid = true) }
             } else Canvas(Modifier.matchParentSize()) {
                 val w = size.width
                 val h = size.height
@@ -402,15 +413,21 @@ internal fun ShelfQuick(
     pill: Boolean = false,
 ) {
     val cs = MaterialTheme.colorScheme
+    val g = LocalGlass.current
+    val shape = RoundedCornerShape(if (pill) 26.dp else 20.dp)
     val bg = if (primary) cs.primary else cs.surface.copy(alpha = 0.95f)
-    val fg = if (primary) cs.onPrimary else cs.onSurface
+    val fg = if (primary) cs.onPrimary else if (g.liquid) Color.White else cs.onSurface
     Surface(
         onClick = onClick,
-        modifier = modifier,
-        shape = RoundedCornerShape(if (pill) 26.dp else 20.dp),
-        color = bg,
-        contentColor = fg,
-        shadowElevation = 3.dp,
+        // Liquid Glass: tombol kaca di atas foto kepala (tanpa potongan latar, supaya fotonya sendiri yang tembus).
+        modifier = if (g.liquid) modifier.liquid(
+            shape, slice = false,
+            fill = if (primary) cs.primary.copy(alpha = 0.82f) else Color.White.copy(alpha = if (g.reduce) 0.9f else if (g.dark) 0.14f else 0.24f),
+        ) else modifier,
+        shape = shape,
+        color = if (g.liquid) Color.Transparent else bg,
+        contentColor = if (g.liquid && g.reduce && !primary) cs.onSurface else fg,
+        shadowElevation = if (g.liquid) 0.dp else 3.dp,
     ) {
         if (pill) {
             Row(
@@ -580,7 +597,10 @@ internal fun ShelfSidebar(
         modifier
             .width(250.dp)
             .fillMaxHeight()
-            .background(Brush.verticalGradient(listOf(c1, c2)))
+            .then(
+                if (LocalGlass.current.liquid) Modifier.liquid(RectangleShape, fill = lerp(cs.primary, Color.Black, 0.35f).copy(alpha = 0.62f))
+                else Modifier.background(Brush.verticalGradient(listOf(c1, c2)))
+            )
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(horizontal = 12.dp, vertical = 14.dp),

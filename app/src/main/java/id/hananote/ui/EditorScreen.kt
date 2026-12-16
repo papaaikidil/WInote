@@ -4,6 +4,7 @@ package id.hananote.ui
 
 import id.hananote.ui.theme.LocalGlass
 import id.hananote.ui.theme.glassBorder
+import id.hananote.ui.theme.GlassSurface
 import id.hananote.ui.theme.glassShadow
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.SuggestionChip
@@ -6624,7 +6625,7 @@ private fun TypeSelectionMenu(c: EditorController) {
     val ctx = LocalContext.current
     val sel = c.typeValue?.selection
     val has = sel != null && !sel.collapsed
-    Surface(shape = RoundedCornerShape(50), tonalElevation = 6.dp, shadowElevation = glassShadow(10.dp), border = glassBorder()) {
+    GlassSurface(shape = RoundedCornerShape(50), tonalElevation = 6.dp, shadowElevation = glassShadow(10.dp), border = glassBorder()) {
         Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             if (has) {
                 TextButton(onClick = { c.typeCopy(ctx, cut = true) }) { Text("Potong") }
@@ -6648,7 +6649,7 @@ private fun CanvasMenuPopup(c: EditorController, menu: CanvasMenu) {
         onDismissRequest = { c.dismissCanvasMenu() },
         properties = PopupProperties(focusable = true),
     ) {
-        Surface(shape = RoundedCornerShape(50), tonalElevation = 6.dp, shadowElevation = glassShadow(10.dp), border = glassBorder()) {
+        GlassSurface(shape = RoundedCornerShape(50), tonalElevation = 6.dp, shadowElevation = glassShadow(10.dp), border = glassBorder()) {
             Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (menu.onObject) {
                     TextButton(onClick = { c.dismissCanvasMenu(); c.copySelection() }) { Text("Salin") }
@@ -6779,6 +6780,7 @@ fun EditorScreen(
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val desk = when {
         !LocalGlass.current.on -> if (dark) 0xFF0E0F12.toInt() else 0xFFE4E5EA.toInt()
+        LocalGlass.current.liquid -> if (dark) 0xFF132318.toInt() else 0xFFDAE8CD.toInt()
         dark -> 0xFF10131D.toInt()
         else -> 0xFFE3E8F5.toInt()
     }
@@ -8223,7 +8225,7 @@ private fun PhoneEditor(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // Urungkan dan ulangi di dekat ibu jari.
-                Surface(shape = RoundedCornerShape(50), tonalElevation = 3.dp, shadowElevation = glassShadow(4.dp), border = glassBorder()) {
+                GlassSurface(shape = RoundedCornerShape(50), tonalElevation = 3.dp, shadowElevation = glassShadow(4.dp), border = glassBorder()) {
                     Row {
                         IconButton(onClick = { c.undo() }, enabled = c.canUndo) { Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Urungkan") }
                         IconButton(onClick = { c.redo() }, enabled = c.canRedo) { Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = "Ulangi") }
@@ -8245,7 +8247,7 @@ val PhonePens = listOf(Tool.PEN, Tool.PENCIL, Tool.BRUSH, Tool.QALAM, Tool.BUBBL
  */
 @Composable
 private fun PhoneDock(c: EditorController, onOptions: () -> Unit) {
-    Surface(tonalElevation = 3.dp, shadowElevation = glassShadow(8.dp), border = glassBorder()) {
+    GlassSurface(tonalElevation = 3.dp, shadowElevation = glassShadow(8.dp), border = glassBorder()) {
         Row(
             Modifier
                 .fillMaxWidth()
@@ -8468,7 +8470,7 @@ private fun PagesSheet(c: EditorController, onDialog: (EditorDialog) -> Unit, on
 private fun FocusToolbar(c: EditorController, onDialog: (EditorDialog) -> Unit, modifier: Modifier) {
     var collapsed by rememberSaveable { mutableStateOf(false) }
     var options by remember { mutableStateOf(false) }
-    Surface(modifier, shape = RoundedCornerShape(28.dp), tonalElevation = 4.dp, shadowElevation = glassShadow(8.dp), border = glassBorder()) {
+    GlassSurface(modifier, shape = RoundedCornerShape(28.dp), tonalElevation = 4.dp, shadowElevation = glassShadow(8.dp), border = glassBorder()) {
         if (collapsed) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { collapsed = false }) {
@@ -9189,7 +9191,7 @@ private fun StrokePreview(c: EditorController, modifier: Modifier) {
 
 @Composable
 private fun PagePill(c: EditorController, modifier: Modifier, onPages: (() -> Unit)?) {
-    Surface(modifier, shape = RoundedCornerShape(50), tonalElevation = 3.dp, shadowElevation = glassShadow(4.dp), border = glassBorder()) {
+    GlassSurface(modifier, shape = RoundedCornerShape(50), tonalElevation = 3.dp, shadowElevation = glassShadow(4.dp), border = glassBorder()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { c.turnPage(-1) }, enabled = c.index > 0) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Halaman sebelumnya")
@@ -9248,7 +9250,7 @@ private fun ReadModeChip(c: EditorController, modifier: Modifier) {
     val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
     val ctx = LocalContext.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Surface(modifier.padding(horizontal = 8.dp), shape = RoundedCornerShape(50), tonalElevation = 4.dp, shadowElevation = glassShadow(6.dp), border = glassBorder()) {
+    GlassSurface(modifier.padding(horizontal = 8.dp), shape = RoundedCornerShape(50), tonalElevation = 4.dp, shadowElevation = glassShadow(6.dp), border = glassBorder()) {
         Row(
             Modifier
                 .height(if (narrow) 44.dp else 48.dp)
@@ -9332,7 +9334,7 @@ private fun ChipIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, labe
 @Composable
 private fun AnimBar(c: EditorController, onTransition: () -> Unit, modifier: Modifier) {
     val ctx = LocalContext.current
-    Surface(modifier.padding(horizontal = 8.dp), shape = RoundedCornerShape(50), tonalElevation = 4.dp, shadowElevation = glassShadow(8.dp), border = glassBorder()) {
+    GlassSurface(modifier.padding(horizontal = 8.dp), shape = RoundedCornerShape(50), tonalElevation = 4.dp, shadowElevation = glassShadow(8.dp), border = glassBorder()) {
         Row(
             Modifier.horizontalScroll(rememberScrollState()).padding(start = 14.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -9355,7 +9357,7 @@ private fun AnimBar(c: EditorController, onTransition: () -> Unit, modifier: Mod
 /** Kendali presentasi di tablet: pindah halaman, laser, dan selesai. */
 @Composable
 private fun PresentationChip(c: EditorController, modifier: Modifier) {
-    Surface(modifier, shape = RoundedCornerShape(50), tonalElevation = 4.dp, shadowElevation = glassShadow(8.dp), border = glassBorder()) {
+    GlassSurface(modifier, shape = RoundedCornerShape(50), tonalElevation = 4.dp, shadowElevation = glassShadow(8.dp), border = glassBorder()) {
         Row(
             Modifier.horizontalScroll(rememberScrollState()).padding(start = 14.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -9397,7 +9399,7 @@ private fun SelectionBar(c: EditorController, onDialog: (EditorDialog) -> Unit, 
     val clip by InkClipboard.clip.collectAsState()
     if (sel == null) {
         if (c.convertPick) {
-            Surface(modifier.padding(horizontal = 8.dp), shape = RoundedCornerShape(50), tonalElevation = 4.dp, shadowElevation = glassShadow(6.dp), border = glassBorder()) {
+            GlassSurface(modifier.padding(horizontal = 8.dp), shape = RoundedCornerShape(50), tonalElevation = 4.dp, shadowElevation = glassShadow(6.dp), border = glassBorder()) {
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -9423,13 +9425,13 @@ private fun SelectionBar(c: EditorController, onDialog: (EditorDialog) -> Unit, 
     var folded by remember { mutableStateOf(true) }
     if (folded) {
         Box(modifier.fillMaxWidth().padding(horizontal = 8.dp), contentAlignment = Alignment.CenterEnd) {
-            Surface(shape = RoundedCornerShape(50), tonalElevation = 4.dp, shadowElevation = glassShadow(6.dp), border = glassBorder()) {
+            GlassSurface(shape = RoundedCornerShape(50), tonalElevation = 4.dp, shadowElevation = glassShadow(6.dp), border = glassBorder()) {
                 IconButton(onClick = { folded = false }) { Icon(Icons.Filled.MoreVert, contentDescription = "Tampilkan bilah seleksi") }
             }
         }
         return
     }
-    Surface(modifier.padding(horizontal = 8.dp), shape = RoundedCornerShape(50), tonalElevation = 4.dp, shadowElevation = glassShadow(6.dp), border = glassBorder()) {
+    GlassSurface(modifier.padding(horizontal = 8.dp), shape = RoundedCornerShape(50), tonalElevation = 4.dp, shadowElevation = glassShadow(6.dp), border = glassBorder()) {
         Row(
             Modifier.horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -9609,7 +9611,7 @@ private fun SelectionBar(c: EditorController, onDialog: (EditorDialog) -> Unit, 
 /** Bilah saat mengatur foto di dalam bingkai: perbesaran, kembali ke tengah, dan selesai. */
 @Composable
 private fun FrameFitBar(c: EditorController, modifier: Modifier) {
-    Surface(modifier.padding(horizontal = 8.dp), shape = RoundedCornerShape(50), tonalElevation = 4.dp, shadowElevation = glassShadow(6.dp), border = glassBorder()) {
+    GlassSurface(modifier.padding(horizontal = 8.dp), shape = RoundedCornerShape(50), tonalElevation = 4.dp, shadowElevation = glassShadow(6.dp), border = glassBorder()) {
         Row(
             Modifier.horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -11151,7 +11153,7 @@ private fun TextSample(text: String, font: String, sizePt: Float, color: Int, mo
 @Composable
 private fun AutoTextChip(c: EditorController, modifier: Modifier) {
     val fg = MaterialTheme.colorScheme.onPrimaryContainer
-    Surface(modifier, shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primaryContainer, shadowElevation = glassShadow(3.dp), border = glassBorder()) {
+    GlassSurface(modifier, shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primaryContainer, shadowElevation = glassShadow(3.dp), border = glassBorder()) {
         Row(Modifier.padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.TextFields, contentDescription = null, modifier = Modifier.size(18.dp), tint = fg)
             Spacer(Modifier.width(6.dp))
@@ -11292,7 +11294,7 @@ private fun SizeField(size: Float, onSet: (Float) -> Unit) {
 /** Tanda kecil "sedang membaca tulisan" di atas kanvas (tidak menutupi halaman), dengan tombol batal. */
 @Composable
 private fun ConvertProgress(c: EditorController, message: String, modifier: Modifier) {
-    Surface(modifier.padding(horizontal = 16.dp), shape = RoundedCornerShape(24.dp), tonalElevation = 4.dp, shadowElevation = glassShadow(6.dp), border = glassBorder()) {
+    GlassSurface(modifier.padding(horizontal = 16.dp), shape = RoundedCornerShape(24.dp), tonalElevation = 4.dp, shadowElevation = glassShadow(6.dp), border = glassBorder()) {
         Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
             Spacer(Modifier.width(10.dp))
@@ -11305,7 +11307,7 @@ private fun ConvertProgress(c: EditorController, message: String, modifier: Modi
 /** Tombol kecil untuk mengembalikan halaman yang diputar atau digeser ke posisi tegak di tengah. */
 @Composable
 private fun StraightenChip(c: EditorController, modifier: Modifier) {
-    Surface(modifier, shape = RoundedCornerShape(50), tonalElevation = 4.dp, shadowElevation = glassShadow(6.dp), border = glassBorder()) {
+    GlassSurface(modifier, shape = RoundedCornerShape(50), tonalElevation = 4.dp, shadowElevation = glassShadow(6.dp), border = glassBorder()) {
         Row(
             Modifier.toolClick(onClickLabel = "Luruskan halaman") { c.straighten() }.padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -11357,7 +11359,7 @@ private fun FloatingBar(
     }
     // Tidak mengambil fokus, jadi keyboard tetap terbuka saat tombolnya diketuk.
     Popup(popupPositionProvider = provider, properties = PopupProperties(focusable = false)) {
-        Surface(
+        GlassSurface(
             shape = RoundedCornerShape(if (extra != null) 22.dp else 28.dp),
             tonalElevation = 6.dp,
             shadowElevation = glassShadow(10.dp),
