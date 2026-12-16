@@ -2171,7 +2171,7 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 ## Perubahan 0.1.237
 
 - **Warna kaca lebih banyak**: 15 pilihan (Bening, Daun, Mint, Toska, Langit, Laut, Lavender, Anggur, Mawar, Merah, Senja, Emas, Kopi, Grafit, Arang) berupa lingkaran warna, plus **Pilih…** untuk warna sendiri.
-- **Palet warna sentuh dan geser**: kotak warna (geser kiri-kanan untuk kepekatan, atas-bawah untuk kecerahan) dan pita pelangi, dengan pratinjau dan kode warnanya. Warna kaca yang terlalu terang otomatis digelapkan sedikit supaya tulisan putih di atas kaca tetap terbaca. Palet yang sama kini dipakai semua pemilih "Warna sendiri" (pena, isi gelembung, sel tabel, kartu peta pikiran, gaya tabel).
+- **Palet warna sentuh dan geser** (terbuka langsung di jendela Gaya kaca saat "Pilih…" diketuk): kotak warna (geser kiri-kanan untuk kepekatan, atas-bawah untuk kecerahan) dan pita pelangi, dengan pil contoh yang langsung berubah warna dan kode warnanya. Warna kaca yang terlalu terang otomatis digelapkan sedikit supaya tulisan putih di atas kaca tetap terbaca. Palet yang sama kini dipakai semua pemilih "Warna sendiri" (pena, isi gelembung, sel tabel, kartu peta pikiran, gaya tabel).
 - Warna kaca sendiri ikut sinkron ke perangkat lain. Keterangan "Kurangi transparansi" tidak lagi menyebut "khusus perangkat ini" (sejak 0.1.235 ikut sinkron).
 
 ## Perubahan 0.1.236
