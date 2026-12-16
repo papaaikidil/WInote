@@ -3,6 +3,7 @@
 package id.hananote.ui
 
 import id.hananote.ui.theme.LocalGlass
+import androidx.compose.ui.semantics.stateDescription
 import id.hananote.ui.theme.probeLum
 import id.hananote.ui.theme.LIGHT_BEHIND
 import id.hananote.ui.theme.GlassInk
@@ -7902,28 +7903,45 @@ private val LocalFeatureTile = androidx.compose.runtime.compositionLocalOf<andro
 @Composable
 private fun FeatureButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, active: Boolean = false, onClick: () -> Unit) {
     val tile = LocalFeatureTile.current
+    val cs = MaterialTheme.colorScheme
+    val lq = LocalGlass.current.liquid
+    // Fitur yang sedang menyala harus jelas beda: kotak berwarna penuh (warna kaca / warna utama), ikon putih,
+    // titik kecil di pojok, dan tulisan tebal berwarna. Dulu memakai warna wadah yang pucat, jadi hampir sama.
+    val onColor = if (lq) glassTint().let { if (it == Color.Unspecified) cs.primary else it } else cs.primary
+    val onInk = if (lq) Color.White else cs.onPrimary
+    val semantic = Modifier.semantics { if (active) stateDescription = "Menyala" }
     if (tile != null) {
         Column(
-            Modifier.width(tile).clip(RoundedCornerShape(16.dp)).toolClick(label, onClick).padding(vertical = 2.dp),
+            Modifier.width(tile).clip(RoundedCornerShape(16.dp)).toolClick(label, onClick).then(semantic).padding(vertical = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            val lq = LocalGlass.current.liquid
             Box(
                 Modifier
                     .size(52.dp)
-                    // Liquid Glass: kotak fitur berupa ubin kaca kecil yang berkilau di tepi.
-                    .then(if (lq) Modifier.liquid(RoundedCornerShape(16.dp), slice = false, fill = if (active) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.9f) else Color.White.copy(alpha = if (MaterialTheme.colorScheme.onSurface == Color.White || LocalGlass.current.dark) 0.12f else 0.55f)) else Modifier)
+                    // Liquid Glass: kotak fitur berupa ubin kaca kecil; yang menyala jadi kaca berwarna.
+                    .then(
+                        if (lq) Modifier.liquid(
+                            RoundedCornerShape(16.dp), slice = false,
+                            tint = if (active) onColor else Color.Unspecified,
+                            fill = if (active) Color.Unspecified else Color.White.copy(alpha = if (cs.onSurface == Color.White || LocalGlass.current.dark) 0.12f else 0.55f),
+                        ) else Modifier
+                    )
                     .clip(RoundedCornerShape(16.dp))
-                    .background(if (lq) Color.Transparent else if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)),
+                    .background(if (lq) Color.Transparent else if (active) onColor else cs.surfaceVariant.copy(alpha = 0.55f)),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(icon, contentDescription = null, tint = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(26.dp))
+                Icon(icon, contentDescription = null, tint = if (active) onInk else cs.onSurface, modifier = Modifier.size(26.dp))
+                if (active) Box(
+                    Modifier.align(Alignment.TopEnd).padding(5.dp).size(8.dp).clip(CircleShape).background(onInk)
+                        .border(1.dp, onColor.copy(alpha = 0.6f), CircleShape),
+                )
             }
             Spacer(Modifier.height(3.dp))
             Text(
                 label,
                 style = MaterialTheme.typography.labelSmall.let { if (label.length > 9) it.copy(fontSize = 10.sp) else it },
-                color = MaterialTheme.colorScheme.onSurface,
+                color = if (active && !lq) cs.primary else cs.onSurface,
+                fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
                 maxLines = 2,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 overflow = TextOverflow.Ellipsis,
@@ -7931,22 +7949,23 @@ private fun FeatureButton(icon: androidx.compose.ui.graphics.vector.ImageVector,
         }
         return
     }
-    val bg = if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
-    val fg = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+    val fg = if (active) onInk else cs.onSurface
     Column(
         Modifier
             // Label panjang (Bentuk otomatis, Kartu hafalan) tampil utuh: tombolnya ikut melebar.
             .widthIn(min = 64.dp)
             .height(52.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(bg)
+            .then(if (lq && active) Modifier.liquid(RoundedCornerShape(12.dp), slice = false, tint = onColor) else Modifier)
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (active && !lq) onColor else Color.Transparent)
             .toolClick(label, onClick)
-            .padding(top = 6.dp, start = 6.dp, end = 6.dp),
+            .then(semantic)
+            .padding(top = 6.dp, start = 8.dp, end = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(22.dp))
         Spacer(Modifier.height(2.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
     }
 }
 

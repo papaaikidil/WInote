@@ -2168,6 +2168,10 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 
 - **Isi gelembung bisa transparan**: penggeser "Isi terlihat" (0–100%) di panel ketebalan kuas Gelembung. Di 0% isinya bening dan hanya garis luarnya yang tampak; bagian dalam benar-benar berlubang, jadi kertas dan tulisan di bawahnya terlihat. Warna isi bisa dipilih tanpa mengubah tingkat keterlihatannya.
 
+## Perubahan 0.1.229
+
+- Tombol fitur yang sedang menyala (mis. Jari, Penggaris, Bentuk otomatis, Otomatis, Huruf besar, Laser, Animasi) kini jelas beda: kotak berwarna penuh (warna kaca atau warna utama), ikon putih, titik kecil di pojok, dan tulisan tebal. Sebelumnya warnanya pucat sehingga hampir sama dengan yang mati.
+
 ## Perubahan 0.1.228
 
 - **Kelompok baru "Presentasi"** di bilah fitur editor: Putar slide, Animasi, Papan tulis, dan Laser (pindah dari Alat).
