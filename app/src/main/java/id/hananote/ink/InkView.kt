@@ -9,6 +9,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Rect
 import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Shader
 import android.graphics.DashPathEffect
 import android.graphics.Matrix
 import android.graphics.Paint
@@ -161,6 +163,22 @@ class InkView(context: Context) : View(context) {
             if (field != value) { field = value; invalidate() }
         }
     var deskColor: Int = 0xFFE6E7EB.toInt()
+
+    // ---- bentuk kertas di layar (hiasan layar saja; ekspor PDF/gambar tetap kertas biasa) ----
+    /** Jari-jari sudut kertas sebagai pecahan sisi terpendek halaman (0 = kotak). */
+    var paperCorner = 0f
+        set(v) { if (field != v) { field = v; invalidateCache() } }
+    /** Kertas bening 0..30 %: kertas (bukan tulisan) sedikit tembus pandang. */
+    var paperClear = 0
+        set(v) { if (field != v) { field = v; invalidateCache() } }
+    /** Lubang ring di tepi kiri kertas. */
+    var paperRings = false
+        set(v) { if (field != v) { field = v; invalidate() } }
+    /** Pita pembatas di pojok kanan atas kertas. */
+    var paperRibbon = false
+        set(v) { if (field != v) { field = v; invalidate() } }
+    var ribbonColor = 0xFF5E9B46.toInt()
+        set(v) { if (field != v) { field = v; invalidate() } }
         set(value) {
             if (field != value) { field = value; invalidateViewCache() }
         }
@@ -2530,7 +2548,9 @@ class InkView(context: Context) : View(context) {
         val sh = 3f * density / scale
         framePaint.style = Paint.Style.FILL
         framePaint.color = 0x1A000000
-        canvas.drawRect(sh * 0.3f, sh, p.width + sh * 0.3f, p.height + sh, framePaint)
+        val r = cornerOf(p)
+        if (r > 0f) canvas.drawRoundRect(sh * 0.3f, sh, p.width + sh * 0.3f, p.height + sh, r, r, framePaint)
+        else canvas.drawRect(sh * 0.3f, sh, p.width + sh * 0.3f, p.height + sh, framePaint)
         sheetToPage(bd, p, backdropMatrix)
         canvas.drawBitmap(bd, backdropMatrix, backdropPaint)
         canvas.restore()
@@ -2548,7 +2568,18 @@ class InkView(context: Context) : View(context) {
         c.translate(1f, 1f)
         c.clipRect(0, 0, w, h)
         c.scale(w / p.width, h / p.height)
-        InkRenderer.drawPage(c, p, content, dir, w / p.width)
+        val r = cornerOf(p)
+        val a = 255 * (100 - paperClear.coerceIn(0, 30)) / 100
+        if (r <= 0f && a >= 255) {
+            InkRenderer.drawPage(c, p, content, dir, w / p.width)
+        } else {
+            // Bentuk kertas sama dengan tampilan biasa (sudut bulat, kertas bening), supaya tidak berkedip saat digeser.
+            c.clipPath(Path().apply { addRoundRect(0f, 0f, p.width, p.height, r, r, Path.Direction.CW) })
+            if (a < 255) c.saveLayerAlpha(0f, 0f, p.width, p.height, a)
+            InkRenderer.drawPaper(c, p, Paint(), dir, w / p.width)
+            if (a < 255) c.restore()
+            InkRenderer.drawLayers(c, content.strokes, content.texts, content.items, dir, w / p.width, null, Paint(), Paint(), Path(), null)
+        }
         b.setHasMipMap(true)
         b.prepareToDraw()
     }
@@ -2678,16 +2709,7 @@ class InkView(context: Context) : View(context) {
         val frame = Paint(Paint.ANTI_ALIAS_FLAG)
         c.save()
         c.concat(m)
-        val sh = 3f * dens / s
-        frame.style = Paint.Style.FILL
-        frame.color = 0x1A000000
-        c.drawRect(sh * 0.3f, sh, p.width + sh * 0.3f, p.height + sh, frame)
-        InkRenderer.drawPaper(c, p, Paint(), dir, s)
-        frame.style = Paint.Style.STROKE
-        frame.strokeWidth = 1f / s
-        frame.color = 0x22000000
-        c.drawRect(0f, 0f, p.width, p.height, frame)
-        c.clipRect(0f, 0f, p.width, p.height)
+        drawSheet(c, p, s, dens, frame, Path()) { InkRenderer.drawPaper(c, p, Paint(), dir, s) }
         val inv = Matrix()
         m.invert(inv)
         val vis = RectF(0f, 0f, c.width.toFloat(), c.height.toFloat())
@@ -2714,24 +2736,103 @@ class InkView(context: Context) : View(context) {
         c.restore()
     }
 
+    private fun cornerOf(p: PageMeta): Float = paperCorner * min(p.width, p.height)
+
+    /**
+     * Bayangan, kertas, dan garis tepi halaman sesuai bentuk kertas (sudut, kertas bening), lalu kanvas dipotong ke
+     * bentuk kertas untuk isinya. Kanvas sudah dalam satuan halaman; [s] = skala tampilan.
+     */
+    private fun drawSheet(c: Canvas, p: PageMeta, s: Float, dens: Float, frame: Paint, path: Path, paper: () -> Unit) {
+        val r = cornerOf(p)
+        val sh = 3f * dens / s
+        path.rewind()
+        if (r > 0f) path.addRoundRect(0f, 0f, p.width, p.height, r, r, Path.Direction.CW)
+        else path.addRect(0f, 0f, p.width, p.height, Path.Direction.CW)
+        frame.style = Paint.Style.FILL
+        frame.color = 0x1A000000
+        // Bayangan hanya di luar kertas, supaya tidak tampak menembus kertas bening.
+        c.save()
+        c.clipOutPath(path)
+        if (r > 0f) c.drawRoundRect(sh * 0.3f, sh, p.width + sh * 0.3f, p.height + sh, r, r, frame)
+        else c.drawRect(sh * 0.3f, sh, p.width + sh * 0.3f, p.height + sh, frame)
+        c.restore()
+        c.save()
+        c.clipPath(path)
+        val a = 255 * (100 - paperClear.coerceIn(0, 30)) / 100
+        if (a < 255) c.saveLayerAlpha(0f, 0f, p.width, p.height, a)
+        paper()
+        if (a < 255) c.restore()
+        c.restore()
+        frame.style = Paint.Style.STROKE
+        frame.strokeWidth = 1f / s
+        frame.color = 0x22000000
+        c.drawPath(path, frame)
+        c.clipPath(path)
+    }
+
+    /** Ring di tepi kiri dan pita pembatas di pojok kanan atas, digambar di atas halaman (bukan bagian isi). */
+    private val decorPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val sheetPath = Path()
+    private val decorPath = Path()
+
+    private fun drawPaperDecor(canvas: Canvas, p: PageMeta) {
+        if (!paperRings && !paperRibbon) return
+        canvas.save()
+        canvas.concat(viewMatrix)
+        val u = min(p.width, p.height)
+        if (paperRings) {
+            val gap = u * 0.11f
+            val bw = u * 0.06f
+            val bh = u * 0.018f
+            var y = gap * 0.7f
+            while (y < p.height - gap * 0.4f) {
+                // Lubang di kertas, lalu cincin logam yang melingkar keluar dari tepi kiri.
+                decorPaint.shader = null
+                decorPaint.style = Paint.Style.FILL
+                decorPaint.color = 0x33000000
+                canvas.drawCircle(u * 0.028f, y, bh * 0.75f, decorPaint)
+                decorPaint.shader = LinearGradient(0f, y - bh, 0f, y + bh, intArrayOf(0xFFB9BEC6.toInt(), 0xFF7D838D.toInt(), 0xFF5E636B.toInt()), null, Shader.TileMode.CLAMP)
+                canvas.drawRoundRect(-bw * 0.45f, y - bh / 2f, u * 0.03f, y + bh / 2f, bh / 2f, bh / 2f, decorPaint)
+                decorPaint.shader = null
+                decorPaint.color = 0x66FFFFFF
+                canvas.drawRoundRect(-bw * 0.4f, y - bh / 2f + bh * 0.12f, u * 0.026f, y - bh * 0.05f, bh / 3f, bh / 3f, decorPaint)
+                y += gap
+            }
+        }
+        if (paperRibbon) {
+            val rw = u * 0.075f
+            val x0 = p.width - u * 0.1f - rw
+            val y0 = -u * 0.008f
+            val y1 = u * 0.11f
+            decorPath.rewind()
+            decorPath.moveTo(x0, y0); decorPath.lineTo(x0 + rw, y0); decorPath.lineTo(x0 + rw, y1)
+            decorPath.lineTo(x0 + rw / 2f, y1 - rw * 0.32f); decorPath.lineTo(x0, y1); decorPath.close()
+            decorPaint.style = Paint.Style.FILL
+            val base = ribbonColor
+            val light = Color.argb(255, (Color.red(base) + 255) / 2, (Color.green(base) + 255) / 2, (Color.blue(base) + 255) / 2)
+            decorPaint.shader = LinearGradient(x0, y0, x0 + rw, y1, intArrayOf(light, base), null, Shader.TileMode.CLAMP)
+            canvas.drawPath(decorPath, decorPaint)
+            decorPaint.shader = null
+            // Daun kecil putih di pita.
+            val cx = x0 + rw / 2f
+            val cy = y0 + (y1 - y0) * 0.42f
+            val lr = rw * 0.26f
+            decorPath.rewind()
+            decorPath.moveTo(cx - lr, cy + lr * 0.6f)
+            decorPath.cubicTo(cx - lr, cy - lr * 0.6f, cx + lr * 0.2f, cy - lr, cx + lr, cy - lr)
+            decorPath.cubicTo(cx + lr, cy, cx + lr * 0.2f, cy + lr * 0.9f, cx - lr, cy + lr * 0.6f)
+            decorPaint.color = 0xE6FFFFFF.toInt()
+            canvas.drawPath(decorPath, decorPaint)
+        }
+        canvas.restore()
+    }
+
     /** Kertas, latar, dan isi halaman ke bitmap cadangan; [clip] membatasi ke bagian layar tertentu. */
     private fun drawPageInto(c: Canvas, p: PageMeta, clip: Rect?) {
         c.save()
         c.concat(viewMatrix)
 
-        val sh = 3f * density / scale
-        framePaint.style = Paint.Style.FILL
-        framePaint.color = 0x1A000000
-        c.drawRect(sh * 0.3f, sh, p.width + sh * 0.3f, p.height + sh, framePaint)
-
-        InkRenderer.drawPaper(c, p, renderPaint, imageDir, scale)
-
-        framePaint.style = Paint.Style.STROKE
-        framePaint.strokeWidth = 1f / scale
-        framePaint.color = 0x22000000
-        c.drawRect(0f, 0f, p.width, p.height, framePaint)
-
-        c.clipRect(0f, 0f, p.width, p.height)
+        drawSheet(c, p, scale, density, framePaint, sheetPath) { InkRenderer.drawPaper(c, p, renderPaint, imageDir, scale) }
         if (clip != null) visible.set(clip) else visible.set(0f, 0f, c.width.toFloat(), c.height.toFloat())
         inverseMatrix.mapRect(visible)
         drawContent(c, strokes, texts, items, visible)
@@ -2883,6 +2984,7 @@ class InkView(context: Context) : View(context) {
         } else {
             canvas.drawColor(deskColor)
         }
+        if (turnDrag == null && turnSnap == null) drawPaperDecor(canvas, p)
         turnDrag?.let { drawTurnDrag(canvas, it, p) }
         if (turnSnap != null) drawPageTurn(canvas, p)
 
@@ -2895,7 +2997,7 @@ class InkView(context: Context) : View(context) {
                 // Pratinjau kuas penghapus: sapuan berwarna kertas; hasil sebenarnya tampil saat diangkat.
                 InkRenderer.drawSoftErase(canvas, Color.alpha(b.color) / 255f, b.width, b.xs, b.ys, b.ps, b.size, livePaint, p.paperColor)
             } else {
-                InkRenderer.drawPoints(canvas, b.tool, b.color, b.width, b.xs, b.ys, b.ps, b.size, livePaint, livePath, b.fill, b.edge)
+                InkRenderer.drawPoints(canvas, b.tool, b.color, b.width, b.xs, b.ys, b.ps, b.size, livePaint, livePath, b.fill, b.edge, b.dash, b.gap)
                 drawPrediction(canvas, b)
             }
         }
@@ -6034,7 +6136,7 @@ class InkView(context: Context) : View(context) {
         mode = Mode.DRAW
         onStrokeStarted?.invoke()
         rulerEdge = nearRulerEdge(e.getX(i), e.getY(i))
-        builder = StrokeBuilder(tool, color, baseWidth).also { it.fill = bubbleFill; it.edge = bubbleEdge }
+        builder = StrokeBuilder(tool, color, baseWidth).also { it.fill = bubbleFill; it.edge = bubbleEdge; dashInto(it) }
         smoothP = if (finger) 0.5f else e.getPressure(i).coerceIn(0.05f, 1f)
         addPoint(e.getX(i), e.getY(i), e.getPressure(i), true, e.eventTime)
         armAutoShape(e.getX(i), e.getY(i))
@@ -6093,7 +6195,7 @@ class InkView(context: Context) : View(context) {
         for (k in 0 until b.size) sum += b.ps[k]
         val p = if (b.size > 0) (sum / b.size).coerceIn(0.2f, 1f) else 0.5f
         val pts = shape.path(max(1.5f / scale, 0.6f))
-        val nb = StrokeBuilder(b.tool, b.color, b.width).also { it.fill = b.fill; it.edge = b.edge }
+        val nb = StrokeBuilder(b.tool, b.color, b.width).also { it.fill = b.fill; it.edge = b.edge; it.dash = b.dash; it.gap = b.gap }
         var k = 0
         while (k + 1 < pts.size) { nb.add(pts[k], pts[k + 1], p); k += 2 }
         if (nb.size > 0) builder = nb
@@ -6113,6 +6215,14 @@ class InkView(context: Context) : View(context) {
 
     /** Tingkat stabilisasi (0 mati .. 10 paling halus) tiap alat; diatur per kuas di bilah alat. */
     var stabilizeOf: ((Tool) -> Int)? = null
+    /** Garis putus-putus per kuas: (panjang potongan, jarak), kelipatan tebal; (0, 0) = utuh. */
+    var dashOf: ((Tool) -> Pair<Float, Float>)? = null
+
+    private fun dashInto(b: StrokeBuilder) {
+        if (!InkRenderer.dashable(b.tool)) return
+        val d = dashOf?.invoke(b.tool) ?: return
+        b.dash = d.first; b.gap = d.second
+    }
     /** Ujung kuas yang distabilkan, dan posisi pena sebenarnya (satuan halaman), selama goresan berjalan. */
     private var stabX = 0f
     private var stabY = 0f
@@ -6406,7 +6516,7 @@ class InkView(context: Context) : View(context) {
         mode = Mode.DRAW
         onStrokeStarted?.invoke()
         rulerEdge = nearRulerEdge(downX, downY)
-        builder = StrokeBuilder(tool, color, baseWidth).also { it.fill = bubbleFill; it.edge = bubbleEdge }
+        builder = StrokeBuilder(tool, color, baseWidth).also { it.fill = bubbleFill; it.edge = bubbleEdge; dashInto(it) }
         smoothP = if (activeIsFinger) 0.5f else tapeDownP.coerceIn(0.05f, 1f)
         addPoint(downX, downY, tapeDownP, true, tapeDownT)
         addPoint(e.getX(i), e.getY(i), e.getPressure(i), false, e.eventTime)
@@ -7126,7 +7236,7 @@ class InkView(context: Context) : View(context) {
             // Potongan dari sapuan ini yang terpotong lagi cukup dibuang; goresan asli dicatat untuk urungkan.
             if (erasePieceSet.remove(s)) erasePieces.remove(s) else erased.add(idx to s)
             val made = pieces.map { p ->
-                Stroke(s.tool, s.color, s.width, p.xs, p.ys, p.ps).also { it.fill = s.fill; it.edge = s.edge; it.group = s.group; it.z = s.z; it.masks = s.masks; it.anim = s.anim; it.locked = s.locked; it.audio = s.audio }
+                Stroke(s.tool, s.color, s.width, p.xs, p.ys, p.ps).also { it.fill = s.fill; it.edge = s.edge; it.dash = s.dash; it.gap = s.gap; it.group = s.group; it.z = s.z; it.masks = s.masks; it.anim = s.anim; it.locked = s.locked; it.audio = s.audio }
             }
             if (made.isNotEmpty()) strokes.addAll(idx, made)
             erasePieces.addAll(made)
@@ -8045,7 +8155,7 @@ class InkView(context: Context) : View(context) {
         for (i in strokes.indices.reversed()) {
             val s = strokes[i]
             if (s !in sSet || s.color == color || s.tool == Tool.ERASER) continue
-            val n = Stroke(s.tool, color, s.width, s.xs, s.ys, s.ps).also { it.fill = s.fill; it.edge = s.edge; it.group = s.group; it.z = s.z; it.masks = s.masks; it.anim = s.anim; it.locked = s.locked; it.audio = s.audio }
+            val n = Stroke(s.tool, color, s.width, s.xs, s.ys, s.ps).also { it.fill = s.fill; it.edge = s.edge; it.dash = s.dash; it.gap = s.gap; it.group = s.group; it.z = s.z; it.masks = s.masks; it.anim = s.anim; it.locked = s.locked; it.audio = s.audio }
             strokes[i] = n
             rs.add(i to s); ns.add(n); nsAt.add(i)
         }
@@ -8128,6 +8238,8 @@ class InkView(context: Context) : View(context) {
         return Stroke(s.tool, s.color, s.width * widthScale, xs, ys, s.ps.copyOf()).also {
             it.fill = s.fill
             it.edge = s.edge * widthScale
+            it.dash = s.dash
+            it.gap = s.gap
             it.group = s.group
             it.z = s.z
 
@@ -8481,16 +8593,7 @@ class InkView(context: Context) : View(context) {
         c.drawColor(deskColor)
         c.save()
         c.concat(m)
-        val sh = 3f * density / sc
-        framePaint.style = Paint.Style.FILL
-        framePaint.color = 0x1A000000
-        c.drawRect(sh * 0.3f, sh, meta.width + sh * 0.3f, meta.height + sh, framePaint)
-        blockingImages { InkRenderer.drawPaper(c, meta, renderPaint, imageDir, sc) }
-        framePaint.style = Paint.Style.STROKE
-        framePaint.strokeWidth = 1f / sc
-        framePaint.color = 0x22000000
-        c.drawRect(0f, 0f, meta.width, meta.height, framePaint)
-        c.clipRect(0f, 0f, meta.width, meta.height)
+        drawSheet(c, meta, sc, density, framePaint, Path()) { blockingImages { InkRenderer.drawPaper(c, meta, renderPaint, imageDir, sc) } }
         blockingImages {
             InkRenderer.drawLayers(c, content.strokes, content.texts, content.items, imageDir, sc, null, itemPaint, renderPaint, renderPath, null, null)
         }

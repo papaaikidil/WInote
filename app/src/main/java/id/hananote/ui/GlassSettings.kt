@@ -47,7 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -186,7 +186,7 @@ private fun GlassPreview(blurDp: Int) {
             .height(150.dp)
             .clip(RoundedCornerShape(22.dp))
             .onSizeChanged { px = it }
-            .onGloballyPositioned { origin = it.positionInRoot() }
+            .onGloballyPositioned { origin = it.positionOnScreen() }
             .semantics { contentDescription = "Pratinjau kaca" },
         contentAlignment = Alignment.Center,
     ) {

@@ -6,13 +6,15 @@ package id.hananote.data
  * (berkas di folder sampul, ikut sinkron) dengan lapisan peredup 0–80 % supaya tulisan tetap terbaca.
  */
 data class Backdrop(val kind: Kind, val color: Int = 0, val gradient: Int = 0, val image: String = "", val dim: Int = DEFAULT_DIM) {
-    enum class Kind { DEFAULT, COLOR, GRADIENT, IMAGE }
+    /** FOREST ("h:") = hutan berbokeh Liquid Glass, khusus latar layar menulis. */
+    enum class Kind { DEFAULT, COLOR, GRADIENT, IMAGE, FOREST }
 
     fun encode(): String = when (kind) {
         Kind.DEFAULT -> ""
         Kind.COLOR -> "c:" + Integer.toHexString(color).padStart(8, '0').uppercase()
         Kind.GRADIENT -> "g:$gradient"
         Kind.IMAGE -> "i:$image|${dim.coerceIn(0, MAX_DIM)}"
+        Kind.FOREST -> "h:"
     }
 
     companion object {
@@ -23,6 +25,7 @@ data class Backdrop(val kind: Kind, val color: Int = 0, val gradient: Int = 0, v
         fun parse(s: String?): Backdrop {
             val t = s?.trim().orEmpty()
             return when {
+                t.startsWith("h:") -> Backdrop(Kind.FOREST)
                 t.startsWith("c:") -> t.substring(2).toLongOrNull(16)?.let { Backdrop(Kind.COLOR, color = it.toInt()) } ?: NONE
                 t.startsWith("g:") -> t.substring(2).toIntOrNull()?.takeIf { it in GRADIENTS.indices }?.let { Backdrop(Kind.GRADIENT, gradient = it) } ?: NONE
                 t.startsWith("i:") -> {

@@ -157,7 +157,61 @@ object InkRenderer {
         tool == Tool.MARKER || tool == Tool.HIGHLIGHTER || tool == Tool.PENCIL || tool == Tool.LINE
 
     fun drawStroke(canvas: Canvas, s: Stroke, paint: Paint, path: Path) {
-        drawPoints(canvas, s.tool, s.color, s.width, s.xs, s.ys, s.ps, s.size, paint, path, s.fill, s.edge)
+        drawPoints(canvas, s.tool, s.color, s.width, s.xs, s.ys, s.ps, s.size, paint, path, s.fill, s.edge, s.dash, s.gap)
+    }
+
+    /** Kuas yang bisa dibuat putus-putus (kuas tulis; bukan stabilo, cat air, penghapus, atau bentuk). */
+    fun dashable(tool: Tool): Boolean =
+        tool == Tool.PEN || tool == Tool.PENCIL || tool == Tool.BRUSH || tool == Tool.MARKER || tool == Tool.QALAM || tool == Tool.BUBBLE
+
+    /**
+     * Bagi titik goresan menjadi potongan garis putus-putus. [dash] dan [gap] = panjang potongan dan jarak yang tampak,
+     * kelipatan tebal [width]; karena tiap potongan berujung bulat, panjang jalurnya dikurangi satu tebal.
+     */
+    fun forEachDash(
+        xs: FloatArray, ys: FloatArray, ps: FloatArray, n: Int, width: Float, dash: Float, gap: Float,
+        block: (FloatArray, FloatArray, FloatArray, Int) -> Unit,
+    ) {
+        if (n <= 0) return
+        val w = width.coerceAtLeast(0.5f)
+        val onLen = ((dash - 1f) * w).coerceAtLeast(w * 0.02f)
+        val offLen = ((gap + 1f) * w).coerceAtLeast(w * 0.5f)
+        var cap = 64
+        var bx = FloatArray(cap); var by = FloatArray(cap); var bp = FloatArray(cap)
+        var bn = 0
+        fun add(x: Float, y: Float, p: Float) {
+            if (bn == cap) { cap *= 2; bx = bx.copyOf(cap); by = by.copyOf(cap); bp = bp.copyOf(cap) }
+            bx[bn] = x; by[bn] = y; bp[bn] = p; bn++
+        }
+        fun flush() {
+            if (bn == 0) return
+            // Titik tunggal diberi pasangan sangat dekat, supaya semua kuas menggambarnya sebagai bulatan.
+            if (bn == 1) add(bx[0] + w * 0.01f, by[0], bp[0])
+            block(bx.copyOf(bn), by.copyOf(bn), bp.copyOf(bn), bn)
+            bn = 0
+        }
+        var on = true
+        var left = onLen
+        add(xs[0], ys[0], ps[0])
+        for (i in 1 until n) {
+            var x0 = xs[i - 1]; var y0 = ys[i - 1]; var p0 = ps[i - 1]
+            val x1 = xs[i]; val y1 = ys[i]; val p1 = ps[i]
+            var seg = kotlin.math.hypot(x1 - x0, y1 - y0)
+            while (seg > left) {
+                val t = left / seg
+                val mx = x0 + (x1 - x0) * t
+                val my = y0 + (y1 - y0) * t
+                val mp = p0 + (p1 - p0) * t
+                if (on) { add(mx, my, mp); flush() } else { bn = 0; add(mx, my, mp) }
+                on = !on
+                x0 = mx; y0 = my; p0 = mp
+                seg -= left
+                left = if (on) onLen else offLen
+            }
+            left -= seg
+            if (on) add(x1, y1, p1)
+        }
+        if (on) flush()
     }
 
     /** Jalur halus goresan gelembung (sama dengan spidol: lengkung lewat titik tengah ruas). */
@@ -174,7 +228,6 @@ object InkRenderer {
 
     private fun bubblePass(canvas: Canvas, s: Stroke, outline: Boolean, paint: Paint, path: Path, clear: Boolean = false) {
         if (s.size == 0) return
-        bubblePath(s.xs, s.ys, s.size, path)
         paint.reset()
         paint.isAntiAlias = true
         paint.style = Paint.Style.STROKE
@@ -192,6 +245,15 @@ object InkRenderer {
             paint.color = s.fill
             paint.strokeWidth = s.width
         }
+        if (s.dash > 0f && s.gap > 0f && s.size > 1) {
+            // Gelembung putus-putus: tiap potongan jadi gelembung kecil berujung bulat.
+            forEachDash(s.xs, s.ys, s.ps, s.size, s.width, s.dash, s.gap) { dx, dy, _, dn ->
+                bubblePath(dx, dy, dn, path)
+                canvas.drawPath(path, paint)
+            }
+            return
+        }
+        bubblePath(s.xs, s.ys, s.size, path)
         canvas.drawPath(path, paint)
     }
 
@@ -243,12 +305,21 @@ object InkRenderer {
         path: Path,
         fill: Int = 0xFFFFFFFF.toInt(),
         edge: Float = 3f,
+        dash: Float = 0f,
+        gap: Float = 0f,
     ) {
         if (n == 0) return
+        if (dash > 0f && gap > 0f && tool != Tool.BUBBLE && dashable(tool)) {
+            // Garis putus-putus: tiap potongan digambar sebagai goresan pendek tersendiri dengan kuas yang sama.
+            forEachDash(xs, ys, ps, n, width, dash, gap) { dx, dy, dp, dn ->
+                drawPoints(canvas, tool, color, width, dx, dy, dp, dn, paint, path, fill, edge)
+            }
+            return
+        }
         if (tool == Tool.BUBBLE) {
-            val s = Stroke(tool, color, width, xs, ys, ps).also { it.fill = fill; it.edge = edge }
+            val s = Stroke(tool, color, width, xs, ys, ps).also { it.fill = fill; it.edge = edge; it.dash = dash; it.gap = gap }
             // [Stroke] membaca seluruh larik; untuk pratinjau (n lebih kecil dari larik) salin dulu.
-            val t = if (n == xs.size) s else Stroke(tool, color, width, xs.copyOf(n), ys.copyOf(n), ps.copyOf(n)).also { it.fill = fill; it.edge = edge }
+            val t = if (n == xs.size) s else Stroke(tool, color, width, xs.copyOf(n), ys.copyOf(n), ps.copyOf(n)).also { it.fill = fill; it.edge = edge; it.dash = dash; it.gap = gap }
             drawBubbles(canvas, listOf(t), paint, path)
             return
         }

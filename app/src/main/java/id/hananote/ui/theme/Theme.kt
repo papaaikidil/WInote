@@ -16,6 +16,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
@@ -161,14 +163,23 @@ fun HanaTheme(settings: ThemeSettings = ThemeSettings(), content: @Composable ()
             if (!glass.liquid || root.width <= 0 || root.height <= 0) null
             else runCatching { LiquidScene.build(root.width, root.height, glass.dark, blurPx) }.getOrNull()
         }
+        // Posisi jendela utama di layar: kaca di menu melayang dan dialog (jendela lain) memotong latar dari tempat
+        // yang benar karena posisinya dihitung dari layar, bukan dari jendelanya sendiri.
+        val rootAt = remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
         CompositionLocalProvider(
             LocalGlass provides glass,
             LocalLiquidBackdrop provides liquid,
+            LocalLiquidOrigin provides { rootAt.value },
+            LocalBaseScheme provides scheme,
             androidx.compose.ui.platform.LocalDensity provides scaled,
         ) {
             Box(
                 Modifier.fillMaxSize()
-                    .then(if (glass.liquid) Modifier.onSizeChanged { root = it } else Modifier)
+                    .then(
+                        if (glass.liquid) Modifier.onSizeChanged { root = it }
+                            .onGloballyPositioned { rootAt.value = it.positionOnScreen() }
+                        else Modifier
+                    )
                     .glassBackdrop(glass, liquid)
             ) { content() }
         }

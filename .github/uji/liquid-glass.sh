@@ -193,11 +193,35 @@ ketuk_re '^[0-9]+,[0-9]+ mm$' awal 3 && { lihat panel-warna; balik 2; }
 tap_node "Alat" 3 && lihat grup-alat
 tap_node "Alat" 2
 jaga editor
+# menu tindakan editor (kaca)
+tap_node "Pilihan lain" 3 && { lihat menu-editor; balik 2; }
+# gaya garis putus-putus (kuas yang sedang dipakai: Gelembung)
+ketuk_re '^[0-9]+,[0-9]+ mm$' awal 3 && {
+  ketuk_re '^(Gaya garis|Garis utuh)' awal 3 && { ketuk_re '^Putus-putus$' akhir 2; lihat gaya-garis; balik 2; }
+  cari_re '^Ketebalan' | grep -q . && balik 2
+}
+tulis laso2
+lihat garis-putus
+# bentuk kertas dan latar layar menulis
+tap_node "Pilihan lain" 3 && ketuk_re '^Pengaturan kertas$' awal 4 && {
+  adb shell input swipe $((W/2)) $((H*75/100)) $((W/2)) $((H*20/100)) 600; sleep 2
+  adb shell input swipe $((W/2)) $((H*75/100)) $((W/2)) $((H*20/100)) 600; sleep 2
+  lihat kertas-bentuk
+  ketuk_re 'Latar layar menulis' akhir 4 && {
+    lihat latar-tulis
+    ketuk_re '^Hutan$' awal 2
+    ketuk_re '^Pakai$' awal 3
+  }
+  ketuk_re '^Batal$' akhir 3
+}
+jaga kertas
+lihat editor-hutan
 balik 4
 lihat buku-isi
 balik 3
 jaga beranda
 lihat beranda-isi
+tap_node "Lainnya" 3 && { lihat menu-lainnya; balik 2; }
 # ---- 3. Tampilan aplikasi ----
 tap_node "Tampilan aplikasi" 4 && {
   lihat tampilan-1

@@ -1,5 +1,8 @@
 package id.hananote.ui
 
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.draw.drawBehind
 import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -99,10 +102,14 @@ internal fun BackdropLayer(repo: Repository, spec: String, modifier: Modifier = 
                 }
                 img?.let { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
             }
+            Backdrop.Kind.FOREST -> androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                drawIntoCanvas { id.hananote.ui.theme.LiquidScene.paint(it.nativeCanvas, size.width, size.height, dark = dark, vivid = true) }
+            }
             Backdrop.Kind.DEFAULT -> Unit
         }
         val dim = when (b.kind) {
             Backdrop.Kind.IMAGE -> b.dim / 100f
+            Backdrop.Kind.FOREST -> 0f
             else -> if (dark) 0.62f else 0f
         }
         if (dim > 0f) Box(Modifier.fillMaxSize().background(bg.copy(alpha = dim)))
@@ -121,6 +128,8 @@ internal fun BackdropPickerDialog(
     current: String,
     inheritLabel: String?,
     onDismiss: () -> Unit,
+    /** Latar layar menulis: ada pilihan Hutan (Liquid Glass) dan "Bawaan" berarti meja abu-abu. */
+    forest: Boolean = false,
     onPick: (String) -> Unit,
 ) {
     val ctx = LocalContext.current
@@ -223,8 +232,13 @@ internal fun BackdropPickerDialog(
                 }
                 Text("Pilihan siap pakai", style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Swatch(inheritLabel ?: "Bawaan", sel.kind == Backdrop.Kind.DEFAULT, Modifier.background(MaterialTheme.colorScheme.surfaceVariant)) {
+                    Swatch(inheritLabel ?: "Bawaan", sel.kind == Backdrop.Kind.DEFAULT, Modifier.background(if (forest) Color(0xFFE4E5EA) else MaterialTheme.colorScheme.surfaceVariant)) {
                         dropImage(spec); spec = ""
+                    }
+                    if (forest) Swatch("Hutan", sel.kind == Backdrop.Kind.FOREST, Modifier.drawBehind {
+                        drawIntoCanvas { id.hananote.ui.theme.LiquidScene.paint(it.nativeCanvas, size.width, size.height, dark = false, vivid = true) }
+                    }) {
+                        dropImage(spec); spec = Backdrop(Backdrop.Kind.FOREST).encode()
                     }
                     Backdrop.GRADIENTS.forEachIndexed { i, (name, cs) ->
                         Swatch(name, sel.kind == Backdrop.Kind.GRADIENT && sel.gradient == i, Modifier.background(Brush.linearGradient(cs.map { Color(it) }))) {

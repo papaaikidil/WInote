@@ -297,7 +297,7 @@ private fun OutlineRow(
                 IconButton(onClick = { open = true }) {
                     Icon(Icons.Filled.MoreVert, contentDescription = "Atur bab ${e.title}")
                 }
-                androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                     menu { open = false }
                 }
             }

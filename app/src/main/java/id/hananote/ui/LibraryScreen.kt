@@ -139,7 +139,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -944,8 +943,6 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
     // Menu samping tablet bisa disembunyikan (tersimpan di perangkat ini saja).
     var sideOpen by remember { mutableStateOf(repo.prefs.getBoolean("rak_samping", true)) }
     val liquidOn = LocalGlass.current.liquid
-    val sheetSide = if (wide) 24.dp else 12.dp
-    var barH by remember { mutableIntStateOf(0) }
     val setSide = { open: Boolean -> sideOpen = open; repo.prefs.edit().putBoolean("rak_samping", open).apply() }
     Row(Modifier.fillMaxSize()) {
         androidx.compose.animation.AnimatedVisibility(
@@ -978,11 +975,7 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
             containerColor = MaterialTheme.colorScheme.background,
         ) { pad ->
             val cols = if (compact) (if (wide) 2 else 1) else gridColumns()
-            // Liquid Glass: buku berada di dalam lembar kaca besar, jadi jarak tepinya ditambah selebar tepi lembar.
-            val cellPad = if (liquidOn) (if (wide) 36.dp else 22.dp) else if (wide) 22.dp else 14.dp
-            Box(Modifier.fillMaxSize()) {
-            val cut = with(LocalDensity.current) { 14.dp.roundToPx() }
-            GlassSheet(gridState, sheetSide) { barH + cut }
+            val cellPad = if (wide) 22.dp else 14.dp
             LazyVerticalGrid(
                 columns = GridCells.Fixed(cols),
                 state = gridState,
@@ -1058,11 +1051,9 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
                             }
                             // Judul Koleksi Buku ikut di dalam kepala supaya gradasi foto turun halus di belakangnya.
                             Spacer(Modifier.height(if (wide) 18.dp else 14.dp))
-                            Box(Modifier.onSizeChanged { barH = it.height }) {
-                                ShelfSectionBar(shelf.size, compact, inset = if (liquidOn) (sheetSide + 10.dp) else 2.dp) { c ->
-                                    compact = c
-                                    repo.prefs.edit().putBoolean("rak_daftar", c).apply()
-                                }
+                            ShelfSectionBar(shelf.size, compact, inset = 2.dp) { c ->
+                                compact = c
+                                repo.prefs.edit().putBoolean("rak_daftar", c).apply()
                             }
                         },
                     )
@@ -1077,7 +1068,6 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
                         row = compact,
                     )
                 }
-            }
             }
             if (!actions.sel.active) HeaderStatusBar(gridState)
         }
@@ -1393,9 +1383,6 @@ private fun BookScreen(
         },
         containerColor = MaterialTheme.colorScheme.background,
     ) { pad ->
-        Box(Modifier.fillMaxSize()) {
-        val cut = with(LocalDensity.current) { (if (wide) 30.dp else 22.dp).roundToPx() }
-        GlassSheet(notesGrid, if (wide) 24.dp else 10.dp) { cut }
         NotesGrid(
             repo = repo,
             bookId = book.id,
@@ -1419,36 +1406,10 @@ private fun BookScreen(
                 }
             },
         )
-        }
         if (!actions.sel.active) HeaderStatusBar(notesGrid)
     }
 }
 
-/**
- * Liquid Glass: lembar kaca besar di belakang isi kisi (buku di beranda, catatan di isi buku). Mulai tepat di bawah
- * kepala ([cut] piksel di atas dasar kepala), ikut naik saat digulir, lalu berhenti di bawah status bar.
- */
-@Composable
-private fun GlassSheet(grid: LazyGridState, side: androidx.compose.ui.unit.Dp, cut: () -> Int) {
-    if (!LocalGlass.current.liquid) return
-    val density = LocalDensity.current
-    val minTop = WindowInsets.statusBars.getTop(density) + with(density) { 6.dp.roundToPx() }
-    val bottomGap = WindowInsets.navigationBars.getBottom(density) + with(density) { 14.dp.roundToPx() }
-    Box(
-        Modifier
-            .fillMaxSize()
-            .layout { m, c ->
-                val head = grid.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "kepala" }
-                val top = if (head == null) minTop else maxOf(minTop, head.offset.y + head.size.height - cut())
-                val sidePx = side.roundToPx()
-                val w = (c.maxWidth - sidePx * 2).coerceAtLeast(0)
-                val h = (c.maxHeight - top - bottomGap).coerceAtLeast(0)
-                val p = m.measure(androidx.compose.ui.unit.Constraints.fixed(w, h))
-                layout(c.maxWidth, c.maxHeight) { p.place(sidePx, top) }
-            }
-            .liquid(RoundedCornerShape(30.dp), float = true),
-    )
-}
 
 /** Melebar menembus jarak tepi kiri-kanan daftar (untuk kepala bergambar di dalam kisi). */
 private fun Modifier.fullBleed(side: androidx.compose.ui.unit.Dp): Modifier = layout { m, c ->
@@ -2863,6 +2824,16 @@ private fun ThemeDialog(repo: Repository, onDismiss: () -> Unit) {
     var showCrash by remember { mutableStateOf(false) }
     var shelfPicker by remember { mutableStateOf(false) }
     var glassStyle by remember { mutableStateOf(false) }
+    var writePicker by remember { mutableStateOf(false) }
+    if (writePicker) {
+        val cur by repo.writeBackdrop.collectAsState()
+        BackdropPickerDialog(repo, "Latar layar menulis", cur, inheritLabel = null, onDismiss = { writePicker = false }, forest = true) { spec ->
+            val old = cur
+            repo.setWriteBackdrop(spec)
+            Backdrop.imageOf(old).takeIf { it.isNotBlank() && it != Backdrop.imageOf(spec) }?.let { repo.dropUnusedCover(it) }
+            writePicker = false
+        }
+    }
     if (glassStyle) GlassStyleDialog(repo, onDismiss = { glassStyle = false })
     if (shelfPicker) {
         val cur by repo.shelfBackdrop.collectAsState()
@@ -2898,6 +2869,11 @@ private fun ThemeDialog(repo: Repository, onDismiss: () -> Unit) {
                 OutlinedButton(onClick = { shelfPicker = true }) {
                     Icon(Icons.Filled.Wallpaper, contentDescription = null, modifier = Modifier.size(18.dp))
                     Text("  Ganti latar rak…")
+                }
+                Text("Latar layar menulis", style = MaterialTheme.typography.labelLarge)
+                OutlinedButton(onClick = { writePicker = true }) {
+                    Icon(Icons.Filled.Wallpaper, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text("  Ganti latar layar menulis…")
                 }
                 Text("Warna utama", style = MaterialTheme.typography.labelLarge)
                 var palette by remember { mutableStateOf(t.customAccent != 0) }

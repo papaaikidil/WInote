@@ -1781,10 +1781,19 @@ class Stroke(
     /** Gelembung: tebal garis luar di tiap sisi, dalam satuan halaman. */
     var edge: Float = 3f
 
+    /**
+     * Garis putus-putus: panjang potongan yang tampak dan jarak antar potongan, keduanya kelipatan tebal goresan
+     * (0 = garis utuh). Potongan berujung bulat; potongan sepanjang 1× tebal = titik-titik.
+     */
+    var dash: Float = 0f
+    var gap: Float = 0f
+
     /** Salinan dengan titik yang sama, lengkap dengan kelompok, lapisan, bekas penghapus, animasi, dan kuncinya. */
     fun copyAll(): Stroke = Stroke(tool, color, width, xs, ys, ps).also {
         it.fill = fill
         it.edge = edge
+        it.dash = dash
+        it.gap = gap
         it.group = group
         it.z = z
         it.times = times
@@ -1935,13 +1944,28 @@ data class ThemeSettings(
     val liquidRefract: Int = 2,
     /** Saat mode hemat baterai menyala, kaca diganti versi ringan (khusus perangkat ini). */
     val liquidSaver: Boolean = true,
-)
+    /** Lengkung sudut kertas di layar 0..100 (0 = kotak); -1 = otomatis (bulat di Liquid Glass). */
+    val paperCorner: Int = -1,
+    /** Ring di tepi kiri kertas: 1 ya, 0 tidak, -1 otomatis (ya di Liquid Glass). */
+    val paperRings: Int = -1,
+    /** Pita pembatas di pojok kertas: 1 ya, 0 tidak, -1 otomatis (ya di Liquid Glass). */
+    val paperRibbon: Int = -1,
+    /** Kertas bening di layar 0..30 %. */
+    val paperClear: Int = 0,
+) {
+    val cornerPct: Int get() = if (paperCorner < 0) (if (liquid) 40 else 0) else paperCorner.coerceIn(0, 100)
+    val ringsOn: Boolean get() = if (paperRings < 0) liquid else paperRings == 1
+    val ribbonOn: Boolean get() = if (paperRibbon < 0) liquid else paperRibbon == 1
+}
 
 /** Penampung titik selama goresan masih ditulis. */
 class StrokeBuilder(val tool: Tool, val color: Int, val width: Float) {
     /** Gelembung: warna isi dan tebal garis luar. */
     var fill: Int = 0xFFFFFFFF.toInt()
     var edge: Float = 3f
+    /** Garis putus-putus (lihat [Stroke.dash]). */
+    var dash: Float = 0f
+    var gap: Float = 0f
     var xs = FloatArray(256); private set
     var ys = FloatArray(256); private set
     var ps = FloatArray(256); private set
@@ -1963,6 +1987,8 @@ class StrokeBuilder(val tool: Tool, val color: Int, val width: Float) {
     fun build() = Stroke(tool, color, width, xs.copyOf(size), ys.copyOf(size), ps.copyOf(size)).also {
         it.fill = fill
         it.edge = edge
+        it.dash = dash
+        it.gap = gap
         if (size > 0 && ts[0] > 0L) it.times = ts.copyOf(size)
     }
 }

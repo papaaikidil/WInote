@@ -3,6 +3,10 @@
 package id.hananote.ui
 
 import id.hananote.ui.theme.LocalGlass
+import id.hananote.ui.theme.probeLum
+import id.hananote.ui.theme.LIGHT_BEHIND
+import id.hananote.ui.theme.GlassInk
+import id.hananote.ui.theme.GlassProbe
 import id.hananote.ui.theme.glassTint
 import id.hananote.ui.theme.liquid
 import androidx.compose.ui.text.font.FontWeight
@@ -168,7 +172,6 @@ import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.ArrowDropUp
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -868,6 +871,20 @@ class EditorController(private val repo: Repository, val noteId: String) {
         for (t in Tool.entries) prefs.getInt("stab_${t.name}", -1).takeIf { it >= 0 }?.let { m[t] = it }
     }
     fun stabOf(t: Tool): Int = stabLevels[t] ?: 0
+
+    /** Garis putus-putus per kuas: (panjang potongan, jarak) kelipatan tebal; (0, 0) = utuh. Disimpan di perangkat. */
+    private val dashes = mutableStateMapOf<Tool, Pair<Float, Float>>().also { m ->
+        for (t in Tool.entries) {
+            val d = prefs.getFloat("dash_${t.name}", 0f)
+            val g = prefs.getFloat("gap_${t.name}", 0f)
+            if (d > 0f && g > 0f) m[t] = d to g
+        }
+    }
+    fun dashOf(t: Tool): Pair<Float, Float> = dashes[t] ?: (0f to 0f)
+    fun setDash(t: Tool, dash: Float, gap: Float) {
+        if (dash <= 0f || gap <= 0f) dashes.remove(t) else dashes[t] = dash to gap
+        prefs.edit().putFloat("dash_${t.name}", dash.coerceAtLeast(0f)).putFloat("gap_${t.name}", gap.coerceAtLeast(0f)).apply()
+    }
     fun setStab(t: Tool, v: Int) {
         val n = v.coerceIn(0, 10)
         stabLevels[t] = n
@@ -894,6 +911,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
         v.onMarkTapped = { id -> openMark(id) }
         v.onReadLongPress = { x, y -> startMarkAt(x, y) }
         v.stabilizeOf = { t -> stabOf(t) }
+        v.dashOf = { t -> dashOf(t) }
         v.onLockedTouch = {
             notice = "Terkunci, jadi tidak bergeser. Ketuk “Buka kunci” di bilah pilihan untuk menggeser atau mengubah ukurannya."
         }
@@ -5443,6 +5461,8 @@ class EditorController(private val repo: Repository, val noteId: String) {
             return Stroke(s.tool, s.color, s.width, xs, ys, s.ps).also { n ->
                 n.fill = s.fill
                 n.edge = s.edge
+                n.dash = s.dash
+                n.gap = s.gap
                 n.group = s.group
                 n.z = s.z
                 n.anim = s.anim
@@ -6782,10 +6802,17 @@ fun EditorScreen(
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    // Latar layar menulis pilihan pengguna (satu untuk semua catatan). Bawaan = meja abu-abu seperti dulu.
+    val writeSpec by repo.writeBackdrop.collectAsState()
+    val themeNow by repo.theme.collectAsState()
+    val ribbon = id.hananote.ui.theme.liquidTintColor(themeNow.liquidTint).let { if (it == Color.White) MaterialTheme.colorScheme.primary else it }.toArgb()
+    val writeBd = remember(writeSpec) { id.hananote.data.Backdrop.parse(writeSpec) }
+    val writeCustom = writeBd.kind != id.hananote.data.Backdrop.Kind.DEFAULT
+    val lqEditor = LocalGlass.current.liquid
     val desk = when {
+        // Latar sendiri, atau Liquid Glass: meja tembus pandang, latarnya digambar di belakang kertas.
+        writeCustom || lqEditor -> if (dark) 0x000E0F12 else 0x00E4E5EA
         !LocalGlass.current.on -> if (dark) 0xFF0E0F12.toInt() else 0xFFE4E5EA.toInt()
-        // Liquid Glass: meja tembus pandang, jadi hutan di belakang aplikasi terlihat di sekitar kertas.
-        LocalGlass.current.liquid -> if (dark) 0x00132318 else 0x00DAE8CD
         dark -> 0xFF10131D.toInt()
         else -> 0xFFE3E8F5.toInt()
     }
@@ -6900,6 +6927,8 @@ fun EditorScreen(
 
     val canvas: @Composable (Modifier) -> Unit = { m ->
         Box(m) {
+        // Gaya lain (bukan Liquid Glass): latar pilihan hanya di sekitar kertas, bilah tetap padat.
+        if (writeCustom && !lqEditor) WriteBackdrop(repo, writeBd, dark, Modifier.matchParentSize())
         AndroidView(
             factory = { ctx -> InkView(ctx).also { c.attach(it) } },
             modifier = Modifier.fillMaxSize().clipToBounds(),
@@ -6920,6 +6949,11 @@ fun EditorScreen(
                 v.eraseImages = c.eraseImages
                 v.fingerDraws = c.fingerDraws
                 v.deskColor = desk
+                v.paperCorner = themeNow.cornerPct / 100f * 0.08f
+                v.paperClear = themeNow.paperClear
+                v.paperRings = themeNow.ringsOn
+                v.paperRibbon = themeNow.ribbonOn
+                v.ribbonColor = ribbon
                 v.accentColor = accent
                 v.selectionBarTop = if (isTablet && c.focusMode) 80f else 12f
                 v.autoShape = c.autoShape
@@ -7068,10 +7102,19 @@ fun EditorScreen(
         }
     }
     val side = if (c.sideNote != null) sideSlot else null
-    if (isTablet) {
-        TabletEditor(c, canvas, side, snackbar, onBack, insert, onDialog = { dialog = it }, typeRibbon = { TypeRibbon(c, fonts, addFont) })
-    } else {
-        PhoneEditor(c, canvas, side, snackbar, onBack, insert, onDialog = { dialog = it }, onSheet = { sheet = it }, desk = Color(desk))
+    // Liquid Glass: latar layar menulis di belakang seluruh layar editor, dan kaca di editor memburamkan latar itu
+    // (bukan hutan beranda). Hutan = latar hutan aplikasi apa adanya.
+    var edSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    val edBack = rememberWriteGlass(repo, writeBd, dark, edSize, enabled = lqEditor && writeBd.kind != id.hananote.data.Backdrop.Kind.FOREST)
+    Box(Modifier.fillMaxSize().onSizeChanged { edSize = it }) {
+        if (lqEditor && writeBd.kind != id.hananote.data.Backdrop.Kind.FOREST) WriteBackdrop(repo, writeBd, dark, Modifier.matchParentSize())
+        CompositionLocalProvider(id.hananote.ui.theme.LocalLiquidBackdrop provides (edBack ?: id.hananote.ui.theme.LocalLiquidBackdrop.current)) {
+            if (isTablet) {
+                TabletEditor(c, canvas, side, snackbar, onBack, insert, onDialog = { dialog = it }, typeRibbon = { TypeRibbon(c, fonts, addFont) })
+            } else {
+                PhoneEditor(c, canvas, side, snackbar, onBack, insert, onDialog = { dialog = it }, onSheet = { sheet = it }, desk = Color(desk))
+            }
+        }
     }
 
     when (sheet) {
@@ -7127,7 +7170,7 @@ fun EditorScreen(
 
     when (val d = dialog) {
         null -> Unit
-        EditorDialog.Paper -> PaperDialog(c, onDismiss = { dialog = null })
+        EditorDialog.Paper -> PaperDialog(c, repo, onDismiss = { dialog = null })
         EditorDialog.Rename -> TextInputDialog(
             title = "Ganti nama catatan",
             initial = c.title,
@@ -7347,9 +7390,11 @@ private fun TabletEditor(
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
             val focus = c.focusMode
-            // Liquid Glass: judul, kelompok fitur, dan bilah alat menjadi satu kapsul kaca yang melayang di atas hutan.
+            // Liquid Glass: judul, kelompok fitur, dan bilah alat menjadi satu kapsul kaca yang melayang di atas latar.
+            val capProbe = remember { GlassProbe() }
+            GlassInk(dark = lq && !focus && (LocalGlass.current.dark || capProbe.lum in 0f..LIGHT_BEHIND)) { _ ->
             Column(
-                if (lq && !focus) Modifier.padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 8.dp).liquid(RoundedCornerShape(28.dp), float = true)
+                if (lq && !focus) Modifier.padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 8.dp).liquid(RoundedCornerShape(28.dp), float = true, probe = capProbe)
                 else Modifier
             ) {
             if (!focus) Row(
@@ -7489,10 +7534,11 @@ private fun TabletEditor(
                         }
                         Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
                             WidthChoices(c, withSlider = true)
-                            StabilizerChoice(c)
+                            StabilizerChoice(c); LineStyleChoice(c)
                         }
                     }
                 }
+            }
             }
             }
             if (!focus && !lq) HorizontalDivider()
@@ -7575,7 +7621,7 @@ private fun FeatureBar(c: EditorController, insert: InsertActions, onDialog: (Ed
                 // HP: panel kartu melayang dengan panah kecil ke pil yang sedang terbuka.
                 if (phone) {
                     val col = listOf("Sisipkan", "Suara", "Tulisan", "Alat", "Halaman", "PDF").indexOf(target).coerceAtLeast(0) % 3
-                    val cardColor = if (LocalGlass.current.liquid) Color.White.copy(alpha = if (LocalGlass.current.dark) 0.2f else 0.7f) else MaterialTheme.colorScheme.surface.copy(alpha = 1f)
+                    val cardColor = if (LocalGlass.current.liquid) Color.White.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surface.copy(alpha = 1f)
                     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         for (k in 0..2) {
                             Box(Modifier.weight(1f).height(9.dp), contentAlignment = Alignment.BottomCenter) {
@@ -7589,16 +7635,17 @@ private fun FeatureBar(c: EditorController, insert: InsertActions, onDialog: (Ed
                         }
                     }
                 }
+                val cardProbe = remember { GlassProbe() }
                 if (phone) Box(
                     Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 8.dp)
                         .padding(bottom = 10.dp)
                         .then(
-                            if (LocalGlass.current.liquid) Modifier.liquid(RoundedCornerShape(28.dp), float = true)
+                            if (LocalGlass.current.liquid) Modifier.liquid(RoundedCornerShape(28.dp), float = true, probe = cardProbe)
                             else Modifier.shadow(6.dp, RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surface.copy(alpha = 1f), RoundedCornerShape(28.dp))
                         )
-                ) {
+                ) { GlassInk(dark = LocalGlass.current.liquid && (LocalGlass.current.dark || cardProbe.lum in 0f..LIGHT_BEHIND)) { _ ->
                     val tileW = ((LocalConfiguration.current.screenWidthDp - 16 - 20) / 5).coerceAtLeast(56).dp
                     CompositionLocalProvider(LocalFeatureTile provides tileW) {
                         run { val g = target
@@ -7611,7 +7658,7 @@ private fun FeatureBar(c: EditorController, insert: InsertActions, onDialog: (Ed
                             }
                         }
                     }
-                } else Crossfade(targetState = target, animationSpec = tween(160), label = "kelompok") { g ->
+                } } else Crossfade(targetState = target, animationSpec = tween(160), label = "kelompok") { g ->
                     Row(
                         Modifier
                             .fillMaxWidth()
@@ -7724,14 +7771,18 @@ private fun FeaturePill(
     if (g.liquid) {
         // Liquid Glass: kelompok terbuka = pil kaca berwarna; lainnya tulisan saja (tablet) atau kaca bening (HP).
         val tint = glassTint().let { if (it == Color.Unspecified) MaterialTheme.colorScheme.primary else it }
-        val fg = if (open) Color.White else if (g.dark) Color.White else Color(0xFF1C2A1E)
+        val probe = remember { GlassProbe() }
+        // Tulisan pil: putih di pil terbuka dan di kaca bening di atas latar gelap; di dalam kapsul ikut warna kapsul.
+        val fg = if (open) Color.White
+            else if (!compact) LocalContentColor.current
+            else if (g.dark || probe.lum in 0f..LIGHT_BEHIND) Color.White else Color(0xFF1C2A1E)
         val turn by animateFloatAsState(if (open) 180f else 0f, tween(220), label = "panah")
         Row(
             modifier
                 .height(40.dp)
                 .then(
                     if (open) Modifier.liquid(RoundedCornerShape(20.dp), slice = false, tint = tint, float = true)
-                    else if (compact) Modifier.liquid(RoundedCornerShape(20.dp), float = true)
+                    else if (compact) Modifier.liquid(RoundedCornerShape(20.dp), float = true, probe = probe)
                     else Modifier
                 )
                 .clip(RoundedCornerShape(20.dp))
@@ -7794,7 +7845,7 @@ private fun FeatureButton(icon: androidx.compose.ui.graphics.vector.ImageVector,
                 Modifier
                     .size(52.dp)
                     // Liquid Glass: kotak fitur berupa ubin kaca kecil yang berkilau di tepi.
-                    .then(if (lq) Modifier.liquid(RoundedCornerShape(16.dp), slice = false, fill = if (active) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.9f) else Color.White.copy(alpha = if (LocalGlass.current.dark) 0.1f else 0.55f)) else Modifier)
+                    .then(if (lq) Modifier.liquid(RoundedCornerShape(16.dp), slice = false, fill = if (active) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.9f) else Color.White.copy(alpha = if (MaterialTheme.colorScheme.onSurface == Color.White || LocalGlass.current.dark) 0.12f else 0.55f)) else Modifier)
                     .clip(RoundedCornerShape(16.dp))
                     .background(if (lq) Color.Transparent else if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)),
                 contentAlignment = Alignment.Center,
@@ -8041,7 +8092,9 @@ private fun PagesRail(c: EditorController, onDialog: (EditorDialog) -> Unit, mod
     val edge = with(LocalDensity.current) { 56.dp.toPx() }
     LaunchedEffect(reorder.dragKey) { reorder.autoScroll(state, edge) }
     val lq = LocalGlass.current.liquid
-    Column(if (lq) modifier.liquid(RoundedCornerShape(24.dp), float = true) else modifier.background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))) {
+    val probe = remember { GlassProbe() }
+    GlassInk(dark = lq && (LocalGlass.current.dark || probe.lum in 0f..LIGHT_BEHIND)) { _ ->
+    Column(if (lq) modifier.liquid(RoundedCornerShape(24.dp), float = true, probe = probe) else modifier.background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))) {
         LazyColumn(
             Modifier.weight(1f).onGloballyPositioned { reorder.listBounds = rectInRoot(it) },
             state = state,
@@ -8060,6 +8113,7 @@ private fun PagesRail(c: EditorController, onDialog: (EditorDialog) -> Unit, mod
             Spacer(Modifier.width(4.dp))
             Text("Halaman")
         }
+    }
     }
 }
 
@@ -8205,17 +8259,22 @@ private fun PhoneEditor(
     /** Warna meja di sekitar kertas: dipakai juga untuk bilah judul dan pil fitur, supaya latarnya menyatu. */
     desk: Color,
 ) {
+    val lq = LocalGlass.current.liquid
+    val topProbe = remember { GlassProbe() }
     Scaffold(
         topBar = {
-            if (!c.focusMode) Column {
+            // Liquid Glass: tombol bulat kaca; tulisan putih di atas latar gelap, gelap di atas latar terang.
+            if (!c.focusMode) GlassInk(dark = lq && (LocalGlass.current.dark || topProbe.lum in 0f..LIGHT_BEHIND)) { topInk ->
+            CompositionLocalProvider(LocalBubbleButtons provides lq) {
+            Column(Modifier.then(if (lq) Modifier.probeLum(topProbe) else Modifier)) {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali ke rak") }
+                    EdIconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali ke rak") }
                 },
                 title = {
                     Column(if (c.readMode) Modifier else Modifier.clickable(onClickLabel = "Ganti nama") { onDialog(EditorDialog.Rename) }) {
                         // Liquid Glass: tulisan putih di atas hutan diberi bayangan tipis supaya tetap terbaca di bagian yang terang.
-                        val shade = if (LocalGlass.current.liquid) androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.35f), androidx.compose.ui.geometry.Offset(0f, 2f), 8f) else null
+                        val shade = if (lq && topInk == Color.White) androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.35f), androidx.compose.ui.geometry.Offset(0f, 2f), 8f) else null
                         Text(c.title, style = MaterialTheme.typography.titleMedium.copy(shadow = shade), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
                             "Hlm ${c.index + 1} dari ${c.pages.size}",
@@ -8229,32 +8288,34 @@ private fun PhoneEditor(
                     // supaya judul catatan tidak terpotong.
                     SearchButton(c)
                     if (c.readMode) ReadModeButton(c)
-                    IconButton(onClick = { c.toggleFocus() }) {
+                    EdIconButton(onClick = { c.toggleFocus() }) {
                         Icon(Icons.Filled.Fullscreen, contentDescription = if (c.readMode) "Layar penuh untuk membaca" else "Layar penuh untuk menulis")
                     }
                     if (c.readMode) {
-                        IconButton(onClick = { onDialog(EditorDialog.Export) }) { Icon(Icons.Filled.Share, contentDescription = "Bagikan atau ekspor") }
+                        EdIconButton(onClick = { onDialog(EditorDialog.Export) }) { Icon(Icons.Filled.Share, contentDescription = "Bagikan atau ekspor") }
                     } else {
                         MoreMenu(c, onDialog, includePaper = true, includeRuler = false, phone = true)
                     }
                 },
-                colors = if (LocalGlass.current.liquid) TopAppBarDefaults.topAppBarColors(
-                    // Liquid Glass: bilah judul bening di atas hutan, tulisan dan ikon putih.
+                colors = if (lq) TopAppBarDefaults.topAppBarColors(
+                    // Liquid Glass: bilah judul bening di atas latar layar menulis.
                     containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent,
-                    titleContentColor = Color.White, navigationIconContentColor = Color.White, actionIconContentColor = Color.White,
+                    titleContentColor = topInk, navigationIconContentColor = topInk, actionIconContentColor = topInk,
                 ) else TopAppBarDefaults.topAppBarColors(containerColor = desk, scrolledContainerColor = desk),
             )
             if (c.editingText == null && !c.readMode) {
-                Column(Modifier.background(desk)) {
+                Column(Modifier.background(if (lq) Color.Transparent else desk)) {
                     // HP tegak: kelompok fitur berlipat; HP mendatar cukup lebar untuk satu baris.
                     FeatureBar(c, insert, onDialog, phone = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600)
                 }
             }
             }
+            }
+            }
         },
         bottomBar = { if (c.editingText == null && !c.focusMode && !c.readMode) PhoneDock(c, onOptions = { onSheet(EditorSheet.ToolOptions) }) },
         snackbarHost = { SnackbarHost(snackbar) },
-        containerColor = desk,
+        containerColor = if (lq) Color.Transparent else desk,
     ) { pad ->
         val editing = c.editingText != null
         SideSplit(c, side, Modifier.padding(pad).fillMaxSize().then(if (editing) Modifier.imePadding() else Modifier)) {
@@ -8276,8 +8337,13 @@ private fun PhoneEditor(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // Urungkan dan ulangi di dekat ibu jari.
-                GlassSurface(shape = RoundedCornerShape(50), tonalElevation = 3.dp, shadowElevation = glassShadow(4.dp), border = glassBorder()) {
+                // Urungkan dan ulangi di dekat ibu jari. Liquid Glass: dua tombol bulat kaca yang terpisah.
+                if (lq) Row {
+                    CompositionLocalProvider(LocalBubbleButtons provides true) {
+                        EdIconButton(onClick = { c.undo() }, enabled = c.canUndo) { Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Urungkan") }
+                        EdIconButton(onClick = { c.redo() }, enabled = c.canRedo) { Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = "Ulangi") }
+                    }
+                } else GlassSurface(shape = RoundedCornerShape(50), tonalElevation = 3.dp, shadowElevation = glassShadow(4.dp), border = glassBorder()) {
                     Row {
                         IconButton(onClick = { c.undo() }, enabled = c.canUndo) { Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Urungkan") }
                         IconButton(onClick = { c.redo() }, enabled = c.canRedo) { Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = "Ulangi") }
@@ -8287,6 +8353,31 @@ private fun PhoneEditor(
             }
         }
         }
+    }
+}
+
+/** Tombol ikon editor jadi gelembung kaca bulat (Liquid Glass, di bilah judul HP dan urungkan/ulangi). */
+private val LocalBubbleButtons = androidx.compose.runtime.compositionLocalOf { false }
+
+@Composable
+private fun EdIconButton(onClick: () -> Unit, enabled: Boolean = true, content: @Composable () -> Unit) {
+    val g = LocalGlass.current
+    if (!LocalBubbleButtons.current || !g.liquid) {
+        IconButton(onClick = onClick, enabled = enabled) { content() }
+        return
+    }
+    val probe = remember { GlassProbe() }
+    GlassInk(dark = g.dark || probe.lum in 0f..LIGHT_BEHIND) {
+        Box(
+            Modifier
+                .padding(horizontal = 3.dp)
+                .size(44.dp)
+                .liquid(CircleShape, float = true, probe = probe)
+                .clip(CircleShape)
+                .clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+                .graphicsLayer { alpha = if (enabled) 1f else 0.4f },
+            contentAlignment = Alignment.Center,
+        ) { content() }
     }
 }
 
@@ -8465,7 +8556,7 @@ private fun ToolOptions(c: EditorController, onCustom: () -> Unit, onCustomFill:
             Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) { EraserModeChoices(c) }
         }
         Text("Ketebalan · ${mmLabel(c.widthOf(c.styleTool))}", style = MaterialTheme.typography.labelLarge)
-        Row(verticalAlignment = Alignment.CenterVertically) { WidthChoices(c, withSlider = false); StabilizerChoice(c) }
+        Row(verticalAlignment = Alignment.CenterVertically) { WidthChoices(c, withSlider = false); StabilizerChoice(c); LineStyleChoice(c) }
         Slider(
             value = c.widthOf(c.styleTool),
             onValueChange = { c.setWidth(it) },
@@ -8604,7 +8695,7 @@ private fun FocusToolbar(c: EditorController, onDialog: (EditorDialog) -> Unit, 
                             } else {
                                 Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) { EraserModeChoices(c) }
                             }
-                            Row(verticalAlignment = Alignment.CenterVertically) { WidthChoices(c, withSlider = true); StabilizerChoice(c) }
+                            Row(verticalAlignment = Alignment.CenterVertically) { WidthChoices(c, withSlider = true); StabilizerChoice(c); LineStyleChoice(c) }
                         }
                     }
                 }
@@ -9200,6 +9291,53 @@ private fun StabilizerChoice(c: EditorController) {
     }
 }
 
+/**
+ * Gaya garis kuas yang sedang dipilih: Utuh, Putus-putus (potongan berujung bulat), atau Titik-titik, dengan panjang
+ * potongan dan jaraknya. Disimpan per kuas; hanya untuk kuas tulis.
+ */
+@Composable
+private fun LineStyleChoice(c: EditorController) {
+    val t = c.styleTool
+    if (!id.hananote.ink.InkRenderer.dashable(t)) return
+    val (dash, gap) = c.dashOf(t)
+    val style = when { dash <= 0f || gap <= 0f -> 0; dash <= 1.05f -> 2; else -> 1 }
+    var open by remember { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { open = true }, modifier = Modifier.semantics { contentDescription = "Gaya garis ${t.label}" }) {
+            Text(listOf("Garis utuh", "Putus-putus", "Titik-titik")[style], maxLines = 1, softWrap = false)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            Column(Modifier.width(300.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Gaya garis ${t.label}", style = MaterialTheme.typography.labelLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ToolChip(selected = style == 0, onClick = { c.setDash(t, 0f, 0f) }, label = { Text("Utuh") })
+                    ToolChip(selected = style == 1, onClick = { c.setDash(t, 3f, 1.6f) }, label = { Text("Putus-putus") })
+                    ToolChip(selected = style == 2, onClick = { c.setDash(t, 1f, 1.2f) }, label = { Text("Titik-titik") })
+                }
+                if (style == 1) {
+                    Text("Panjang potongan: ${"%.1f".format(dash)}× tebal", style = MaterialTheme.typography.bodyMedium)
+                    Slider(
+                        value = dash.coerceIn(1.5f, 10f), onValueChange = { c.setDash(t, (it * 2f).roundToInt() / 2f, gap) },
+                        valueRange = 1.5f..10f, modifier = Modifier.semantics { contentDescription = "Panjang potongan" },
+                    )
+                }
+                if (style != 0) {
+                    Text("Jarak: ${"%.1f".format(gap)}× tebal", style = MaterialTheme.typography.bodyMedium)
+                    Slider(
+                        value = gap.coerceIn(0.5f, 6f), onValueChange = { c.setDash(t, dash, (it * 2f).roundToInt() / 2f) },
+                        valueRange = 0.5f..6f, modifier = Modifier.semantics { contentDescription = "Jarak potongan" },
+                    )
+                }
+                Text(
+                    "Berlaku untuk goresan baru dengan kuas ini. Ujung tiap potongan membulat. Ikut tersimpan dan ikut di ekspor.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
 /** Contoh garis dengan alat, warna, dan ketebalan yang sedang dipilih. */
 @Composable
 private fun StrokePreview(c: EditorController, modifier: Modifier) {
@@ -9249,6 +9387,42 @@ private fun StrokePreview(c: EditorController, modifier: Modifier) {
 
 @Composable
 private fun PagePill(c: EditorController, modifier: Modifier, onPages: (() -> Unit)?) {
+    val lq = LocalGlass.current.liquid
+    // Liquid Glass: pil halaman kaca, lalu tombol + halaman sebagai gelembung hijau terpisah di kanannya.
+    if (lq) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        GlassSurface(shape = RoundedCornerShape(50)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { c.turnPage(-1) }, enabled = c.index > 0) {
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Halaman sebelumnya")
+                }
+                Text(
+                    "${c.index + 1} / ${c.pages.size}",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .then(if (onPages != null) Modifier.clickable(onClickLabel = "Daftar halaman", onClick = onPages) else Modifier)
+                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                )
+                IconButton(onClick = { c.turnPage(1) }, enabled = c.index < c.pages.lastIndex) {
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Halaman berikutnya")
+                }
+            }
+        }
+        if (!c.readMode) {
+            val tint = glassTint().let { if (it == Color.Unspecified) MaterialTheme.colorScheme.primary else it }
+            Box(
+                Modifier.size(48.dp).liquid(CircleShape, slice = false, tint = tint, float = true).clip(CircleShape)
+                    .clickable(onClickLabel = "Tambah halaman", role = androidx.compose.ui.semantics.Role.Button) { c.addPage() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Filled.Add, contentDescription = "Tambah halaman", tint = Color.White, modifier = Modifier.size(26.dp))
+            }
+        }
+    }
+    return
+    }
     GlassSurface(modifier, shape = RoundedCornerShape(50), tonalElevation = 3.dp, shadowElevation = glassShadow(4.dp), border = glassBorder()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { c.turnPage(-1) }, enabled = c.index > 0) {
@@ -9277,7 +9451,7 @@ private fun PagePill(c: EditorController, modifier: Modifier, onPages: (() -> Un
 /** Tombol Mode baca di bilah atas: buku terbuka, menyala saat aktif. */
 @Composable
 private fun ReadModeButton(c: EditorController) {
-    IconButton(onClick = { c.toggleReadMode() }) {
+    EdIconButton(onClick = { c.toggleReadMode() }) {
         Icon(
             Icons.AutoMirrored.Filled.MenuBook,
             contentDescription = if (c.readMode) "Keluar dari mode baca" else "Mode baca (hanya membaca)",
@@ -9289,7 +9463,7 @@ private fun ReadModeButton(c: EditorController) {
 /** Tombol cari di catatan (buka/tutup kolom cari). */
 @Composable
 private fun SearchButton(c: EditorController) {
-    IconButton(onClick = { if (c.searchOpen) c.closeSearch() else c.openSearch() }) {
+    EdIconButton(onClick = { if (c.searchOpen) c.closeSearch() else c.openSearch() }) {
         Icon(
             Icons.Filled.Search,
             contentDescription = if (c.searchOpen) "Tutup pencarian" else "Cari di catatan",
@@ -9790,7 +9964,7 @@ private fun MoreMenu(
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Pilihan lain") }
+        EdIconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Pilihan lain") }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             if (phone) {
                 // Di HP tombol-tombol ini tidak muat di bilah atas.
@@ -9917,7 +10091,17 @@ private fun MoreMenu(
 }
 
 @Composable
-private fun PaperDialog(c: EditorController, onDismiss: () -> Unit) {
+private fun PaperDialog(c: EditorController, repo: id.hananote.data.Repository, onDismiss: () -> Unit) {
+    var writePicker by remember { mutableStateOf(false) }
+    if (writePicker) {
+        val cur by repo.writeBackdrop.collectAsState()
+        BackdropPickerDialog(repo, "Latar layar menulis", cur, inheritLabel = null, onDismiss = { writePicker = false }, forest = true) { spec ->
+            val old = cur
+            repo.setWriteBackdrop(spec)
+            id.hananote.data.Backdrop.imageOf(old).takeIf { it.isNotBlank() && it != id.hananote.data.Backdrop.imageOf(spec) }?.let { repo.dropUnusedCover(it) }
+            writePicker = false
+        }
+    }
     var paper by remember { mutableStateOf(PaperChoice.fromPage(c.page.width, c.page.height)) }
     var template by remember { mutableStateOf(c.page.template) }
     var color by remember { mutableStateOf(c.page.paperColor) }
@@ -9959,6 +10143,7 @@ private fun PaperDialog(c: EditorController, onDismiss: () -> Unit) {
                     ToolChip(selected = !toAll, onClick = { toAll = false }, label = { Text("Halaman ini") })
                     ToolChip(selected = toAll, onClick = { toAll = true }, label = { Text("Semua halaman") })
                 }
+                PaperShapeOptions(repo, onWriteBackdrop = { writePicker = true })
             }
         },
         confirmButton = {
@@ -12029,4 +12214,123 @@ private fun NoteNavButtons(c: EditorController, onDialog: (EditorDialog) -> Unit
     IconButton(onClick = { onDialog(EditorDialog.Outline()) }) {
         Icon(Icons.AutoMirrored.Filled.Toc, contentDescription = "Daftar isi", tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+
+// ---------------- latar layar menulis ----------------
+
+private const val DESK_LIGHT = 0xFFE4E5EA.toInt()
+private const val DESK_DARK = 0xFF0E0F12.toInt()
+
+/** Latar layar menulis: bawaan meja abu-abu, atau latar pilihan (warna, gradasi, gambar, hutan). */
+@Composable
+private fun WriteBackdrop(repo: id.hananote.data.Repository, b: id.hananote.data.Backdrop, dark: Boolean, modifier: Modifier) {
+    if (b.kind == id.hananote.data.Backdrop.Kind.DEFAULT) {
+        Box(modifier.background(Color(if (dark) DESK_DARK else DESK_LIGHT)))
+    } else {
+        BackdropLayer(repo, b.encode(), modifier)
+    }
+}
+
+/** Gambar latar layar menulis ke kanvas [c] (untuk kaca buram di editor), sama dengan yang tampil di layar. */
+private fun paintWriteBackdrop(c: android.graphics.Canvas, w: Float, h: Float, b: id.hananote.data.Backdrop, dark: Boolean, img: android.graphics.Bitmap?) {
+    val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
+    val bg = if (dark) 0xFF121317.toInt() else 0xFFF4F5F7.toInt()
+    when (b.kind) {
+        id.hananote.data.Backdrop.Kind.COLOR -> c.drawColor(b.color)
+        id.hananote.data.Backdrop.Kind.GRADIENT -> {
+            val cs = id.hananote.data.Backdrop.GRADIENTS.getOrNull(b.gradient)?.second ?: listOf(DESK_LIGHT, DESK_LIGHT)
+            p.shader = android.graphics.LinearGradient(0f, 0f, w, h, cs.toIntArray(), null, android.graphics.Shader.TileMode.CLAMP)
+            c.drawRect(0f, 0f, w, h, p)
+            p.shader = null
+        }
+        id.hananote.data.Backdrop.Kind.IMAGE -> {
+            c.drawColor(bg)
+            if (img != null) {
+                // Sama dengan ContentScale.Crop: penuhi kotak, potong yang lebih.
+                val k = maxOf(w / img.width, h / img.height)
+                val dw = img.width * k; val dh = img.height * k
+                c.drawBitmap(img, null, android.graphics.RectF((w - dw) / 2f, (h - dh) / 2f, (w + dw) / 2f, (h + dh) / 2f), p)
+            }
+        }
+        else -> c.drawColor(if (dark) DESK_DARK else DESK_LIGHT)
+    }
+    val dim = when (b.kind) {
+        id.hananote.data.Backdrop.Kind.IMAGE -> b.dim / 100f
+        id.hananote.data.Backdrop.Kind.COLOR, id.hananote.data.Backdrop.Kind.GRADIENT -> if (dark) 0.62f else 0f
+        else -> 0f
+    }
+    if (dim > 0f) c.drawColor(((dim * 255).toInt().coerceIn(0, 255) shl 24) or (bg and 0xFFFFFF))
+}
+
+/** Latar buram untuk kaca di editor, dibuat sekali per latar dan ukuran layar (di latar, bukan saat menulis). */
+@Composable
+private fun rememberWriteGlass(
+    repo: id.hananote.data.Repository, b: id.hananote.data.Backdrop, dark: Boolean, size: androidx.compose.ui.unit.IntSize, enabled: Boolean,
+): id.hananote.ui.theme.LiquidBackdrop? {
+    val blurPx = LocalGlass.current.blur * LocalDensity.current.density
+    val state = androidx.compose.runtime.produceState<id.hananote.ui.theme.LiquidBackdrop?>(null, b, dark, size, blurPx, enabled) {
+        value = if (!enabled || size.width <= 0 || size.height <= 0) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            runCatching {
+                val img = if (b.kind == id.hananote.data.Backdrop.Kind.IMAGE) repo.coverFile(b.image)?.takeIf { it.exists() }?.let { f ->
+                    val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    android.graphics.BitmapFactory.decodeFile(f.path, o)
+                    var sample = 1
+                    while (maxOf(o.outWidth, o.outHeight) / (sample * 2) >= 1024) sample *= 2
+                    android.graphics.BitmapFactory.decodeFile(f.path, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample })
+                } else null
+                id.hananote.ui.theme.LiquidScene.buildWith(size.width, size.height, blurPx) { c, w, h -> paintWriteBackdrop(c, w, h, b, dark, img) }
+                    .also { img?.recycle() }
+            }.getOrNull()
+        }
+    }
+    return state.value
+}
+
+/**
+ * Bentuk kertas di layar untuk semua catatan: sudut kotak atau bulat (dengan lengkungannya), ring di tepi kiri, pita
+ * pembatas, dan kertas bening; plus latar layar menulis. Hanya tampilan: ekspor PDF dan gambar tetap kertas biasa.
+ */
+@Composable
+private fun PaperShapeOptions(repo: id.hananote.data.Repository, onWriteBackdrop: () -> Unit) {
+    val t by repo.theme.collectAsState()
+    fun set(f: (id.hananote.data.ThemeSettings) -> id.hananote.data.ThemeSettings) = repo.setTheme(f(repo.theme.value))
+    HorizontalDivider()
+    Text("Bentuk kertas (semua catatan)", style = MaterialTheme.typography.labelLarge)
+    val round = t.cornerPct > 0
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ToolChip(selected = !round, onClick = { set { it.copy(paperCorner = 0) } }, label = { Text("Sudut kotak") })
+        ToolChip(selected = round, onClick = { set { it.copy(paperCorner = if (round) it.cornerPct else 40) } }, label = { Text("Sudut bulat") })
+    }
+    if (round) {
+        Text("Lengkungan sudut: ${t.cornerPct}%", style = MaterialTheme.typography.bodyMedium)
+        Slider(
+            value = t.cornerPct.toFloat(),
+            onValueChange = { v -> set { it.copy(paperCorner = v.roundToInt().coerceIn(5, 100)) } },
+            valueRange = 5f..100f,
+            modifier = Modifier.semantics { contentDescription = "Lengkungan sudut kertas" },
+        )
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Ring di tepi kiri", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Switch(checked = t.ringsOn, onCheckedChange = { on -> set { it.copy(paperRings = if (on) 1 else 0) } }, modifier = Modifier.semantics { contentDescription = "Ring di tepi kiri" })
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Pita pembatas", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Switch(checked = t.ribbonOn, onCheckedChange = { on -> set { it.copy(paperRibbon = if (on) 1 else 0) } }, modifier = Modifier.semantics { contentDescription = "Pita pembatas" })
+    }
+    Text("Kertas bening: ${t.paperClear}%", style = MaterialTheme.typography.bodyMedium)
+    Slider(
+        value = t.paperClear.toFloat(),
+        onValueChange = { v -> set { it.copy(paperClear = v.roundToInt().coerceIn(0, 30)) } },
+        valueRange = 0f..30f,
+        modifier = Modifier.semantics { contentDescription = "Kertas bening" },
+    )
+    Text(
+        "Kertas bening: kertas sedikit tembus pandang sehingga latar terlihat samar; tulisan tidak ikut tembus. " +
+            "Bentuk kertas, ring, dan pita hanya di layar; ekspor PDF dan gambar tetap kertas biasa.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    OutlinedButton(onClick = onWriteBackdrop) { Text("Latar layar menulis…") }
 }

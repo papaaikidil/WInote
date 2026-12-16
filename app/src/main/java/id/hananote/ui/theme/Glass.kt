@@ -31,6 +31,10 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.positionOnScreen
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 /**
  * Gaya kaca yang ringan: panel setengah bening, tepi berkilau, latar gradasi diam.
@@ -292,12 +296,17 @@ fun Modifier.liquid(
     fill: Color = Color.Unspecified,
     tint: Color = Color.Unspecified,
     float: Boolean = false,
+    probe: GlassProbe? = null,
 ): Modifier {
     val g = LocalGlass.current
     if (!g.liquid) return this
     val back = LocalLiquidBackdrop.current
     val origin = LocalLiquidOrigin.current
     val pos = remember { mutableStateOf(Offset.Zero) }
+    // Terang latar di balik kaca (0..1, -1 = belum diukur): kaca di atas latar gelap dibuat bening, di atas latar
+    // terang dibuat kaca susu, supaya tulisan selalu terbaca apa pun latarnya.
+    val ownProbe = remember { GlassProbe() }
+    val lum = probe ?: ownProbe
     // Kaca berwarna tetap pekat warnanya; slider Bening hanya sedikit menipiskannya.
     val ta = if (g.reduce) 0.96f else (0.9f - g.clear.coerceIn(0, Glass.MAX_CLEAR) * 0.004f).coerceIn(0.6f, 0.92f)
     val fillBrush: Brush = when {
@@ -305,20 +314,39 @@ fun Modifier.liquid(
             listOf(tintTop(tint).copy(alpha = ta), tint.copy(alpha = (ta - 0.06f).coerceAtLeast(0.5f))),
         )
         fill != Color.Unspecified -> androidx.compose.ui.graphics.SolidColor(fill)
-        g.dark -> Brush.linearGradient(listOf(Color(0xFF243A29).copy(alpha = g.liquidFill), Color(0xFF16261B).copy(alpha = g.liquidFill)))
-        else -> Brush.linearGradient(
-            listOf(Color.White.copy(alpha = (g.liquidFill + 0.14f).coerceAtMost(0.97f)), Color(0xFFF7FAF2).copy(alpha = g.liquidFill)),
-        )
+        else -> null
     }
+    // Kaca bening (seperti referensi): tipis keputihan, sedikit menggelapkan supaya tulisan putih menonjol.
+    val clearK = if (g.reduce) 1f else (1.25f - g.clear.coerceIn(0, Glass.MAX_CLEAR) / 100f).coerceIn(0.6f, 1.25f)
+    val clearBrush: Brush = if (g.reduce) androidx.compose.ui.graphics.SolidColor((if (g.dark) Color(0xFF16261B) else Color(0xFF2B3A2E)).copy(alpha = 0.92f))
+        else Brush.linearGradient(
+            listOf(Color.White.copy(alpha = 0.20f * clearK), Color.White.copy(alpha = 0.07f * clearK), Color(0xFF0E1A10).copy(alpha = 0.10f * clearK)),
+        )
+    val milkyBrush: Brush = Brush.linearGradient(
+        listOf(Color.White.copy(alpha = (g.liquidFill + 0.14f).coerceAtMost(0.97f)), Color(0xFFF7FAF2).copy(alpha = g.liquidFill)),
+    )
     val shine = g.shine.coerceIn(0f, 1f)
     val useSlice = slice && !g.reduce
     val refract = if (useSlice && !g.reduce) g.refract.coerceIn(0, 5) else 0
     return this
-        .onGloballyPositioned { pos.value = it.positionInRoot() - origin() }
+        .onGloballyPositioned {
+            val p = it.positionOnScreen() - origin()
+            pos.value = p
+            val b = back
+            if (b != null) lum.lum = sampleLum(b, p, it.size.width.toFloat(), it.size.height.toFloat())
+        }
         .drawWithCache {
             val outline = shape.createOutline(size, layoutDirection, this)
             val path = Path().apply { addOutline(outline) }
             val sw = 1.dp.toPx()
+            // Cahaya di bagian dalam tepi (kaca tebal): dua garis tepi lebar yang hanya separuh dalamnya terlihat.
+            val glowA = Color.White.copy(alpha = (if (g.dark) 0.06f else 0.10f) * shine)
+            val glowB = Color.White.copy(alpha = (if (g.dark) 0.10f else 0.18f) * shine)
+            val bottom = Brush.verticalGradient(
+                0.72f to Color.White.copy(alpha = 0f),
+                1f to Color.White.copy(alpha = (if (g.dark) 0.06f else 0.16f) * shine),
+                endY = size.height.coerceAtLeast(1f),
+            )
             val top = Brush.verticalGradient(
                 0f to Color.White.copy(alpha = (if (g.dark) 0.16f else 0.55f) * shine),
                 0.4f to Color.White.copy(alpha = 0f),
@@ -369,14 +397,58 @@ fun Modifier.liquid(
                             n.restore()
                         }
                     }
-                    drawRect(fillBrush)
+                    // Isi: warna pilihan, kaca berwarna, atau otomatis (bening di atas latar gelap, susu di atas latar terang).
+                    val brush = fillBrush ?: if (g.dark || (lum.lum in 0f..LIGHT_BEHIND)) clearBrush else milkyBrush
+                    drawRect(brush)
                     drawRect(top)
+                    drawRect(bottom)
+                    if (shine > 0f) {
+                        drawPath(path, glowA, style = Stroke(sw * 9f))
+                        drawPath(path, glowB, style = Stroke(sw * 3.5f))
+                    }
                 }
                 drawContent()
-                if (shine > 0f) drawPath(path, rim, style = Stroke(sw * 1.3f))
+                if (shine > 0f) drawPath(path, rim, style = Stroke(sw * 1.7f))
             }
         }
 }
+
+/** Hanya mengukur terang latar di balik komponen ini (tanpa menggambar kaca), mis. untuk warna tulisan bilah judul. */
+@Composable
+fun Modifier.probeLum(probe: GlassProbe): Modifier {
+    val back = LocalLiquidBackdrop.current ?: return this
+    val origin = LocalLiquidOrigin.current
+    return onGloballyPositioned {
+        probe.lum = sampleLum(back, it.positionOnScreen() - origin(), it.size.width.toFloat(), it.size.height.toFloat())
+    }
+}
+
+/** Batas terang latar: di atasnya kaca jadi kaca susu bertulisan gelap. */
+const val LIGHT_BEHIND = 0.62f
+
+/** Hasil ukur terang latar di balik sebuah kaca (diisi oleh [liquid]); -1 = belum diukur. */
+class GlassProbe {
+    var lum by androidx.compose.runtime.mutableFloatStateOf(-1f)
+}
+
+/** Rata-rata terang latar buram di kotak ([x], [y], [w], [h]) layar: beberapa titik saja, jadi murah. */
+private fun sampleLum(b: LiquidBackdrop, x: Float, y: Float, w: Float, h: Float): Float = runCatching {
+    val img = b.soft ?: b.sharp
+    val sx = img.width.toFloat() / b.rootW.coerceAtLeast(1)
+    val sy = img.height.toFloat() / b.rootH.coerceAtLeast(1)
+    var sum = 0f
+    var n = 0
+    for (i in 0..4) for (j in 0..2) {
+        val px = ((x + w * (0.1f + 0.2f * i)) * sx).toInt().coerceIn(0, img.width - 1)
+        val py = ((y + h * (0.2f + 0.3f * j)) * sy).toInt().coerceIn(0, img.height - 1)
+        val c = img.getPixel(px, py)
+        sum += (0.2126f * ((c shr 16) and 255) + 0.7152f * ((c shr 8) and 255) + 0.0722f * (c and 255)) / 255f
+        n++
+    }
+    sum / n
+}.getOrDefault(-1f)
+
+private fun sampleLum(b: LiquidBackdrop, p: Offset, w: Float, h: Float) = sampleLum(b, p.x, p.y, w, h)
 
 /**
  * Lensa di pinggir kaca (Android 13 ke atas): di dekat tepi, latar ditarik ke dalam dan sedikit dipisah warnanya
@@ -487,6 +559,44 @@ fun GlassSurface(
     }
     val custom = color != MaterialTheme.colorScheme.surface
     val fill = if (custom) color.copy(alpha = (color.alpha * 0.85f).coerceAtMost(0.85f)) else Color.Unspecified
+    val probe = remember { GlassProbe() }
     // Bilah dan panel bersudut bulat melayang dengan bayangan lembut; bilah persegi menempel di tepi layar.
-    Surface(modifier.liquid(shape, fill = fill, float = shape != RectangleShape), shape, Color.Transparent, contentColor, 0.dp, 0.dp, null, content)
+    val m = modifier.liquid(shape, fill = fill, float = shape != RectangleShape, probe = probe)
+    if (custom) {
+        Surface(m, shape, Color.Transparent, contentColor, 0.dp, 0.dp, null, content)
+        return
+    }
+    // Kaca bening di atas latar gelap: tulisan dan ikon di dalamnya jadi putih (warna tema di-dalam-kan sementara).
+    GlassInk(dark = g.dark || probe.lum in 0f..LIGHT_BEHIND) { ink ->
+        Surface(m, shape, Color.Transparent, ink, 0.dp, 0.dp, null, content)
+    }
 }
+
+/**
+ * Warna tulisan di atas kaca: [dark] = latar di belakangnya gelap, jadi tulisan, ikon, dan garis bantu tema dibuat
+ * terang; selain itu warna tema biasa.
+ */
+@Composable
+fun GlassInk(dark: Boolean, content: @Composable (Color) -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    // Warna dasar tema aplikasi (bukan warna kaca di luarnya), supaya kaca di dalam kaca tetap benar.
+    val base = LocalBaseScheme.current ?: cs
+    val light = dark && !LocalGlass.current.dark
+    val ink = if (light) Color.White else base.onSurface
+    // Susunannya selalu sama (tema lalu warna isi), jadi isi panel tidak dibuat ulang saat tulisannya berganti warna.
+    MaterialTheme(
+        colorScheme = if (light) cs.copy(
+            onSurface = ink, onSurfaceVariant = ink.copy(alpha = 0.8f), onBackground = ink,
+            outline = ink.copy(alpha = 0.45f), outlineVariant = ink.copy(alpha = 0.22f),
+            surfaceVariant = Color.White.copy(alpha = 0.14f),
+        ) else cs.copy(
+            onSurface = base.onSurface, onSurfaceVariant = base.onSurfaceVariant, onBackground = base.onBackground,
+            outline = base.outline, outlineVariant = base.outlineVariant, surfaceVariant = base.surfaceVariant,
+        ),
+    ) {
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides ink) { content(ink) }
+    }
+}
+
+/** Warna tema aplikasi yang asli (diisi HanaTheme), untuk mengembalikan warna tulisan di dalam kaca bersarang. */
+val LocalBaseScheme = staticCompositionLocalOf<androidx.compose.material3.ColorScheme?> { null }

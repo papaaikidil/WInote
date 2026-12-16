@@ -112,6 +112,10 @@ class Repository private constructor(context: Context) {
         liquidTint = prefs.getString("theme_liquid_tint", "DAUN") ?: "DAUN",
         liquidRefract = prefs.getInt("theme_liquid_refract", 2).coerceIn(0, 5),
         liquidSaver = prefs.getBoolean("theme_liquid_saver", true),
+        paperCorner = prefs.getInt("kertas_sudut", -1).coerceIn(-1, 100),
+        paperRings = prefs.getInt("kertas_ring", -1).coerceIn(-1, 1),
+        paperRibbon = prefs.getInt("kertas_pita", -1).coerceIn(-1, 1),
+        paperClear = prefs.getInt("kertas_bening", 0).coerceIn(0, 30),
     )
 
     private val _theme = MutableStateFlow(loadTheme())
@@ -205,6 +209,10 @@ class Repository private constructor(context: Context) {
             .putString("theme_liquid_tint", t.liquidTint)
             .putInt("theme_liquid_refract", t.liquidRefract)
             .putBoolean("theme_liquid_saver", t.liquidSaver)
+            .putInt("kertas_sudut", t.paperCorner)
+            .putInt("kertas_ring", t.paperRings)
+            .putInt("kertas_pita", t.paperRibbon)
+            .putInt("kertas_bening", t.paperClear)
             .apply()
     }
 
@@ -425,6 +433,7 @@ class Repository private constructor(context: Context) {
         _books.value.forEach { used.add(it.head); used.add(it.headOrig) }
         _trashBooks.value.forEach { used.add(it.book.head); used.add(it.book.headOrig) }
         used.add(Backdrop.imageOf(prefs.getString("latar_rak", "")))
+        used.add(Backdrop.imageOf(prefs.getString("latar_tulis", "")))
         val old = System.currentTimeMillis() - 60 * 60 * 1000L
         coversDir.listFiles()?.forEach { f ->
             // Yang baru dipilih (dialog masih terbuka) dibiarkan dulu.
@@ -436,7 +445,8 @@ class Repository private constructor(context: Context) {
     fun dropUnusedCover(name: String) = synchronized(lock) {
         if (name.isBlank() || _books.value.any { it.cover == name || Backdrop.imageOf(it.backdrop) == name } ||
             _trashBooks.value.any { it.book.cover == name || Backdrop.imageOf(it.book.backdrop) == name } ||
-            Backdrop.imageOf(prefs.getString("latar_rak", "")) == name
+            Backdrop.imageOf(prefs.getString("latar_rak", "")) == name ||
+            Backdrop.imageOf(prefs.getString("latar_tulis", "")) == name
         ) return@synchronized
         coverFile(name)?.delete()
     }
@@ -498,6 +508,14 @@ class Repository private constructor(context: Context) {
     /** Latar rak (layar utama) di perangkat ini. */
     val shelfBackdrop = MutableStateFlow(prefs.getString("latar_rak", "").orEmpty())
 
+    /** Latar layar menulis (di sekitar kertas), satu untuk semua catatan; "" = meja abu-abu bawaan. */
+    val writeBackdrop = MutableStateFlow(prefs.getString("latar_tulis", "").orEmpty())
+
+    fun setWriteBackdrop(spec: String) {
+        prefs.edit().putString("latar_tulis", spec).apply()
+        writeBackdrop.value = spec
+    }
+
     fun setShelfBackdrop(spec: String) {
         prefs.edit().putString("latar_rak", spec).apply()
         shelfBackdrop.value = spec
@@ -509,7 +527,8 @@ class Repository private constructor(context: Context) {
     private val designKeys = listOf(
         "theme_accent", "theme_mode", "theme_serif", "theme_glass", "theme_glass_clear", "theme_custom_accent",
         "theme_liquid", "theme_liquid_blur", "theme_liquid_shine", "theme_liquid_tint", "theme_liquid_refract",
-        "latar_rak", "kepala_beranda", "kepala_potong", "sapaan", "sapaan_bawah", "rak_daftar", STICKER_THEMES,
+        "kertas_sudut", "kertas_ring", "kertas_pita", "kertas_bening",
+        "latar_rak", "latar_tulis", "kepala_beranda", "kepala_potong", "sapaan", "sapaan_bawah", "rak_daftar", STICKER_THEMES,
     ) + TEXT_COLOR_KEYS + TEXT_FONT_KEYS + TEXT_SIZE_KEYS
 
     /** Warna tulisan di beranda dan daftar catatan (kunci → ARGB; tidak ada atau 0 = bawaan tema). */
@@ -692,6 +711,7 @@ class Repository private constructor(context: Context) {
         textFonts.value = loadTextFonts()
         textSizes.value = loadTextSizes()
         shelfBackdrop.value = prefs.getString("latar_rak", "").orEmpty()
+        writeBackdrop.value = prefs.getString("latar_tulis", "").orEmpty()
         _stickerThemes.value = loadStickerThemes()
         designVersion.value = designVersion.value + 1
     }
@@ -2477,6 +2497,7 @@ object PageIO {
             writeAudioMarks(out, content)
             writeWraps(out, content)
             writeBubbles(out, content)
+            writeDashes(out, content)
         }
         if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
     }
@@ -2535,6 +2556,26 @@ object PageIO {
         repeat(n) {
             val i = inp.readInt(); val f = inp.readInt(); val e = inp.readFloat()
             strokes.getOrNull(i)?.let { it.fill = f; it.edge = if (e.isFinite()) e.coerceIn(0f, 40f) else 3f }
+        }
+    }
+
+    /** Goresan putus-putus ("DSH1"): panjang potongan dan jarak; paling akhir, versi lama berhenti sebelum bagian ini. */
+    private const val DASHES = 0x44534831
+
+    private fun writeDashes(out: DataOutputStream, content: PageContent) {
+        val n = content.strokes.count { it.dash > 0f && it.gap > 0f }
+        if (n == 0) return
+        out.writeInt(DASHES)
+        out.writeInt(n)
+        content.strokes.forEachIndexed { i, s -> if (s.dash > 0f && s.gap > 0f) { out.writeInt(i); out.writeFloat(s.dash); out.writeFloat(s.gap) } }
+    }
+
+    private fun readDashesBody(inp: DataInputStream, strokes: List<Stroke>) {
+        val n = inp.readInt()
+        if (n < 0 || n > 10_000_000) return
+        repeat(n) {
+            val i = inp.readInt(); val d = inp.readFloat(); val g = inp.readFloat()
+            if (d.isFinite() && g.isFinite()) strokes.getOrNull(i)?.let { it.dash = d.coerceIn(0f, 20f); it.gap = g.coerceIn(0f, 20f) }
         }
     }
 
@@ -2613,6 +2654,7 @@ object PageIO {
                 AUDS -> if (runCatching { readAudioBody(inp, strokes) }.isFailure) return
                 WRAPS -> if (runCatching { readWrapsBody(inp, items) }.isFailure) return
                 BUBBLES -> if (runCatching { readBubblesBody(inp, strokes) }.isFailure) return
+                DASHES -> if (runCatching { readDashesBody(inp, strokes) }.isFailure) return
                 else -> return
             }
             marker = try { inp.readInt() } catch (_: java.io.EOFException) { return }
