@@ -3,6 +3,7 @@
 package id.hananote.ui
 
 import id.hananote.ui.theme.Glass
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.ui.layout.onSizeChanged
@@ -1525,6 +1526,12 @@ private fun SearchScreen(repo: Repository, onClose: () -> Unit, onOpen: (SearchH
         hits = withContext(Dispatchers.IO) { runCatching { repo.search(q) }.getOrDefault(emptyList()) }
         searched = true
     }
+    // Latar sama dengan beranda (latar rak); tanpa latar rak: latar tema (hutan di Liquid Glass).
+    val shelfBg by repo.shelfBackdrop.collectAsState()
+    val customBg = Backdrop.parse(shelfBg).kind != Backdrop.Kind.DEFAULT
+    val lq = LocalGlass.current.liquid
+    Box(Modifier.fillMaxSize()) {
+    if (customBg) BackdropLayer(repo, shelfBg, Modifier.matchParentSize())
     Scaffold(
         topBar = {
             TopAppBar(
@@ -1532,24 +1539,34 @@ private fun SearchScreen(repo: Repository, onClose: () -> Unit, onOpen: (SearchH
                     IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Tutup pencarian") }
                 },
                 title = {
+                    val wideBar = wideScreen()
                     OutlinedTextField(
                         value = query,
                         onValueChange = { query = it },
-                        placeholder = { Text("Cari judul, teks, atau tulisan tangan") },
+                        // HP: petunjuk pendek supaya tidak terpotong; tablet cukup lebar untuk petunjuk lengkap.
+                        placeholder = { Text(if (wideBar) "Cari judul, teks, atau tulisan tangan" else "Cari catatan…", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         singleLine = true,
+                        // Liquid Glass: kolom cari berupa pil kaca (tanpa garis kotak).
+                        shape = if (lq) RoundedCornerShape(28.dp) else OutlinedTextFieldDefaults.shape,
+                        colors = if (lq) OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Color.Transparent, unfocusedBorderColor = Color.Transparent,
+                            focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
+                        ) else OutlinedTextFieldDefaults.colors(),
                         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                         trailingIcon = {
                             if (query.isNotEmpty()) {
                                 IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, contentDescription = "Hapus") }
                             }
                         },
-                        modifier = Modifier.fillMaxWidth().padding(end = 12.dp).focusRequester(focus),
+                        modifier = Modifier.fillMaxWidth().padding(end = 12.dp)
+                            .then(if (lq) Modifier.liquid(RoundedCornerShape(28.dp), slice = false, float = true) else Modifier)
+                            .focusRequester(focus),
                     )
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = if (customBg) Color.Transparent else MaterialTheme.colorScheme.background),
             )
         },
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = if (customBg) Color.Transparent else MaterialTheme.colorScheme.background,
     ) { pad ->
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -1581,6 +1598,7 @@ private fun SearchScreen(repo: Repository, onClose: () -> Unit, onOpen: (SearchH
             }
             items(hits.size) { i -> SearchRow(hits[i], onOpen) }
         }
+    }
     }
 }
 

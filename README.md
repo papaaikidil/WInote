@@ -2168,6 +2168,11 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 
 - **Isi gelembung bisa transparan**: penggeser "Isi terlihat" (0–100%) di panel ketebalan kuas Gelembung. Di 0% isinya bening dan hanya garis luarnya yang tampak; bagian dalam benar-benar berlubang, jadi kertas dan tulisan di bawahnya terlihat. Warna isi bisa dipilih tanpa mengubah tingkat keterlihatannya.
 
+## Perubahan 0.1.226
+
+- Layar cari kini memakai latar yang sama dengan beranda (Latar rak); bila latar rak bawaan, tetap latar tema (hutan di Liquid Glass).
+- Kolom cari di Liquid Glass berupa pil kaca tanpa garis kotak; di HP petunjuknya dipendekkan jadi "Cari catatan…" supaya tidak terpotong.
+
 ## Perubahan 0.1.225
 
 - Tombol kaca di kepala beranda dan isi buku (tombol pintas, tombol cari, tombol bulat) tidak lagi berkedip saat daftar digulir. Penyebabnya: kaca otomatis berganti antara kaca bening dan kaca susu setiap kali terang latar di belakangnya melewati batas. Sekarang kaca di atas foto kepala memakai satu gaya tetap, dan kaca lain baru berganti bila latarnya jelas lebih terang atau lebih gelap (ada jeda), serta tidak menggambar ulang isinya setiap kali bergeser.
