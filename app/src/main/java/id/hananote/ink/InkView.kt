@@ -163,14 +163,17 @@ class InkView(context: Context) : View(context) {
             if (field != value) { field = value; invalidate() }
         }
     var deskColor: Int = 0xFFE6E7EB.toInt()
+        set(value) {
+            if (field != value) { field = value; invalidateViewCache() }
+        }
 
     // ---- bentuk kertas di layar (hiasan layar saja; ekspor PDF/gambar tetap kertas biasa) ----
     /** Jari-jari sudut kertas sebagai pecahan sisi terpendek halaman (0 = kotak). */
     var paperCorner = 0f
-        set(v) { if (field != v) { field = v; invalidateCache() } }
+        set(v) { if (field != v) { field = v; invalidateViewCache() } }
     /** Kertas bening 0..30 %: kertas (bukan tulisan) sedikit tembus pandang. */
     var paperClear = 0
-        set(v) { if (field != v) { field = v; invalidateCache() } }
+        set(v) { if (field != v) { field = v; invalidateViewCache() } }
     /** Lubang ring di tepi kiri kertas. */
     var paperRings = false
         set(v) { if (field != v) { field = v; invalidate() } }
@@ -179,9 +182,6 @@ class InkView(context: Context) : View(context) {
         set(v) { if (field != v) { field = v; invalidate() } }
     var ribbonColor = 0xFF5E9B46.toInt()
         set(v) { if (field != v) { field = v; invalidate() } }
-        set(value) {
-            if (field != value) { field = value; invalidateViewCache() }
-        }
     var inputMode: InputMode = InputMode.INK
         set(value) {
             if (field != value) {
