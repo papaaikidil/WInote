@@ -7803,8 +7803,8 @@ private fun FeaturePill(
             modifier
                 .height(if (compact) 38.dp else 40.dp)
                 .then(
-                    if (open) Modifier.liquid(RoundedCornerShape(20.dp), slice = false, tint = tint, float = true)
-                    else if (compact) Modifier.liquid(RoundedCornerShape(20.dp), float = true, probe = probe)
+                    if (open) Modifier.liquid(RoundedCornerShape(20.dp), slice = false, tint = tint, float = true, button = true)
+                    else if (compact) Modifier.liquid(RoundedCornerShape(20.dp), float = true, probe = probe, button = true)
                     else Modifier
                 )
                 .clip(RoundedCornerShape(20.dp))
@@ -7882,7 +7882,7 @@ private fun AiPill(modifier: Modifier = Modifier, compact: Boolean = false) {
         modifier
             .height(if (compact) 38.dp else 40.dp)
             .then(
-                if (g.liquid) (if (compact) Modifier.liquid(shape, float = true, probe = probe) else Modifier)
+                if (g.liquid) (if (compact) Modifier.liquid(shape, float = true, probe = probe, button = true) else Modifier)
                 else Modifier.then(if (compact) Modifier.shadow(3.dp, shape) else Modifier).clip(shape)
                     .background(if (compact) cs.surface.copy(alpha = 1f) else cs.surfaceVariant.copy(alpha = 0.7f))
             )
@@ -7960,7 +7960,7 @@ private fun FeatureButton(icon: androidx.compose.ui.graphics.vector.ImageVector,
             // Label panjang (Bentuk otomatis, Kartu hafalan) tampil utuh: tombolnya ikut melebar.
             .widthIn(min = 64.dp)
             .height(52.dp)
-            .then(if (lq && active) Modifier.liquid(RoundedCornerShape(12.dp), slice = false, tint = onColor) else Modifier)
+            .then(if (lq && active) Modifier.liquid(RoundedCornerShape(12.dp), slice = false, tint = onColor, button = true) else Modifier)
             .clip(RoundedCornerShape(12.dp))
             .background(if (active && !lq) onColor else Color.Transparent)
             .toolClick(label, onClick)
@@ -8461,7 +8461,7 @@ private fun EdIconButton(onClick: () -> Unit, enabled: Boolean = true, content: 
             Modifier
                 .padding(horizontal = 3.dp)
                 .size(44.dp)
-                .liquid(CircleShape, float = true, probe = probe)
+                .liquid(CircleShape, float = true, probe = probe, button = true)
                 .clip(CircleShape)
                 .clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
                 .graphicsLayer { alpha = if (enabled) 1f else 0.4f },
@@ -9492,7 +9492,7 @@ private fun PagePill(c: EditorController, modifier: Modifier, onPages: (() -> Un
     // Liquid Glass: pil halaman kaca, lalu tombol + halaman sebagai gelembung hijau terpisah di kanannya.
     if (lq) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        GlassSurface(shape = RoundedCornerShape(50)) {
+        GlassSurface(shape = RoundedCornerShape(50), button = true) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { c.turnPage(-1) }, enabled = c.index > 0) {
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Halaman sebelumnya")
@@ -9514,7 +9514,7 @@ private fun PagePill(c: EditorController, modifier: Modifier, onPages: (() -> Un
         if (!c.readMode) {
             val tint = glassTint().let { if (it == Color.Unspecified) MaterialTheme.colorScheme.primary else it }
             Box(
-                Modifier.size(48.dp).liquid(CircleShape, slice = false, tint = tint, float = true).clip(CircleShape)
+                Modifier.size(48.dp).liquid(CircleShape, slice = false, tint = tint, float = true, button = true).clip(CircleShape)
                     .clickable(onClickLabel = "Tambah halaman", role = androidx.compose.ui.semantics.Role.Button) { c.addPage() },
                 contentAlignment = Alignment.Center,
             ) {

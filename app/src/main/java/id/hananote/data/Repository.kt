@@ -113,6 +113,8 @@ class Repository private constructor(context: Context) {
         liquidRefract = prefs.getInt("theme_liquid_refract", 2).coerceIn(0, 5),
         liquidSaver = prefs.getBoolean("theme_liquid_saver", true),
         liquidSee = prefs.getInt("theme_liquid_see", 70).coerceIn(0, 100),
+        // Sebelum 0.1.234 satu slider mengatur tombol dan bilah sekaligus: bilah mulai dari nilai itu.
+        liquidSeeBar = prefs.getInt("theme_liquid_see_bar", prefs.getInt("theme_liquid_see", 70)).coerceIn(0, 100),
         paperCorner = prefs.getInt("kertas_sudut", -1).coerceIn(-1, 100),
         paperRings = prefs.getInt("kertas_ring", -1).coerceIn(-1, 1),
         paperRibbon = prefs.getInt("kertas_pita", -1).coerceIn(-1, 1),
@@ -211,6 +213,7 @@ class Repository private constructor(context: Context) {
             .putInt("theme_liquid_refract", t.liquidRefract)
             .putBoolean("theme_liquid_saver", t.liquidSaver)
             .putInt("theme_liquid_see", t.liquidSee)
+            .putInt("theme_liquid_see_bar", t.liquidSeeBar)
             .putInt("kertas_sudut", t.paperCorner)
             .putInt("kertas_ring", t.paperRings)
             .putInt("kertas_pita", t.paperRibbon)
@@ -528,7 +531,7 @@ class Repository private constructor(context: Context) {
     /** Pengaturan tampilan yang ikut Google Drive: tema, latar rak, kepala beranda, sapaan, kisi/daftar. */
     private val designKeys = listOf(
         "theme_accent", "theme_mode", "theme_serif", "theme_glass", "theme_glass_clear", "theme_custom_accent",
-        "theme_liquid", "theme_liquid_blur", "theme_liquid_shine", "theme_liquid_tint", "theme_liquid_refract", "theme_liquid_see",
+        "theme_liquid", "theme_liquid_blur", "theme_liquid_shine", "theme_liquid_tint", "theme_liquid_refract", "theme_liquid_see", "theme_liquid_see_bar",
         "kertas_sudut", "kertas_ring", "kertas_pita", "kertas_bening",
         "latar_rak", "latar_tulis", "kepala_beranda", "kepala_potong", "sapaan", "sapaan_bawah", "rak_daftar", STICKER_THEMES,
     ) + TEXT_COLOR_KEYS + TEXT_FONT_KEYS + TEXT_SIZE_KEYS

@@ -118,11 +118,12 @@ fun HanaTheme(settings: ThemeSettings = ThemeSettings(), content: @Composable ()
         }
         onDispose { if (on) runCatching { ctx.unregisterReceiver(r) } }
     }
-    // Liquid Glass: slider Transparansi tombol (0..100) juga menentukan beningnya kaca susu dan kaca bening.
+    // Liquid Glass: slider Transparansi bilah (0..100) juga menentukan beningnya panel tema (menu, dialog).
     val glass = Glass(
         on = settings.glass || settings.liquid,
-        clear = if (settings.liquid) (settings.liquidSee * Glass.MAX_CLEAR / 100) else settings.glassClear,
+        clear = if (settings.liquid) (settings.liquidSeeBar * Glass.MAX_CLEAR / 100) else settings.glassClear,
         see = settings.liquidSee,
+        seeBar = settings.liquidSeeBar,
         dark = dark,
         liquid = settings.liquid, blur = settings.liquidBlur, shine = settings.liquidShine / 100f,
         reduce = settings.reduceClear || saver, tint = settings.liquidTint, refract = settings.liquidRefract,

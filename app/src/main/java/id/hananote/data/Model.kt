@@ -1949,6 +1949,8 @@ data class ThemeSettings(
     val liquidSaver: Boolean = true,
     /** Transparansi tombol dan panel kaca: 0 = tidak transparan (padat), 100 = paling bening. */
     val liquidSee: Int = 70,
+    /** Transparansi bilah dan wadah kaca (bilah kuas, wadah tombol, bilah atas, panel): 0 = padat, 100 = paling bening. */
+    val liquidSeeBar: Int = 70,
     /** Lengkung sudut kertas di layar 0..100 (0 = kotak); -1 = otomatis (bulat di Liquid Glass). */
     val paperCorner: Int = -1,
     /** Ring di tepi kiri kertas: 1 ya, 0 tidak, -1 otomatis (ya di Liquid Glass). */

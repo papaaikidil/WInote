@@ -424,7 +424,7 @@ internal fun ShelfQuick(
         else if (glassColor == Color.Unspecified) (if (g.dark) Color.White else Color(0xFF1C2A1E)) else Color.White
     Surface(
         onClick = onClick,
-        modifier = if (g.liquid) modifier.liquid(shape, slice = false, tint = glassColor, float = true) else modifier,
+        modifier = if (g.liquid) modifier.liquid(shape, slice = false, tint = glassColor, float = true, button = true) else modifier,
         shape = shape,
         color = if (g.liquid) Color.Transparent else bg,
         contentColor = fg,
@@ -599,7 +599,7 @@ internal fun HeadButton(onClick: () -> Unit, label: String, icon: ImageVector) {
         Modifier
             .padding(horizontal = 4.dp)
             .size(46.dp)
-            .liquid(CircleShape, slice = false, tint = glassTint(), float = true)
+            .liquid(CircleShape, slice = false, tint = glassTint(), float = true, button = true)
             .clip(CircleShape)
             .clickable(onClickLabel = label, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,

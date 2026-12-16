@@ -57,16 +57,24 @@ data class Glass(
     val tint: String = "DAUN",
     /** Pembiasan tepi kaca, 0..5 (Android 13 ke atas). */
     val refract: Int = 2,
-    /** Transparansi tombol dan panel Liquid Glass: 0 = padat, 100 = paling bening (bawaan 70 = tampilan biasa). */
+    /** Transparansi tombol Liquid Glass (pil, tombol bulat, tombol halaman): 0 = padat, 100 = paling bening (bawaan 70). */
     val see: Int = 70,
+    /** Transparansi bilah dan wadah Liquid Glass (bilah kuas, wadah tombol, bilah atas, panel): 0..100, bawaan 70. */
+    val seeBar: Int = 70,
 ) {
+    fun seeFor(button: Boolean): Int = if (button) see else seeBar
+
+    /** Bening kaca (0..[MAX_CLEAR]) untuk transparansi [s]: menipiskan isi kaca susu, kaca bening, dan kaca berwarna. */
+    fun clearOf(s: Int): Int = if (liquid) s.coerceIn(0, 100) * MAX_CLEAR / 100 else clear
+
     /**
      * Seberapa padat lapisan warna di atas kaca: 0 pada transparansi 70 ke atas (kaca seperti biasa), naik sampai
-     * hampir padat pada transparansi 0, supaya tombol tetap terbaca di atas kertas atau foto yang ramai.
+     * padat pada transparansi 0, supaya tombol dan bilah tetap terbaca di atas kertas atau foto yang ramai.
      */
-    val solid: Float get() = if (reduce) 0f else ((SEE_DEFAULT - see.coerceIn(0, 100)) / SEE_DEFAULT.toFloat()).coerceIn(0f, 1f)
+    fun solidOf(s: Int): Float = if (reduce) 0f else ((SEE_DEFAULT - s.coerceIn(0, 100)) / SEE_DEFAULT.toFloat()).coerceIn(0f, 1f)
+
     /** Di atas transparansi 70: lapisan kaca makin tipis sampai hampir tak terlihat pada 100 (1 = normal). */
-    val thin: Float get() = if (reduce) 1f else 1f - (see.coerceIn(0, 100) - SEE_DEFAULT).coerceAtLeast(0) / (100f - SEE_DEFAULT) * 0.88f
+    fun thinOf(s: Int): Float = if (reduce) 1f else 1f - (s.coerceIn(0, 100) - SEE_DEFAULT).coerceAtLeast(0) / (100f - SEE_DEFAULT) * 0.88f
 
     val alpha: Float get() = if (reduce) 0.95f else 1f - clear.coerceIn(0, MAX_CLEAR) / 100f
 
@@ -310,9 +318,13 @@ fun Modifier.liquid(
     tint: Color = Color.Unspecified,
     float: Boolean = false,
     probe: GlassProbe? = null,
+    /** Tombol (pil, tombol bulat, tombol halaman) mengikuti slider Transparansi tombol; selain itu bilah dan wadah. */
+    button: Boolean = false,
 ): Modifier {
     val g = LocalGlass.current
     if (!g.liquid) return this
+    val see = g.seeFor(button)
+    val clr = g.clearOf(see)
     val back = LocalLiquidBackdrop.current
     val origin = LocalLiquidOrigin.current
     val pos = remember { mutableStateOf(Offset.Zero) }
@@ -322,8 +334,8 @@ fun Modifier.liquid(
     val group = LocalGlassGroup.current
     val lum = group ?: probe ?: ownProbe
     // Kaca berwarna tetap pekat warnanya; slider Bening hanya sedikit menipiskannya.
-    val thin = g.thin
-    val ta = if (g.reduce) 0.96f else (0.9f - g.clear.coerceIn(0, Glass.MAX_CLEAR) * 0.004f).coerceIn(0.6f, 0.92f) * (0.25f + 0.75f * thin)
+    val thin = g.thinOf(see)
+    val ta = if (g.reduce) 0.96f else (0.9f - clr.coerceIn(0, Glass.MAX_CLEAR) * 0.004f).coerceIn(0.6f, 0.92f) * (0.25f + 0.75f * thin)
     val fillBrush: Brush? = when {
         tint != Color.Unspecified -> Brush.linearGradient(
             listOf(tintTop(tint).copy(alpha = ta), tint.copy(alpha = (ta - 0.06f).coerceAtLeast(0.5f * (0.25f + 0.75f * thin)))),
@@ -332,16 +344,17 @@ fun Modifier.liquid(
         else -> null
     }
     // Kaca bening (seperti referensi): tipis keputihan, sedikit menggelapkan supaya tulisan putih menonjol.
-    val clearK = if (g.reduce) 1f else (1.25f - g.clear.coerceIn(0, Glass.MAX_CLEAR) / 100f).coerceIn(0.6f, 1.25f)
+    val clearK = if (g.reduce) 1f else (1.25f - clr.coerceIn(0, Glass.MAX_CLEAR) / 100f).coerceIn(0.6f, 1.25f)
+    val milkA = if (g.reduce) 0.95f else ((1f - clr.coerceIn(0, Glass.MAX_CLEAR) / 100f) * 0.78f).coerceIn(0.2f, 0.95f)
     val clearBrush: Brush = if (g.reduce) androidx.compose.ui.graphics.SolidColor((if (g.dark) Color(0xFF16261B) else Color(0xFF2B3A2E)).copy(alpha = 0.92f))
         else Brush.linearGradient(
             listOf(Color.White.copy(alpha = 0.20f * clearK * thin), Color.White.copy(alpha = 0.07f * clearK * thin), Color(0xFF0E1A10).copy(alpha = 0.10f * clearK * thin)),
         )
     val milkyBrush: Brush = Brush.linearGradient(
-        listOf(Color.White.copy(alpha = (g.liquidFill + 0.14f).coerceAtMost(0.97f) * thin), Color(0xFFF7FAF2).copy(alpha = g.liquidFill * thin)),
+        listOf(Color.White.copy(alpha = (milkA + 0.14f).coerceAtMost(0.97f) * thin), Color(0xFFF7FAF2).copy(alpha = milkA * thin)),
     )
     val shine = g.shine.coerceIn(0f, 1f)
-    val solidK = g.solid
+    val solidK = g.solidOf(see)
     val useSlice = slice && !g.reduce
     val refract = if (useSlice && !g.reduce) g.refract.coerceIn(0, 5) else 0
     return this
@@ -607,6 +620,8 @@ fun GlassSurface(
     tonalElevation: Dp = 0.dp,
     shadowElevation: Dp = 0.dp,
     border: BorderStroke? = null,
+    /** Liquid Glass: ikut slider Transparansi tombol (mis. pil halaman ‹ ›), bukan Transparansi bilah. */
+    button: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val g = LocalGlass.current
@@ -618,7 +633,7 @@ fun GlassSurface(
     val fill = if (custom) color.copy(alpha = (color.alpha * 0.85f).coerceAtMost(0.85f)) else Color.Unspecified
     val probe = remember { GlassProbe() }
     // Bilah dan panel bersudut bulat melayang dengan bayangan lembut; bilah persegi menempel di tepi layar.
-    val m = modifier.liquid(shape, fill = fill, float = shape != RectangleShape, probe = probe)
+    val m = modifier.liquid(shape, fill = fill, float = shape != RectangleShape, probe = probe, button = button)
     if (custom) {
         Surface(m, shape, Color.Transparent, contentColor, 0.dp, 0.dp, null, content)
         return

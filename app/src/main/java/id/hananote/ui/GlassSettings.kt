@@ -25,6 +25,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Brush
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -59,6 +61,9 @@ import androidx.compose.ui.window.DialogProperties
 import id.hananote.data.Repository
 import id.hananote.data.ThemeSettings
 import id.hananote.ui.theme.Glass
+import id.hananote.ui.theme.GlassInk
+import id.hananote.ui.theme.GlassProbe
+import id.hananote.ui.theme.effective
 import id.hananote.ui.theme.LIQUID_TINTS
 import id.hananote.ui.theme.LiquidScene
 import id.hananote.ui.theme.LocalGlass
@@ -72,7 +77,7 @@ import kotlin.math.roundToInt
 
 /** Nilai bawaan gaya kaca (tombol "Bawaan"). */
 private fun ThemeSettings.glassDefaults() = copy(
-    liquidBlur = 24, glassClear = 40, liquidSee = Glass.SEE_DEFAULT, liquidShine = 80, liquidRefract = 2, liquidTint = "DAUN",
+    liquidBlur = 24, glassClear = 40, liquidSee = Glass.SEE_DEFAULT, liquidSeeBar = Glass.SEE_DEFAULT, liquidShine = 80, liquidRefract = 2, liquidTint = "DAUN",
     reduceClear = false, liquidSaver = true,
 )
 
@@ -111,14 +116,21 @@ internal fun GlassStyleDialog(repo: Repository, onDismiss: () -> Unit) {
             GlassSlider("Kekuatan blur", "$blur dp", blur.toFloat(), 0f..40f, 19, ink,
                 onChange = { blur = ((it / 2f).roundToInt() * 2).coerceIn(0, 40) },
                 onDone = { set { s -> s.copy(liquidBlur = blur) } })
+            fun seeLabel(v: Int) = when { v <= 5 -> "$v% · padat"; v >= 95 -> "$v% · bening"; v == Glass.SEE_DEFAULT -> "$v% · bawaan"; else -> "$v%" }
             GlassSlider(
-                "Transparansi tombol dan bilah",
-                when { t.liquidSee <= 5 -> "${t.liquidSee}% · padat"; t.liquidSee >= 95 -> "${t.liquidSee}% · bening"; else -> "${t.liquidSee}%" },
-                t.liquidSee.toFloat(), 0f..100f, 19, ink,
+                "Transparansi tombol", seeLabel(t.liquidSee), t.liquidSee.toFloat(), 0f..100f, 19, ink,
                 onChange = { v -> set { it.copy(liquidSee = ((v / 5f).roundToInt() * 5).coerceIn(0, 100)) } },
             )
             Text(
-                "Untuk wadah tombol, tombol Sisipkan sampai AI, bilah kuas di bawah, tombol halaman ‹ ›, dan panel kaca lain. " +
+                "Tombol Sisipkan sampai AI, tombol bulat (kembali, cari, urungkan, ulangi), tombol halaman ‹ › dan +.",
+                style = MaterialTheme.typography.bodySmall, color = soft,
+            )
+            GlassSlider(
+                "Transparansi bilah dan wadah", seeLabel(t.liquidSeeBar), t.liquidSeeBar.toFloat(), 0f..100f, 19, ink,
+                onChange = { v -> set { it.copy(liquidSeeBar = ((v / 5f).roundToInt() * 5).coerceIn(0, 100)) } },
+            )
+            Text(
+                "Wadah tombol fitur, bilah kuas di bawah, bilah atas, daftar halaman, dan panel kaca lain. " +
                     "0% = padat (paling mudah dibaca di atas foto), 70% = bawaan, 100% = paling bening.",
                 style = MaterialTheme.typography.bodySmall, color = soft,
             )
@@ -192,7 +204,7 @@ private fun GlassPreview(blurDp: Int) {
     Box(
         Modifier
             .fillMaxWidth()
-            .height(150.dp)
+            .height(176.dp)
             .clip(RoundedCornerShape(22.dp))
             .onSizeChanged { px = it }
             .onGloballyPositioned { origin = it.positionOnScreen() }
@@ -206,9 +218,10 @@ private fun GlassPreview(blurDp: Int) {
             val tint = glassTint()
             Row(
                 Modifier
+                    .padding(bottom = 30.dp)
                     .fillMaxWidth(0.62f)
-                    .height(56.dp)
-                    .liquid(RoundedCornerShape(50), tint = tint, float = true),
+                    .height(52.dp)
+                    .liquid(RoundedCornerShape(50), tint = tint, float = true, button = true),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -216,6 +229,25 @@ private fun GlassPreview(blurDp: Int) {
                 Icon(Icons.Filled.Edit, contentDescription = null, tint = fg, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text("Catatan Baru", color = fg, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            }
+            // Contoh bilah (mengikuti Transparansi bilah dan wadah); pil di atas mengikuti Transparansi tombol.
+            val barProbe = remember { GlassProbe() }
+            GlassInk(dark = LocalGlass.current.dark || barProbe.effective().dark) { barInk ->
+                Row(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 10.dp)
+                        .fillMaxWidth(0.86f)
+                        .height(36.dp)
+                        .liquid(RoundedCornerShape(18.dp), float = true, probe = barProbe),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Filled.Edit, contentDescription = null, tint = barInk, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Filled.Brush, contentDescription = null, tint = barInk, modifier = Modifier.size(16.dp))
+                    Text("Bilah", color = barInk, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                    Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = null, tint = barInk, modifier = Modifier.size(16.dp))
+                }
             }
         }
     }

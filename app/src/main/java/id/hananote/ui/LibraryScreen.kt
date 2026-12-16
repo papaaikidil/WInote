@@ -1010,7 +1010,7 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
                                     shadowElevation = if (lq) 0.dp else 3.dp,
                                     // Liquid Glass: kolom cari berupa pil kaca berwarna.
                                     modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(0.6f)
-                                        .then(if (lq) Modifier.liquid(RoundedCornerShape(26.dp), slice = false, tint = glassTint(), float = true) else Modifier),
+                                        .then(if (lq) Modifier.liquid(RoundedCornerShape(26.dp), slice = false, tint = glassTint(), float = true, button = true) else Modifier),
                                 ) {
                                     Row(Modifier.height(48.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Filled.Search, contentDescription = "Cari catatan")
@@ -1339,7 +1339,7 @@ private fun BookScreen(
                     shape = RoundedCornerShape(50),
                     color = if (lq) Color.Transparent else MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
                     contentColor = if (lq) onGlassTint() else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = if (lq) Modifier.liquid(RoundedCornerShape(50), slice = false, tint = glassTint(), float = true) else Modifier,
+                    modifier = if (lq) Modifier.liquid(RoundedCornerShape(50), slice = false, tint = glassTint(), float = true, button = true) else Modifier,
                 ) {
                     Text(
                         trail + "$count catatan" + if (children.isNotEmpty()) " · ${children.size} sub-buku" else "",
@@ -2946,7 +2946,7 @@ private fun ThemeDialog(repo: Repository, onDismiss: () -> Unit) {
                         Text("  Atur gaya kaca…")
                     }
                     Text(
-                        "Blur ${t.liquidBlur} dp · transparansi ${t.liquidSee}% · kilau ${t.liquidShine}% · bias ${t.liquidRefract} · " +
+                        "Blur ${t.liquidBlur} dp · tombol ${t.liquidSee}% · bilah ${t.liquidSeeBar}% · kilau ${t.liquidShine}% · bias ${t.liquidRefract} · " +
                             (LIQUID_TINTS.firstOrNull { it.first == t.liquidTint }?.second ?: "Daun"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
