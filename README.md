@@ -2168,6 +2168,12 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 
 - **Isi gelembung bisa transparan**: penggeser "Isi terlihat" (0–100%) di panel ketebalan kuas Gelembung. Di 0% isinya bening dan hanya garis luarnya yang tampak; bagian dalam benar-benar berlubang, jadi kertas dan tulisan di bawahnya terlihat. Warna isi bisa dipilih tanpa mengubah tingkat keterlihatannya.
 
+## Perubahan 0.1.227
+
+- **Teks minggir di sekitar bingkai (pigura) dan bentuk**: bingkai baru langsung membuat teks ketik di sekitarnya minggir. Bingkai lama dan bentuk bisa dinyalakan lewat tombol "Teks minggir" di bilah pilihan.
+- **Teks mengikuti lekuk bentuknya**: bingkai lingkaran, oval, hati, bintang, bentuk sendiri, bingkai bertepi pudar, dan bentuk sisipan tidak lagi dianggap kotak; tiap baris teks berhenti tepat di tepi bagian yang terlihat (termasuk yang diputar).
+- **Jarak teks dari benda bisa diatur** (gambar, bingkai, bentuk): tombol "Jarak" di bilah pilihan, Otomatis atau 0–60 poin. Tersimpan bersama catatan.
+
 ## Perubahan 0.1.226
 
 - Layar cari kini memakai latar yang sama dengan beranda (Latar rak); bila latar rak bawaan, tetap latar tema (hutan di Liquid Glass).

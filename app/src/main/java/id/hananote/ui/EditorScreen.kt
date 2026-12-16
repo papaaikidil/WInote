@@ -1785,7 +1785,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
         val w = if (a <= 1f) base else base / a
         val h = if (a <= 1f) base * a else base
         if (asFrame) {
-            place({ x, y -> FrameItem(x, y, w, h, FrameShape.CUSTOM, custom = pts) }, w, h)
+            place({ x, y -> FrameItem(x, y, w, h, FrameShape.CUSTOM, custom = pts).also { it.wrap = true } }, w, h)
             notice = "Bingkai siap. Seret gambar ke dalamnya, atau ketuk “Isi gambar”."
         } else {
             val g = CustomShapes.geom(pts)
@@ -1840,7 +1840,8 @@ class EditorController(private val repo: Repository, val noteId: String) {
         val a = Frames.aspect(shape)
         val w = if (a <= 1f) base else base / a
         val h = if (a <= 1f) base * a else base
-        place({ x, y -> FrameItem(x, y, w, h, shape, feather = feather) }, w, h)
+        // Bingkai baru: teks ketik di sekitarnya langsung minggir mengikuti bentuknya.
+        place({ x, y -> FrameItem(x, y, w, h, shape, feather = feather).also { it.wrap = true } }, w, h)
         notice = "Bingkai siap. Seret gambar ke dalamnya, atau ketuk “Isi gambar”."
     }
 
@@ -3330,6 +3331,13 @@ class EditorController(private val repo: Repository, val noteId: String) {
             }
             cmd.startsWith("lampiran-uji:") -> attachFile(v.context, Uri.fromFile(File(v.context.filesDir, cmd.substringAfter(':'))))
             cmd == "teks-minggir" -> toggleSelectedWrap()
+            // bingkai-uji:BENTUK:PUDAR — sisip bingkai seperti dari menu Bingkai (teks minggir langsung nyala).
+            cmd.startsWith("bingkai-uji:") -> {
+                val parts = cmd.split(':')
+                val shape = runCatching { FrameShape.valueOf(parts.getOrElse(1) { "OVAL" }) }.getOrDefault(FrameShape.OVAL)
+                insertFrame(shape, parts.getOrNull(2)?.toFloatOrNull() ?: 0f)
+            }
+            cmd.startsWith("jarak-minggir:") -> cmd.substringAfter(':').toFloatOrNull()?.let { setSelectedWrapGap(it) }
             cmd.startsWith("teks-di:") -> {
                 val t = runCatching { File(v.context.filesDir, cmd.substringAfter(':')).readText() }.getOrNull() ?: return
                 finishEditing(commit = true)
@@ -3970,6 +3978,13 @@ class EditorController(private val repo: Repository, val noteId: String) {
 
     /** Benda terpilih (bukan teks) dan apakah teks di sekitarnya mengalir minggir. */
     fun selectedWrap(): Boolean? = view?.selectedItem()?.wrap
+
+    /** Jarak teks minggir dari benda terpilih (poin); negatif = otomatis. */
+    fun selectedWrapGap(): Float? = view?.selectedItem()?.wrapGap
+
+    fun setSelectedWrapGap(g: Float) {
+        view?.setSelectedWrapGap(g)
+    }
 
     fun toggleSelectedWrap() {
         val v = view ?: return
@@ -9705,6 +9720,7 @@ private fun SelectionBar(c: EditorController, onDialog: (EditorDialog) -> Unit, 
                     onEnds = { h, t -> c.restyleShapes(ends = h to t) },
                     onText = if (!sel.multi && !sel.shapeIsLine) ({ c.textInShape() }) else null,
                 )
+                if (!sel.multi) WrapButtons(c)
             }
             if (sel.frame) {
                 TextButton(onClick = insert.frameImage) { Text(if (sel.frameFilled) "Ganti gambar" else "Isi gambar") }
@@ -9713,6 +9729,7 @@ private fun SelectionBar(c: EditorController, onDialog: (EditorDialog) -> Unit, 
                     TextButton(onClick = { c.detachFrameImage() }) { Text("Keluarkan") }
                 }
                 TextButton(onClick = { onDialog(EditorDialog.FrameShapePick) }) { Text("Bentuk") }
+                if (!sel.multi) WrapButtons(c)
                 val fshape = sel.frameShape
                 if (fshape != null && !fshape.decorated) {
                     Box {
@@ -9807,7 +9824,7 @@ private fun SelectionBar(c: EditorController, onDialog: (EditorDialog) -> Unit, 
                 TextButton(onClick = { onDialog(EditorDialog.ImageShadow) }) { Text("Bayangan") }
                 TextButton(onClick = { c.startRemoveBackground(context) }) { Text("Hapus latar") }
                 TextButton(onClick = { c.saveImageAsSticker() }) { Text("Jadikan stiker") }
-                TextButton(onClick = { c.toggleSelectedWrap() }) { Text(if (c.selectedWrap() == true) "Teks minggir: nyala" else "Teks minggir: mati") }
+                WrapButtons(c)
                 TextButton(onClick = { onDialog(EditorDialog.ScanText()) }) { Text("Ambil teks") }
             }
             if (sel.multi && !sel.grouped) {
@@ -12345,4 +12362,49 @@ private fun PaperShapeOptions(repo: id.hananote.data.Repository, onWriteBackdrop
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     OutlinedButton(onClick = onWriteBackdrop) { Text("Latar layar menulis…") }
+}
+
+
+/**
+ * Teks minggir untuk benda terpilih (gambar, bingkai, bentuk): nyala/mati, dan jarak teks dari benda (otomatis atau
+ * 0–60 poin). Teks mengikuti lekuk bingkai dan bentuk yang tidak kotak.
+ */
+@Composable
+private fun WrapButtons(c: EditorController) {
+    val on = c.selectedWrap() == true
+    TextButton(onClick = { c.toggleSelectedWrap() }) { Text(if (on) "Teks minggir: nyala" else "Teks minggir: mati") }
+    if (!on) return
+    val g = c.selectedWrapGap() ?: -1f
+    Box {
+        var open by remember { mutableStateOf(false) }
+        TextButton(onClick = { open = true }, modifier = Modifier.semantics { contentDescription = "Jarak teks dari benda" }) {
+            Text(if (g < 0f) "Jarak: otomatis" else "Jarak: ${g.roundToInt()} pt", maxLines = 1, softWrap = false)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            Column(Modifier.width(280.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Jarak teks dari benda", style = MaterialTheme.typography.labelLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ToolChip(selected = g < 0f, onClick = { c.setSelectedWrapGap(-1f) }, label = { Text("Otomatis") })
+                    ToolChip(selected = g >= 0f, onClick = { if (g < 0f) c.setSelectedWrapGap(12f) }, label = { Text("Atur sendiri") })
+                }
+                if (g >= 0f) {
+                    // Digeser: angka ikut berubah; teks baru dialirkan ulang saat jari diangkat (satu langkah urung).
+                    var local by remember(g) { mutableStateOf(g) }
+                    Text("${local.roundToInt()} pt", style = MaterialTheme.typography.bodyMedium)
+                    Slider(
+                        value = local.coerceIn(0f, 60f),
+                        onValueChange = { local = it.roundToInt().toFloat() },
+                        onValueChangeFinished = { c.setSelectedWrapGap(local) },
+                        valueRange = 0f..60f,
+                        modifier = Modifier.semantics { contentDescription = "Penggeser jarak teks" },
+                    )
+                }
+                Text(
+                    "Teks ketik di sekitar benda ini minggir sejauh ini. Bingkai dan bentuk yang tidak kotak diikuti lekuknya.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
 }

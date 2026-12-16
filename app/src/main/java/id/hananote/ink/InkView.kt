@@ -1576,6 +1576,16 @@ class InkView(context: Context) : View(context) {
     fun selectedItem(): PageItem? = selItem
 
     /** Teks di sekitar benda terpilih mengalir minggir ([on]) atau tidak. */
+    /** Jarak teks minggir dari benda terpilih (poin; negatif = otomatis). */
+    fun setSelectedWrapGap(g: Float) {
+        val item = selItem ?: return
+        if (item.wrapGap == g) return
+        val n = item.placed(item.x, item.y, item.w, item.h)
+        n.wrapGap = g
+        replaceSelected(n, null, keepWrap = true)
+        invalidateCache()
+    }
+
     fun setSelectedWrap(on: Boolean) {
         val item = selItem ?: return
         if (item.wrap == on) return

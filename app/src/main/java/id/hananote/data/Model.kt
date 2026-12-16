@@ -149,6 +149,8 @@ sealed class PageItem(val x: Float, val y: Float, val w: Float, val h: Float, va
     var locked: Boolean = false
     /** Teks ketik di sekitarnya mengalir minggir (seperti "Wrap text: Square" di Word). */
     var wrap: Boolean = false
+    /** Jarak teks yang minggir dari benda ini (poin); negatif = otomatis menurut ukuran huruf. */
+    var wrapGap: Float = -1f
 
     /** Salinan dengan satu bekas penghapus lembut tambahan ([m] dalam koordinat isi benda). */
     fun withMask(m: Stroke): PageItem = placed(x, y, w, h).also { it.masks = masks.orEmpty() + m }
@@ -168,6 +170,7 @@ sealed class PageItem(val x: Float, val y: Float, val w: Float, val h: Float, va
         anim = src.anim
         locked = src.locked
         wrap = src.wrap
+        wrapGap = src.wrapGap
         return this
     }
 

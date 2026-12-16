@@ -840,7 +840,7 @@ object InkRenderer {
             s.setSpan(LinePitchSpan(pitch), 0, s.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
             body = s
         }
-        val wrap = t.wrapRects?.takeIf { it.size >= 4 }
+        val wrap = t.wrapRects?.takeIf { it.size >= TextWrap.STRIDE }
         if (wrap != null) {
             // Baris yang sama sekali tidak muat di samping benda turun ke bawah benda itu.
             val s = body as? SpannableString ?: SpannableString(body)

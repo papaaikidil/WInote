@@ -2498,6 +2498,7 @@ object PageIO {
             writeWraps(out, content)
             writeBubbles(out, content)
             writeDashes(out, content)
+            writeWrapGaps(out, content)
         }
         if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
     }
@@ -2579,6 +2580,28 @@ object PageIO {
         }
     }
 
+    /** Jarak teks minggir per benda ("WRG1"): nomor benda dan jaraknya (poin). Paling akhir. */
+    private const val WRAP_GAPS = 0x57524731
+
+    private fun writeWrapGaps(out: DataOutputStream, content: PageContent) {
+        val n = content.items.count { it.wrapGap >= 0f }
+        if (n == 0) return
+        out.writeInt(WRAP_GAPS)
+        out.writeInt(n)
+        content.items.forEach { if (it.wrapGap >= 0f) { out.writeLong(it.id); out.writeFloat(it.wrapGap) } }
+    }
+
+    private fun readWrapGapsBody(inp: DataInputStream, items: List<PageItem>) {
+        val n = inp.readInt()
+        if (n < 0 || n > 10_000_000) return
+        val byId = HashMap<Long, PageItem>()
+        for (it in items) byId[it.id] = it
+        repeat(n) {
+            val id = inp.readLong(); val g = inp.readFloat()
+            if (g.isFinite()) byId[id]?.wrapGap = g.coerceIn(0f, 200f)
+        }
+    }
+
     private fun writeWraps(out: DataOutputStream, content: PageContent) {
         val n = content.items.count { it.wrap }
         if (n == 0) return
@@ -2655,6 +2678,7 @@ object PageIO {
                 WRAPS -> if (runCatching { readWrapsBody(inp, items) }.isFailure) return
                 BUBBLES -> if (runCatching { readBubblesBody(inp, strokes) }.isFailure) return
                 DASHES -> if (runCatching { readDashesBody(inp, strokes) }.isFailure) return
+                WRAP_GAPS -> if (runCatching { readWrapGapsBody(inp, items) }.isFailure) return
                 else -> return
             }
             marker = try { inp.readInt() } catch (_: java.io.EOFException) { return }
