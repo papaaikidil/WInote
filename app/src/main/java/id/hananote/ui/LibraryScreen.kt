@@ -847,6 +847,7 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
             textColorMap, fm, fl, zm, onSize = { k, z -> repo.setTextSize(k, z) },
             onChange = { k, c -> repo.setTextColor(k, c) }, onFont = { k, f -> repo.setTextFont(k, f) }, onAddFont = addTextFont,
             onReset = { repo.resetTextColors() }, onDismiss = { editTextColors = false },
+            labelGlass = repo.tileLabels.collectAsState().value, onLabelGlass = { repo.setTileLabels(it) },
         )
     }
     if (editGreet) GreetingDialog(greetText, subText, greetColor, onDismiss = { editGreet = false }) { g, sub, col ->
@@ -1221,6 +1222,7 @@ private fun BookScreen(
             m, fm, fl, zm, onSize = { k, z -> repo.setTextSize(k, z) },
             onChange = { k, c -> repo.setTextColor(k, c) }, onFont = { k, f -> repo.setTextFont(k, f) }, onAddFont = addTextFont,
             onReset = { repo.resetTextColors() }, onDismiss = { editTextColors = false },
+            labelGlass = repo.tileLabels.collectAsState().value, onLabelGlass = { repo.setTileLabels(it) },
         )
     }
     var editDesc by remember { mutableStateOf(false) }
@@ -1748,7 +1750,8 @@ private fun BookTile(
     }
     Column(tap, horizontalAlignment = Alignment.CenterHorizontally) {
         coverBox(Modifier.fillMaxWidth())
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(if (tileLabelsOn(repo)) 10.dp else 14.dp))
+        TileLabel(repo) {
         Text(
             book.title,
             style = LocalTextColors.current.style("warna_nama_buku", MaterialTheme.typography.titleMedium),
@@ -1768,7 +1771,33 @@ private fun BookTile(
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
         )
+        }
     }
+}
+
+@Composable
+private fun tileLabelsOn(repo: Repository): Boolean =
+    LocalGlass.current.liquid && repo.tileLabels.collectAsState().value
+
+/**
+ * Judul dan keterangan di bawah sampul buku atau catatan. Di Liquid Glass (bila "Label judul berlatar kaca" menyala)
+ * diberi label kaca susu, supaya tetap terbaca di atas foto latar yang terang di satu sisi dan gelap di sisi lain.
+ * Kepadatannya ikut slider Transparansi tombol.
+ */
+@Composable
+private fun TileLabel(repo: Repository, content: @Composable ColumnScope.() -> Unit) {
+    if (!tileLabelsOn(repo)) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, content = content)
+        return
+    }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .liquid(RoundedCornerShape(14.dp), button = true, milky = true, lens = false)
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        content = content,
+    )
 }
 
 @Composable
@@ -1922,7 +1951,8 @@ private fun NoteCard(
                 )
             }
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(if (tileLabelsOn(repo)) 10.dp else 14.dp))
+        TileLabel(repo) {
         Text(
             note.title,
             style = LocalTextColors.current.style("warna_judul_catatan", MaterialTheme.typography.titleMedium),
@@ -1943,6 +1973,7 @@ private fun NoteCard(
             maxLines = 1,
             modifier = Modifier.fillMaxWidth(),
         )
+        }
         if (note.reading && note.art.isEmpty()) {
             val tick by repo.readTick.collectAsState()
             val pos = remember(note.id, tick) { repo.readPos(note.id) }

@@ -840,6 +840,9 @@ internal fun TextColorsDialog(
     onAddFont: (String) -> Unit,
     onReset: () -> Unit,
     onDismiss: () -> Unit,
+    /** Liquid Glass: label kaca di belakang judul buku dan catatan (null = tidak ditampilkan). */
+    labelGlass: Boolean? = null,
+    onLabelGlass: (Boolean) -> Unit = {},
 ) {
     var open by remember { mutableStateOf<String?>(null) }
     var free by remember { mutableStateOf(false) }
@@ -849,6 +852,27 @@ internal fun TextColorsDialog(
         title = { Text("Gaya tulisan") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (labelGlass != null && LocalGlass.current.liquid) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(onClickLabel = "Label judul berlatar kaca") { onLabelGlass(!labelGlass) }
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Label judul berlatar kaca", style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                "Judul dan keterangan di bawah sampul buku dan catatan diberi label kaca supaya terbaca di atas foto latar. " +
+                                    "Kepadatannya ikut Transparansi tombol.",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        androidx.compose.material3.Switch(checked = labelGlass, onCheckedChange = onLabelGlass)
+                    }
+                }
                 var group = ""
                 for ((g, key, label) in TEXT_COLOR_ROWS) {
                     if (g != group) {

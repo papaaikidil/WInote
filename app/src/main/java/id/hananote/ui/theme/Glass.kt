@@ -348,6 +348,10 @@ fun Modifier.liquid(
     probe: GlassProbe? = null,
     /** Tombol (pil, tombol bulat, tombol halaman) mengikuti slider Transparansi tombol; selain itu bilah dan wadah. */
     button: Boolean = false,
+    /** Selalu kaca susu di tema terang (tidak berganti bening/susu mengikuti latar), mis. label judul di rak yang digulir. */
+    milky: Boolean = false,
+    /** Pembiasan tepi (lensa); dimatikan untuk kaca kecil yang banyak sekaligus supaya gulir tetap ringan. */
+    lens: Boolean = true,
 ): Modifier {
     val g = LocalGlass.current
     if (!g.liquid) return this
@@ -384,7 +388,7 @@ fun Modifier.liquid(
     val shine = g.shine.coerceIn(0f, 1f)
     val solidK = g.solidOf(see)
     val useSlice = slice && !g.reduce
-    val refract = if (useSlice && !g.reduce) g.refract.coerceIn(0, 5) else 0
+    val refract = if (useSlice && !g.reduce && lens) g.refract.coerceIn(0, 5) else 0
     return this
         .onGloballyPositioned {
             val p = it.positionOnScreen() - origin()
@@ -458,7 +462,7 @@ fun Modifier.liquid(
                     // Isi: warna pilihan, kaca berwarna, atau otomatis (bening di atas latar gelap, susu di atas latar terang).
                     // Kaca tanpa potongan latar (mis. di atas foto kepala) tidak bisa mengukur latarnya: selalu kaca susu
                     // di tema terang, supaya tidak berganti-ganti saat digulir.
-                    val clearStyle = fillBrush == null && (g.dark || (useSlice && lum.dark))
+                    val clearStyle = fillBrush == null && (g.dark || (!milky && useSlice && lum.dark))
                     val brush = fillBrush ?: if (clearStyle) clearBrush else milkyBrush
                     drawRect(brush)
                     // Transparansi tombol rendah: lapisan warna padat di atas kaca (warna kaca berwarna, kaca gelap,
