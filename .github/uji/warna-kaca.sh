@@ -105,6 +105,8 @@ ketuk_re() {
   if [ -z "$p" ]; then echo "TIDAK KETEMU: $1 ($2)" | tee -a $OUT/hilang.txt; return 1; fi
   adb shell input tap $p; sleep ${3:-2}
 }
+adb() { timeout 40 command adb "$@"; }
+( command adb logcat -v time > $OUT/logcat-semua.txt 2>&1 & )
 mulai 10
 prefs_tulis '    <boolean name="theme_liquid" value="true" />\n    <string name="theme_accent">DAUN</string>'
 adb shell wm size 1080x2340; adb shell wm density 420; sleep 4
@@ -118,6 +120,8 @@ tap_node "Tampilan aplikasi" 4 && {
     lihat warna-kaca
     tap_node "Mawar" 3 && lihat pilih-mawar
     ketuk_re '^Pilih…$' awal 3 && {
+      sleep 2
+      shot palet-awal
       lihat palet
       B=$(find_bounds "Kotak warna: geser kiri-kanan untuk kepekatan, atas-bawah untuk kecerahan")
       if [ -n "$B" ]; then set -- $B
