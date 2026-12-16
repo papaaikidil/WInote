@@ -75,10 +75,19 @@ val LIQUID_TINTS = listOf("BENING" to "Bening", "DAUN" to "Daun", "LANGIT" to "L
 
 fun liquidTintColor(name: String): Color = when (name) {
     "BENING" -> Color.White
-    "LANGIT" -> Color(0xFF4A86CF)
-    "ANGGUR" -> Color(0xFF8A4A84)
-    "SENJA" -> Color(0xFFDB7442)
-    else -> Color(0xFF5E9B46)
+    "LANGIT" -> Color(0xFF3F7BC0)
+    "ANGGUR" -> Color(0xFF7A3C74)
+    "SENJA" -> Color(0xFFCC6434)
+    else -> Color(0xFF508C3A)
+}
+
+/** Warna bagian atas (yang kena cahaya) kaca berwarna: lebih terang dan tetap jenuh, seperti kaca hijau di desain. */
+private fun tintTop(t: Color): Color = when (t) {
+    Color(0xFF508C3A) -> Color(0xFF96CD64)
+    Color(0xFF3F7BC0) -> Color(0xFF8EC1F2)
+    Color(0xFF7A3C74) -> Color(0xFFC38BBE)
+    Color(0xFFCC6434) -> Color(0xFFF6B07A)
+    else -> lerp(t, Color.White, 0.3f)
 }
 
 /**
@@ -289,13 +298,11 @@ fun Modifier.liquid(
     val back = LocalLiquidBackdrop.current
     val origin = LocalLiquidOrigin.current
     val pos = remember { mutableStateOf(Offset.Zero) }
-    val k = if (g.reduce) 1f else (g.alpha * 0.9f + 0.1f).coerceIn(0.25f, 1f)
+    // Kaca berwarna tetap pekat warnanya; slider Bening hanya sedikit menipiskannya.
+    val ta = if (g.reduce) 0.96f else (0.9f - g.clear.coerceIn(0, Glass.MAX_CLEAR) * 0.004f).coerceIn(0.6f, 0.92f)
     val fillBrush: Brush = when {
         tint != Color.Unspecified -> Brush.linearGradient(
-            listOf(
-                lerp(tint, Color.White, 0.28f).copy(alpha = if (g.reduce) 0.96f else 0.84f * k),
-                lerp(tint, Color.Black, 0.12f).copy(alpha = if (g.reduce) 0.96f else 0.72f * k),
-            ),
+            listOf(tintTop(tint).copy(alpha = ta), tint.copy(alpha = (ta - 0.06f).coerceAtLeast(0.5f))),
         )
         fill != Color.Unspecified -> androidx.compose.ui.graphics.SolidColor(fill)
         g.dark -> Brush.linearGradient(listOf(Color(0xFF243A29).copy(alpha = g.liquidFill), Color(0xFF16261B).copy(alpha = g.liquidFill)))

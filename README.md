@@ -2168,6 +2168,13 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 
 - **Isi gelembung bisa transparan**: penggeser "Isi terlihat" (0–100%) di panel ketebalan kuas Gelembung. Di 0% isinya bening dan hanya garis luarnya yang tampak; bagian dalam benar-benar berlubang, jadi kertas dan tulisan di bawahnya terlihat. Warna isi bisa dipilih tanpa mengubah tingkat keterlihatannya.
 
+## Perubahan 0.1.223
+
+- **Liquid Glass mengikuti desain kanvas**: beranda tablet dengan menu samping kaca berwarna yang melayang (sudut bulat, berjarak dari tepi, baris terpilih berupa pil kaca), tombol pintas dan kolom cari berupa pil kaca hijau, tombol bulat kaca di kepala, dan koleksi buku di dalam **lembar kaca besar** yang ikut naik saat digulir. Isi buku sama: catatan di lembar kaca, jumlah catatan di pil kaca, tombol + berupa kaca bulat. Sampul buku mengilap.
+- **Layar menulis**: hutan terlihat di sekitar kertas; judul, kelompok fitur, dan bilah alat tablet jadi satu kapsul kaca melayang; daftar halaman jadi panel kaca di kiri; kelompok yang terbuka berupa pil kaca berwarna. Di HP: bilah judul bening di atas hutan, pil kelompok dan ubin fitur dari kaca, dok alat jadi kapsul kaca melayang. Semua tombol dan fitur lama tetap ada di tempatnya.
+- **Pengaturan Gaya kaca** (Tampilan aplikasi → Atur gaya kaca…), dengan pratinjau langsung: Kekuatan blur, Bening, Kilau tepi, **Pembiasan tepi** (lensa di pinggir kaca, Android 13 ke atas), **Warna kaca** (Bening, Daun, Langit, Anggur, Senja), Kurangi transparansi, dan **Ikut mode hemat baterai**. Tombol Bawaan mengembalikan semuanya.
+- Panel dan bilah kaca bersudut bulat kini melayang dengan bayangan lembut. Latar dan buramnya tetap dibuat sekali saja, jadi tidak memperlambat pena. Kaca dan Tampilan lama tidak berubah.
+
 ## Perubahan 0.1.222
 
 - **Gaya tampilan Liquid Glass** (Tampilan aplikasi → Gaya tampilan → **Liquid Glass**): latar hutan berbokeh dengan daun (digambar dengan kode), kaca buram di bilah, pil, panel, dan dok alat, kilau di bagian atas kaca, serta tepi bercahaya dengan sedikit bias warna (merah muda–biru). Kepala beranda dan isi buku bawaan ikut jadi hutan yang memudar ke latar. Menu samping tablet jadi kaca bernuansa warna utama. Memilih Liquid Glass pertama kali dengan warna Anggur bawaan mengganti warna utama ke Daun (bisa diubah lagi).

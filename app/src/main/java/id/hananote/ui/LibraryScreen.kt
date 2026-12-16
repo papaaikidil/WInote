@@ -11,6 +11,20 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import id.hananote.ui.theme.LIQUID_TINTS
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.CloudSync
+import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Wallpaper
+import androidx.compose.material.icons.outlined.Crop
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.FormatColorText
+import androidx.compose.material.icons.outlined.DocumentScanner
+import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import id.hananote.ui.theme.LocalGlass
 import id.hananote.ui.theme.liquid
 import id.hananote.ui.theme.glassTint
@@ -943,17 +957,17 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
                 onHide = { setSide(false) },
                 books = shelf,
                 items = listOf(
-                    SideEntry(Icons.Filled.Home, "Beranda", selected = true) {},
-                    SideEntry(Icons.Filled.Search, "Cari") { actions.search() },
-                    SideEntry(Icons.Filled.Alarm, "Agenda", badge = late) { agenda() },
-                    SideEntry(Icons.Filled.CloudSync, syncText) { actions.show(LibDialog.Sync) },
-                    SideEntry(Icons.Filled.Backup, "Cadangan") { actions.show(LibDialog.Backup) },
-                    SideEntry(Icons.Filled.Delete, "Sampah", badge = trashN) { actions.show(LibDialog.Trash) },
-                    SideEntry(Icons.Filled.Palette, "Tampilan aplikasi") { actions.show(LibDialog.Theme) },
-                    SideEntry(Icons.Filled.Wallpaper, "Ganti latar beranda") { pickHeadPhoto() },
-                    *(if (headName.isNotEmpty()) arrayOf(SideEntry(Icons.Filled.Crop, "Atur posisi foto") { adjustHead() }) else emptyArray<SideEntry>()),
-                    SideEntry(Icons.Filled.Edit, "Ubah sapaan") { editGreet = true },
-                    SideEntry(Icons.Filled.FormatColorText, "Gaya tulisan") { editTextColors = true },
+                    SideEntry(if (liquidOn) Icons.Outlined.Home else Icons.Filled.Home, "Beranda", selected = true) {},
+                    SideEntry(if (liquidOn) Icons.Outlined.Search else Icons.Filled.Search, "Cari") { actions.search() },
+                    SideEntry(if (liquidOn) Icons.Outlined.Alarm else Icons.Filled.Alarm, "Agenda", badge = late) { agenda() },
+                    SideEntry(if (liquidOn) Icons.Outlined.CloudSync else Icons.Filled.CloudSync, syncText) { actions.show(LibDialog.Sync) },
+                    SideEntry(if (liquidOn) Icons.Outlined.Backup else Icons.Filled.Backup, "Cadangan") { actions.show(LibDialog.Backup) },
+                    SideEntry(if (liquidOn) Icons.Outlined.Delete else Icons.Filled.Delete, "Sampah", badge = trashN) { actions.show(LibDialog.Trash) },
+                    SideEntry(if (liquidOn) Icons.Outlined.Palette else Icons.Filled.Palette, "Tampilan aplikasi") { actions.show(LibDialog.Theme) },
+                    SideEntry(if (liquidOn) Icons.Outlined.Wallpaper else Icons.Filled.Wallpaper, "Ganti latar beranda") { pickHeadPhoto() },
+                    *(if (headName.isNotEmpty()) arrayOf(SideEntry(if (liquidOn) Icons.Outlined.Crop else Icons.Filled.Crop, "Atur posisi foto") { adjustHead() }) else emptyArray<SideEntry>()),
+                    SideEntry(if (liquidOn) Icons.Outlined.Edit else Icons.Filled.Edit, "Ubah sapaan") { editGreet = true },
+                    SideEntry(if (liquidOn) Icons.Outlined.FormatColorText else Icons.Filled.FormatColorText, "Gaya tulisan") { editTextColors = true },
                 ),
                 onBook = { actions.selectBook(it.id) },
             )
@@ -1021,23 +1035,23 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
                             var more by remember { mutableStateOf(false) }
                             if (wide) {
                                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    ShelfQuick(Icons.Filled.Edit, "Catatan Baru", { newNote() }, primary = true, pill = true)
-                                    ShelfQuick(Icons.AutoMirrored.Filled.MenuBook, "Buku Baru", { newBook() }, pill = true)
-                                    ShelfQuick(Icons.Filled.DocumentScanner, "Pindai", { scan() }, pill = true)
-                                    ShelfQuick(Icons.Filled.Alarm, "Agenda", { agenda() }, badge = late, pill = true)
+                                    ShelfQuick(if (liquidOn) Icons.Outlined.Edit else Icons.Filled.Edit, "Catatan Baru", { newNote() }, primary = true, pill = true)
+                                    ShelfQuick(if (liquidOn) Icons.AutoMirrored.Outlined.MenuBook else Icons.AutoMirrored.Filled.MenuBook, "Buku Baru", { newBook() }, pill = true)
+                                    ShelfQuick(if (liquidOn) Icons.Outlined.DocumentScanner else Icons.Filled.DocumentScanner, "Pindai", { scan() }, pill = true)
+                                    ShelfQuick(if (liquidOn) Icons.Outlined.Alarm else Icons.Filled.Alarm, "Agenda", { agenda() }, badge = late, pill = true)
                                     Box {
-                                        ShelfQuick(Icons.Filled.Apps, "Lainnya", { more = true }, pill = true)
+                                        ShelfQuick(if (liquidOn) Icons.Outlined.Apps else Icons.Filled.Apps, "Lainnya", { more = true }, pill = true)
                                         DropdownMenu(expanded = more, onDismissRequest = { more = false }) { moreItems(this) { more = false } }
                                     }
                                 }
                             } else {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    ShelfQuick(Icons.Filled.Edit, "Catatan Baru", { newNote() }, Modifier.weight(1f), primary = true)
-                                    ShelfQuick(Icons.AutoMirrored.Filled.MenuBook, "Buku Baru", { newBook() }, Modifier.weight(1f))
-                                    ShelfQuick(Icons.Filled.DocumentScanner, "Pindai", { scan() }, Modifier.weight(1f))
-                                    ShelfQuick(Icons.Filled.Alarm, "Agenda", { agenda() }, Modifier.weight(1f), badge = late)
+                                    ShelfQuick(if (liquidOn) Icons.Outlined.Edit else Icons.Filled.Edit, "Catatan Baru", { newNote() }, Modifier.weight(1f), primary = true)
+                                    ShelfQuick(if (liquidOn) Icons.AutoMirrored.Outlined.MenuBook else Icons.AutoMirrored.Filled.MenuBook, "Buku Baru", { newBook() }, Modifier.weight(1f))
+                                    ShelfQuick(if (liquidOn) Icons.Outlined.DocumentScanner else Icons.Filled.DocumentScanner, "Pindai", { scan() }, Modifier.weight(1f))
+                                    ShelfQuick(if (liquidOn) Icons.Outlined.Alarm else Icons.Filled.Alarm, "Agenda", { agenda() }, Modifier.weight(1f), badge = late)
                                     Box(Modifier.weight(1f)) {
-                                        ShelfQuick(Icons.Filled.Apps, "Lainnya", { more = true }, Modifier.fillMaxWidth())
+                                        ShelfQuick(if (liquidOn) Icons.Outlined.Apps else Icons.Filled.Apps, "Lainnya", { more = true }, Modifier.fillMaxWidth())
                                         DropdownMenu(expanded = more, onDismissRequest = { more = false }) { moreItems(this) { more = false } }
                                     }
                                 }

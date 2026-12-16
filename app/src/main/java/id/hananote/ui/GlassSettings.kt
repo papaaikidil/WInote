@@ -92,11 +92,11 @@ internal fun GlassStyleDialog(repo: Repository, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             Modifier
-                .widthIn(max = 560.dp)
-                .fillMaxWidth(0.94f)
+                .widthIn(max = 620.dp)
+                .fillMaxWidth(0.96f)
                 .liquid(
                     RoundedCornerShape(32.dp), slice = false, float = true,
-                    fill = if (g.dark) Color(0xF21A281D) else Color(0xF5F3F8EC),
+                    fill = if (g.dark) Color(0xFC1A281D) else Color(0xFCF3F8EC),
                 )
                 .then(if (g.liquid) Modifier else Modifier.background(MaterialTheme.colorScheme.surface, RoundedCornerShape(32.dp)))
                 .verticalScroll(rememberScrollState())
@@ -157,7 +157,12 @@ internal fun GlassStyleDialog(repo: Repository, onDismiss: () -> Unit) {
             )
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
-                FilledTonalButton(onClick = { set { it.glassDefaults() }; blur = 24 }) { Text("Bawaan") }
+                FilledTonalButton(
+                    onClick = { set { it.glassDefaults() }; blur = 24 },
+                    colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f), contentColor = ink,
+                    ),
+                ) { Text("Bawaan") }
                 Button(onClick = onDismiss) { Text("Selesai") }
             }
         }
@@ -238,7 +243,7 @@ private fun GlassSlider(
             Text(value, style = MaterialTheme.typography.bodyMedium, color = ink.copy(alpha = 0.7f))
         }
         Slider(
-            value = v, onValueChange = onChange, valueRange = range, steps = steps,
+            value = v, onValueChange = onChange, valueRange = range, steps = if (steps <= 4) steps else 0,
             onValueChangeFinished = onDone,
             modifier = Modifier.semantics { contentDescription = label },
         )

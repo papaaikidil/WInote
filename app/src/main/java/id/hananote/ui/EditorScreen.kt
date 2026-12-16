@@ -8214,7 +8214,9 @@ private fun PhoneEditor(
                 },
                 title = {
                     Column(if (c.readMode) Modifier else Modifier.clickable(onClickLabel = "Ganti nama") { onDialog(EditorDialog.Rename) }) {
-                        Text(c.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        // Liquid Glass: tulisan putih di atas hutan diberi bayangan tipis supaya tetap terbaca di bagian yang terang.
+                        val shade = if (LocalGlass.current.liquid) androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.35f), androidx.compose.ui.geometry.Offset(0f, 2f), 8f) else null
+                        Text(c.title, style = MaterialTheme.typography.titleMedium.copy(shadow = shade), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
                             "Hlm ${c.index + 1} dari ${c.pages.size}",
                             style = MaterialTheme.typography.labelSmall,
