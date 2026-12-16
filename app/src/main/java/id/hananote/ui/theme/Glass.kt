@@ -588,7 +588,9 @@ fun GlassInk(dark: Boolean, content: @Composable (Color) -> Unit) {
         colorScheme = if (light) cs.copy(
             onSurface = ink, onSurfaceVariant = ink.copy(alpha = 0.8f), onBackground = ink,
             outline = ink.copy(alpha = 0.45f), outlineVariant = ink.copy(alpha = 0.22f),
-            surfaceVariant = Color.White.copy(alpha = 0.14f),
+            // Banyak tombol memakai surfaceVariant dengan alfa sendiri (mis. 0,7): warnanya dibuat hijau keabuan
+            // gelap supaya tombol tetap tampak kaca gelap dan tulisan putihnya terbaca.
+            surfaceVariant = Color(0xFF4A5C4C).copy(alpha = 0.35f),
         ) else cs.copy(
             onSurface = base.onSurface, onSurfaceVariant = base.onSurfaceVariant, onBackground = base.onBackground,
             outline = base.outline, outlineVariant = base.outlineVariant, surfaceVariant = base.surfaceVariant,

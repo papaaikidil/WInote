@@ -2809,7 +2809,7 @@ class InkView(context: Context) : View(context) {
             decorPath.lineTo(x0 + rw / 2f, y1 - rw * 0.32f); decorPath.lineTo(x0, y1); decorPath.close()
             decorPaint.style = Paint.Style.FILL
             val base = ribbonColor
-            val light = Color.argb(255, (Color.red(base) + 255) / 2, (Color.green(base) + 255) / 2, (Color.blue(base) + 255) / 2)
+            val light = Color.argb(255, (Color.red(base) * 3 + 255) / 4, (Color.green(base) * 3 + 255) / 4, (Color.blue(base) * 3 + 255) / 4)
             decorPaint.shader = LinearGradient(x0, y0, x0 + rw, y1, intArrayOf(light, base), null, Shader.TileMode.CLAMP)
             canvas.drawPath(decorPath, decorPaint)
             decorPaint.shader = null

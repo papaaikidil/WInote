@@ -9007,6 +9007,10 @@ private fun ToolSettingsPicker(c: EditorController, onDialog: (EditorDialog) -> 
                         BubbleOptions(c, 26) { open = false; onDialog(EditorDialog.CustomFill) }
                     }
                 }
+                if (id.hananote.ink.InkRenderer.dashable(t) && c.mode != InputMode.TAPE && c.mode != InputMode.SHAPE) {
+                    TraySection("Gaya garis")
+                    Column(Modifier.padding(horizontal = 12.dp)) { LineStyleSection(c, t) }
+                }
                 Spacer(Modifier.height(6.dp))
             }
         }
@@ -9309,33 +9313,41 @@ private fun LineStyleChoice(c: EditorController) {
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             Column(Modifier.width(300.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Gaya garis ${t.label}", style = MaterialTheme.typography.labelLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    ToolChip(selected = style == 0, onClick = { c.setDash(t, 0f, 0f) }, label = { Text("Utuh") })
-                    ToolChip(selected = style == 1, onClick = { c.setDash(t, 3f, 1.6f) }, label = { Text("Putus-putus") })
-                    ToolChip(selected = style == 2, onClick = { c.setDash(t, 1f, 1.2f) }, label = { Text("Titik-titik") })
-                }
-                if (style == 1) {
-                    Text("Panjang potongan: ${"%.1f".format(dash)}× tebal", style = MaterialTheme.typography.bodyMedium)
-                    Slider(
-                        value = dash.coerceIn(1.5f, 10f), onValueChange = { c.setDash(t, (it * 2f).roundToInt() / 2f, gap) },
-                        valueRange = 1.5f..10f, modifier = Modifier.semantics { contentDescription = "Panjang potongan" },
-                    )
-                }
-                if (style != 0) {
-                    Text("Jarak: ${"%.1f".format(gap)}× tebal", style = MaterialTheme.typography.bodyMedium)
-                    Slider(
-                        value = gap.coerceIn(0.5f, 6f), onValueChange = { c.setDash(t, dash, (it * 2f).roundToInt() / 2f) },
-                        valueRange = 0.5f..6f, modifier = Modifier.semantics { contentDescription = "Jarak potongan" },
-                    )
-                }
-                Text(
-                    "Berlaku untuk goresan baru dengan kuas ini. Ujung tiap potongan membulat. Ikut tersimpan dan ikut di ekspor.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                LineStyleSection(c, t)
             }
         }
     }
+}
+
+/** Isi pilihan gaya garis: Utuh / Putus-putus / Titik-titik, panjang potongan, dan jarak. */
+@Composable
+private fun LineStyleSection(c: EditorController, t: Tool) {
+    val (dash, gap) = c.dashOf(t)
+    val style = when { dash <= 0f || gap <= 0f -> 0; dash <= 1.05f -> 2; else -> 1 }
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        ToolChip(selected = style == 0, onClick = { c.setDash(t, 0f, 0f) }, label = { Text("Utuh") })
+        ToolChip(selected = style == 1, onClick = { c.setDash(t, 3f, 1.6f) }, label = { Text("Putus-putus") })
+        ToolChip(selected = style == 2, onClick = { c.setDash(t, 1f, 1.2f) }, label = { Text("Titik-titik") })
+    }
+    if (style == 1) {
+        Text("Panjang potongan: ${"%.1f".format(dash)}× tebal", style = MaterialTheme.typography.bodyMedium)
+        Slider(
+            value = dash.coerceIn(1.5f, 10f), onValueChange = { c.setDash(t, (it * 2f).roundToInt() / 2f, gap) },
+            valueRange = 1.5f..10f, modifier = Modifier.semantics { contentDescription = "Panjang potongan" },
+        )
+    }
+    if (style != 0) {
+        Text("Jarak: ${"%.1f".format(gap)}× tebal", style = MaterialTheme.typography.bodyMedium)
+        Slider(
+            value = gap.coerceIn(0.5f, 6f), onValueChange = { c.setDash(t, dash, (it * 2f).roundToInt() / 2f) },
+            valueRange = 0.5f..6f, modifier = Modifier.semantics { contentDescription = "Jarak potongan" },
+        )
+    }
+    Text(
+        "Berlaku untuk goresan baru dengan kuas ini. Ujung tiap potongan membulat. Ikut tersimpan dan ikut di ekspor.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 /** Contoh garis dengan alat, warna, dan ketebalan yang sedang dipilih. */

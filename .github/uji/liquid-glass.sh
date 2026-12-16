@@ -197,7 +197,11 @@ jaga editor
 tap_node "Pilihan lain" 3 && { lihat menu-editor; balik 2; }
 # gaya garis putus-putus (kuas yang sedang dipakai: Gelembung)
 ketuk_re '^[0-9]+,[0-9]+ mm$' awal 3 && {
-  ketuk_re '^(Gaya garis|Garis utuh)' awal 3 && { ketuk_re '^Putus-putus$' akhir 2; lihat gaya-garis; balik 2; }
+  # Panel pengaturan kuas: gulir ke bawah sampai bagian Gaya garis.
+  p=$(cari_re '^Ketebalan' awal)
+  if [ -n "$p" ]; then set -- $p; for k in 1 2 3; do adb shell input swipe $1 $((H*80/100)) $1 $((H*25/100)) 500; sleep 1; done; fi
+  ketuk_re '^Putus-putus$' akhir 2 && lihat gaya-garis
+  balik 2
   cari_re '^Ketebalan' | grep -q . && balik 2
 }
 tulis laso2

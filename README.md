@@ -2168,6 +2168,16 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 
 - **Isi gelembung bisa transparan**: penggeser "Isi terlihat" (0–100%) di panel ketebalan kuas Gelembung. Di 0% isinya bening dan hanya garis luarnya yang tampak; bagian dalam benar-benar berlubang, jadi kertas dan tulisan di bawahnya terlihat. Warna isi bisa dipilih tanpa mengubah tingkat keterlihatannya.
 
+## Perubahan 0.1.224
+
+- **Kaca bening seperti gambar referensi**: di atas latar gelap kaca dibuat bening dengan tulisan putih, di atas latar terang jadi kaca susu bertulisan gelap (otomatis, diukur dari latar di belakangnya). Tepi kaca lebih tebal dan bercahaya, ada kilau di bagian dalam tepi.
+- **Menu tindakan jadi kaca** (menu Lainnya, titik tiga, tombol +, dan semua menu lain di aplikasi). Kaca di menu dan dialog kini memotong latar dari posisi yang tepat di layar.
+- Lembar kaca besar di belakang koleksi buku dan daftar catatan **dihapus**; tombol kisi/daftar tidak lagi menimpa jumlah buku.
+- **Latar layar menulis** bisa diganti (Tampilan aplikasi → Ganti latar layar menulis…, atau Pengaturan kertas → Latar layar menulis…): Bawaan (meja abu-abu seperti dulu), Hutan, warna, gradasi, atau foto dari galeri. Satu untuk semua catatan; kaca di editor ikut memburamkan latar ini.
+- Editor HP: tombol kembali, cari, layar penuh, dan titik tiga berupa tombol bulat kaca; urungkan dan ulangi jadi dua tombol bulat terpisah; tombol + halaman jadi gelembung hijau.
+- **Bentuk kertas** (Pengaturan kertas, berlaku untuk semua catatan): sudut kotak atau bulat dengan lengkungan yang bisa diatur, ring di tepi kiri, pita pembatas, dan kertas bening 0–30%. Hanya di layar; ekspor PDF dan gambar tetap kertas biasa.
+- **Gaya garis kuas**: Utuh, Putus-putus (potongan berujung bulat), atau Titik-titik, dengan panjang potongan dan jarak yang bisa diatur. Disimpan per kuas (Pena, Pensil, Kuas, Spidol, Qalam, Gelembung), ikut tersimpan di catatan dan ikut diekspor.
+
 ## Perubahan 0.1.223
 
 - **Liquid Glass mengikuti desain kanvas**: beranda tablet dengan menu samping kaca berwarna yang melayang (sudut bulat, berjarak dari tepi, baris terpilih berupa pil kaca), tombol pintas dan kolom cari berupa pil kaca hijau, tombol bulat kaca di kepala, dan koleksi buku di dalam **lembar kaca besar** yang ikut naik saat digulir. Isi buku sama: catatan di lembar kaca, jumlah catatan di pil kaca, tombol + berupa kaca bulat. Sampul buku mengilap.
