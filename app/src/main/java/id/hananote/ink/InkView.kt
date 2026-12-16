@@ -576,8 +576,8 @@ class InkView(context: Context) : View(context) {
     private val curlDuration = 640L
     /** Saat menyunting: halaman lama bergeser keluar dan halaman baru masuk dari samping (bukan dibalik). */
     private var turnSlide = false
-    private val slideDuration = 520L
-    private val slideEase = android.view.animation.PathInterpolator(0.33f, 0f, 0.12f, 1f)
+    private val slideDuration = 620L
+    private val slideEase = android.view.animation.PathInterpolator(0.45f, 0f, 0.25f, 1f)
     private val curl = CurlMesh()
     /** Gambar halaman yang dibalik (dengan tepi 1 px transparan supaya tepinya halus) dan kotaknya di layar. */
     private var curlSheet: Bitmap? = null
@@ -8384,7 +8384,7 @@ class InkView(context: Context) : View(context) {
         slideLength = (slideDuration * motion.coerceIn(0.5f, 3f)).toLong()
     }
 
-    private var slideLength = 520L
+    private var slideLength = 620L
 
     /** Geser: halaman lama keluar ke satu sisi, halaman baru masuk dari sisi lain dengan jeda kecil di antaranya. */
     private fun drawPageSlide(canvas: Canvas, p: PageMeta) {

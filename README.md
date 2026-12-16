@@ -2168,6 +2168,11 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 
 - **Isi gelembung bisa transparan**: penggeser "Isi terlihat" (0–100%) di panel ketebalan kuas Gelembung. Di 0% isinya bening dan hanya garis luarnya yang tampak; bagian dalam benar-benar berlubang, jadi kertas dan tulisan di bawahnya terlihat. Warna isi bisa dipilih tanpa mengubah tingkat keterlihatannya.
 
+## Perubahan 0.1.232
+
+- **Transparansi tombol** (Tampilan aplikasi › Atur gaya kaca…): slider 0–100% menggantikan slider "Bening". 0% = tombol, pil, dan panel kaca padat tidak tembus sama sekali (paling mudah dibaca di atas kertas atau foto ramai); 70% = tampilan kaca seperti sebelumnya (bawaan); 100% = kaca paling tipis, hampir tak terlihat. Warna tulisan tetap mengikuti terang latarnya.
+- **Animasi geser antar halaman** saat menyunting: halaman lama bergeser keluar dan halaman baru masuk dari samping dengan gerak halus yang melambat di akhir (±0,6 detik), lewat tombol ‹ ›, + halaman, daftar halaman, atau penanda. Ring dan pita kertas ikut bergeser. Mode baca tetap memakai animasi balik halaman seperti buku. Mengikuti pengaturan "Skala durasi animator" Android (mati bila animasi dimatikan).
+
 ## Perubahan 0.1.231
 
 Tidak ada lagi dua tombol dengan fungsi yang sama di layar yang sama:
