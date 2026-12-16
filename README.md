@@ -2168,6 +2168,14 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 
 - **Isi gelembung bisa transparan**: penggeser "Isi terlihat" (0–100%) di panel ketebalan kuas Gelembung. Di 0% isinya bening dan hanya garis luarnya yang tampak; bagian dalam benar-benar berlubang, jadi kertas dan tulisan di bawahnya terlihat. Warna isi bisa dipilih tanpa mengubah tingkat keterlihatannya.
 
+## Perubahan 0.1.234
+
+Transparansi dipisah jadi dua slider di Tampilan aplikasi › Atur gaya kaca…:
+- **Transparansi tombol**: tombol Sisipkan sampai AI, tombol bulat (kembali, cari, layar penuh, urungkan, ulangi), tombol halaman ‹ › dan +, serta tombol kaca di beranda.
+- **Transparansi bilah dan wadah**: wadah tombol fitur, bilah kuas di bawah, bilah atas (tablet), daftar halaman, menu, dan panel kaca lain.
+
+Keduanya 0% = padat, 70% = bawaan, 100% = paling bening. Pratinjau di atas slider kini berisi contoh pil tombol dan contoh bilah. Pengguna 0.1.232–0.1.233 yang sudah menggeser slider lama: nilainya dipakai untuk kedua slider.
+
 ## Perubahan 0.1.233
 
 - Slider kini bernama **Transparansi tombol dan bilah** (Tampilan aplikasi › Atur gaya kaca…), dengan keterangan bagian yang diaturnya: wadah tombol, tombol Sisipkan sampai AI, bilah kuas di bawah, tombol halaman ‹ ›, dan panel kaca lain.
