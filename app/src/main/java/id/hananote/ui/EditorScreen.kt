@@ -3,6 +3,10 @@
 package id.hananote.ui
 
 import id.hananote.ui.theme.LocalGlass
+import id.hananote.ui.theme.glassTint
+import id.hananote.ui.theme.liquid
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.LocalContentColor
 import id.hananote.ui.theme.glassBorder
 import id.hananote.ui.theme.GlassSurface
 import id.hananote.ui.theme.glassShadow
@@ -6780,7 +6784,8 @@ fun EditorScreen(
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val desk = when {
         !LocalGlass.current.on -> if (dark) 0xFF0E0F12.toInt() else 0xFFE4E5EA.toInt()
-        LocalGlass.current.liquid -> if (dark) 0xFF132318.toInt() else 0xFFDAE8CD.toInt()
+        // Liquid Glass: meja tembus pandang, jadi hutan di belakang aplikasi terlihat di sekitar kertas.
+        LocalGlass.current.liquid -> if (dark) 0x00132318 else 0x00DAE8CD
         dark -> 0xFF10131D.toInt()
         else -> 0xFFE3E8F5.toInt()
     }
@@ -7335,12 +7340,18 @@ private fun TabletEditor(
     typeRibbon: @Composable () -> Unit,
 ) {
     var showPages by rememberSaveable { mutableStateOf(true) }
+    val lq = LocalGlass.current.liquid
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = if (lq) Color.Transparent else MaterialTheme.colorScheme.surface,
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
             val focus = c.focusMode
+            // Liquid Glass: judul, kelompok fitur, dan bilah alat menjadi satu kapsul kaca yang melayang di atas hutan.
+            Column(
+                if (lq && !focus) Modifier.padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 8.dp).liquid(RoundedCornerShape(28.dp), float = true)
+                else Modifier
+            ) {
             if (!focus) Row(
                 Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -7384,7 +7395,7 @@ private fun TabletEditor(
             }
             val tools = !focus && !c.readMode
             if (tools) FeatureBar(c, insert, onDialog)
-            if (tools) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            if (tools) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (lq) 0.3f else 0.5f), modifier = if (lq) Modifier.padding(horizontal = 18.dp) else Modifier)
             if (tools) Row(
                 Modifier
                     .fillMaxWidth()
@@ -7483,12 +7494,14 @@ private fun TabletEditor(
                     }
                 }
             }
-            if (!focus) HorizontalDivider()
+            }
+            if (!focus && !lq) HorizontalDivider()
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 // (Mode baca: daftar halaman hanya untuk berpindah halaman.)
                 if (showPages && !focus) {
-                    PagesRail(c, onDialog, Modifier.width(132.dp).fillMaxHeight())
-                    VerticalDivider()
+                    // Liquid Glass: daftar halaman jadi panel kaca melayang di kiri.
+                    PagesRail(c, onDialog, if (lq) Modifier.padding(start = 14.dp, top = 2.dp, bottom = 14.dp).width(132.dp).fillMaxHeight() else Modifier.width(132.dp).fillMaxHeight())
+                    if (!lq) VerticalDivider()
                 }
                 val editing = c.editingText != null
                 SideSplit(c, side, Modifier.weight(1f).fillMaxHeight().then(if (editing) Modifier.imePadding() else Modifier)) {
@@ -7562,7 +7575,7 @@ private fun FeatureBar(c: EditorController, insert: InsertActions, onDialog: (Ed
                 // HP: panel kartu melayang dengan panah kecil ke pil yang sedang terbuka.
                 if (phone) {
                     val col = listOf("Sisipkan", "Suara", "Tulisan", "Alat", "Halaman", "PDF").indexOf(target).coerceAtLeast(0) % 3
-                    val cardColor = MaterialTheme.colorScheme.surface.copy(alpha = 1f)
+                    val cardColor = if (LocalGlass.current.liquid) Color.White.copy(alpha = if (LocalGlass.current.dark) 0.2f else 0.7f) else MaterialTheme.colorScheme.surface.copy(alpha = 1f)
                     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         for (k in 0..2) {
                             Box(Modifier.weight(1f).height(9.dp), contentAlignment = Alignment.BottomCenter) {
@@ -7581,8 +7594,10 @@ private fun FeatureBar(c: EditorController, insert: InsertActions, onDialog: (Ed
                         .fillMaxWidth()
                         .padding(horizontal = 8.dp)
                         .padding(bottom = 10.dp)
-                        .shadow(6.dp, RoundedCornerShape(28.dp))
-                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 1f), RoundedCornerShape(28.dp))
+                        .then(
+                            if (LocalGlass.current.liquid) Modifier.liquid(RoundedCornerShape(28.dp), float = true)
+                            else Modifier.shadow(6.dp, RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surface.copy(alpha = 1f), RoundedCornerShape(28.dp))
+                        )
                 ) {
                     val tileW = ((LocalConfiguration.current.screenWidthDp - 16 - 20) / 5).coerceAtLeast(56).dp
                     CompositionLocalProvider(LocalFeatureTile provides tileW) {
@@ -7705,6 +7720,33 @@ private fun FeaturePill(
     compact: Boolean = false,
 ) {
     val open = c.isGroupOpen(label)
+    val g = LocalGlass.current
+    if (g.liquid) {
+        // Liquid Glass: kelompok terbuka = pil kaca berwarna; lainnya tulisan saja (tablet) atau kaca bening (HP).
+        val tint = glassTint().let { if (it == Color.Unspecified) MaterialTheme.colorScheme.primary else it }
+        val fg = if (open) Color.White else if (g.dark) Color.White else Color(0xFF1C2A1E)
+        val turn by animateFloatAsState(if (open) 180f else 0f, tween(220), label = "panah")
+        Row(
+            modifier
+                .height(40.dp)
+                .then(
+                    if (open) Modifier.liquid(RoundedCornerShape(20.dp), slice = false, tint = tint, float = true)
+                    else if (compact) Modifier.liquid(RoundedCornerShape(20.dp), float = true)
+                    else Modifier
+                )
+                .clip(RoundedCornerShape(20.dp))
+                .toolClick(if (open) "Sembunyikan $label" else "Tampilkan $label") { c.toggleGroup(label) }
+                .padding(start = 12.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = if (compact) Arrangement.Center else Arrangement.Start,
+        ) {
+            Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(label, style = MaterialTheme.typography.labelLarge, color = fg, maxLines = 1, fontWeight = if (open) FontWeight.SemiBold else FontWeight.Medium)
+            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = fg, modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = turn })
+        }
+        return
+    }
     val bg = if (compact && open) MaterialTheme.colorScheme.primary
         else if (compact) MaterialTheme.colorScheme.surface.copy(alpha = 1f)
         else if (open) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
@@ -7747,11 +7789,14 @@ private fun FeatureButton(icon: androidx.compose.ui.graphics.vector.ImageVector,
             Modifier.width(tile).clip(RoundedCornerShape(16.dp)).toolClick(label, onClick).padding(vertical = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            val lq = LocalGlass.current.liquid
             Box(
                 Modifier
                     .size(52.dp)
+                    // Liquid Glass: kotak fitur berupa ubin kaca kecil yang berkilau di tepi.
+                    .then(if (lq) Modifier.liquid(RoundedCornerShape(16.dp), slice = false, fill = if (active) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.9f) else Color.White.copy(alpha = if (LocalGlass.current.dark) 0.1f else 0.55f)) else Modifier)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)),
+                    .background(if (lq) Color.Transparent else if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(icon, contentDescription = null, tint = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(26.dp))
@@ -7995,7 +8040,8 @@ private fun PagesRail(c: EditorController, onDialog: (EditorDialog) -> Unit, mod
     }
     val edge = with(LocalDensity.current) { 56.dp.toPx() }
     LaunchedEffect(reorder.dragKey) { reorder.autoScroll(state, edge) }
-    Column(modifier.background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))) {
+    val lq = LocalGlass.current.liquid
+    Column(if (lq) modifier.liquid(RoundedCornerShape(24.dp), float = true) else modifier.background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))) {
         LazyColumn(
             Modifier.weight(1f).onGloballyPositioned { reorder.listBounds = rectInRoot(it) },
             state = state,
@@ -8172,7 +8218,7 @@ private fun PhoneEditor(
                         Text(
                             "Hlm ${c.index + 1} dari ${c.pages.size}",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (LocalGlass.current.liquid) LocalContentColor.current.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 },
@@ -8190,7 +8236,11 @@ private fun PhoneEditor(
                         MoreMenu(c, onDialog, includePaper = true, includeRuler = false, phone = true)
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = desk, scrolledContainerColor = desk),
+                colors = if (LocalGlass.current.liquid) TopAppBarDefaults.topAppBarColors(
+                    // Liquid Glass: bilah judul bening di atas hutan, tulisan dan ikon putih.
+                    containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent,
+                    titleContentColor = Color.White, navigationIconContentColor = Color.White, actionIconContentColor = Color.White,
+                ) else TopAppBarDefaults.topAppBarColors(containerColor = desk, scrolledContainerColor = desk),
             )
             if (c.editingText == null && !c.readMode) {
                 Column(Modifier.background(desk)) {
@@ -8247,11 +8297,17 @@ val PhonePens = listOf(Tool.PEN, Tool.PENCIL, Tool.BRUSH, Tool.QALAM, Tool.BUBBL
  */
 @Composable
 private fun PhoneDock(c: EditorController, onOptions: () -> Unit) {
-    GlassSurface(tonalElevation = 3.dp, shadowElevation = glassShadow(8.dp), border = glassBorder()) {
+    // Liquid Glass: dok alat jadi kapsul kaca yang melayang di atas kertas.
+    val lq = LocalGlass.current.liquid
+    GlassSurface(
+        modifier = if (lq) Modifier.navigationBarsPadding().padding(start = 10.dp, end = 10.dp, bottom = 8.dp) else Modifier,
+        shape = if (lq) RoundedCornerShape(30.dp) else androidx.compose.ui.graphics.RectangleShape,
+        tonalElevation = 3.dp, shadowElevation = glassShadow(8.dp), border = glassBorder(),
+    ) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
+                .then(if (lq) Modifier else Modifier.navigationBarsPadding())
                 .padding(horizontal = 4.dp)
                 .height(62.dp),
             verticalAlignment = Alignment.Bottom,

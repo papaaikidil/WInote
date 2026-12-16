@@ -23,6 +23,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -47,8 +49,18 @@ data class Glass(
     val shine: Float = 0.8f,
     /** Kurangi transparansi: panel hampir padat, paling mudah dibaca. */
     val reduce: Boolean = false,
+    /** Warna kaca untuk menu samping, pil, dan tombol utama (lihat [LIQUID_TINTS]). */
+    val tint: String = "DAUN",
+    /** Pembiasan tepi kaca, 0..5 (Android 13 ke atas). */
+    val refract: Int = 2,
 ) {
     val alpha: Float get() = if (reduce) 0.95f else 1f - clear.coerceIn(0, MAX_CLEAR) / 100f
+
+    /** Warna dasar kaca berwarna. Bening = putih tembus. */
+    val tintColor: Color get() = liquidTintColor(tint)
+
+    /** Kaca bening (tanpa warna): tulisan di atasnya ikut warna latar, bukan putih di atas warna. */
+    val clearTint: Boolean get() = tint == "BENING"
 
     /** Keterlihatan isi kaca Liquid Glass: lebih bening daripada kaca biasa supaya latarnya terasa. */
     val liquidFill: Float get() = if (reduce) 0.95f else (alpha * 0.78f).coerceIn(0.2f, 0.95f)
@@ -57,6 +69,23 @@ data class Glass(
 }
 
 val LocalGlass = staticCompositionLocalOf { Glass() }
+
+/** Pilihan warna kaca: kunci → nama. */
+val LIQUID_TINTS = listOf("BENING" to "Bening", "DAUN" to "Daun", "LANGIT" to "Langit", "ANGGUR" to "Anggur", "SENJA" to "Senja")
+
+fun liquidTintColor(name: String): Color = when (name) {
+    "BENING" -> Color.White
+    "LANGIT" -> Color(0xFF4A86CF)
+    "ANGGUR" -> Color(0xFF8A4A84)
+    "SENJA" -> Color(0xFFDB7442)
+    else -> Color(0xFF5E9B46)
+}
+
+/**
+ * Asal koordinat latar kaca. Biasanya (0, 0) = pojok jendela utama; di pratinjau pengaturan diisi posisi kotak
+ * pratinjau, supaya kaca di dalamnya memotong latar pratinjau, bukan latar layar.
+ */
+val LocalLiquidOrigin = staticCompositionLocalOf<() -> Offset> { { Offset.Zero } }
 
 /** Bayangan menembus panel bening dan tampak kotor, jadi di gaya kaca bayangan diganti garis tepi. */
 @Composable
@@ -128,7 +157,7 @@ val LocalLiquidBackdrop = staticCompositionLocalOf<LiquidBackdrop?> { null }
 /** Pemandangan hutan berbokeh, digambar dengan kode (tajam di semua ukuran, tanpa berkas gambar). */
 object LiquidScene {
     /** [vivid] = hijau pekat seperti foto (kepala beranda, mode gelap); selain itu hijau lembut untuk latar. */
-    fun paint(c: android.graphics.Canvas, w: Float, h: Float, dark: Boolean, vivid: Boolean) {
+    fun paint(c: android.graphics.Canvas, w: Float, h: Float, dark: Boolean, vivid: Boolean, fade: Boolean = false) {
         val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
         val stops = when {
             dark -> intArrayOf(0xFF233A27.toInt(), 0xFF16291B.toInt(), 0xFF0F1D13.toInt(), 0xFF1B3020.toInt())
@@ -181,14 +210,26 @@ object LiquidScene {
         p.color = 0xBFFFFFFF.toInt()
         c.drawOval(0.57f * s, 0.29f * s, 0.63f * s, 0.34f * s, p)
         c.restore()
+        // Latar layar: hutan pekat di atas, memudar ke hijau muda di bawah supaya tulisan gelap tetap terbaca.
+        if (fade) {
+            val top = if (dark) 0x0010170F else 0x00EEF3E4
+            p.shader = android.graphics.LinearGradient(0f, h * 0.22f, 0f, h * 0.62f,
+                intArrayOf(top, (if (dark) 0x66 else 0xB8) shl 24 or top), null, android.graphics.Shader.TileMode.CLAMP)
+            c.drawRect(0f, 0f, w, h, p)
+            p.shader = null
+        }
     }
 
     /** Latar setengah resolusi dan salinan buramnya (diperkecil 8×, lalu diburamkan kotak tiga kali). */
-    fun build(w: Int, h: Int, dark: Boolean, blurPx: Float): LiquidBackdrop {
+    fun build(w: Int, h: Int, dark: Boolean, blurPx: Float): LiquidBackdrop =
+        buildWith(w, h, blurPx) { c, sw, sh -> paint(c, sw, sh, dark, vivid = true, fade = true) }
+
+    /** Seperti [build], tetapi gambarnya dari [painter] (mis. pemandangan pratinjau di pengaturan kaca). */
+    fun buildWith(w: Int, h: Int, blurPx: Float, painter: (android.graphics.Canvas, Float, Float) -> Unit): LiquidBackdrop {
         val sw = (w / 2).coerceAtLeast(1)
         val sh = (h / 2).coerceAtLeast(1)
         val sharp = android.graphics.Bitmap.createBitmap(sw, sh, android.graphics.Bitmap.Config.ARGB_8888)
-        paint(android.graphics.Canvas(sharp), sw.toFloat(), sh.toFloat(), dark, vivid = dark)
+        painter(android.graphics.Canvas(sharp), sw.toFloat(), sh.toFloat())
         val soft = if (blurPx < 1f) null else {
             val f = 8
             val small = android.graphics.Bitmap.createScaledBitmap(sharp, (sw / f).coerceAtLeast(1), (sh / f).coerceAtLeast(1), true)
@@ -229,61 +270,192 @@ object LiquidScene {
 }
 
 /**
- * Kaca Liquid Glass di balik sebuah komponen: potongan latar yang sudah buram (bila [slice]), isi bening,
- * kilau di bagian atas, lalu tepi bercahaya dengan sedikit bias warna (merah muda di kiri atas, biru di kanan
- * bawah) di atas isinya. Tanpa Liquid Glass, modifier ini tidak melakukan apa-apa.
+ * Kaca Liquid Glass di balik sebuah komponen: potongan latar yang sudah buram (bila [slice]), isi bening atau
+ * berwarna ([tint], gradasi seperti kaca berwarna), kilau di bagian atas, lalu tepi bercahaya dengan sedikit bias
+ * warna (merah muda di kiri atas, biru di kanan bawah) di atas isinya. Di Android 13 ke atas pinggir kaca juga
+ * membiaskan latar seperti lensa ([Glass.refract]). [float] = panel melayang dengan bayangan lembut di luarnya.
+ * Tanpa Liquid Glass, modifier ini tidak melakukan apa-apa.
  */
 @Composable
-fun Modifier.liquid(shape: Shape, slice: Boolean = true, fill: Color = Color.Unspecified): Modifier {
+fun Modifier.liquid(
+    shape: Shape,
+    slice: Boolean = true,
+    fill: Color = Color.Unspecified,
+    tint: Color = Color.Unspecified,
+    float: Boolean = false,
+): Modifier {
     val g = LocalGlass.current
     if (!g.liquid) return this
     val back = LocalLiquidBackdrop.current
+    val origin = LocalLiquidOrigin.current
     val pos = remember { mutableStateOf(Offset.Zero) }
-    val fillColor = if (fill != Color.Unspecified) fill
-        else (if (g.dark) Color(0xFF16261B) else Color(0xFFF7FAF2)).copy(alpha = g.liquidFill)
+    val k = if (g.reduce) 1f else (g.alpha * 0.9f + 0.1f).coerceIn(0.25f, 1f)
+    val fillBrush: Brush = when {
+        tint != Color.Unspecified -> Brush.linearGradient(
+            listOf(
+                lerp(tint, Color.White, 0.28f).copy(alpha = if (g.reduce) 0.96f else 0.84f * k),
+                lerp(tint, Color.Black, 0.12f).copy(alpha = if (g.reduce) 0.96f else 0.72f * k),
+            ),
+        )
+        fill != Color.Unspecified -> androidx.compose.ui.graphics.SolidColor(fill)
+        g.dark -> Brush.linearGradient(listOf(Color(0xFF243A29).copy(alpha = g.liquidFill), Color(0xFF16261B).copy(alpha = g.liquidFill)))
+        else -> Brush.linearGradient(
+            listOf(Color.White.copy(alpha = (g.liquidFill + 0.14f).coerceAtMost(0.97f)), Color(0xFFF7FAF2).copy(alpha = g.liquidFill)),
+        )
+    }
     val shine = g.shine.coerceIn(0f, 1f)
     val useSlice = slice && !g.reduce
+    val refract = if (useSlice && !g.reduce) g.refract.coerceIn(0, 5) else 0
     return this
-        .onGloballyPositioned { pos.value = it.positionInRoot() }
+        .onGloballyPositioned { pos.value = it.positionInRoot() - origin() }
         .drawWithCache {
             val outline = shape.createOutline(size, layoutDirection, this)
             val path = Path().apply { addOutline(outline) }
             val sw = 1.dp.toPx()
             val top = Brush.verticalGradient(
-                0f to Color.White.copy(alpha = (if (g.dark) 0.18f else 0.5f) * shine),
-                0.42f to Color.White.copy(alpha = 0f),
+                0f to Color.White.copy(alpha = (if (g.dark) 0.16f else 0.55f) * shine),
+                0.4f to Color.White.copy(alpha = 0f),
                 endY = size.height.coerceAtLeast(1f),
             )
             val rim = Brush.linearGradient(
                 listOf(
-                    Color(0xFFFFC6DE).copy(alpha = 0.7f * shine),
-                    Color.White.copy(alpha = (if (g.dark) 0.45f else 0.95f) * shine),
-                    Color.White.copy(alpha = 0.25f * shine),
-                    Color(0xFFB6DCFF).copy(alpha = 0.7f * shine),
+                    Color(0xFFFFC6DE).copy(alpha = 0.75f * shine),
+                    Color.White.copy(alpha = (if (g.dark) 0.5f else 1f) * shine),
+                    Color.White.copy(alpha = 0.3f * shine),
+                    Color(0xFFB6DCFF).copy(alpha = 0.75f * shine),
                 ),
                 start = Offset.Zero, end = Offset(size.width, size.height),
             )
+            // Sudut panel untuk lensa: jari-jari sudut dari bentuknya (lingkaran/pil = setengah tinggi).
+            val corner = when (outline) {
+                is androidx.compose.ui.graphics.Outline.Rounded -> outline.roundRect.topLeftCornerRadius.x
+                else -> 0f
+            }.coerceAtMost(minOf(size.width, size.height) / 2f)
             val paint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+            val shadow = if (!float) null else android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.BLACK
+                setShadowLayer(16.dp.toPx(), 0f, 6.dp.toPx(), if (g.dark) 0x66000000 else 0x3A14321A)
+            }
+            val lens = if (refract > 0 && android.os.Build.VERSION.SDK_INT >= 33) Refraction.paint() else null
             onDrawWithContent {
+                if (shadow != null) drawIntoCanvas { c ->
+                    val n = c.nativeCanvas
+                    n.save()
+                    val ap = path.asAndroidPath()
+                    if (android.os.Build.VERSION.SDK_INT >= 26) n.clipOutPath(ap)
+                    n.drawPath(ap, shadow)
+                    n.restore()
+                }
                 clipPath(path) {
                     val b = back
                     val img = b?.soft
                     if (useSlice && b != null && img != null && b.rootW > 0 && b.rootH > 0) drawIntoCanvas { c ->
                         val n = c.nativeCanvas
                         val p = pos.value
-                        n.save()
-                        n.translate(-p.x, -p.y)
-                        n.scale(b.rootW.toFloat() / img.width, b.rootH.toFloat() / img.height)
-                        n.drawBitmap(img, 0f, 0f, paint)
-                        n.restore()
+                        if (lens != null && android.os.Build.VERSION.SDK_INT >= 33) {
+                            Refraction.draw(n, lens, b, img, p.x, p.y, size.width, size.height, corner, refract * 2.dp.toPx())
+                        } else {
+                            n.save()
+                            n.translate(-p.x, -p.y)
+                            n.scale(b.rootW.toFloat() / img.width, b.rootH.toFloat() / img.height)
+                            n.drawBitmap(img, 0f, 0f, paint)
+                            n.restore()
+                        }
                     }
-                    drawRect(fillColor)
+                    drawRect(fillBrush)
                     drawRect(top)
                 }
                 drawContent()
                 if (shine > 0f) drawPath(path, rim, style = Stroke(sw * 1.3f))
             }
         }
+}
+
+/**
+ * Lensa di pinggir kaca (Android 13 ke atas): di dekat tepi, latar ditarik ke dalam dan sedikit dipisah warnanya
+ * (merah dan biru bergeser berbeda), seperti tepi kaca tebal. Bagian tengah tetap latar buram biasa.
+ */
+@androidx.annotation.RequiresApi(33)
+private object Refraction {
+    private const val SRC = """
+        uniform shader soft;
+        uniform shader sharp;
+        uniform float2 size;
+        uniform float radius;
+        uniform float k;
+        uniform float2 origin;
+        uniform float2 softScale;
+        uniform float2 sharpScale;
+        half4 main(float2 p) {
+            float2 h = size * 0.5;
+            float2 d = p - h;
+            float2 q = abs(d) - (h - float2(radius));
+            float sd = length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - radius;
+            float band = 4.0 + k * 3.0;
+            float t = clamp(1.0 + sd / band, 0.0, 1.0);
+            t = t * t;
+            float2 n = float2(0.0);
+            if (q.x > 0.0 && q.y > 0.0) { n = normalize(q) * sign(d); }
+            else if (q.x > q.y) { n = float2(sign(d.x), 0.0); }
+            else { n = float2(0.0, sign(d.y)); }
+            float2 off = -n * t * k * 2.5;
+            float2 b = p + origin;
+            half4 s0 = soft.eval((b + off) * softScale);
+            half4 e0 = sharp.eval((b + off) * sharpScale);
+            half er = sharp.eval((b + off * 1.4) * sharpScale).r;
+            half eb = sharp.eval((b + off * 0.6) * sharpScale).b;
+            half4 edge = half4(er, e0.g, eb, e0.a);
+            return mix(s0, edge, half(t * 0.75));
+        }
+    """
+    private var shader: android.graphics.RuntimeShader? = null
+    private var failed = false
+    private var bound: LiquidBackdrop? = null
+
+    fun paint(): android.graphics.Paint? {
+        if (failed) return null
+        if (shader == null) shader = runCatching { android.graphics.RuntimeShader(SRC) }.onFailure { failed = true }.getOrNull()
+        return shader?.let { android.graphics.Paint().apply { this.shader = it } }
+    }
+
+    fun draw(
+        c: android.graphics.Canvas, paint: android.graphics.Paint, b: LiquidBackdrop, soft: android.graphics.Bitmap,
+        x: Float, y: Float, w: Float, h: Float, radius: Float, k: Float,
+    ) {
+        val s = shader ?: return
+        runCatching {
+            if (bound !== b) {
+                val clamp = android.graphics.Shader.TileMode.CLAMP
+                s.setInputShader("soft", android.graphics.BitmapShader(soft, clamp, clamp))
+                s.setInputShader("sharp", android.graphics.BitmapShader(b.sharp, clamp, clamp))
+                bound = b
+            }
+            s.setFloatUniform("size", w, h)
+            s.setFloatUniform("radius", radius)
+            s.setFloatUniform("k", k)
+            s.setFloatUniform("origin", x, y)
+            s.setFloatUniform("softScale", soft.width.toFloat() / b.rootW, soft.height.toFloat() / b.rootH)
+            s.setFloatUniform("sharpScale", b.sharp.width.toFloat() / b.rootW, b.sharp.height.toFloat() / b.rootH)
+            paint.shader = s
+            c.drawRect(0f, 0f, w, h, paint)
+        }.onFailure { failed = true }
+    }
+}
+
+/** Isi kaca di atas foto atau warna sendiri (tanpa potongan latar), mis. untuk pil di kepala halaman. */
+@Composable
+@ReadOnlyComposable
+fun glassTint(): Color {
+    val g = LocalGlass.current
+    return if (g.clearTint) Color.Unspecified else g.tintColor
+}
+
+/** Warna tulisan di atas kaca berwarna: putih; di atas kaca bening ikut tema. */
+@Composable
+@ReadOnlyComposable
+fun onGlassTint(): Color {
+    val g = LocalGlass.current
+    return if (g.clearTint && !g.dark) Color(0xFF1C2A1E) else Color.White
 }
 
 /**
@@ -308,5 +480,6 @@ fun GlassSurface(
     }
     val custom = color != MaterialTheme.colorScheme.surface
     val fill = if (custom) color.copy(alpha = (color.alpha * 0.85f).coerceAtMost(0.85f)) else Color.Unspecified
-    Surface(modifier.liquid(shape, fill = fill), shape, Color.Transparent, contentColor, 0.dp, 0.dp, null, content)
+    // Bilah dan panel bersudut bulat melayang dengan bayangan lembut; bilah persegi menempel di tepi layar.
+    Surface(modifier.liquid(shape, fill = fill, float = shape != RectangleShape), shape, Color.Transparent, contentColor, 0.dp, 0.dp, null, content)
 }

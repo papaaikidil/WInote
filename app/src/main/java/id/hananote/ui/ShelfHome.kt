@@ -88,6 +88,8 @@ import androidx.compose.ui.graphics.RectangleShape
 import id.hananote.ui.theme.LocalGlass
 import id.hananote.ui.theme.LiquidScene
 import id.hananote.ui.theme.liquid
+import id.hananote.ui.theme.glassTint
+import id.hananote.ui.theme.onGlassTint
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -201,9 +203,8 @@ internal fun ShelfHeader(
                         Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.40f), Color.Black.copy(alpha = 0.10f)))
                     )
                 )
-            } else if (liquidOn) Canvas(Modifier.matchParentSize()) {
-                // Liquid Glass: kepala bawaan berupa hutan berbokeh yang memudar ke latar.
-                drawIntoCanvas { LiquidScene.paint(it.nativeCanvas, size.width, size.height, dark = liquidDark, vivid = true) }
+            } else if (liquidOn) {
+                // Liquid Glass: hutan berbokeh sudah digambar di belakang seluruh layar, jadi kepala dibiarkan bening.
             } else Canvas(Modifier.matchParentSize()) {
                 val w = size.width
                 val h = size.height
@@ -416,14 +417,15 @@ internal fun ShelfQuick(
     val g = LocalGlass.current
     val shape = RoundedCornerShape(if (pill) 26.dp else 20.dp)
     val bg = if (primary) cs.primary else cs.surface.copy(alpha = 0.95f)
-    val fg = if (primary) cs.onPrimary else if (g.liquid && g.dark && !g.reduce) Color.White else cs.onSurface
+    val tint = glassTint()
+    // Liquid Glass: pil kaca berwarna (tombol utama sedikit lebih terang); kaca bening = kaca putih bertulisan gelap.
+    val glassColor = if (tint == Color.Unspecified) (if (primary) cs.primary else Color.Unspecified)
+        else if (primary) lerp(tint, Color.White, 0.16f) else tint
+    val fg = if (!g.liquid) (if (primary) cs.onPrimary else cs.onSurface)
+        else if (glassColor == Color.Unspecified) (if (g.dark) Color.White else Color(0xFF1C2A1E)) else Color.White
     Surface(
         onClick = onClick,
-        // Liquid Glass: tombol kaca di atas foto kepala (tanpa potongan latar, supaya fotonya sendiri yang tembus).
-        modifier = if (g.liquid) modifier.liquid(
-            shape, slice = false,
-            fill = if (primary) cs.primary.copy(alpha = 0.82f) else Color.White.copy(alpha = if (g.reduce) 0.9f else if (g.dark) 0.14f else 0.62f),
-        ) else modifier,
+        modifier = if (g.liquid) modifier.liquid(shape, slice = false, tint = glassColor, float = true) else modifier,
         shape = shape,
         color = if (g.liquid) Color.Transparent else bg,
         contentColor = fg,
@@ -480,7 +482,13 @@ internal fun ShelfSectionBar(count: Int, compact: Boolean, inset: androidx.compo
             fontFamily = tc.family("warna_judul_bagian"),
         )
         Spacer(Modifier.weight(1f))
-        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f), shadowElevation = 1.dp) {
+        val lq = LocalGlass.current.liquid
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = if (lq) Color.Transparent else MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+            shadowElevation = if (lq) 0.dp else 1.dp,
+            modifier = if (lq) Modifier.liquid(RoundedCornerShape(12.dp), slice = false, fill = Color.White.copy(alpha = if (LocalGlass.current.dark) 0.12f else 0.55f)) else Modifier,
+        ) {
             Row(Modifier.padding(2.dp)) {
                 ToggleCell(Icons.Filled.GridView, "Tampilan kisi", !compact) { onCompact(false) }
                 ToggleCell(Icons.AutoMirrored.Filled.ViewList, "Tampilan daftar", compact) { onCompact(true) }
@@ -578,6 +586,29 @@ private fun NavCell(
     }
 }
 
+/**
+ * Tombol ikon di kepala beranda dan isi buku. Liquid Glass: tombol bulat kaca berwarna yang melayang;
+ * selain itu tombol ikon biasa.
+ */
+@Composable
+internal fun HeadButton(onClick: () -> Unit, label: String, icon: ImageVector) {
+    if (!LocalGlass.current.liquid) {
+        IconButton(onClick = onClick) { Icon(icon, contentDescription = label) }
+        return
+    }
+    Box(
+        Modifier
+            .padding(horizontal = 4.dp)
+            .size(46.dp)
+            .liquid(CircleShape, slice = false, tint = glassTint(), float = true)
+            .clip(CircleShape)
+            .clickable(onClickLabel = label, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = label, tint = onGlassTint(), modifier = Modifier.size(22.dp))
+    }
+}
+
 /** Sidebar hijau tablet: pintasan ke semua fitur beranda, dan daftar buku berwarna. */
 @Composable
 internal fun ShelfSidebar(
@@ -588,21 +619,23 @@ internal fun ShelfSidebar(
     onHide: (() -> Unit)? = null,
 ) {
     val tc = LocalTextColors.current
-    val fg = tc.pick("warna_menu_samping", Color.White)
+    val lq = LocalGlass.current.liquid
+    val fg = tc.pick("warna_menu_samping", if (lq) onGlassTint() else Color.White)
     val fam = tc.family("warna_menu_samping")
     val cs = MaterialTheme.colorScheme
     val c1 = lerp(cs.primary, Color.Black, 0.18f)
     val c2 = lerp(cs.primary, Color.Black, 0.45f)
     Column(
         modifier
-            .width(250.dp)
+            .width(if (lq) 266.dp else 250.dp)
             .fillMaxHeight()
             .then(
-                if (LocalGlass.current.liquid) Modifier.liquid(RectangleShape, fill = lerp(cs.primary, Color.Black, 0.35f).copy(alpha = 0.62f))
-                else Modifier.background(Brush.verticalGradient(listOf(c1, c2)))
+                // Liquid Glass: panel kaca berwarna yang melayang di atas hutan, bersudut bulat dan berjarak dari tepi.
+                if (lq) Modifier.statusBarsPadding().navigationBarsPadding()
+                    .padding(start = 16.dp, top = 12.dp, bottom = 16.dp, end = 6.dp)
+                    .liquid(RoundedCornerShape(30.dp), tint = glassTint(), float = true)
+                else Modifier.background(Brush.verticalGradient(listOf(c1, c2))).statusBarsPadding().navigationBarsPadding()
             )
-            .statusBarsPadding()
-            .navigationBarsPadding()
             .padding(horizontal = 12.dp, vertical = 14.dp),
     ) {
         CompositionLocalProvider(LocalContentColor provides fg) {
@@ -618,7 +651,7 @@ internal fun ShelfSidebar(
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 items.forEach { e -> SideRow(e, fg, fam, tc.style("warna_menu_samping", MaterialTheme.typography.bodyLarge)) }
                 Spacer(Modifier.height(10.dp))
-                HorizontalDivider(color = Color.White.copy(alpha = 0.25f))
+                HorizontalDivider(color = fg.copy(alpha = 0.25f))
                 Spacer(Modifier.height(10.dp))
                 Text("Buku", style = tc.style("warna_menu_samping", MaterialTheme.typography.labelLarge), fontFamily = fam, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = fg.copy(alpha = 0.85f))
                 books.forEach { b ->
@@ -650,18 +683,24 @@ internal class SideEntry(
 
 @Composable
 private fun SideRow(e: SideEntry, color: Color, family: androidx.compose.ui.text.font.FontFamily?, style: androidx.compose.ui.text.TextStyle) {
+    val lq = LocalGlass.current.liquid
     Row(
         Modifier
             .fillMaxWidth()
+            // Liquid Glass: baris terpilih berupa pil kaca putih tembus dengan tepi berkilau.
+            .then(
+                if (lq && e.selected) Modifier.liquid(RoundedCornerShape(16.dp), slice = false, fill = Color.White.copy(alpha = if (LocalGlass.current.dark) 0.16f else 0.3f))
+                else Modifier
+            )
             .clip(RoundedCornerShape(14.dp))
-            .background(if (e.selected) Color.White.copy(alpha = 0.88f) else Color.Transparent)
+            .background(if (e.selected && !lq) Color.White.copy(alpha = 0.88f) else Color.Transparent)
             .clickable(onClickLabel = e.label, onClick = e.onClick)
             .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Baris terpilih berlatar putih: di mode gelap warna utama terlalu terang, jadi digelapkan supaya terbaca.
         val pr = MaterialTheme.colorScheme.primary
-        val fg = if (e.selected) (if (pr.luminance() > 0.4f) lerp(pr, Color.Black, 0.55f) else pr) else color
+        val fg = if (e.selected && !lq) (if (pr.luminance() > 0.4f) lerp(pr, Color.Black, 0.55f) else pr) else color
         BadgedBox(badge = { if (e.badge > 0) Badge { Text("${e.badge}") } }) {
             Icon(e.icon, contentDescription = null, tint = fg, modifier = Modifier.size(24.dp))
         }

@@ -1929,6 +1929,12 @@ data class ThemeSettings(
     val liquidShine: Int = 80,
     /** Kurangi transparansi: panel hampir padat (khusus perangkat ini). */
     val reduceClear: Boolean = false,
+    /** Warna kaca Liquid Glass untuk menu samping, pil, dan tombol utama: BENING, DAUN, LANGIT, ANGGUR, SENJA. */
+    val liquidTint: String = "DAUN",
+    /** Pembiasan tepi kaca (lensa di pinggir panel), 0..5. Butuh Android 13 ke atas. */
+    val liquidRefract: Int = 2,
+    /** Saat mode hemat baterai menyala, kaca diganti versi ringan (khusus perangkat ini). */
+    val liquidSaver: Boolean = true,
 )
 
 /** Penampung titik selama goresan masih ditulis. */

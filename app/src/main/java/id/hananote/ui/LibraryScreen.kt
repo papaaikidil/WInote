@@ -3,6 +3,19 @@
 package id.hananote.ui
 
 import id.hananote.ui.theme.Glass
+import androidx.compose.material3.contentColorFor
+import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import id.hananote.ui.theme.LIQUID_TINTS
+import id.hananote.ui.theme.LocalGlass
+import id.hananote.ui.theme.liquid
+import id.hananote.ui.theme.glassTint
+import id.hananote.ui.theme.onGlassTint
+import androidx.compose.material.icons.filled.Tune
 import kotlin.math.roundToInt
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
@@ -916,6 +929,9 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
     }
     // Menu samping tablet bisa disembunyikan (tersimpan di perangkat ini saja).
     var sideOpen by remember { mutableStateOf(repo.prefs.getBoolean("rak_samping", true)) }
+    val liquidOn = LocalGlass.current.liquid
+    val sheetSide = if (wide) 24.dp else 12.dp
+    var barH by remember { mutableIntStateOf(0) }
     val setSide = { open: Boolean -> sideOpen = open; repo.prefs.edit().putBoolean("rak_samping", open).apply() }
     Row(Modifier.fillMaxSize()) {
         androidx.compose.animation.AnimatedVisibility(
@@ -948,7 +964,11 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
             containerColor = MaterialTheme.colorScheme.background,
         ) { pad ->
             val cols = if (compact) (if (wide) 2 else 1) else gridColumns()
-            val cellPad = if (wide) 22.dp else 14.dp
+            // Liquid Glass: buku berada di dalam lembar kaca besar, jadi jarak tepinya ditambah selebar tepi lembar.
+            val cellPad = if (liquidOn) (if (wide) 36.dp else 22.dp) else if (wide) 22.dp else 14.dp
+            Box(Modifier.fillMaxSize()) {
+            val cut = with(LocalDensity.current) { 14.dp.roundToPx() }
+            GlassSheet(gridState, sheetSide) { barH + cut }
             LazyVerticalGrid(
                 columns = GridCells.Fixed(cols),
                 state = gridState,
@@ -962,11 +982,7 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
                     ShelfHeader(
                         showBrand = !wide || !sideOpen,
                         leading = {
-                            if (wide && !sideOpen) {
-                                IconButton(onClick = { setSide(true) }) {
-                                    Icon(Icons.Filled.Menu, contentDescription = "Tampilkan menu samping")
-                                }
-                            }
+                            if (wide && !sideOpen) HeadButton({ setSide(true) }, "Tampilkan menu samping", Icons.Filled.Menu)
                         },
                         photo = headPhoto,
                         greeting = greetText.ifBlank { shelfGreeting() },
@@ -980,13 +996,16 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
                         scroll = { if (gridState.firstVisibleItemIndex == 0) gridState.firstVisibleItemScrollOffset else 6000 },
                         trailing = {
                             if (wide) {
+                                val lq = LocalGlass.current.liquid
                                 Surface(
                                     onClick = actions.search,
                                     shape = RoundedCornerShape(26.dp),
-                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    shadowElevation = 3.dp,
-                                    modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(0.6f),
+                                    color = if (lq) Color.Transparent else MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+                                    contentColor = if (lq) onGlassTint().copy(alpha = 0.9f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    shadowElevation = if (lq) 0.dp else 3.dp,
+                                    // Liquid Glass: kolom cari berupa pil kaca berwarna.
+                                    modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(0.6f)
+                                        .then(if (lq) Modifier.liquid(RoundedCornerShape(26.dp), slice = false, tint = glassTint(), float = true) else Modifier),
                                 ) {
                                     Row(Modifier.height(48.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Filled.Search, contentDescription = "Cari catatan")
@@ -995,7 +1014,7 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
                                     }
                                 }
                             } else {
-                                IconButton(onClick = actions.search) { Icon(Icons.Filled.Search, contentDescription = "Cari catatan") }
+                                HeadButton(actions.search, "Cari catatan", Icons.Filled.Search)
                             }
                         },
                         bottom = {
@@ -1025,9 +1044,11 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
                             }
                             // Judul Koleksi Buku ikut di dalam kepala supaya gradasi foto turun halus di belakangnya.
                             Spacer(Modifier.height(if (wide) 18.dp else 14.dp))
-                            ShelfSectionBar(shelf.size, compact, inset = 2.dp) { c ->
-                                compact = c
-                                repo.prefs.edit().putBoolean("rak_daftar", c).apply()
+                            Box(Modifier.onSizeChanged { barH = it.height }) {
+                                ShelfSectionBar(shelf.size, compact, inset = if (liquidOn) (sheetSide + 10.dp) else 2.dp) { c ->
+                                    compact = c
+                                    repo.prefs.edit().putBoolean("rak_daftar", c).apply()
+                                }
                             }
                         },
                     )
@@ -1042,6 +1063,7 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
                         row = compact,
                     )
                 }
+            }
             }
             if (!actions.sel.active) HeaderStatusBar(gridState)
         }
@@ -1217,29 +1239,23 @@ private fun BookScreen(
             titleKey = "warna_judul_isi",
             subtitleKey = "warna_ket_isi",
             leading = {
-                IconButton(onClick = onUp) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = if (parentTitle != null) "Kembali ke $parentTitle" else "Kembali ke rak")
-                }
+                HeadButton(onUp, if (parentTitle != null) "Kembali ke $parentTitle" else "Kembali ke rak", Icons.AutoMirrored.Filled.ArrowBack)
             },
             editLabel = "Ubah keterangan buku",
             editDescription = "Judul dan keterangan buku, tahan lama untuk mengubah keterangan",
             onMeasured = { w, h -> if (h > 0) headAspect = w.toFloat() / h },
             scroll = { if (notesGrid.firstVisibleItemIndex == 0) notesGrid.firstVisibleItemScrollOffset else 6000 },
             trailing = {
-                IconButton(onClick = actions.search) { Icon(Icons.Filled.Search, contentDescription = "Cari catatan") }
-                if (book.manualNotes) {
-                    IconButton(onClick = { actions.autoNoteOrder(book.id) }) {
-                        Icon(Icons.Filled.Update, contentDescription = "Urutkan menurut terakhir diubah")
-                    }
-                }
+                HeadButton(actions.search, "Cari catatan", Icons.Filled.Search)
+                if (book.manualNotes) HeadButton({ actions.autoNoteOrder(book.id) }, "Urutkan menurut terakhir diubah", Icons.Filled.Update)
                 AddMenu(
                     firstLabel = "Catatan baru", onFirst = { actions.show(LibDialog.NewNote(book.id)) }, repo = repo, bookId = book.id,
                     onSubBook = { actions.show(LibDialog.NewBook(book.id)) },
                 ) { open ->
-                    IconButton(onClick = open) { Icon(Icons.Filled.Add, contentDescription = "Tambah catatan atau gambar") }
+                    HeadButton(open, "Tambah catatan atau gambar", Icons.Filled.Add)
                 }
                 Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Pilihan buku") }
+                    HeadButton({ menu = true }, "Pilihan buku", Icons.Filled.MoreVert)
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(
                             text = { Text("Ubah keterangan buku") },
@@ -1319,10 +1335,12 @@ private fun BookScreen(
             bottom = {
                 // Jalur folder: Rak › Seminar › TDA, lalu isinya.
                 val trail = if (path.size > 1) (listOf("Rak") + path.dropLast(1).map { it.title }).joinToString(" › ") + " · " else ""
+                val lq = LocalGlass.current.liquid
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (lq) Color.Transparent else MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                    contentColor = if (lq) onGlassTint() else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = if (lq) Modifier.liquid(RoundedCornerShape(50), slice = false, tint = glassTint(), float = true) else Modifier,
                 ) {
                     Text(
                         trail + "$count catatan" + if (children.isNotEmpty()) " · ${children.size} sub-buku" else "",
@@ -1346,13 +1364,24 @@ private fun BookScreen(
                 firstLabel = "Catatan baru", onFirst = { actions.show(LibDialog.NewNote(book.id)) }, repo = repo, bookId = book.id,
                 onSubBook = { actions.show(LibDialog.NewBook(book.id)) },
             ) { open ->
-                FloatingActionButton(onClick = open, shape = CircleShape) {
+                val lq = LocalGlass.current.liquid
+                val tint = glassTint()
+                FloatingActionButton(
+                    onClick = open, shape = CircleShape,
+                    containerColor = if (lq) Color.Transparent else FloatingActionButtonDefaults.containerColor,
+                    contentColor = if (lq) onGlassTint() else contentColorFor(FloatingActionButtonDefaults.containerColor),
+                    elevation = if (lq) FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp) else FloatingActionButtonDefaults.elevation(),
+                    modifier = if (lq) Modifier.liquid(CircleShape, slice = false, tint = if (tint == Color.Unspecified) MaterialTheme.colorScheme.primary else tint, float = true) else Modifier,
+                ) {
                     Icon(Icons.Filled.Add, contentDescription = "Tambah catatan atau gambar")
                 }
             }
         },
         containerColor = MaterialTheme.colorScheme.background,
     ) { pad ->
+        Box(Modifier.fillMaxSize()) {
+        val cut = with(LocalDensity.current) { (if (wide) 30.dp else 22.dp).roundToPx() }
+        GlassSheet(notesGrid, if (wide) 24.dp else 10.dp) { cut }
         NotesGrid(
             repo = repo,
             bookId = book.id,
@@ -1376,8 +1405,35 @@ private fun BookScreen(
                 }
             },
         )
+        }
         if (!actions.sel.active) HeaderStatusBar(notesGrid)
     }
+}
+
+/**
+ * Liquid Glass: lembar kaca besar di belakang isi kisi (buku di beranda, catatan di isi buku). Mulai tepat di bawah
+ * kepala ([cut] piksel di atas dasar kepala), ikut naik saat digulir, lalu berhenti di bawah status bar.
+ */
+@Composable
+private fun GlassSheet(grid: LazyGridState, side: androidx.compose.ui.unit.Dp, cut: () -> Int) {
+    if (!LocalGlass.current.liquid) return
+    val density = LocalDensity.current
+    val minTop = WindowInsets.statusBars.getTop(density) + with(density) { 6.dp.roundToPx() }
+    val bottomGap = WindowInsets.navigationBars.getBottom(density) + with(density) { 14.dp.roundToPx() }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .layout { m, c ->
+                val head = grid.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "kepala" }
+                val top = if (head == null) minTop else maxOf(minTop, head.offset.y + head.size.height - cut())
+                val sidePx = side.roundToPx()
+                val w = (c.maxWidth - sidePx * 2).coerceAtLeast(0)
+                val h = (c.maxHeight - top - bottomGap).coerceAtLeast(0)
+                val p = m.measure(androidx.compose.ui.unit.Constraints.fixed(w, h))
+                layout(c.maxWidth, c.maxHeight) { p.place(sidePx, top) }
+            }
+            .liquid(RoundedCornerShape(30.dp), float = true),
+    )
 }
 
 /** Melebar menembus jarak tepi kiri-kanan daftar (untuk kepala bergambar di dalam kisi). */
@@ -2792,6 +2848,8 @@ private fun ThemeDialog(repo: Repository, onDismiss: () -> Unit) {
     var fontMessage by remember { mutableStateOf<String?>(null) }
     var showCrash by remember { mutableStateOf(false) }
     var shelfPicker by remember { mutableStateOf(false) }
+    var glassStyle by remember { mutableStateOf(false) }
+    if (glassStyle) GlassStyleDialog(repo, onDismiss = { glassStyle = false })
     if (shelfPicker) {
         val cur by repo.shelfBackdrop.collectAsState()
         BackdropPickerDialog(repo, "Latar rak", cur, inheritLabel = null, onDismiss = { shelfPicker = false }) { spec ->
@@ -2895,6 +2953,7 @@ private fun ThemeDialog(repo: Repository, onDismiss: () -> Unit) {
                             // Pertama kali memilih Liquid Glass dengan warna bawaan: warna utama ikut hijau daun.
                             val acc = if (t.accent == id.hananote.data.Accent.HANA && t.customAccent == 0) id.hananote.data.Accent.DAUN else t.accent
                             repo.setTheme(t.copy(glass = true, liquid = true, accent = acc, glassClear = if (t.liquid) t.glassClear else maxOf(t.glassClear, 40)))
+                            if (!t.liquid) glassStyle = true
                         },
                         label = { Text("Liquid Glass") },
                     )
@@ -2902,39 +2961,19 @@ private fun ThemeDialog(repo: Repository, onDismiss: () -> Unit) {
                     FilterChip(selected = !t.glass && !t.liquid, onClick = { repo.setTheme(t.copy(glass = false, liquid = false)) }, label = { Text("Tampilan lama") })
                 }
                 if (t.liquid) {
-                    Text("Buram kaca: ${t.liquidBlur} dp", style = MaterialTheme.typography.bodyMedium)
-                    Slider(
-                        value = t.liquidBlur.toFloat(),
-                        onValueChange = { v -> repo.setTheme(repo.theme.value.copy(liquidBlur = ((v / 2f).roundToInt() * 2).coerceIn(0, 40))) },
-                        valueRange = 0f..40f,
-                        steps = 19,
-                        modifier = Modifier.semantics { contentDescription = "Buram kaca" },
-                    )
-                    Text("Kilau tepi: ${t.liquidShine}%", style = MaterialTheme.typography.bodyMedium)
-                    Slider(
-                        value = t.liquidShine.toFloat(),
-                        onValueChange = { v -> repo.setTheme(repo.theme.value.copy(liquidShine = ((v / 5f).roundToInt() * 5).coerceIn(0, 100))) },
-                        valueRange = 0f..100f,
-                        steps = 19,
-                        modifier = Modifier.semantics { contentDescription = "Kilau tepi kaca" },
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Kurangi transparansi", style = MaterialTheme.typography.bodyMedium)
-                            Text(
-                                "Panel hampir padat, tulisan paling mudah dibaca. Khusus perangkat ini.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Switch(
-                            checked = t.reduceClear,
-                            onCheckedChange = { repo.setTheme(repo.theme.value.copy(reduceClear = it)) },
-                            modifier = Modifier.semantics { contentDescription = "Kurangi transparansi" },
-                        )
+                    // Semua pengaturan kaca (blur, bening, kilau, bias, warna) ada di satu layar dengan pratinjau.
+                    OutlinedButton(onClick = { glassStyle = true }) {
+                        Icon(Icons.Filled.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Text("  Atur gaya kaca…")
                     }
+                    Text(
+                        "Blur ${t.liquidBlur} dp · bening ${t.glassClear}% · kilau ${t.liquidShine}% · bias ${t.liquidRefract} · " +
+                            (LIQUID_TINTS.firstOrNull { it.first == t.liquidTint }?.second ?: "Daun"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-                if (t.glass || t.liquid) {
+                if (t.glass && !t.liquid) {
                     Text(
                         "Transparansi kaca: ${t.glassClear}%",
                         style = MaterialTheme.typography.bodyMedium,
@@ -2946,8 +2985,7 @@ private fun ThemeDialog(repo: Repository, onDismiss: () -> Unit) {
                         steps = Glass.MAX_CLEAR / 5 - 1,
                     )
                     Text(
-                        if (t.liquid) "0% = padat. Latar hutan dan buramnya dibuat sekali saja, jadi kaca tidak memperlambat pena."
-                        else "0% = padat dan paling mudah dibaca. Gaya kaca ini tanpa efek blur, jadi tetap ringan dan tidak memperlambat pena.",
+                        "0% = padat dan paling mudah dibaca. Gaya kaca ini tanpa efek blur, jadi tetap ringan dan tidak memperlambat pena.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

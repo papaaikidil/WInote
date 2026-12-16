@@ -97,9 +97,29 @@ fun accentTones(a: Accent, custom: Int): List<Color> {
 fun HanaTheme(settings: ThemeSettings = ThemeSettings(), content: @Composable () -> Unit) {
     val a = settings.accent
     val dark = isDarkTheme(settings)
+    // Mode hemat baterai: kaca diganti versi ringan (hampir padat, tanpa lensa) bila pengguna memilihnya.
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var saver by remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.runtime.DisposableEffect(settings.liquid, settings.liquidSaver) {
+        val pm = ctx.getSystemService(android.os.PowerManager::class.java)
+        fun check() { saver = settings.liquid && settings.liquidSaver && pm?.isPowerSaveMode == true }
+        check()
+        val r = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: android.content.Context?, i: android.content.Intent?) = check()
+        }
+        val on = settings.liquid && settings.liquidSaver
+        if (on) runCatching {
+            androidx.core.content.ContextCompat.registerReceiver(
+                ctx, r, android.content.IntentFilter(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),
+                androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+        }
+        onDispose { if (on) runCatching { ctx.unregisterReceiver(r) } }
+    }
     val glass = Glass(
         on = settings.glass || settings.liquid, clear = settings.glassClear, dark = dark,
-        liquid = settings.liquid, blur = settings.liquidBlur, shine = settings.liquidShine / 100f, reduce = settings.reduceClear,
+        liquid = settings.liquid, blur = settings.liquidBlur, shine = settings.liquidShine / 100f,
+        reduce = settings.reduceClear || saver, tint = settings.liquidTint, refract = settings.liquidRefract,
     )
     val tones = accentTones(a, settings.customAccent)
     val base = if (dark) {

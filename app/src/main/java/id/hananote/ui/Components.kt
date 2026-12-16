@@ -92,11 +92,13 @@ fun BookCover(
     /** Tampilkan label judul di sampul (di rak, judul ada di bawah sampul). */
     label: Boolean = true,
 ) {
-    val shape = RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 12.dp, bottomEnd = 12.dp)
+    val lq = id.hananote.ui.theme.LocalGlass.current.liquid
+    val shape = if (lq) RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 16.dp, bottomEnd = 16.dp)
+        else RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 12.dp, bottomEnd = 12.dp)
     Box(
         modifier
             .aspectRatio(0.78f)
-            .shadow(if (selected) 14.dp else 5.dp, shape)
+            .shadow(if (selected) 14.dp else if (lq) 9.dp else 5.dp, shape, ambientColor = if (lq) Color(0xFF14321A) else Color.Black, spotColor = if (lq) Color(0xFF14321A) else Color.Black)
             .clip(shape)
             .background(Color(color))
     ) {
@@ -126,6 +128,18 @@ fun BookCover(
             )
         )
         Box(Modifier.fillMaxHeight().padding(start = 12.dp).width(1.5.dp).background(Color.White.copy(alpha = 0.18f)))
+        // Liquid Glass: sampul mengilap seperti dilapis kaca (kilau di atas, tepi terang).
+        if (lq) {
+            Box(
+                Modifier.matchParentSize().background(
+                    Brush.verticalGradient(
+                        0f to Color.White.copy(alpha = 0.34f), 0.42f to Color.White.copy(alpha = 0.06f),
+                        0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.10f),
+                    )
+                )
+            )
+            Box(Modifier.matchParentSize().border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.08f))), shape))
+        }
         if (label) {
             Column(
                 Modifier

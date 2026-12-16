@@ -109,6 +109,9 @@ class Repository private constructor(context: Context) {
         liquidBlur = prefs.getInt("theme_liquid_blur", 24).coerceIn(0, 40),
         liquidShine = prefs.getInt("theme_liquid_shine", 80).coerceIn(0, 100),
         reduceClear = prefs.getBoolean("theme_reduce_clear", false),
+        liquidTint = prefs.getString("theme_liquid_tint", "DAUN") ?: "DAUN",
+        liquidRefract = prefs.getInt("theme_liquid_refract", 2).coerceIn(0, 5),
+        liquidSaver = prefs.getBoolean("theme_liquid_saver", true),
     )
 
     private val _theme = MutableStateFlow(loadTheme())
@@ -199,6 +202,9 @@ class Repository private constructor(context: Context) {
             .putInt("theme_liquid_blur", t.liquidBlur)
             .putInt("theme_liquid_shine", t.liquidShine)
             .putBoolean("theme_reduce_clear", t.reduceClear)
+            .putString("theme_liquid_tint", t.liquidTint)
+            .putInt("theme_liquid_refract", t.liquidRefract)
+            .putBoolean("theme_liquid_saver", t.liquidSaver)
             .apply()
     }
 
@@ -502,7 +508,7 @@ class Repository private constructor(context: Context) {
     /** Pengaturan tampilan yang ikut Google Drive: tema, latar rak, kepala beranda, sapaan, kisi/daftar. */
     private val designKeys = listOf(
         "theme_accent", "theme_mode", "theme_serif", "theme_glass", "theme_glass_clear", "theme_custom_accent",
-        "theme_liquid", "theme_liquid_blur", "theme_liquid_shine",
+        "theme_liquid", "theme_liquid_blur", "theme_liquid_shine", "theme_liquid_tint", "theme_liquid_refract",
         "latar_rak", "kepala_beranda", "kepala_potong", "sapaan", "sapaan_bawah", "rak_daftar", STICKER_THEMES,
     ) + TEXT_COLOR_KEYS + TEXT_FONT_KEYS + TEXT_SIZE_KEYS
 
