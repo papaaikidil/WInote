@@ -105,7 +105,7 @@ ketuk_re() {
   if [ -z "$p" ]; then echo "TIDAK KETEMU: $1 ($2)" | tee -a $OUT/hilang.txt; return 1; fi
   adb shell input tap $p; sleep ${3:-2}
 }
-adb() { timeout 40 command adb "$@"; }
+ADB_BIN=$(type -P adb); adb() { timeout 40 "$ADB_BIN" "$@"; }
 ( command adb logcat -v time > $OUT/logcat-semua.txt 2>&1 & )
 mulai 10
 prefs_tulis '    <boolean name="theme_liquid" value="true" />\n    <string name="theme_accent">DAUN</string>'
