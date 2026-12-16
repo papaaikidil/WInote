@@ -5,6 +5,8 @@ package id.hananote.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -143,30 +145,36 @@ internal fun GlassStyleDialog(repo: Repository, onDismiss: () -> Unit) {
                 onChange = { v -> set { it.copy(liquidRefract = v.roundToInt().coerceIn(0, 5)) } },
             )
             Spacer(Modifier.height(6.dp))
-            Text("Warna kaca", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = ink)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                "Warna kaca · ${id.hananote.ui.theme.liquidTintLabel(t.liquidTint)}",
+                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = ink,
+            )
+            var picking by remember { mutableStateOf(false) }
+            val custom = t.liquidTint.startsWith("#")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 LIQUID_TINTS.forEach { (key, label) ->
-                    val sel = t.liquidTint == key
-                    Row(
-                        Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(if (sel) Color.White.copy(alpha = if (g.dark) 0.18f else 0.9f) else ink.copy(alpha = 0.07f))
-                            .border(if (sel) 2.dp else 0.dp, if (sel) MaterialTheme.colorScheme.primary else Color.Transparent, RoundedCornerShape(50))
-                            .clickable(onClickLabel = "Warna kaca $label") { set { it.copy(liquidTint = key) } }
-                            .padding(start = 8.dp, end = 14.dp, top = 7.dp, bottom = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            Modifier.size(22.dp).clip(CircleShape).background(liquidTintColor(key))
-                                .border(1.dp, ink.copy(alpha = 0.25f), CircleShape),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(label, style = MaterialTheme.typography.labelLarge, color = ink)
-                    }
+                    TintSwatch(label, liquidTintColor(key), t.liquidTint == key, ink) { set { it.copy(liquidTint = key) } }
+                }
+                // Warna sendiri: palet yang disentuh atau digeser.
+                TintSwatch(
+                    if (custom) "Sendiri" else "Pilih…",
+                    if (custom) liquidTintColor(t.liquidTint) else null, custom, ink,
+                ) { picking = true }
+            }
+            if (picking) {
+                ColorPickerDialog(
+                    initial = (if (custom) liquidTintColor(t.liquidTint) else liquidTintColor("DAUN")).toArgb(),
+                    onDismiss = { picking = false },
+                    title = "Warna kaca sendiri",
+                    note = "Sentuh atau geser kotak dan pita warna. Warna yang terlalu terang otomatis digelapkan sedikit supaya tulisan putih di atas kaca tetap terbaca.",
+                    adjust = { id.hananote.ui.theme.readableTint(it) },
+                ) { argb ->
+                    picking = false
+                    set { it.copy(liquidTint = "#" + Integer.toHexString(argb and 0xFFFFFF).padStart(6, '0').uppercase()) }
                 }
             }
             Spacer(Modifier.height(8.dp))
-            GlassSwitch("Kurangi transparansi", "Panel hampir padat, tulisan paling mudah dibaca. Khusus perangkat ini.", t.reduceClear, ink) {
+            GlassSwitch("Kurangi transparansi", "Panel hampir padat, tulisan paling mudah dibaca.", t.reduceClear, ink) {
                 set { s -> s.copy(reduceClear = it) }
             }
             GlassSwitch("Ikut mode hemat baterai", "Efek kaca diganti versi ringan saat baterai dihemat. Khusus perangkat ini.", t.liquidSaver, ink) {
@@ -300,5 +308,40 @@ private fun GlassSwitch(label: String, help: String, on: Boolean, ink: Color, on
         }
         Spacer(Modifier.width(12.dp))
         Switch(checked = on, onCheckedChange = onChange, modifier = Modifier.semantics { contentDescription = label })
+    }
+}
+
+/** Satu pilihan warna kaca: lingkaran warna dan namanya; [color] null = lingkaran pelangi (pilih warna sendiri). */
+@Composable
+private fun TintSwatch(label: String, color: Color?, selected: Boolean, ink: Color, onClick: () -> Unit) {
+    Column(
+        Modifier
+            .width(58.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClickLabel = "Warna kaca $label", onClick = onClick)
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier
+                .size(42.dp)
+                .border(if (selected) 2.5.dp else 0.dp, if (selected) ink else Color.Transparent, CircleShape)
+                .padding(4.dp)
+                .clip(CircleShape)
+                .background(
+                    if (color != null) androidx.compose.ui.graphics.SolidColor(color)
+                    else androidx.compose.ui.graphics.Brush.sweepGradient(
+                        listOf(Color(0xFFFF0000), Color(0xFFFFFF00), Color(0xFF00FF00), Color(0xFF00FFFF), Color(0xFF0000FF), Color(0xFFFF00FF), Color(0xFFFF0000))
+                    )
+                )
+                .border(1.dp, ink.copy(alpha = 0.22f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (selected) androidx.compose.material3.Icon(
+                androidx.compose.material.icons.Icons.Filled.Check, contentDescription = null,
+                tint = if (color == Color.White) Color(0xFF1C2A1E) else Color.White, modifier = Modifier.size(20.dp),
+            )
+        }
+        Text(label, style = MaterialTheme.typography.labelSmall, color = ink, maxLines = 1)
     }
 }

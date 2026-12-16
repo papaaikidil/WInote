@@ -9,6 +9,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.max
@@ -95,15 +96,42 @@ data class Glass(
 
 val LocalGlass = staticCompositionLocalOf { Glass() }
 
-/** Pilihan warna kaca: kunci → nama. */
-val LIQUID_TINTS = listOf("BENING" to "Bening", "DAUN" to "Daun", "LANGIT" to "Langit", "ANGGUR" to "Anggur", "SENJA" to "Senja")
+/** Pilihan warna kaca: kunci → nama. Selain ini, warna sendiri disimpan sebagai "#RRGGBB". */
+val LIQUID_TINTS = listOf(
+    "BENING" to "Bening", "DAUN" to "Daun", "MINT" to "Mint", "TOSKA" to "Toska", "LANGIT" to "Langit",
+    "LAUT" to "Laut", "LAVENDER" to "Lavender", "ANGGUR" to "Anggur", "MAWAR" to "Mawar", "MERAH" to "Merah",
+    "SENJA" to "Senja", "EMAS" to "Emas", "KOPI" to "Kopi", "GRAFIT" to "Grafit", "ARANG" to "Arang",
+)
 
 fun liquidTintColor(name: String): Color = when (name) {
     "BENING" -> Color.White
+    "MINT" -> Color(0xFF2F9A72)
+    "TOSKA" -> Color(0xFF1F8A8A)
     "LANGIT" -> Color(0xFF3F7BC0)
+    "LAUT" -> Color(0xFF2B4F8E)
+    "LAVENDER" -> Color(0xFF7262C4)
     "ANGGUR" -> Color(0xFF7A3C74)
+    "MAWAR" -> Color(0xFFC0466C)
+    "MERAH" -> Color(0xFFB8382E)
     "SENJA" -> Color(0xFFCC6434)
-    else -> Color(0xFF508C3A)
+    "EMAS" -> Color(0xFFB0822A)
+    "KOPI" -> Color(0xFF7A5236)
+    "GRAFIT" -> Color(0xFF59616B)
+    "ARANG" -> Color(0xFF2F3437)
+    else -> if (name.startsWith("#")) runCatching { Color(readableTint(android.graphics.Color.parseColor(name))) }.getOrDefault(Color(0xFF508C3A))
+        else Color(0xFF508C3A)
+}
+
+/** Nama warna kaca untuk ditampilkan. */
+fun liquidTintLabel(name: String): String =
+    LIQUID_TINTS.firstOrNull { it.first == name }?.second ?: if (name.startsWith("#")) "Warna sendiri" else "Daun"
+
+/** Warna kaca sendiri dibuat cukup gelap supaya tulisan dan ikon putih di atasnya tetap terbaca. */
+fun readableTint(argb: Int): Int {
+    var c = Color(argb).copy(alpha = 1f)
+    var i = 0
+    while (c.luminance() > 0.3f && i < 24) { c = lerp(c, Color.Black, 0.07f); i++ }
+    return c.toArgb()
 }
 
 /** Warna bagian atas (yang kena cahaya) kaca berwarna: lebih terang dan tetap jenuh, seperti kaca hijau di desain. */

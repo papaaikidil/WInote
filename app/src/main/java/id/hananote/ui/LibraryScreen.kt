@@ -2947,7 +2947,7 @@ private fun ThemeDialog(repo: Repository, onDismiss: () -> Unit) {
                     }
                     Text(
                         "Blur ${t.liquidBlur} dp · tombol ${t.liquidSee}% · bilah ${t.liquidSeeBar}% · kilau ${t.liquidShine}% · bias ${t.liquidRefract} · " +
-                            (LIQUID_TINTS.firstOrNull { it.first == t.liquidTint }?.second ?: "Daun"),
+                            id.hananote.ui.theme.liquidTintLabel(t.liquidTint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

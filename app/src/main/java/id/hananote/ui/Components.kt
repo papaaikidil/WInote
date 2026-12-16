@@ -2,6 +2,10 @@ package id.hananote.ui
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -11,6 +15,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -480,49 +485,108 @@ fun CustomColorDot(onClick: () -> Unit, size: Dp = 26.dp) {
 }
 
 @Composable
-fun ColorPickerDialog(initial: Int, onDismiss: () -> Unit, onPick: (Int) -> Unit) {
+fun ColorPickerDialog(
+    initial: Int,
+    onDismiss: () -> Unit,
+    title: String = "Warna sendiri",
+    note: String? = null,
+    adjust: (Int) -> Int = { it },
+    onPick: (Int) -> Unit,
+) {
     val hsv = remember { FloatArray(3).also { android.graphics.Color.colorToHSV(initial, it) } }
     var h by remember { mutableFloatStateOf(hsv[0]) }
     var s by remember { mutableFloatStateOf(hsv[1]) }
     var v by remember { mutableFloatStateOf(hsv[2]) }
-    val c = android.graphics.Color.HSVToColor(floatArrayOf(h, s, v))
-    val sliderColors = SliderDefaults.colors(thumbColor = Color(c), activeTrackColor = Color(c))
+    val c = adjust(android.graphics.Color.HSVToColor(floatArrayOf(h, s, v)))
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Warna sendiri") },
+        title = { Text(title) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(44.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color(c))
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(10.dp))
-                )
-                Spacer(Modifier.height(6.dp))
-                Text("Warna", style = MaterialTheme.typography.labelLarge)
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(Color(0xFFFF0000), Color(0xFFFFFF00), Color(0xFF00FF00), Color(0xFF00FFFF), Color(0xFF0000FF), Color(0xFFFF00FF), Color(0xFFFF0000))
-                            )
-                        )
-                )
-                Slider(value = h, onValueChange = { h = it }, valueRange = 0f..360f, colors = sliderColors)
-                Text("Kepekatan", style = MaterialTheme.typography.labelLarge)
-                Slider(value = s, onValueChange = { s = it }, valueRange = 0f..1f, colors = sliderColors)
-                Text("Kecerahan", style = MaterialTheme.typography.labelLarge)
-                Slider(value = v, onValueChange = { v = it }, valueRange = 0f..1f, colors = sliderColors)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ColorSpectrum(h, s, v, onChange = { nh, ns, nv -> h = nh; s = ns; v = nv })
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier
+                            .size(width = 64.dp, height = 36.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(c))
+                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(10.dp))
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        "#" + Integer.toHexString(c and 0xFFFFFF).padStart(6, '0').uppercase(),
+                        style = MaterialTheme.typography.titleMedium, fontFamily = FontFamily.Monospace,
+                    )
+                }
+                if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         confirmButton = { TextButton(onClick = { onPick(c) }) { Text("Pakai warna ini") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
     )
+}
+
+/**
+ * Palet warna yang disentuh atau digeser: kotak kepekatan (kiri-kanan) dan kecerahan (atas-bawah), lalu pita warna
+ * pelangi di bawahnya.
+ */
+@Composable
+fun ColorSpectrum(h: Float, s: Float, v: Float, onChange: (Float, Float, Float) -> Unit, modifier: Modifier = Modifier) {
+    val now by androidx.compose.runtime.rememberUpdatedState(Triple(h, s, v))
+    val cb by androidx.compose.runtime.rememberUpdatedState(onChange)
+    val hue = Color(android.graphics.Color.HSVToColor(floatArrayOf(h, 1f, 1f)))
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Canvas(
+            Modifier
+                .fillMaxWidth()
+                .height(200.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .pointerInput(Unit) {
+                    fun at(p: Offset) {
+                        val ns = (p.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                        val nv = 1f - (p.y / size.height.coerceAtLeast(1)).coerceIn(0f, 1f)
+                        cb(now.first, ns, nv)
+                    }
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        at(down.position); down.consume()
+                        drag(down.id) { ch -> at(ch.position); ch.consume() }
+                    }
+                }
+                .semantics { contentDescription = "Kotak warna: geser kiri-kanan untuk kepekatan, atas-bawah untuk kecerahan" },
+        ) {
+            drawRect(Brush.horizontalGradient(listOf(Color.White, hue)))
+            drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black)))
+            val p = Offset(s * size.width, (1f - v) * size.height)
+            drawCircle(Color.Black.copy(alpha = 0.35f), 13.dp.toPx(), p, style = DrawStroke(1.5.dp.toPx()))
+            drawCircle(Color.White, 11.dp.toPx(), p, style = DrawStroke(3.dp.toPx()))
+        }
+        Canvas(
+            Modifier
+                .fillMaxWidth()
+                .height(30.dp)
+                .clip(RoundedCornerShape(15.dp))
+                .pointerInput(Unit) {
+                    fun at(p: Offset) { cb((p.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f) * 359.9f, now.second, now.third) }
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        at(down.position); down.consume()
+                        drag(down.id) { ch -> at(ch.position); ch.consume() }
+                    }
+                }
+                .semantics { contentDescription = "Pita warna: sentuh atau geser untuk memilih warna" },
+        ) {
+            drawRect(
+                Brush.horizontalGradient(
+                    listOf(Color(0xFFFF0000), Color(0xFFFFFF00), Color(0xFF00FF00), Color(0xFF00FFFF), Color(0xFF0000FF), Color(0xFFFF00FF), Color(0xFFFF0000))
+                )
+            )
+            val x = (h / 360f) * size.width
+            val r = size.height / 2f
+            drawCircle(hue, r - 4.dp.toPx(), Offset(x.coerceIn(r, size.width - r), r))
+            drawCircle(Color.White, r - 3.dp.toPx(), Offset(x.coerceIn(r, size.width - r), r), style = DrawStroke(3.dp.toPx()))
+        }
+    }
 }
 
 // ---------------- kertas ----------------
