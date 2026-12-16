@@ -2168,6 +2168,11 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 
 - **Isi gelembung bisa transparan**: penggeser "Isi terlihat" (0–100%) di panel ketebalan kuas Gelembung. Di 0% isinya bening dan hanya garis luarnya yang tampak; bagian dalam benar-benar berlubang, jadi kertas dan tulisan di bawahnya terlihat. Warna isi bisa dipilih tanpa mengubah tingkat keterlihatannya.
 
+## Perubahan 0.1.238
+
+- **Label kaca di bawah sampul** (Liquid Glass): judul dan jumlah catatan di bawah sampul buku di beranda, serta judul dan tanggal di bawah catatan di dalam buku, kini berada di atas label kaca susu. Tetap terbaca walau foto latar terang di satu bagian dan gelap atau ramai di bagian lain. Label tidak berganti gaya saat digulir (tidak berkedip), dan kepadatannya ikut slider Transparansi tombol.
+- Sakelar **Label judul berlatar kaca** di Gaya tulisan untuk mematikannya bila latar polos. Ikut sinkron antarperangkat.
+
 ## Perubahan 0.1.237
 
 - **Warna kaca lebih banyak**: 15 pilihan (Bening, Daun, Mint, Toska, Langit, Laut, Lavender, Anggur, Mawar, Merah, Senja, Emas, Kopi, Grafit, Arang) berupa lingkaran warna, plus **Pilih…** untuk warna sendiri.
