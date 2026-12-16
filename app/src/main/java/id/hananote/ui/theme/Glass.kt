@@ -309,7 +309,7 @@ fun Modifier.liquid(
     val lum = probe ?: ownProbe
     // Kaca berwarna tetap pekat warnanya; slider Bening hanya sedikit menipiskannya.
     val ta = if (g.reduce) 0.96f else (0.9f - g.clear.coerceIn(0, Glass.MAX_CLEAR) * 0.004f).coerceIn(0.6f, 0.92f)
-    val fillBrush: Brush = when {
+    val fillBrush: Brush? = when {
         tint != Color.Unspecified -> Brush.linearGradient(
             listOf(tintTop(tint).copy(alpha = ta), tint.copy(alpha = (ta - 0.06f).coerceAtLeast(0.5f))),
         )
