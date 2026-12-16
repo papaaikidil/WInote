@@ -659,7 +659,9 @@ private fun SideRow(e: SideEntry, color: Color, family: androidx.compose.ui.text
             .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val fg = if (e.selected) MaterialTheme.colorScheme.primary else color
+        // Baris terpilih berlatar putih: di mode gelap warna utama terlalu terang, jadi digelapkan supaya terbaca.
+        val pr = MaterialTheme.colorScheme.primary
+        val fg = if (e.selected) (if (pr.luminance() > 0.4f) lerp(pr, Color.Black, 0.55f) else pr) else color
         BadgedBox(badge = { if (e.badge > 0) Badge { Text("${e.badge}") } }) {
             Icon(e.icon, contentDescription = null, tint = fg, modifier = Modifier.size(24.dp))
         }
