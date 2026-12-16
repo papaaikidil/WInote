@@ -2168,6 +2168,10 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 
 - **Isi gelembung bisa transparan**: penggeser "Isi terlihat" (0–100%) di panel ketebalan kuas Gelembung. Di 0% isinya bening dan hanya garis luarnya yang tampak; bagian dalam benar-benar berlubang, jadi kertas dan tulisan di bawahnya terlihat. Warna isi bisa dipilih tanpa mengubah tingkat keterlihatannya.
 
+## Perubahan 0.1.236
+
+- Menu samping beranda (tablet) dengan warna kaca Bening: warna tulisannya kini mengikuti terang latar di belakangnya (putih di atas foto gelap), jadi tetap terbaca saat "Transparansi bilah dan wadah" dibuat padat. Keterangan slider itu kini menyebut menu samping beranda.
+
 ## Perubahan 0.1.235
 
 Tampilan disinkronkan lebih lengkap antarperangkat (lewat Google Drive, yang terakhir diubah di perangkat mana pun dipakai di semua):

@@ -89,6 +89,8 @@ import id.hananote.ui.theme.LiquidScene
 import id.hananote.ui.theme.liquid
 import id.hananote.ui.theme.glassTint
 import id.hananote.ui.theme.onGlassTint
+import id.hananote.ui.theme.GlassProbe
+import id.hananote.ui.theme.effective
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -619,7 +621,16 @@ internal fun ShelfSidebar(
 ) {
     val tc = LocalTextColors.current
     val lq = LocalGlass.current.liquid
-    val fg = tc.pick("warna_menu_samping", if (lq) onGlassTint() else Color.White)
+    // Kaca bening: tulisan mengikuti terang latar di belakang menu (putih di atas latar gelap), supaya tetap terbaca
+    // juga saat Transparansi bilah dibuat padat.
+    val sideProbe = remember { GlassProbe() }
+    val clearSide = lq && glassTint() == Color.Unspecified
+    val fg = tc.pick(
+        "warna_menu_samping",
+        if (!lq) Color.White
+        else if (clearSide) (if (LocalGlass.current.dark || sideProbe.effective().dark) Color.White else Color(0xFF1C2A1E))
+        else onGlassTint(),
+    )
     val fam = tc.family("warna_menu_samping")
     val cs = MaterialTheme.colorScheme
     val c1 = lerp(cs.primary, Color.Black, 0.18f)
@@ -632,7 +643,7 @@ internal fun ShelfSidebar(
                 // Liquid Glass: panel kaca berwarna yang melayang di atas hutan, bersudut bulat dan berjarak dari tepi.
                 if (lq) Modifier.statusBarsPadding().navigationBarsPadding()
                     .padding(start = 16.dp, top = 12.dp, bottom = 16.dp, end = 6.dp)
-                    .liquid(RoundedCornerShape(30.dp), tint = glassTint(), float = true)
+                    .liquid(RoundedCornerShape(30.dp), tint = glassTint(), float = true, probe = sideProbe)
                 else Modifier.background(Brush.verticalGradient(listOf(c1, c2))).statusBarsPadding().navigationBarsPadding()
             )
             .padding(horizontal = 12.dp, vertical = 14.dp),
