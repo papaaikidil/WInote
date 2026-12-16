@@ -2171,6 +2171,7 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 ## Perubahan 0.1.229
 
 - Tombol fitur yang sedang menyala (mis. Jari, Penggaris, Bentuk otomatis, Otomatis, Huruf besar, Laser, Animasi) kini jelas beda: kotak berwarna penuh (warna kaca atau warna utama), ikon putih, titik kecil di pojok, dan tulisan tebal. Sebelumnya warnanya pucat sehingga hampir sama dengan yang mati.
+- Tombol Asisten AI tampil seperti kelompok biasa (hanya ikon kilaunya yang berwarna), supaya tidak dikira fitur yang sedang menyala.
 
 ## Perubahan 0.1.228
 

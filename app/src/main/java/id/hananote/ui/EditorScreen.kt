@@ -7872,14 +7872,21 @@ private fun AiPill(modifier: Modifier = Modifier, compact: Boolean = false) {
     val g = LocalGlass.current
     val cs = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(20.dp)
-    val tint = if (g.liquid) glassTint().let { if (it == Color.Unspecified) cs.primary else it } else Color.Unspecified
-    val fg = if (g.liquid) Color.White else cs.onSecondaryContainer
+    // Tampil seperti kelompok yang tertutup (bukan berwarna penuh), supaya tidak dikira fitur yang sedang menyala;
+    // hanya ikon kilaunya yang berwarna.
+    val probe = remember { GlassProbe() }
+    val fg = if (!g.liquid) (if (compact) cs.onSurface else cs.onSurfaceVariant)
+        else if (!compact) LocalContentColor.current
+        else if (g.dark || probe.dark) Color.White else Color(0xFF1C2A1E)
+    val accent = (if (g.liquid) glassTint().let { if (it == Color.Unspecified) cs.primary else it } else cs.primary)
+        .let { if (fg == Color.White) androidx.compose.ui.graphics.lerp(it, Color.White, 0.35f) else it }
     Row(
         modifier
             .height(if (compact) 38.dp else 40.dp)
             .then(
-                if (g.liquid) Modifier.liquid(shape, slice = false, tint = tint, float = true)
-                else Modifier.then(if (compact) Modifier.shadow(3.dp, shape) else Modifier).clip(shape).background(cs.secondaryContainer)
+                if (g.liquid) (if (compact) Modifier.liquid(shape, float = true, probe = probe) else Modifier)
+                else Modifier.then(if (compact) Modifier.shadow(3.dp, shape) else Modifier).clip(shape)
+                    .background(if (compact) cs.surface.copy(alpha = 1f) else cs.surfaceVariant.copy(alpha = 0.7f))
             )
             .clip(shape)
             .toolClick(AI_PILL) { AiPanel.open() }
@@ -7887,12 +7894,12 @@ private fun AiPill(modifier: Modifier = Modifier, compact: Boolean = false) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = fg, modifier = Modifier.size(if (compact) 15.dp else 18.dp))
+        Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = accent, modifier = Modifier.size(if (compact) 16.dp else 19.dp))
         Spacer(Modifier.width(if (compact) 4.dp else 6.dp))
         Text(
             if (compact) "AI" else AI_PILL,
             style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
-            color = fg, maxLines = 1, softWrap = false, fontWeight = FontWeight.SemiBold,
+            color = fg, maxLines = 1, softWrap = false, fontWeight = FontWeight.Medium,
         )
     }
 }
