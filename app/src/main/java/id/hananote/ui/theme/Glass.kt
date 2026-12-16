@@ -140,7 +140,7 @@ object LiquidScene {
         val m = max(w, h)
         // Lingkaran cahaya bokeh: (x, y, jari-jari) relatif, warna, kekuatan.
         val spots = listOf(
-            Triple(0.06f, 0.10f, 0.20f) to 0xFFFFF6C4.toInt(),
+            Triple(0.62f, 0.12f, 0.18f) to 0xFFFFF6C4.toInt(),
             Triple(0.80f, 0.36f, 0.16f) to 0xFFD8F0B0.toInt(),
             Triple(0.04f, 0.58f, 0.14f) to 0xFFEEF5B8.toInt(),
             Triple(0.86f, 0.80f, 0.17f) to 0xFFC6E79E.toInt(),
@@ -148,7 +148,7 @@ object LiquidScene {
             Triple(0.52f, 0.52f, 0.10f) to 0xFFF6FAD6.toInt(),
             Triple(0.66f, 0.08f, 0.09f) to 0xFFFFFFFF.toInt(),
         )
-        val strength = when { dark -> 0.22f; vivid -> 0.7f; else -> 0.55f }
+        val strength = when { dark -> 0.22f; vivid -> 0.5f; else -> 0.55f }
         for ((t, col) in spots) {
             val cx = t.first * w; val cy = t.second * h; val r = t.third * m
             val a = (strength * 255).toInt().coerceIn(0, 255)

@@ -416,17 +416,17 @@ internal fun ShelfQuick(
     val g = LocalGlass.current
     val shape = RoundedCornerShape(if (pill) 26.dp else 20.dp)
     val bg = if (primary) cs.primary else cs.surface.copy(alpha = 0.95f)
-    val fg = if (primary) cs.onPrimary else if (g.liquid) Color.White else cs.onSurface
+    val fg = if (primary) cs.onPrimary else if (g.liquid && g.dark && !g.reduce) Color.White else cs.onSurface
     Surface(
         onClick = onClick,
         // Liquid Glass: tombol kaca di atas foto kepala (tanpa potongan latar, supaya fotonya sendiri yang tembus).
         modifier = if (g.liquid) modifier.liquid(
             shape, slice = false,
-            fill = if (primary) cs.primary.copy(alpha = 0.82f) else Color.White.copy(alpha = if (g.reduce) 0.9f else if (g.dark) 0.14f else 0.24f),
+            fill = if (primary) cs.primary.copy(alpha = 0.82f) else Color.White.copy(alpha = if (g.reduce) 0.9f else if (g.dark) 0.14f else 0.62f),
         ) else modifier,
         shape = shape,
         color = if (g.liquid) Color.Transparent else bg,
-        contentColor = if (g.liquid && g.reduce && !primary) cs.onSurface else fg,
+        contentColor = fg,
         shadowElevation = if (g.liquid) 0.dp else 3.dp,
     ) {
         if (pill) {

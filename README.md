@@ -2168,6 +2168,12 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 
 - **Isi gelembung bisa transparan**: penggeser "Isi terlihat" (0–100%) di panel ketebalan kuas Gelembung. Di 0% isinya bening dan hanya garis luarnya yang tampak; bagian dalam benar-benar berlubang, jadi kertas dan tulisan di bawahnya terlihat. Warna isi bisa dipilih tanpa mengubah tingkat keterlihatannya.
 
+## Perubahan 0.1.222
+
+- **Gaya tampilan Liquid Glass** (Tampilan aplikasi → Gaya tampilan → **Liquid Glass**): latar hutan berbokeh dengan daun (digambar dengan kode), kaca buram di bilah, pil, panel, dan dok alat, kilau di bagian atas kaca, serta tepi bercahaya dengan sedikit bias warna (merah muda–biru). Kepala beranda dan isi buku bawaan ikut jadi hutan yang memudar ke latar. Menu samping tablet jadi kaca bernuansa warna utama. Memilih Liquid Glass pertama kali dengan warna Anggur bawaan mengganti warna utama ke Daun (bisa diubah lagi).
+- Bisa diatur: **Buram kaca** (0–40 dp), **Kilau tepi** (0–100%), Transparansi kaca, dan **Kurangi transparansi** (panel hampir padat, khusus perangkat ini). Mode gelap memakai hutan malam.
+- Ringan: latar hutan dan salinan buramnya dibuat sekali per ukuran layar, lalu kaca hanya menampilkan potongannya. Tidak ada blur yang dihitung ulang saat menulis. Kaca, Tampilan lama, dan kertas tidak berubah.
+
 ## Perubahan 0.1.221
 
 - Foto latar kepala beranda dan kepala buku kini berparalaks: saat daftar digulir, foto bergeser lebih lambat (sekitar 60% kecepatan isi) daripada tulisan dan kartu, jadi terasa berlapis.
