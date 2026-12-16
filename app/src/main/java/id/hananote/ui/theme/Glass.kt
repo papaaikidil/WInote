@@ -333,7 +333,7 @@ fun Modifier.liquid(
             val p = it.positionOnScreen() - origin()
             pos.value = p
             val b = back
-            if (b != null) lum.lum = sampleLum(b, p, it.size.width.toFloat(), it.size.height.toFloat())
+            if (b != null && useSlice) lum.lum = sampleLum(b, p, it.size.width.toFloat(), it.size.height.toFloat())
         }
         .drawWithCache {
             val outline = shape.createOutline(size, layoutDirection, this)
@@ -398,7 +398,9 @@ fun Modifier.liquid(
                         }
                     }
                     // Isi: warna pilihan, kaca berwarna, atau otomatis (bening di atas latar gelap, susu di atas latar terang).
-                    val brush = fillBrush ?: if (g.dark || (lum.lum in 0f..LIGHT_BEHIND)) clearBrush else milkyBrush
+                    // Kaca tanpa potongan latar (mis. di atas foto kepala) tidak bisa mengukur latarnya: selalu kaca susu
+                    // di tema terang, supaya tidak berganti-ganti saat digulir.
+                    val brush = fillBrush ?: if (g.dark || (useSlice && lum.dark)) clearBrush else milkyBrush
                     drawRect(brush)
                     drawRect(top)
                     drawRect(bottom)
@@ -426,9 +428,22 @@ fun Modifier.probeLum(probe: GlassProbe): Modifier {
 /** Batas terang latar: di atasnya kaca jadi kaca susu bertulisan gelap. */
 const val LIGHT_BEHIND = 0.62f
 
-/** Hasil ukur terang latar di balik sebuah kaca (diisi oleh [liquid]); -1 = belum diukur. */
+/**
+ * Hasil ukur terang latar di balik sebuah kaca (diisi oleh [liquid]). [dark] baru berganti bila terangnya jelas
+ * melewati batas (dengan jeda naik-turun), jadi kaca yang bergeser saat digulir tidak berkedip bolak-balik antara
+ * kaca bening dan kaca susu. Terangnya sendiri bukan state, jadi menggulir tidak membuat isi panel digambar ulang.
+ */
 class GlassProbe {
-    var lum by androidx.compose.runtime.mutableFloatStateOf(-1f)
+    /** Latar di belakang gelap (kaca bening, tulisan putih). Awalnya terang (kaca susu) sampai diukur. */
+    var dark by androidx.compose.runtime.mutableStateOf(false)
+        private set
+    var lum: Float = -1f
+        set(v) {
+            field = v
+            if (v < 0f) return
+            if (!dark && v < LIGHT_BEHIND - 0.06f) dark = true
+            else if (dark && v > LIGHT_BEHIND + 0.06f) dark = false
+        }
 }
 
 /** Rata-rata terang latar buram di kotak ([x], [y], [w], [h]) layar: beberapa titik saja, jadi murah. */
@@ -567,7 +582,7 @@ fun GlassSurface(
         return
     }
     // Kaca bening di atas latar gelap: tulisan dan ikon di dalamnya jadi putih (warna tema di-dalam-kan sementara).
-    GlassInk(dark = g.dark || probe.lum in 0f..LIGHT_BEHIND) { ink ->
+    GlassInk(dark = g.dark || probe.dark) { ink ->
         Surface(m, shape, Color.Transparent, ink, 0.dp, 0.dp, null, content)
     }
 }

@@ -7392,7 +7392,7 @@ private fun TabletEditor(
             val focus = c.focusMode
             // Liquid Glass: judul, kelompok fitur, dan bilah alat menjadi satu kapsul kaca yang melayang di atas latar.
             val capProbe = remember { GlassProbe() }
-            GlassInk(dark = lq && !focus && (LocalGlass.current.dark || capProbe.lum in 0f..LIGHT_BEHIND)) { _ ->
+            GlassInk(dark = lq && !focus && (LocalGlass.current.dark || capProbe.dark)) { _ ->
             Column(
                 if (lq && !focus) Modifier.padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 8.dp).liquid(RoundedCornerShape(28.dp), float = true, probe = capProbe)
                 else Modifier
@@ -7645,7 +7645,7 @@ private fun FeatureBar(c: EditorController, insert: InsertActions, onDialog: (Ed
                             if (LocalGlass.current.liquid) Modifier.liquid(RoundedCornerShape(28.dp), float = true, probe = cardProbe)
                             else Modifier.shadow(6.dp, RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surface.copy(alpha = 1f), RoundedCornerShape(28.dp))
                         )
-                ) { GlassInk(dark = LocalGlass.current.liquid && (LocalGlass.current.dark || cardProbe.lum in 0f..LIGHT_BEHIND)) { _ ->
+                ) { GlassInk(dark = LocalGlass.current.liquid && (LocalGlass.current.dark || cardProbe.dark)) { _ ->
                     val tileW = ((LocalConfiguration.current.screenWidthDp - 16 - 20) / 5).coerceAtLeast(56).dp
                     CompositionLocalProvider(LocalFeatureTile provides tileW) {
                         run { val g = target
@@ -7775,7 +7775,7 @@ private fun FeaturePill(
         // Tulisan pil: putih di pil terbuka dan di kaca bening di atas latar gelap; di dalam kapsul ikut warna kapsul.
         val fg = if (open) Color.White
             else if (!compact) LocalContentColor.current
-            else if (g.dark || probe.lum in 0f..LIGHT_BEHIND) Color.White else Color(0xFF1C2A1E)
+            else if (g.dark || probe.dark) Color.White else Color(0xFF1C2A1E)
         val turn by animateFloatAsState(if (open) 180f else 0f, tween(220), label = "panah")
         Row(
             modifier
@@ -8093,7 +8093,7 @@ private fun PagesRail(c: EditorController, onDialog: (EditorDialog) -> Unit, mod
     LaunchedEffect(reorder.dragKey) { reorder.autoScroll(state, edge) }
     val lq = LocalGlass.current.liquid
     val probe = remember { GlassProbe() }
-    GlassInk(dark = lq && (LocalGlass.current.dark || probe.lum in 0f..LIGHT_BEHIND)) { _ ->
+    GlassInk(dark = lq && (LocalGlass.current.dark || probe.dark)) { _ ->
     Column(if (lq) modifier.liquid(RoundedCornerShape(24.dp), float = true, probe = probe) else modifier.background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))) {
         LazyColumn(
             Modifier.weight(1f).onGloballyPositioned { reorder.listBounds = rectInRoot(it) },
@@ -8264,7 +8264,7 @@ private fun PhoneEditor(
     Scaffold(
         topBar = {
             // Liquid Glass: tombol bulat kaca; tulisan putih di atas latar gelap, gelap di atas latar terang.
-            if (!c.focusMode) GlassInk(dark = lq && (LocalGlass.current.dark || topProbe.lum in 0f..LIGHT_BEHIND)) { topInk ->
+            if (!c.focusMode) GlassInk(dark = lq && (LocalGlass.current.dark || topProbe.dark)) { topInk ->
             CompositionLocalProvider(LocalBubbleButtons provides lq) {
             Column(Modifier.then(if (lq) Modifier.probeLum(topProbe) else Modifier)) {
             TopAppBar(
@@ -8367,7 +8367,7 @@ private fun EdIconButton(onClick: () -> Unit, enabled: Boolean = true, content: 
         return
     }
     val probe = remember { GlassProbe() }
-    GlassInk(dark = g.dark || probe.lum in 0f..LIGHT_BEHIND) {
+    GlassInk(dark = g.dark || probe.dark) {
         Box(
             Modifier
                 .padding(horizontal = 3.dp)
