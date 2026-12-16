@@ -581,10 +581,12 @@ fun ColorSpectrum(h: Float, s: Float, v: Float, onChange: (Float, Float, Float) 
                     listOf(Color(0xFFFF0000), Color(0xFFFFFF00), Color(0xFF00FF00), Color(0xFF00FFFF), Color(0xFF0000FF), Color(0xFFFF00FF), Color(0xFFFF0000))
                 )
             )
-            val x = (h / 360f) * size.width
             val r = size.height / 2f
-            drawCircle(hue, r - 4.dp.toPx(), Offset(x.coerceIn(r, size.width - r), r))
-            drawCircle(Color.White, r - 3.dp.toPx(), Offset(x.coerceIn(r, size.width - r), r), style = DrawStroke(3.dp.toPx()))
+            if (size.width > r * 2f && r > 4.dp.toPx()) {
+                val cx = ((h / 360f) * size.width).coerceIn(r, size.width - r)
+                drawCircle(hue, r - 4.dp.toPx(), Offset(cx, r))
+                drawCircle(Color.White, r - 3.dp.toPx(), Offset(cx, r), style = DrawStroke(3.dp.toPx()))
+            }
         }
     }
 }

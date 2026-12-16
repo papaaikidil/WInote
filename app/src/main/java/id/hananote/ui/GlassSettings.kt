@@ -38,6 +38,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -162,15 +163,54 @@ internal fun GlassStyleDialog(repo: Repository, onDismiss: () -> Unit) {
                 ) { picking = true }
             }
             if (picking) {
-                ColorPickerDialog(
-                    initial = (if (custom) liquidTintColor(t.liquidTint) else liquidTintColor("DAUN")).toArgb(),
-                    onDismiss = { picking = false },
-                    title = "Warna kaca sendiri",
-                    note = "Sentuh atau geser kotak dan pita warna. Warna yang terlalu terang otomatis digelapkan sedikit supaya tulisan putih di atas kaca tetap terbaca.",
-                    adjust = { id.hananote.ui.theme.readableTint(it) },
-                ) { argb ->
-                    picking = false
-                    set { it.copy(liquidTint = "#" + Integer.toHexString(argb and 0xFFFFFF).padStart(6, '0').uppercase()) }
+                // Palet sentuh dan geser langsung di sini (tanpa jendela kedua): pil contoh ikut berubah warna.
+                val start = remember {
+                    FloatArray(3).also { android.graphics.Color.colorToHSV((if (custom) liquidTintColor(t.liquidTint) else liquidTintColor("DAUN")).toArgb(), it) }
+                }
+                var ph by remember { mutableFloatStateOf(start[0]) }
+                var ps by remember { mutableFloatStateOf(start[1]) }
+                var pv by remember { mutableFloatStateOf(start[2]) }
+                val picked = id.hananote.ui.theme.readableTint(android.graphics.Color.HSVToColor(floatArrayOf(ph, ps, pv)))
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(ink.copy(alpha = 0.06f))
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text("Warna kaca sendiri", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = ink)
+                    ColorSpectrum(ph, ps, pv, onChange = { nh, ns, nv -> ph = nh; ps = ns; pv = nv })
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            Modifier
+                                .height(44.dp)
+                                .liquid(RoundedCornerShape(50), slice = false, tint = Color(picked), float = true, button = true)
+                                .padding(horizontal = 18.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Filled.Edit, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Contoh", color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            "#" + Integer.toHexString(picked and 0xFFFFFF).padStart(6, '0').uppercase(),
+                            color = ink, style = MaterialTheme.typography.titleMedium,
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                        )
+                    }
+                    Text(
+                        "Sentuh atau geser kotak dan pita warna. Warna yang terlalu terang otomatis digelapkan sedikit supaya tulisan putih di atas kaca tetap terbaca.",
+                        style = MaterialTheme.typography.bodySmall, color = soft,
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
+                        androidx.compose.material3.TextButton(onClick = { picking = false }) { Text("Batal") }
+                        Button(onClick = {
+                            picking = false
+                            set { it.copy(liquidTint = "#" + Integer.toHexString(picked and 0xFFFFFF).padStart(6, '0').uppercase()) }
+                        }) { Text("Pakai warna ini") }
+                    }
                 }
             }
             Spacer(Modifier.height(8.dp))

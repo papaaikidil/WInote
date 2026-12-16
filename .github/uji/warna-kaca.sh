@@ -120,7 +120,7 @@ tap_node "Tampilan aplikasi" 4 && {
     lihat warna-kaca
     tap_node "Mawar" 3 && lihat pilih-mawar
     ketuk_re '^Pilih…$' awal 3 && {
-      sleep 2
+      adb shell input swipe $((W/2)) $((H*75/100)) $((W/2)) $((H*35/100)) 700; sleep 2
       shot palet-awal
       lihat palet
       B=$(find_bounds "Kotak warna: geser kiri-kanan untuk kepekatan, atas-bawah untuk kecerahan")
@@ -142,7 +142,20 @@ tap_node "Tampilan aplikasi" 4 && {
   }
 }
 adb shell "run-as $PKG cat shared_prefs/hana_prefs.xml" < /dev/null | grep -o 'theme_liquid_tint">[^<]*' > $OUT/tint.txt
-adb shell wm size reset; adb shell wm density reset
+# Pemilih warna pena (jendela "Warna sendiri") di editor tablet.
+adb shell am force-stop $PKG; sleep 1
+adb shell wm size reset; adb shell wm density reset; sleep 4
+W=2560; H=1800
+adb shell am start -W -n $PKG/id.hananote.MainActivity -a id.hananote.action.NEW_NOTE >/dev/null 2>&1; sleep 10
+ketuk_re '^[0-9]+,[0-9]+ mm$' awal 3 && {
+  lihat panel-warna
+  tap_node "Pilih warna sendiri" 3 && {
+    shot pena-palet-awal
+    lihat pena-palet
+    ketuk_re '^Pakai warna ini$' awal 3
+    lihat pena-sesudah
+  }
+}
 adb shell "run-as $PKG cat files/hana/crash.txt" < /dev/null > $OUT/crash.txt 2>/dev/null
 adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime" -A25 | tail -100 > $OUT/logcat.txt
 echo selesai
