@@ -203,6 +203,14 @@ tap_node "Tampilan aplikasi" 4 && {
   lihat tampilan-1
   adb shell input swipe $((W/2)) $((H*70/100)) $((W/2)) $((H*35/100)) 600; sleep 2
   lihat tampilan-2
+  ketuk_re 'Atur gaya kaca' awal 4 && {
+    lihat gaya-kaca
+    ketuk_re '^Langit$' awal 3 && lihat gaya-langit
+    ketuk_re '^Daun$' awal 2
+    adb shell input swipe $((W/2)) $((H*70/100)) $((W/2)) $((H*30/100)) 600; sleep 2
+    lihat gaya-kaca-bawah
+    ketuk_re '^Selesai$' akhir 2
+  }
   balik 2
 }
 jaga tampilan
