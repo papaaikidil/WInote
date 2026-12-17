@@ -1,5 +1,6 @@
 package id.hananote.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -25,11 +26,26 @@ internal fun DropdownMenu(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     offset: DpOffset = DpOffset(0.dp, 0.dp),
+    /** Menyembul halus dari titik ini (pojok tombolnya); null = gerak menu biasa. */
+    popFrom: androidx.compose.ui.graphics.TransformOrigin? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val g = LocalGlass.current
+    val pop = if (popFrom != null) rememberPop(expanded) else null
+    val popMod = if (pop != null && popFrom != null) Modifier.popIn(pop, popFrom, from = 0.68f) else Modifier
     if (!g.liquid) {
-        androidx.compose.material3.DropdownMenu(expanded = expanded, onDismissRequest = onDismissRequest, modifier = modifier, offset = offset, content = content)
+        if (pop == null) {
+            androidx.compose.material3.DropdownMenu(expanded = expanded, onDismissRequest = onDismissRequest, modifier = modifier, offset = offset, content = content)
+        } else {
+            // Panelnya digambar sendiri supaya ikut membesar bersama isinya.
+            val shape = MaterialTheme.shapes.extraSmall
+            androidx.compose.material3.DropdownMenu(
+                expanded = expanded, onDismissRequest = onDismissRequest,
+                modifier = modifier.then(popMod).background(MaterialTheme.colorScheme.surfaceContainer, shape),
+                offset = offset, shape = shape, containerColor = Color.Transparent, tonalElevation = 0.dp, shadowElevation = 0.dp,
+                content = content,
+            )
+        }
         return
     }
     val shape = RoundedCornerShape(22.dp)
@@ -48,7 +64,7 @@ internal fun DropdownMenu(
             expanded = expanded,
             onDismissRequest = onDismissRequest,
             // Tanpa lensa: menu ada di jendela sendiri; potongan latar digambar langsung supaya tidak tembus ke isi di belakangnya.
-            modifier = modifier.liquid(shape, fill = fill, lens = false),
+            modifier = modifier.then(popMod).liquid(shape, fill = fill, lens = false),
             offset = offset,
             shape = shape,
             containerColor = Color.Transparent,
@@ -94,11 +110,14 @@ internal fun AlertDialog(
     title: @Composable (() -> Unit)? = null,
     text: @Composable (() -> Unit)? = null,
     properties: androidx.compose.ui.window.DialogProperties = androidx.compose.ui.window.DialogProperties(),
+    /** Jendela menyembul halus saat muncul (jendela tambah catatan/buku). */
+    pop: Boolean = false,
 ) {
     val g = LocalGlass.current
+    val popMod = if (pop) Modifier.popIn(rememberPop(), androidx.compose.ui.graphics.TransformOrigin.Center, from = 0.84f) else Modifier
     if (!g.liquid) {
         androidx.compose.material3.AlertDialog(
-            onDismissRequest = onDismissRequest, confirmButton = confirmButton, modifier = modifier,
+            onDismissRequest = onDismissRequest, confirmButton = confirmButton, modifier = popMod.then(modifier),
             dismissButton = dismissButton, icon = icon, title = title, text = text, properties = properties,
         )
         return
@@ -110,7 +129,7 @@ internal fun AlertDialog(
         androidx.compose.material3.AlertDialog(
             onDismissRequest = onDismissRequest,
             confirmButton = confirmButton,
-            modifier = modifier.liquid(shape, fill = fill, lens = false),
+            modifier = popMod.then(modifier).liquid(shape, fill = fill, lens = false),
             dismissButton = dismissButton,
             icon = icon,
             title = title,

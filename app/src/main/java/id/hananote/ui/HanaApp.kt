@@ -19,6 +19,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.TransformOrigin
 
 /**
  * Tablet (lebar terpendek layar 600 dp ke atas) dan HP memakai tata letak yang berbeda:
@@ -61,12 +65,35 @@ fun HanaApp(repo: Repository, openRequest: MutableStateFlow<String?> = MutableSt
         if (openNote == null) repo.appScope.launch { Backups.maybeAuto(appContext) }
     }
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        val noteId = openNote
-        if (noteId != null && current != null && current.art.isEmpty() && !NoteLock.canSee(repo, current, unlocked, books)) {
-            LockedNoteScreen(current, onBack = { openNote = null }, onUnlocked = {
+    // Catatan yang sudah tidak ada (misalnya dihapus di perangkat lain): kembali ke rak.
+    LaunchedEffect(openNote, notes) {
+        if (openNote != null && current == null) openNote = null
+    }
+    // Titik asal zoom catatan yang sedang dibuka (tempat catatannya diketuk), supaya menutupnya mengecil ke sana lagi.
+    val zoomFrom = remember { arrayOf(TransformOrigin.Center) }
+
+    Surface(Modifier.fillMaxSize().trackTouch(), color = MaterialTheme.colorScheme.background) {
+      // Buka catatan: membesar dari catatan yang diketuk; tutup: mengecil kembali ke sana. Pindah antarcatatan: langsung.
+      AnimatedContent(
+        targetState = openNote,
+        transitionSpec = {
+            when {
+                initialState == null && targetState != null -> TouchSpot.origin().let { o -> zoomFrom[0] = o; zoomOpen(o) }
+                initialState != null && targetState == null -> zoomClose(zoomFrom[0])
+                else -> noMotion()
+            }
+        },
+        modifier = Modifier.fillMaxSize(),
+        label = "catatan",
+      ) { noteId ->
+        val shown = noteId?.let { id -> notes.firstOrNull { it.id == id } }
+        if (noteId != null && shown == null) {
+            // Catatan yang baru saja hilang: kosong selama gerak penutupnya.
+            Box(Modifier.fillMaxSize())
+        } else if (noteId != null && shown != null && shown.art.isEmpty() && !NoteLock.canSee(repo, shown, unlocked, books)) {
+            LockedNoteScreen(shown, onBack = { openNote = null }, onUnlocked = {
                 // Sudah memakai sidik jari/PIN: catatan ini dan buku-buku terkuncinya terbuka.
-                NoteLock.markBooksOpen(repo.lockedBooksFor(current.bookId))
+                NoteLock.markBooksOpen(repo.lockedBooksFor(shown.bookId))
                 NoteLock.markOpen(noteId)
             })
         } else if (noteId != null && repo.note(noteId)?.let { it.art.isEmpty() } == true) {
@@ -96,6 +123,7 @@ fun HanaApp(repo: Repository, openRequest: MutableStateFlow<String?> = MutableSt
                 },
             )
         }
+      }
     }
 }
 

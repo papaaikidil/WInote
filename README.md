@@ -2168,6 +2168,14 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 
 - **Isi gelembung bisa transparan**: penggeser "Isi terlihat" (0–100%) di panel ketebalan kuas Gelembung. Di 0% isinya bening dan hanya garis luarnya yang tampak; bagian dalam benar-benar berlubang, jadi kertas dan tulisan di bawahnya terlihat. Warna isi bisa dipilih tanpa mengubah tingkat keterlihatannya.
 
+## Perubahan 0.1.248
+
+**Gerak perpindahan layar** yang halus dan tidak terburu-buru:
+- **Buka buku**: daftar catatan membesar (zoom) dari sampul buku yang diketuk, beranda di belakangnya ikut membesar sambil memudar.
+- **Kembali ke beranda** (tombol kembali atau gestur kembali): daftar catatan bergeser keluar ke kanan, beranda masuk dengan pegas seperti karet (sedikit melar lalu memantul ke bentuk semula). Sama untuk kembali dari sub-buku ke buku induknya.
+- **Buka catatan**: layar menulis membesar dari catatan yang diketuk; saat ditutup mengecil kembali ke tempat asalnya.
+- **Menu tambah** (tombol + di dalam buku) dan jendela **Catatan baru** / **Buku baru** muncul menyembul dengan pegas lembut.
+
 ## Perubahan 0.1.247
 
 - **Latar tersimpan**: setiap foto yang dipilih untuk latar atau foto kepala tersimpan dan bisa dipakai ulang kapan saja, di semua tempat: latar rak dan foto kepala beranda, latar isi buku dan foto kepala buku, serta latar layar menulis. Di jendela pilih latar (dan jendela foto kepala) ada deretan **Latar tersimpan**: ketuk **+** untuk menambah foto dari galeri HP (bisa terus ditambah), ketuk foto untuk memakainya lagi lalu atur posisinya. Tombol **Hapus** membuang foto dari daftar; latar yang sedang dipakai tidak ikut berubah.

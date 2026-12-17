@@ -62,6 +62,7 @@ import android.content.SharedPreferences
 import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -644,42 +645,69 @@ fun LibraryScreen(
     val unlocked by NoteLock.open.collectAsState()
     LaunchedEffect(selectedBookId, books) { NoteLock.keepBooks(bookPath(books, selectedBookId ?: "").map { it.id }) }
     val shelfBg by repo.shelfBackdrop.collectAsState()
-    // Latar: milik buku ini, atau buku induk terdekat yang punya latar, atau latar rak.
-    val bg = if (current == null) shelfBg else bookPath(books, current.id).lastOrNull { it.backdrop.isNotBlank() }?.backdrop ?: shelfBg
-    val custom = Backdrop.parse(bg).kind != Backdrop.Kind.DEFAULT
     // Liquid Glass: kaca (menu samping, label judul, menu) memburamkan latar yang benar-benar tampil (foto, warna,
     // atau gradasi rak/buku), bukan hutan bawaan, supaya warnanya tidak kehijauan di atas foto.
     // Latar rak sudah disediakan untuk seluruh aplikasi (MainActivity); di sini hanya latar milik buku.
     // Di dalam buku: gaya kaca daftar catatan sendiri (titik tiga › Gaya kaca daftar catatan), terpisah dari beranda.
     val bookG by repo.bookGlass.collectAsState()
     val gHome = LocalGlass.current
-    val gLevel = if (current == null || !gHome.liquid) gHome else gHome.copy(
+    fun glassFor(level: Book?) = if (level == null || !gHome.liquid) gHome else gHome.copy(
         tint = bookG.tint, see = bookG.see, seeBar = bookG.see,
         clear = bookG.see * id.hananote.ui.theme.Glass.MAX_CLEAR / 100,
         blur = bookG.blur, shine = bookG.shine / 100f, refract = bookG.refract,
         body = if (bookG.tint == "BENING") Color.Unspecified else id.hananote.ui.theme.liquidTintColor(bookG.tint),
     )
-    CompositionLocalProvider(LocalGlass provides gLevel) {
-    var libSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
-    // Di dalam buku latar buram dibuat sendiri (blur daftar catatan); di beranda memakai latar rak seluruh aplikasi.
-    val libGlass = rememberLibraryGlass(repo, if (current != null || bg != shelfBg) bg else "", libSize)
-    Box(Modifier.fillMaxSize().onSizeChanged { libSize = it }) {
-        if (custom) BackdropLayer(repo, bg, Modifier.matchParentSize())
-        val scheme = MaterialTheme.colorScheme
-        val textColorMap by repo.textColors.collectAsState()
-        val textFontMap by repo.textFonts.collectAsState()
-        val textSizeMap by repo.textSizes.collectAsState()
-        MaterialTheme(colorScheme = if (custom) scheme.copy(background = Color.Transparent) else scheme, typography = MaterialTheme.typography) {
-          CompositionLocalProvider(
-              LocalTextColors provides TextColors(textColorMap, textFontMap, textSizeMap),
-              id.hananote.ui.theme.LocalLiquidBackdrop provides (libGlass ?: id.hananote.ui.theme.LocalLiquidBackdrop.current),
-          ) {
-            if (current == null) ShelfScreen(repo, shelf, counts, actions, books)
-            else if (!NoteLock.canSeeBook(repo, current.id, unlocked, books)) LockedBookScreen(current, onBack = { onSelectBook(up) }, onUnlocked = {
-                NoteLock.markBooksOpen(repo.lockedBooksFor(current.id))
-            })
-            else BookScreen(repo, current, notes, counts[current.id] ?: 0, thumbs, actions, books, counts, onUp = { onSelectBook(up) })
-          }
+    // Arah perpindahan: masuk lebih dalam (buka buku/sub-buku) atau kembali (ke buku induk atau beranda).
+    val shownId = current?.id
+    val nav = remember { arrayOf<String?>(shownId) }
+    val back = remember { booleanArrayOf(false) }
+    if (nav[0] != shownId) {
+        val depth = { id: String? -> if (id == null) 0 else bookPath(books, id).size }
+        back[0] = depth(shownId) < depth(nav[0])
+        nav[0] = shownId
+    }
+    val goingBack = back[0]
+    CompositionLocalProvider(LocalGlass provides glassFor(current)) {
+    // Buka buku: membesar dari buku yang diketuk. Kembali: daftar catatan bergeser keluar, beranda masuk seperti karet.
+    AnimatedContent(
+        targetState = shownId,
+        transitionSpec = { if (goingBack) slideBack() else zoomOpen(TouchSpot.origin(), from = 0.5f) },
+        modifier = Modifier.fillMaxSize(),
+        label = "buku",
+    ) { levelId ->
+        val level = levelId?.let { id -> books.firstOrNull { it.id == id } }
+        if (levelId != null && level == null) {
+            // Buku yang baru saja dihapus: kosong selama geraknya.
+            Box(Modifier.fillMaxSize())
+        } else {
+            val levelUp = level?.parent?.takeIf { p -> p.isNotEmpty() && books.any { it.id == p } }
+            // Latar: milik buku ini, atau buku induk terdekat yang punya latar, atau latar rak.
+            val bg = if (level == null) shelfBg else bookPath(books, level.id).lastOrNull { it.backdrop.isNotBlank() }?.backdrop ?: shelfBg
+            val custom = Backdrop.parse(bg).kind != Backdrop.Kind.DEFAULT
+            CompositionLocalProvider(LocalGlass provides glassFor(level)) {
+            var libSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+            // Di dalam buku latar buram dibuat sendiri (blur daftar catatan); di beranda memakai latar rak seluruh aplikasi.
+            val libGlass = rememberLibraryGlass(repo, if (level != null || bg != shelfBg) bg else "", libSize)
+            Box(Modifier.fillMaxSize().then(rubberStretch(on = goingBack && level == null)).onSizeChanged { libSize = it }) {
+                if (custom) BackdropLayer(repo, bg, Modifier.matchParentSize())
+                val scheme = MaterialTheme.colorScheme
+                val textColorMap by repo.textColors.collectAsState()
+                val textFontMap by repo.textFonts.collectAsState()
+                val textSizeMap by repo.textSizes.collectAsState()
+                MaterialTheme(colorScheme = if (custom) scheme.copy(background = Color.Transparent) else scheme, typography = MaterialTheme.typography) {
+                  CompositionLocalProvider(
+                      LocalTextColors provides TextColors(textColorMap, textFontMap, textSizeMap),
+                      id.hananote.ui.theme.LocalLiquidBackdrop provides (libGlass ?: id.hananote.ui.theme.LocalLiquidBackdrop.current),
+                  ) {
+                    if (level == null) ShelfScreen(repo, shelf, counts, actions, books)
+                    else if (!NoteLock.canSeeBook(repo, level.id, unlocked, books)) LockedBookScreen(level, onBack = { onSelectBook(levelUp) }, onUnlocked = {
+                        NoteLock.markBooksOpen(repo.lockedBooksFor(level.id))
+                    })
+                    else BookScreen(repo, level, notes, counts[level.id] ?: 0, thumbs, actions, books, counts, onUp = { onSelectBook(levelUp) })
+                  }
+                }
+            }
+            }
         }
     }
 
@@ -1111,7 +1139,8 @@ private fun AddMenu(
     var open by remember { mutableStateOf(false) }
     Box {
         anchor { open = true }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        // Menu tambah menyembul halus dari tombol + (pojok kanan atas).
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, popFrom = androidx.compose.ui.graphics.TransformOrigin(1f, 0f)) {
             DropdownMenuItem(
                 text = { Text(firstLabel) },
                 leadingIcon = { Icon(if (firstLabel.startsWith("Buku")) Icons.AutoMirrored.Filled.MenuBook else Icons.Filled.Description, contentDescription = null) },
@@ -2590,6 +2619,7 @@ private fun BookDialog(
     }
     val image = rememberCover(repo, cover)
     AlertDialog(
+        pop = true,
         onDismissRequest = { drop(cover); onDismiss() },
         title = { Text(heading) },
         text = {
@@ -2665,6 +2695,7 @@ private fun NewNoteDialog(
     var template by remember { mutableStateOf(runCatching { PaperTemplate.valueOf(prefs.getString("paper_tpl", "LINED") ?: "LINED") }.getOrDefault(PaperTemplate.LINED)) }
     var color by remember { mutableStateOf(prefs.getInt("paper_color", PaperColors[0].second)) }
     AlertDialog(
+        pop = true,
         onDismissRequest = onDismiss,
         title = { Text("Catatan baru") },
         text = {
