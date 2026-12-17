@@ -177,7 +177,11 @@ private fun PanelHeading(text: String, ink: Color) {
 
 @Composable
 private fun PanelButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
-    androidx.compose.material3.OutlinedButton(onClick = onClick) {
+    // Tulisan tombol mengikuti warna tulisan panel (putih di kaca gelap) supaya kontrasnya kuat.
+    androidx.compose.material3.OutlinedButton(
+        onClick = onClick,
+        colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+    ) {
         androidx.compose.material3.Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
         Text("  $label")
     }
