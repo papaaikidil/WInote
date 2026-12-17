@@ -114,12 +114,12 @@ W=1080; H=2340; DEN=420
 catatan() { # $1 = nama
   adb shell am start -W -n $PKG/id.hananote.MainActivity -a id.hananote.action.NEW_NOTE >/dev/null 2>&1; sleep 10
   lihat $1-tulis
-  tap_node "Mode baca (hanya membaca)" 3 && { sleep 2; lihat $1-baca; }
+  tap_node "Pilihan lain" 3 && tap_node "Mode baca" 3 && { sleep 2; lihat $1-baca; }
 }
 catatan otomatis
 prefs_tulis '    <int name="warna_bilah_editor" value="-8062" />\n    <int name="warna_aktif_editor" value="-36797" />'
 catatan pilihan
-tap_node "Keluar dari mode baca" 3
+tap_node "Sunting" 3
 tap_node "Pilihan lain" 3
 sleep 2; lihat menu-editor
 balik 2

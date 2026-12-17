@@ -2168,6 +2168,14 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 
 - **Isi gelembung bisa transparan**: penggeser "Isi terlihat" (0–100%) di panel ketebalan kuas Gelembung. Di 0% isinya bening dan hanya garis luarnya yang tampak; bagian dalam benar-benar berlubang, jadi kertas dan tulisan di bawahnya terlihat. Warna isi bisa dipilih tanpa mengubah tingkat keterlihatannya.
 
+## Perubahan 0.1.242
+
+- **Warna tulisan di layar menulis dan Mode baca bisa diatur** (Gaya tulisan › bagian "Layar menulis & Mode baca"), satu pengaturan untuk kedua mode:
+  - **Tulisan & ikon bilah**: judul catatan, nomor halaman, ikon tombol, dan tulisan di bilah atas, wadah tombol, bilah kuas, dan bilah Mode baca.
+  - **Tanda tombol aktif**: latar tombol fitur yang menyala, ikon Mode baca atau Cari yang aktif, tombol "Sunting", dan lencana.
+  - "A" = otomatis. Menu dan jendela tidak ikut (punya warna panel sendiri). Ikut sinkron antarperangkat.
+- Otomatis lebih terbaca di kaca gelap: warna utama yang gelap (mis. Daun) dibuat lebih terang untuk ikon aktif, tombol "Sunting", dan lencana; nomor halaman di bilah Mode baca kini ikut warna tulisan kaca (dulu tetap gelap).
+
 ## Perubahan 0.1.241
 
 - **Warna hutan bawaan tidak bocor lagi ke kaca.** Bila latar rak dipilih (foto, warna, gradasi), semua kaca di aplikasi (tombol, bilah, menu, jendela, label) memburamkan latar itu, juga jendela dan menu yang dibuka dari luar beranda. Selama latar buram sedang dibuat (sesaat setelah layar dibuka) atau bila gagal dibuat, kaca memakai warna polos dari latar itu sendiri, bukan hutan hijau. Hutan hanya dipakai bila memang dipilih (latar layar menulis "Hutan", atau beranda tanpa latar pilihan).

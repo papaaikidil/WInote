@@ -7947,7 +7947,7 @@ private fun FeatureButton(icon: androidx.compose.ui.graphics.vector.ImageVector,
                         if (lq) Modifier.liquid(
                             RoundedCornerShape(16.dp), slice = false,
                             tint = if (active) onColor else Color.Unspecified,
-                            fill = if (active) Color.Unspecified else Color.White.copy(alpha = if (cs.onSurface == Color.White || LocalGlass.current.dark) 0.12f else 0.55f),
+                            fill = if (active) Color.Unspecified else Color.White.copy(alpha = if (cs.onSurface.luminance() > 0.5f || LocalGlass.current.dark) 0.12f else 0.55f),
                         ) else Modifier
                     )
                     .clip(RoundedCornerShape(16.dp))
