@@ -1,0 +1,100 @@
+12-17 22:27:02.481  1735  2049 I AiAiEcho: Predicting[0]: 
+12-17 22:27:02.482  1735  2049 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-17 22:27:02.482  1735  2049 I AiAiEcho: Predicting[0]: 
+12-17 22:27:02.482  4962  4962 V SafetyCenterAccessibilityListener: accessibility event occurred, safety center feature not enabled.
+12-17 22:27:02.482  1735  2049 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-17 22:27:02.482  1735  2049 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-17 22:27:02.482  1735  2049 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-17 22:27:02.482  1735  2049 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-17 22:27:02.482  1735  2049 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-17 22:27:03.497  7768  7768 W AccessibilityNodeInfoDumper: Fetch time: 12ms
+12-17 22:27:03.498  1735  1789 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-17 22:27:03.498   508   508 D BatterySaverPolicy: accessibility changed to false, updating policy.
+12-17 22:27:03.499  7768  7768 D AndroidRuntime: Shutting down VM
+12-17 22:27:03.500  1735  2049 I AiAiEcho: Predicting[0]: 
+12-17 22:27:03.500  1923  2361 I A       : NGA disabled due to not being eligible.
+12-17 22:27:03.500  1735  2049 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-17 22:27:03.505  1735  2049 I AiAiEcho: Predicting[0]: 
+12-17 22:27:03.505  1735  2049 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-17 22:27:03.506  1735  2049 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-17 22:27:03.506  1735  2049 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-17 22:27:03.506  1735  2049 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-17 22:27:03.508  1735  2049 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-17 22:27:03.517   386   396 W TransactionTracing: Could not find layer handle 0x76a2f3155330
+12-17 22:27:04.282   508  2203 D OomAdjuster: Not killing cached processes
+12-17 22:27:04.356   508  2203 D ActivityManager: freezer override set to true
+12-17 22:27:04.358   508  2203 D ActivityManager: freezer override set to false
+12-17 22:27:04.375  6147  6147 D TaplEvents: TIS / TouchInteractionService.onInputEvent: MotionEvent { action=ACTION_DOWN, actionButton=0, id[0]=0, x[0]=283.0, y[0]=1331.0, toolType[0]=TOOL_TYPE_FINGER, buttonState=0, classification=NONE, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=200686, downTime=200686, deviceId=-1, source=0x1002, displayId=0, eventId=-771860782 }
+12-17 22:27:04.378  6147  6147 D TaplEvents: TIS / TouchInteractionService.onInputEvent: MotionEvent { action=ACTION_UP, actionButton=0, id[0]=0, x[0]=283.0, y[0]=1331.0, toolType[0]=TOOL_TYPE_FINGER, buttonState=0, classification=NONE, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=200686, downTime=200686, deviceId=-1, source=0x1002, displayId=0, eventId=-216519135 }
+12-17 22:27:04.414  7222  7222 W OnBackInvokedCallback: OnBackInvokedCallback is not enabled for the application.
+12-17 22:27:04.414  7222  7222 W OnBackInvokedCallback: Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+12-17 22:27:04.554  7222  7296 D EGL_emulation: app_time_stats: avg=3999.86ms min=3999.86ms max=3999.86ms count=1
+12-17 22:27:05.495   820   906 D EGL_emulation: app_time_stats: avg=878.66ms min=1.92ms max=11043.76ms count=13
+12-17 22:27:05.611  7222  7296 D EGL_emulation: app_time_stats: avg=130.39ms min=102.78ms max=203.60ms count=8
+12-17 22:27:06.513   820   906 D EGL_emulation: app_time_stats: avg=5.66ms min=0.79ms max=119.59ms count=50
+12-17 22:27:07.397   508  2203 D ActivityManager: freezer override set to true
+12-17 22:27:07.399   508  2203 D ActivityManager: freezer override set to false
+12-17 22:27:07.411   508  2203 D ActivityManager: freezer override set to true
+12-17 22:27:07.413   508  2203 D ActivityManager: freezer override set to false
+--
+12-17 22:27:15.976  7858  7858 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-17 22:27:15.978  7858  7858 I AndroidRuntime: Using default boot image
+12-17 22:27:15.978  7858  7858 I AndroidRuntime: Leaving lock profiling enabled
+12-17 22:27:15.979  7858  7858 I app_process: Core platform API reporting enabled, enforcing=false
+12-17 22:27:15.980  7858  7858 I app_process: Using CollectorTypeCC GC.
+12-17 22:27:16.044  7858  7858 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+12-17 22:27:16.044  7858  7858 D app_process: I18n APEX ICU file found: /apex/com.android.i18n/etc/icu/icudt70l.dat
+12-17 22:27:16.048  7858  7858 W app_process: Unexpected CPU variant for x86: x86_64.
+12-17 22:27:16.048  7858  7858 W app_process: Known variants: atom, sandybridge, silvermont, kabylake, default
+12-17 22:27:16.049  7858  7858 W app_process: ClassLoaderContext classpath size mismatch. expected=0, found=1 (PCL[] | PCL[/system/framework/android.test.runner.jar*2649186567])
+12-17 22:27:16.059  7858  7858 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-17 22:27:16.066  7858  7874 V UiAutomation: Init UiAutomation@e32e812[id=11, flags=0]
+12-17 22:27:16.074  1923  2337 I A       : NGA disabled due to not being eligible.
+12-17 22:27:16.079  4962  4962 V SafetyCenterAccessibilityListener: accessibility event occurred, safety center feature not enabled.
+12-17 22:27:16.080   508   508 D BatterySaverPolicy: accessibility changed to true, updating policy.
+12-17 22:27:16.082  1735  1789 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-17 22:27:16.083  1735  1789 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-17 22:27:16.091  1735  2049 I AiAiEcho: Predicting[0]: 
+12-17 22:27:16.091  1735  2049 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-17 22:27:16.092  1735  2049 I AiAiEcho: Predicting[0]: 
+12-17 22:27:16.092  1735  2049 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-17 22:27:16.092  1735  2049 I AiAiEcho: Predicting[0]: 
+12-17 22:27:16.092  1735  2049 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-17 22:27:16.092  1735  2049 I AiAiEcho: Predicting[0]: 
+12-17 22:27:16.092  1735  2049 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-17 22:27:16.092  1735  2049 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-17 22:27:16.093  1735  2049 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-17 22:27:16.093  1735  2049 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-17 22:27:16.093  1735  2049 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-17 22:27:16.094  1735  2049 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-17 22:27:16.094  1735  2049 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-17 22:27:16.094  1735  2049 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-17 22:27:16.094  1735  2049 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-17 22:27:17.098  7858  7858 W AccessibilityNodeInfoDumper: Fetch time: 18ms
+12-17 22:27:17.101  1735  4502 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-17 22:27:17.102  7858  7858 D AndroidRuntime: Shutting down VM
+12-17 22:27:17.102  1735  2049 I AiAiEcho: Predicting[0]: 
+12-17 22:27:17.102  1735  2049 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-17 22:27:17.102   508   508 D BatterySaverPolicy: accessibility changed to false, updating policy.
+12-17 22:27:17.102  1735  2049 I AiAiEcho: Predicting[0]: 
+12-17 22:27:17.103  1735  2049 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-17 22:27:17.103  1735  2049 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-17 22:27:17.103  1735  2049 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-17 22:27:17.104  1735  2049 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-17 22:27:17.104  1735  2049 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-17 22:27:17.104  1923  2361 I A       : NGA disabled due to not being eligible.
+12-17 22:27:17.117   386   396 W TransactionTracing: Could not find layer handle 0x76a2f3152ed0
+12-17 22:27:18.007   508   583 I WindowManager: Using new display size: 2560x1800
+12-17 22:27:18.013  6210  6454 I NearbySharing: Screen is already unlocked, skipping invalidate [CONTEXT service_id=194 ]
+12-17 22:27:18.026   508   583 W ImageReader_JNI: Unable to acquire a buffer item, very likely client tried to acquire more than maxImages buffers
+12-17 22:27:18.039   508   583 I ActivityTaskManager: Config changes=20000d80 {1.0 310mcc260mnc [en_US] ldltr sw686dp w975dp h638dp 420dpi lrg land finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 2560, 1800) mAppBounds=Rect(0, 0 - 2560, 1737) mMaxBounds=Rect(0, 0 - 2560, 1800) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.2 s.758 fontWeightAdjustment=0}
+12-17 22:27:18.051   508   583 W ActivityTaskManager: Current config: {1.0 310mcc260mnc [en_US] ldltr sw411dp w411dp h843dp 420dpi nrml long port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2340) mAppBounds=Rect(0, 0 - 1080, 2277) mMaxBounds=Rect(0, 0 - 1080, 2340) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.2 s.758 fontWeightAdjustment=0} unchanged for IME proc com.google.android.inputmethod.latin
+12-17 22:27:18.054   508   583 I WindowManager: Override config changes=20000d80 {1.0 310mcc260mnc [en_US] ldltr sw686dp w975dp h638dp 420dpi lrg land finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 2560, 1800) mAppBounds=Rect(0, 0 - 2560, 1737) mMaxBounds=Rect(0, 0 - 2560, 1800) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.2 s.758 fontWeightAdjustment=0} for displayId=0
+12-17 22:27:18.055   508   583 V ActivityTaskManager: Sending to IME proc com.google.android.inputmethod.latin new config {1.0 310mcc260mnc [en_US] ldltr sw686dp w975dp h638dp 420dpi lrg land finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 2560, 1800) mAppBounds=Rect(0, 0 - 2560, 1737) mMaxBounds=Rect(0, 0 - 2560, 1800) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.2 s.829 fontWeightAdjustment=0}
+12-17 22:27:18.056   508   583 D CompatibilityChangeReporter: Compat change id reported: 184838306; UID 10174; state: DISABLED
+12-17 22:27:18.056   508   583 D CompatibilityChangeReporter: Compat change id reported: 185004937; UID 10174; state: DISABLED
+12-17 22:27:18.065  1614  1614 W GoogleInputMethodService: GoogleInputMethodService.onConfigurationChanged():1557 onConfigurationChanged() : NewConfig = {1.0 310mcc260mnc [en_US] ldltr sw686dp w975dp h638dp 420dpi lrg land finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 2560, 1800) mAppBounds=Rect(0, 0 - 2560, 1737) mMaxBounds=Rect(0, 0 - 2560, 1800) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.2 s.758 fontWeightAdjustment=0}
+12-17 22:27:18.065  1614  1614 I GoogleInputMethodService: GoogleInputMethodService.onConfigurationChanged():1575 changedMask : 20000d80
+12-17 22:27:18.066  1614  1614 I AbstractOpenableExtension: AbstractOpenableExtension.maybeDestroyExistingKeyboardGroupManager():512 Destroy existing keyboard group manager in een
+12-17 22:27:18.066  1614  1614 I AbstractOpenableExtension: AbstractOpenableExtension.createKeyboardGroupManagerListenableFuture():124 Create keyboard group manager listenable future in een
+12-17 22:27:18.066  1614  1785 I KeyboardGroupDefParser: KeyboardGroupDefParser.parseKeyboardGroupDef():88 parseKeyboardGroupDef() 2132214034 -> 0_resource_name_obfuscated : WaitTime = 0 ms : RunTime = 1 ms
