@@ -70,6 +70,31 @@ private const val ZOOM_MS = 520
 /** Lama geser keluar daftar catatan saat kembali ke beranda (ms). */
 private const val SLIDE_MS = 480
 
+/**
+ * Kapan gerak perpindahan layar diperkirakan selesai. Pekerjaan latar yang hasilnya mengubah tampilan (mis. latar
+ * buram untuk kaca selesai dibuat) menunggu sampai gerak selesai, supaya layar tidak disusun dan digambar ulang di
+ * tengah gerak (penyebab gerak tersendat).
+ */
+internal object MotionClock {
+    @Volatile private var until = 0L
+
+    fun busyFor(ms: Int) {
+        val t = SystemClock.uptimeMillis() + ms
+        if (t > until) until = t
+    }
+
+    suspend fun awaitIdle() {
+        while (true) {
+            val left = until - SystemClock.uptimeMillis()
+            if (left <= 0) return
+            kotlinx.coroutines.delay(left)
+        }
+    }
+}
+
+/** Lama satu gerak zoom lengkap (dengan jeda awalnya), untuk [MotionClock]. */
+internal const val ZOOM_TOTAL_MS = 100 + 520 + 80
+
 /** Tempat terakhir layar disentuh (pecahan lebar dan tinggi layar), untuk titik asal zoom. */
 internal object TouchSpot {
     @Volatile private var fx = 0.5f

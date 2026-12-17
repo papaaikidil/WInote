@@ -719,9 +719,11 @@ fun LibraryScreen(
     val shelfFade = remember { androidx.compose.animation.core.Animatable(if (atHome) 1f else 0f) }
     val shelfSlide = remember { androidx.compose.animation.core.Animatable(1f) }
     val shelfOrigin = remember { arrayOf(androidx.compose.ui.graphics.TransformOrigin.Center) }
+    val shelfDrawn by remember { androidx.compose.runtime.derivedStateOf { shelfFade.value > 0.002f } }
     val firstNav = remember { booleanArrayOf(true) }
     LaunchedEffect(atHome) {
         if (firstNav[0]) { firstNav[0] = false; return@LaunchedEffect }
+        MotionClock.busyFor(ZOOM_TOTAL_MS + 200)
         if (atHome) {
             shelfFade.snapTo(1f)
             shelfSlide.snapTo(0f)
@@ -761,12 +763,13 @@ fun LibraryScreen(
                     }
                 }
                 // Tersembunyi di bawah daftar catatan: tidak digambar sama sekali.
-                .drawWithContent { if (atHome || shelfFade.value > 0.002f) drawContent() },
+                .drawWithContent { if (atHome || shelfDrawn) drawContent() },
         )
         // Buka buku: membesar dari buku yang diketuk. Kembali ke beranda: daftar catatan bergeser keluar ke kanan.
         AnimatedContent(
             targetState = shownId,
             transitionSpec = {
+                MotionClock.busyFor(ZOOM_TOTAL_MS + 200)
                 when {
                     initialState == null && targetState != null -> bookOpen(TouchSpot.origin())
                     initialState != null && targetState == null -> bookLeave()
@@ -789,11 +792,42 @@ fun LibraryScreen(
         }
     }
 
+    // Gambar kecil catatan terbaru disiapkan di latar, supaya buku yang dibuka langsung menampilkannya.
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(1500)
+        withContext(Dispatchers.IO) {
+            repo.notes.value.asSequence().filter { !it.locked && it.art.isEmpty() }.sortedByDescending { it.updated }.take(48)
+                .forEach { n -> runCatching { NoteThumbCache.load(n.id, repo.thumbFile(n.id)) } }
+        }
+    }
     // Aplikasi sempat tertutup sendiri: tawarkan laporan galatnya sekali.
     LaunchedEffect(Unit) {
         if (dialog == null && CrashLog.unseen(context).isNotEmpty()) dialog = LibDialog.Crash(fresh = true)
     }
     LibraryDialogs(repo, dialog, shelf, onDismiss = { dialog = null }, actions = actions)
+    }
+}
+
+/** Gambar kecil catatan yang sudah dibaca (beberapa puluh terakhir), supaya tidak dibaca ulang dari berkas. */
+internal object NoteThumbCache {
+    private class Entry(val modified: Long, val img: ImageBitmap)
+
+    private val cache = object : android.util.LruCache<String, Entry>(
+        (Runtime.getRuntime().maxMemory() / 12).coerceAtMost(48L * 1024 * 1024).toInt(),
+    ) {
+        override fun sizeOf(key: String, value: Entry) = value.img.width * value.img.height * 4
+    }
+
+    fun peek(id: String): ImageBitmap? = cache.get(id)?.img
+
+    /** Baca dari ingatan bila berkasnya belum berubah; selain itu baca berkasnya (di utas latar). */
+    fun load(id: String, file: java.io.File): ImageBitmap? {
+        if (!file.exists()) { cache.remove(id); return null }
+        val modified = file.lastModified()
+        cache.get(id)?.let { if (it.modified == modified) return it.img }
+        val img = BitmapFactory.decodeFile(file.absolutePath)?.asImageBitmap() ?: return null
+        cache.put(id, Entry(modified, img))
+        return img
     }
 }
 
@@ -1273,10 +1307,16 @@ private fun BookScreen(
     val ctx = LocalContext.current
     val dv by repo.designVersion.collectAsState()
     val headName = remember(dv) { repo.prefs.getString("kepala_beranda", "") ?: "" }
-    val homePhoto by produceState<ImageBitmap?>(null, headName, dv) {
-        value = if (headName.isEmpty()) null else withContext(Dispatchers.IO) {
+    // Foto dari ingatan bila sudah pernah dibuka: langsung tampil sejak bingkai pertama (juga selama zoom buka buku).
+    val homeCached = remember(headName, dv) {
+        if (headName.isEmpty()) null else runCatching { id.hananote.ink.ImageCache.get(java.io.File(ctx.filesDir, headName), 1024)?.asImageBitmap() }.getOrNull()
+    }
+    val homePhoto by produceState(homeCached, headName, dv) {
+        if (homeCached != null) { value = homeCached; return@produceState }
+        val loaded = if (headName.isEmpty()) null else withContext(Dispatchers.IO) {
             runCatching { id.hananote.ink.ImageCache.get(java.io.File(ctx.filesDir, headName), 1024)?.asImageBitmap() }.getOrNull()
         }
+        if (loaded !== value) { MotionClock.awaitIdle(); value = loaded }
     }
     // Foto kepala buku: pilihan sendiri untuk buku ini, lalu sampul foto bukunya, lalu foto latar beranda.
     val bookPhoto = rememberCover(repo, book.head.ifBlank { book.cover })
@@ -1731,8 +1771,10 @@ private object CoverCache {
 @Composable
 private fun rememberCover(repo: Repository, name: String): ImageBitmap? {
     val img by produceState(initialValue = CoverCache.peek(name), name) {
-        value = if (name.isBlank()) null
+        val loaded = if (name.isBlank()) null
         else CoverCache.peek(name) ?: withContext(Dispatchers.IO) { runCatching { CoverCache.load(name, repo.coverFile(name)) }.getOrNull() }
+        // Selesai dibuka di tengah gerak buka buku: dipasang sesudah geraknya selesai.
+        if (loaded !== value) { MotionClock.awaitIdle(); value = loaded }
     }
     return img
 }
@@ -1970,9 +2012,14 @@ private fun NoteCard(
     val dragging = reorder.dragKey == note.id
     val isTarget = reorder.dragging && !dragging && reorder.target == index
     val file = remember(note.id) { repo.thumbFile(note.id) }
-    val bmp by produceState<ImageBitmap?>(initialValue = null, note.id, note.updated, thumbs, note.locked) {
-        value = if (note.locked) null else withContext(Dispatchers.IO) {
-            if (file.exists()) runCatching { BitmapFactory.decodeFile(file.absolutePath)?.asImageBitmap() }.getOrNull() else null
+    // Gambar kecil dari ingatan (langsung tampil sejak bingkai pertama, juga saat buku dibuka dengan zoom); berkasnya
+    // hanya dibaca ulang bila berubah. Hasil baru yang selesai di tengah gerak dipasang sesudah geraknya selesai.
+    val bmp by produceState(initialValue = if (note.locked) null else NoteThumbCache.peek(note.id), note.id, note.updated, thumbs, note.locked) {
+        if (note.locked) { value = null; return@produceState }
+        val fresh = withContext(Dispatchers.IO) { runCatching { NoteThumbCache.load(note.id, file) }.getOrNull() }
+        if (fresh !== value) {
+            MotionClock.awaitIdle()
+            value = fresh
         }
     }
     val shape = RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 12.dp, bottomEnd = 12.dp)

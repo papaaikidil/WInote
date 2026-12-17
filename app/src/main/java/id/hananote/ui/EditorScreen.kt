@@ -12351,7 +12351,13 @@ internal fun rememberWriteGlass(
 ): id.hananote.ui.theme.LiquidBackdrop? {
     val blurPx = LocalGlass.current.blur * LocalDensity.current.density
     val dv by repo.designVersion.collectAsState()
+    // Latar buram yang sudah pernah dibuat dipakai lagi (tidak dibuat ulang setiap kali catatan atau buku dibuka):
+    // kaca langsung jadi sejak bingkai pertama, jadi tidak ada penggantian latar di tengah gerak zoom.
+    val key = "$b|$dark|${size.width}x${size.height}|$blurPx|$dv"
+    val ready = enabled && size.width > 0 && size.height > 0
+    val cached = remember(key, ready) { if (ready) GlassBackdropCache.get(key) else null }
     val state = androidx.compose.runtime.produceState<id.hananote.ui.theme.LiquidBackdrop?>(null, b, dark, size, blurPx, enabled, dv) {
+        if (cached != null) { value = cached; return@produceState }
         value = if (!enabled || size.width <= 0 || size.height <= 0) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             runCatching {
                 val img = if (b.kind == id.hananote.data.Backdrop.Kind.IMAGE) repo.coverFile(b.image)?.takeIf { it.exists() }?.let { f ->
@@ -12364,6 +12370,11 @@ internal fun rememberWriteGlass(
                 id.hananote.ui.theme.LiquidScene.buildWith(size.width, size.height, blurPx) { c, w, h -> paintWriteBackdrop(c, w, h, b, dark, img) }
                     .also { img?.recycle() }
             }.getOrNull()
+        }?.also { built ->
+            GlassBackdropCache.put(key, built)
+            // Selesai di tengah gerak zoom/geser: dipasang sesudah geraknya selesai (tidak menyusun ulang layar
+            // di tengah gerak).
+            MotionClock.awaitIdle()
         }
     }
     // Selama latar buram sedang dibuat (atau bila gagal), kaca memakai warna polos dari latar itu sendiri, bukan
@@ -12382,7 +12393,18 @@ internal fun rememberWriteGlass(
             id.hananote.ui.theme.LiquidBackdrop(bmp, bmp, size.width, size.height)
         }.getOrNull()
     }
-    return state.value ?: stand
+    return cached ?: state.value ?: stand
+}
+
+/** Latar buram kaca yang sudah dibuat (beberapa terakhir), menurut latar, mode gelap, ukuran, dan buram. */
+private object GlassBackdropCache {
+    private val map = object : LinkedHashMap<String, id.hananote.ui.theme.LiquidBackdrop>(4, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, id.hananote.ui.theme.LiquidBackdrop>?) = size > 3
+    }
+
+    @Synchronized fun get(key: String): id.hananote.ui.theme.LiquidBackdrop? = map[key]
+
+    @Synchronized fun put(key: String, v: id.hananote.ui.theme.LiquidBackdrop) { map[key] = v }
 }
 
 /**

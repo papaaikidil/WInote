@@ -88,6 +88,7 @@ fun HanaApp(repo: Repository, openRequest: MutableStateFlow<String?> = MutableSt
     val firstCover = remember { booleanArrayOf(true) }
     LaunchedEffect(covered) {
         if (firstCover[0]) { firstCover[0] = false; return@LaunchedEffect }
+        MotionClock.busyFor(ZOOM_TOTAL_MS)
         libShow.animateTo(if (covered) 0f else 1f, if (covered) libraryHideSpec() else libraryShowSpec())
     }
     // Selama tertutup layar menulis, tombol kembali milik rak tidak ikut menanggapi.
@@ -99,6 +100,7 @@ fun HanaApp(repo: Repository, openRequest: MutableStateFlow<String?> = MutableSt
         }
     }
     val realBack = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current
+    val libDrawn by remember { androidx.compose.runtime.derivedStateOf { libShow.value > 0.002f } }
 
     Surface(Modifier.fillMaxSize().trackTouch(), color = MaterialTheme.colorScheme.background) {
      Box(Modifier.fillMaxSize()) {
@@ -117,7 +119,9 @@ fun HanaApp(repo: Repository, openRequest: MutableStateFlow<String?> = MutableSt
                   compositingStrategy = if (f > 0.002f && f < 0.998f) androidx.compose.ui.graphics.CompositingStrategy.Offscreen
                       else androidx.compose.ui.graphics.CompositingStrategy.Auto
               }
-              .drawWithContent { if (libShow.value > 0.002f) drawContent() },
+              // Tertutup penuh layar menulis: tidak digambar. (Dibaca lewat nilai turunan supaya lapisan rak tidak
+              // digambar ulang di setiap bingkai gerak, hanya saat berubah tampak/tidak.)
+              .drawWithContent { if (libDrawn) drawContent() },
       ) {
         androidx.compose.runtime.CompositionLocalProvider(
             androidx.activity.compose.LocalOnBackPressedDispatcherOwner provides (if (covered || realBack == null) idleBack else realBack),
