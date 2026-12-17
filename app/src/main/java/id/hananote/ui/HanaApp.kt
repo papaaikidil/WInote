@@ -112,7 +112,10 @@ fun HanaApp(repo: Repository, openRequest: MutableStateFlow<String?> = MutableSt
                   scaleY = sc
                   alpha = f.coerceIn(0f, 1f)
                   transformOrigin = zoomFrom[0]
-                  compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
+                  // Selama bergerak: rak digambar sekali ke lapisan perangkat keras, lalu hanya gambar itu yang
+                  // diperbesar dan dipudarkan di setiap bingkai.
+                  compositingStrategy = if (f > 0.002f && f < 0.998f) androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+                      else androidx.compose.ui.graphics.CompositingStrategy.Auto
               }
               .drawWithContent { if (libShow.value > 0.002f) drawContent() },
       ) {

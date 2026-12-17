@@ -169,9 +169,15 @@ internal fun AnimatedContentScope.paneFade(fadeIn: Boolean, fadeOut: Boolean, in
             EnterExitState.PostExit -> if (fadeOut) 0f else 1f
         }
     }
+    val tr = transition
     return Modifier.graphicsLayer {
         alpha = a
-        compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
+        val moving = tr.isRunning
+        // Selama bergerak, isi layar digambar SEKALI ke satu gambar (lapisan perangkat keras) lalu gambar itu saja
+        // yang diperbesar/digeser/dipudarkan di setiap bingkai. Tanpa ini seluruh layar (kaca, foto, kertas)
+        // digambar ulang setiap bingkai sehingga geraknya patah-patah di HP. Diam: digambar langsung seperti biasa.
+        compositingStrategy = if (moving) androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+            else androidx.compose.ui.graphics.CompositingStrategy.Auto
     }
 }
 

@@ -740,16 +740,20 @@ fun LibraryScreen(
             Modifier
                 .graphicsLayer {
                     val f = shelfFade.value
+                    val q = shelfSlide.value
+                    // Selama bergerak: beranda digambar sekali ke lapisan perangkat keras, lalu hanya gambar itu
+                    // yang diperbesar/digeser di setiap bingkai (tidak digambar ulang tiap bingkai).
+                    compositingStrategy = if ((f > 0.002f && f < 0.998f) || q < 0.999f || q > 1.001f)
+                        androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+                        else androidx.compose.ui.graphics.CompositingStrategy.Auto
                     if (f < 1f) {
                         val sc = 1f + 0.08f * (1f - f)
                         scaleX = sc
                         scaleY = sc
                         alpha = f.coerceIn(0f, 1f)
                         transformOrigin = shelfOrigin[0]
-                        // Tembus pandang per gambar (tanpa lapisan sementara seukuran layar): ringan selama memudar.
-                        compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
                     } else {
-                        val k = 1f - shelfSlide.value
+                        val k = 1f - q
                         translationX = -size.width / 6f * k
                         scaleX = 1f + 0.07f * k
                         scaleY = 1f - 0.025f * k
