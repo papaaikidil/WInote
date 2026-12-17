@@ -532,7 +532,7 @@ class Repository private constructor(context: Context) {
     private val designKeys = listOf(
         "theme_accent", "theme_mode", "theme_serif", "theme_glass", "theme_glass_clear", "theme_custom_accent",
         "theme_liquid", "theme_liquid_blur", "theme_liquid_shine", "theme_liquid_tint", "theme_liquid_refract", "theme_liquid_see", "theme_liquid_see_bar",
-        "theme_text_scale", "theme_reduce_clear", "tray_compact", "label_kaca",
+        "theme_text_scale", "theme_reduce_clear", "tray_compact", "label_kaca", "editor_kaca_warna", "editor_kaca_see",
         "kertas_sudut", "kertas_ring", "kertas_pita", "kertas_bening",
         "paper_tpl", "paper_size", "paper_land", "paper_color", "paper_custom_w", "paper_custom_h",
         "latar_rak", "latar_tulis", "kepala_beranda", "kepala_potong", "sapaan", "sapaan_bawah", "rak_daftar", STICKER_THEMES,
@@ -586,6 +586,19 @@ class Repository private constructor(context: Context) {
 
     /** Naik setiap kali pengaturan tampilan diganti dari perangkat lain (layar membaca ulang pengaturannya). */
     val designVersion = MutableStateFlow(0)
+
+    /** Gaya kaca khusus layar menulis dan Mode baca (titik tiga di layar menulis). */
+    val editorGlass = MutableStateFlow(loadEditorGlass())
+
+    private fun loadEditorGlass() = EditorGlass(
+        prefs.getString("editor_kaca_warna", "").orEmpty(),
+        prefs.getInt("editor_kaca_see", -1).coerceIn(-1, 100),
+    )
+
+    fun setEditorGlass(g: EditorGlass) {
+        prefs.edit().putString("editor_kaca_warna", g.tint).putInt("editor_kaca_see", g.see).apply()
+        editorGlass.value = g
+    }
 
     /** Liquid Glass: judul dan keterangan di bawah sampul buku dan catatan diberi label kaca (terbaca di atas foto latar). */
     val tileLabels = MutableStateFlow(prefs.getBoolean("label_kaca", true))
@@ -733,6 +746,7 @@ class Repository private constructor(context: Context) {
         shelfBackdrop.value = prefs.getString("latar_rak", "").orEmpty()
         writeBackdrop.value = prefs.getString("latar_tulis", "").orEmpty()
         tileLabels.value = prefs.getBoolean("label_kaca", true)
+        editorGlass.value = loadEditorGlass()
         _stickerThemes.value = loadStickerThemes()
         designVersion.value = designVersion.value + 1
     }

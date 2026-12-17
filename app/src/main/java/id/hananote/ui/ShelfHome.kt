@@ -801,7 +801,7 @@ internal fun fontFamilyOf(fontId: String): androidx.compose.ui.text.font.FontFam
 internal val LocalTextColors = androidx.compose.runtime.staticCompositionLocalOf { TextColors(emptyMap()) }
 
 /** Pilihan warna siap pakai untuk tulisan (0 = bawaan). */
-private val TEXT_SWATCHES = listOf(
+internal val TEXT_SWATCHES = listOf(
     0 to "Bawaan",
     0xFFFFFFFF.toInt() to "Putih",
     0xFF1F2430.toInt() to "Hitam",
@@ -824,8 +824,6 @@ private val TEXT_COLOR_ROWS = listOf(
     Triple("Di dalam buku", "warna_judul_catatan", "Judul catatan"),
     Triple("Di dalam buku", "warna_info_catatan", "Tanggal dan jumlah halaman catatan"),
     Triple("Tablet", "warna_menu_samping", "Menu samping"),
-    Triple("Layar menulis & Mode baca", "warna_bilah_editor", "Tulisan & ikon bilah"),
-    Triple("Layar menulis & Mode baca", "warna_aktif_editor", "Tanda tombol aktif"),
 )
 
 /** Atur warna dan huruf setiap tulisan di beranda dan di daftar catatan; perubahan langsung terlihat dan ikut sinkron. */

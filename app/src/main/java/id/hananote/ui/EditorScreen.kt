@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.platform.LocalFocusManager
@@ -489,6 +490,8 @@ fun parseSize(text: String): Float? = text.replace(',', '.').toFloatOrNull()?.ta
 private const val PAGE_CACHE = 14
 
 class EditorController(private val repo: Repository, val noteId: String) {
+    /** Panel "Gaya kaca layar menulis" (titik tiga) sedang terbuka. */
+    var glassPanel by mutableStateOf(false)
     /** Catatan ini dibuka dari dokumen Word: ekspor Word bawaannya "Seperti halaman" (tetap bisa diedit). */
     val fromWord: Boolean by lazy { repo.wordInfo(noteId) != null }
     /** Catatan ini dibuka dari lembar kerja (Excel/CSV): ekspor bawaannya kembali ke Excel. */
@@ -6755,6 +6758,29 @@ fun EditorScreen(
     onBack: () -> Unit,
     onOpenNote: (String, Int) -> Unit = { _, _ -> },
 ) {
+    // Gaya kaca khusus layar menulis dan Mode baca (titik tiga › Gaya kaca layar menulis): warna dan transparansi kaca
+    // di sini, termasuk menu dan jendela yang dibuka dari sini, tanpa mengubah beranda.
+    val eg by repo.editorGlass.collectAsState()
+    val g0 = LocalGlass.current
+    val edGlass = if (!g0.liquid) g0 else g0.copy(
+        tint = eg.tint.ifEmpty { g0.tint },
+        see = if (eg.see >= 0) eg.see else g0.see,
+        seeBar = if (eg.see >= 0) eg.see else g0.seeBar,
+        clear = if (eg.see >= 0) eg.see * id.hananote.ui.theme.Glass.MAX_CLEAR / 100 else g0.clear,
+    )
+    CompositionLocalProvider(LocalGlass provides edGlass) {
+        EditorScreenBody(repo, noteId, isTablet, onBack, onOpenNote)
+    }
+}
+
+@Composable
+private fun EditorScreenBody(
+    repo: Repository,
+    noteId: String,
+    isTablet: Boolean,
+    onBack: () -> Unit,
+    onOpenNote: (String, Int) -> Unit,
+) {
     val c = remember(noteId) { EditorController(repo, noteId) }
     // Link ke catatan lain: buka catatan itu (di halaman tujuannya).
     val jump = c.noteToOpen
@@ -6819,7 +6845,7 @@ fun EditorScreen(
     // Latar layar menulis pilihan pengguna (satu untuk semua catatan). Bawaan = meja abu-abu seperti dulu.
     val writeSpec by repo.writeBackdrop.collectAsState()
     val themeNow by repo.theme.collectAsState()
-    val ribbon = id.hananote.ui.theme.liquidTintColor(themeNow.liquidTint).let { if (it == Color.White) MaterialTheme.colorScheme.primary else it }.toArgb()
+    val ribbon = id.hananote.ui.theme.liquidTintColor(LocalGlass.current.tint).let { if (it == Color.White) MaterialTheme.colorScheme.primary else it }.toArgb()
     val writeBd = remember(writeSpec) { id.hananote.data.Backdrop.parse(writeSpec) }
     val writeCustom = writeBd.kind != id.hananote.data.Backdrop.Kind.DEFAULT
     val lqEditor = LocalGlass.current.liquid
@@ -7137,6 +7163,11 @@ fun EditorScreen(
             } else {
                 PhoneEditor(c, canvas, side, snackbar, onBack, insert, onDialog = { dialog = it }, onSheet = { sheet = it }, desk = Color(desk))
             }
+            // Panel gaya kaca layar menulis: di bawah, bilah dan tombol di atasnya tetap terlihat saat diatur.
+            if (c.glassPanel) EditorGlassPanel(
+                repo, onClose = { c.glassPanel = false },
+                modifier = Modifier.align(Alignment.BottomCenter).widthIn(max = 640.dp),
+            )
         }
     }
 
@@ -10104,6 +10135,14 @@ private fun MoreMenu(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
             }
             // Yang sudah ada di bilah atas (AI, kelompok fitur) tidak diulang di sini, supaya menu ini pendek.
+            if (LocalGlass.current.liquid) {
+                DropdownMenuItem(
+                    text = { Text("Gaya kaca layar menulis") },
+                    leadingIcon = { Icon(Icons.Filled.Palette, null) },
+                    onClick = { open = false; c.glassPanel = true },
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            }
             DropdownMenuItem(
                 text = { Text("Hapus halaman") },
                 leadingIcon = { Icon(Icons.Filled.Delete, null) },

@@ -129,7 +129,8 @@ internal fun GlassStyleDialog(repo: Repository, onDismiss: () -> Unit) {
             )
             Text(
                 "Satu pengaturan untuk semua kaca: tombol, bilah, wadah tombol, menu samping, menu pilihan, jendela (mis. Tampilan), " +
-                    "dan label judul. 0% = padat (paling mudah dibaca di atas foto), 70% = bawaan, 100% = paling bening.",
+                    "dan label judul. 0% = padat (paling mudah dibaca di atas foto), 70% = bawaan, 100% = paling bening. " +
+                    "Layar menulis memakai ini juga, kecuali bila diatur sendiri lewat titik tiga › Gaya kaca layar menulis.",
                 style = MaterialTheme.typography.bodySmall, color = soft,
             )
             GlassSlider("Kilau tepi", "${t.liquidShine}%", t.liquidShine.toFloat(), 0f..100f, 19, ink,
@@ -348,7 +349,7 @@ private fun GlassSwitch(label: String, help: String, on: Boolean, ink: Color, on
 
 /** Satu pilihan warna kaca: lingkaran warna dan namanya; [color] null = lingkaran pelangi (pilih warna sendiri). */
 @Composable
-private fun TintSwatch(label: String, color: Color?, selected: Boolean, ink: Color, onClick: () -> Unit) {
+internal fun TintSwatch(label: String, color: Color?, selected: Boolean, ink: Color, onClick: () -> Unit) {
     Column(
         Modifier
             .width(58.dp)
