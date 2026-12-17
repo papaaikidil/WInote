@@ -4,9 +4,6 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.draw.drawBehind
 import android.graphics.BitmapFactory
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,9 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -134,12 +129,11 @@ internal fun BackdropPickerDialog(
     forest: Boolean = false,
     onPick: (String) -> Unit,
 ) {
-    val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var spec by remember { mutableStateOf(current) }
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    var crop by remember { mutableStateOf<Pair<String, android.graphics.Bitmap>?>(null) }
+    var crop by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     val conf = LocalConfiguration.current
     val screenAspect = (conf.screenWidthDp.toFloat() / conf.screenHeightDp.coerceAtLeast(1)).coerceIn(0.4f, 2.5f)
     // Gambar yang dipilih tapi tidak jadi dipakai dibuang.
@@ -147,30 +141,24 @@ internal fun BackdropPickerDialog(
         val name = Backdrop.imageOf(s)
         if (name.isNotBlank() && name != Backdrop.imageOf(current)) repo.dropUnusedCover(name)
     }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) {
-            busy = true
-            failed = false
-            scope.launch {
-                val loaded = withContext(Dispatchers.IO) {
-                    runCatching {
-                        val raw = repo.importBackdrop(ctx.applicationContext, uri) ?: return@runCatching null
-                        loadForCrop(repo.coverFile(raw))?.let { raw to it }
-                    }.getOrNull()
-                }
-                busy = false
-                if (loaded != null) crop = loaded else failed = true
-            }
+    // Foto dari latar tersimpan (atau yang baru ditambah dari galeri) diatur posisinya dulu.
+    val useSaved: (String) -> Unit = { saved ->
+        busy = true
+        failed = false
+        scope.launch {
+            val loaded = withContext(Dispatchers.IO) { runCatching { loadForCrop(repo.savedBackdropFile(saved)) }.getOrNull() }
+            busy = false
+            if (loaded != null) crop = loaded else failed = true
         }
     }
-    crop?.let { (raw, bmp) ->
+    crop?.let { bmp ->
         ImageCropDialog(
             bitmap = bmp,
             aspect = screenAspect,
             title = "Atur posisi latar",
             hint = "Geser gambar dan cubit (atau pakai penggeser) untuk memperbesar. Yang di dalam bingkai menjadi latar layar ini.",
             corner = 8,
-            onCancel = { crop = null; repo.dropUnusedCover(raw) },
+            onCancel = { crop = null },
             onDone = { r ->
                 crop = null
                 busy = true
@@ -181,7 +169,6 @@ internal fun BackdropPickerDialog(
                             repo.saveCoverBitmap(out, "bg_").also { out.recycle() }
                         }.getOrNull()
                     }
-                    repo.dropUnusedCover(raw)
                     busy = false
                     if (name != null) {
                         dropImage(spec)
@@ -211,16 +198,7 @@ internal fun BackdropPickerDialog(
                         }
                     }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedButton(
-                        onClick = { runCatching { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } },
-                        enabled = !busy,
-                    ) { Text(if (sel.kind == Backdrop.Kind.IMAGE) "Ganti gambar…" else "Gambar dari galeri…") }
-                    if (busy) {
-                        Spacer(Modifier.width(12.dp))
-                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                    }
-                }
+                SavedBackdropRow(repo, busy, useSaved)
                 if (failed) {
                     Text("Gambar itu tidak bisa dibuka. Coba gambar lain.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }

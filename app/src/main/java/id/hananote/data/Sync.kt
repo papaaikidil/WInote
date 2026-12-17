@@ -325,6 +325,8 @@ private class SyncEngine(
     private val books = HashMap<String, Rec>()
     /** Stiker gambar yang ada di sini dan di awan saat sinkron terakhir (untuk mengenali stiker yang dihapus). */
     private val stickers = HashSet<String>()
+    /** Latar tersimpan yang terakhir diketahui ada di awan (untuk mengenali yang dihapus di salah satu perangkat). */
+    private val gallery = HashSet<String>()
     /** Font impor yang ada di sini dan di awan saat sinkron terakhir (untuk mengenali font yang dihapus). */
     private val fonts = HashSet<String>()
     /** Pengaturan tampilan di awan saat sinkron terakhir: md5 berkasnya dan waktu ubahnya. */
@@ -362,6 +364,7 @@ private class SyncEngine(
             read(o.optJSONObject("notes"), notes)
             read(o.optJSONObject("books"), books)
             o.optJSONArray("stickers")?.let { a -> for (i in 0 until a.length()) stickers.add(a.optString(i)) }
+            o.optJSONArray("galeri")?.let { a -> for (i in 0 until a.length()) gallery.add(a.optString(i)) }
             o.optJSONArray("fonts")?.let { a -> for (i in 0 until a.length()) fonts.add(a.optString(i)) }
             designMd5 = o.optString("designMd5")
             designSeen = o.optLong("designSeen", 0L)
@@ -377,6 +380,7 @@ private class SyncEngine(
         }
         val o = JSONObject().put("device", device).put("notes", write(notes)).put("books", write(books))
             .put("stickers", org.json.JSONArray(stickers.sorted()))
+            .put("galeri", org.json.JSONArray(gallery.sorted()))
             .put("fonts", org.json.JSONArray(fonts.sorted()))
             .put("designMd5", designMd5).put("designSeen", designSeen)
         val t = File(stateFile.parentFile, stateFile.name + ".tmp")
@@ -407,6 +411,7 @@ private class SyncEngine(
             save()
             syncFonts()
             syncStickers()
+            syncGallery()
             guard("tampilan") { syncDesign() }
             guard("posisi baca") { syncReadPos() }
         } finally {
@@ -644,6 +649,50 @@ private class SyncEngine(
             }
         }
         if (changed) repo.refreshStickers()
+    }
+
+    /** Latar tersimpan (foto latar dan foto kepala yang bisa dipakai ulang): ditambah dan dihapus di semua perangkat. */
+    private fun syncGallery() {
+        val pattern = Regex("gl_[A-Za-z0-9._-]{1,117}")
+        val dir = repo.savedBackdropFolder
+        val local = dir.listFiles { f -> f.isFile && (f.name.endsWith(".jpg") || f.name.endsWith(".png")) }?.associateBy { it.name } ?: emptyMap()
+        val remote = idsWith("g-", "").filter { pattern.matches(it) }.toHashSet()
+        var changed = false
+        for ((n, f) in local) {
+            if (!pattern.matches(n) || n in remote || f.length() > 25L * 1024 * 1024) continue
+            if (n in gallery) {
+                // Pernah ada di awan, sekarang tidak: dihapus di perangkat lain.
+                f.delete()
+                gallery.remove(n)
+                changed = true
+            } else {
+                guard("latar tersimpan $n") {
+                    byName["g-$n"] = store.putFile("g-$n", null, if (n.endsWith(".png")) "image/png" else "image/jpeg", f)
+                    gallery.add(n)
+                }
+            }
+        }
+        for (n in remote) {
+            if (local.containsKey(n)) { gallery.add(n); continue }
+            if (n in gallery) {
+                // Dihapus di sini sejak sinkron terakhir: hapus juga di awan.
+                guard("latar tersimpan $n") {
+                    byName.remove("g-$n")?.let { store.delete(it.id) }
+                    gallery.remove(n)
+                }
+            } else {
+                guard("latar tersimpan $n") {
+                    val t = File(dir, "$n.tmp")
+                    store.getFile(byName.getValue("g-$n").id, t)
+                    // Hanya dicatat bila berkasnya benar-benar ada (kalau tidak, sinkron berikutnya mengira dihapus di sini).
+                    if (t.renameTo(File(dir, n))) {
+                        gallery.add(n)
+                        changed = true
+                    } else t.delete()
+                }
+            }
+        }
+        if (changed) repo.refreshSavedBackdrops()
     }
 
     /**

@@ -801,16 +801,124 @@ class Repository private constructor(context: Context) {
         designVersion.value = designVersion.value + 1
     }
 
-    /** Gambar latar dari galeri (diperkecil, di folder sampul supaya ikut sinkron). Hasil: nama berkas. */
-    fun importBackdrop(context: Context, uri: Uri): String? {
-        val bmp = decodeOriented(context, uri, 2400) ?: return null
-        val name = saveBitmap(bmp, coversDir, "bg_")
-        bmp.recycle()
+    /** Simpan gambar yang sudah dipotong (sampul atau latar). Hasil: nama berkas. */
+    fun saveCoverBitmap(bmp: Bitmap, prefix: String = "cov_"): String = saveBitmap(bmp, coversDir, prefix)
+
+    // ---------- latar tersimpan (foto latar dan foto kepala yang pernah dipakai, untuk dipakai ulang) ----------
+
+    /** Foto asli (diperkecil) yang pernah dipilih untuk latar atau foto kepala; ikut sinkron dan cadangan. */
+    private val savedBackdropDir: File get() = File(root, "galeri_latar").apply { mkdirs() }
+    val savedBackdropFolder: File get() = savedBackdropDir
+
+    private val _savedBackdrops = MutableStateFlow<List<String>>(emptyList())
+    /** Nama berkas latar tersimpan, yang terakhir dipakai atau ditambahkan di depan. */
+    val savedBackdrops: StateFlow<List<String>> = _savedBackdrops.asStateFlow()
+
+    private fun scanSavedBackdrops(): List<String> =
+        (savedBackdropDir.listFiles() ?: emptyArray())
+            .filter { it.isFile && SAFE_NAME.matches(it.name) && (it.name.endsWith(".jpg") || it.name.endsWith(".png")) }
+            .sortedByDescending { it.lastModified() }
+            .map { it.name }
+
+    fun refreshSavedBackdrops() { _savedBackdrops.value = scanSavedBackdrops() }
+
+    fun savedBackdropFile(name: String): File? =
+        name.takeIf { SAFE_NAME.matches(it) }?.let { File(savedBackdropDir, it) }?.takeIf { it.isFile }
+
+    private fun contentHash(input: java.io.InputStream): String {
+        val md = java.security.MessageDigest.getInstance("SHA-1")
+        val buf = ByteArray(64 * 1024)
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) break
+            md.update(buf, 0, n)
+        }
+        return md.digest().take(10).joinToString("") { "%02x".format(it) }
+    }
+
+    /**
+     * Tambah foto dari galeri HP ke latar tersimpan (diperkecil, diputar sesuai arah foto). Foto yang sama tidak
+     * disimpan dua kali: namanya dari isi berkasnya, jadi hanya dipindah ke depan. Hasil: nama berkas, atau null.
+     */
+    fun addSavedBackdrop(context: Context, uri: Uri): String? {
+        val hash = runCatching { context.contentResolver.openInputStream(uri)?.use { contentHash(it) } }.getOrNull() ?: return null
+        val name = "gl_$hash.jpg"
+        val f = File(savedBackdropDir, name)
+        if (f.isFile) {
+            f.setLastModified(System.currentTimeMillis())
+        } else {
+            var bmp = decodeOriented(context, uri, 2400) ?: return null
+            if (bmp.hasAlpha()) {
+                // Latar selalu foto tanpa tembus pandang: bagian bening diberi alas putih.
+                val flat = Bitmap.createBitmap(bmp.width, bmp.height, Bitmap.Config.ARGB_8888)
+                android.graphics.Canvas(flat).apply { drawColor(android.graphics.Color.WHITE); drawBitmap(bmp, 0f, 0f, null) }
+                bmp.recycle()
+                bmp = flat
+            }
+            val tmp = File(savedBackdropDir, "$name.tmp")
+            FileOutputStream(tmp).use { bmp.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+            bmp.recycle()
+            if (!tmp.renameTo(f)) { tmp.delete(); return null }
+        }
+        refreshSavedBackdrops()
+        Sync.request(3_000)
         return name
     }
 
-    /** Simpan gambar yang sudah dipotong (sampul atau latar). Hasil: nama berkas. */
-    fun saveCoverBitmap(bmp: Bitmap, prefix: String = "cov_"): String = saveBitmap(bmp, coversDir, prefix)
+    /** Salin berkas latar yang sudah ada di aplikasi ke latar tersimpan (apa adanya). */
+    private fun addSavedBackdropFile(src: File) {
+        if (!src.isFile || src.length() > 25L * 1024 * 1024) return
+        val hash = src.inputStream().use { contentHash(it) }
+        val ext = if (src.name.endsWith(".png")) ".png" else ".jpg"
+        val f = File(savedBackdropDir, "gl_$hash$ext")
+        if (!f.exists()) src.copyTo(f)
+    }
+
+    /** Pakai ulang foto tersimpan: dipindah ke depan daftar. */
+    fun touchSavedBackdrop(name: String) {
+        savedBackdropFile(name)?.setLastModified(System.currentTimeMillis())
+        refreshSavedBackdrops()
+    }
+
+    /** Salinan sementara foto tersimpan (untuk diatur posisinya; salinannya boleh dihapus setelah dipakai). */
+    fun savedBackdropCopy(name: String): File? {
+        val src = savedBackdropFile(name) ?: return null
+        val out = File(appContext.cacheDir, "latar_pilih_${System.currentTimeMillis()}.jpg")
+        return runCatching { src.copyTo(out, overwrite = true) }.getOrNull()
+    }
+
+    /** Hapus dari latar tersimpan. Latar dan foto kepala yang sedang dipakai tidak berubah (berkasnya sendiri-sendiri). */
+    fun deleteSavedBackdrop(name: String) {
+        savedBackdropFile(name)?.delete()
+        refreshSavedBackdrops()
+        Sync.request(3_000)
+    }
+
+    /**
+     * Baca daftar latar tersimpan (di utas latar). Sekali saja: latar dan foto kepala yang sedang dipakai di beranda,
+     * di dalam buku, dan di layar menulis ikut dimasukkan, supaya bisa dipakai ulang.
+     */
+    fun prepareSavedBackdrops() {
+        if (!prefs.getBoolean(SAVED_BACKDROPS_SEEDED, false)) {
+            val srcs = LinkedHashSet<File>()
+            fun cover(n: String) { coverFile(n)?.takeIf { it.isFile }?.let { srcs.add(it) } }
+            cover(Backdrop.imageOf(prefs.getString("latar_rak", "")))
+            cover(Backdrop.imageOf(prefs.getString("latar_tulis", "")))
+            _books.value.forEach { b ->
+                cover(Backdrop.imageOf(b.backdrop))
+                cover(b.headOrig.ifBlank { b.head })
+            }
+            val head = prefs.getString("kepala_beranda", "").orEmpty()
+            when {
+                headerOriginal.isFile -> srcs.add(headerOriginal)
+                head.isNotEmpty() && SAFE_NAME.matches(head) && headerFile(head).isFile -> srcs.add(headerFile(head))
+            }
+            srcs.forEach { runCatching { addSavedBackdropFile(it) } }
+            prefs.edit().putBoolean(SAVED_BACKDROPS_SEEDED, true).apply()
+            if (srcs.isNotEmpty()) Sync.request(3_000)
+        }
+        refreshSavedBackdrops()
+    }
 
     // ---------- catatan ----------
 
@@ -2024,6 +2132,7 @@ class Repository private constructor(context: Context) {
         stickersDir.listFiles { f -> f.isFile }?.forEach { put("stickers/${it.name}", it) }
         backgroundsDir.listFiles { f -> f.isFile }?.forEach { put("latar/${it.name}", it) }
         coversDir.listFiles { f -> f.isFile && SAFE_NAME.matches(f.name) }?.forEach { put("covers/${it.name}", it) }
+        savedBackdropDir.listFiles { f -> f.isFile && SAFE_NAME.matches(f.name) && !f.name.endsWith(".tmp") }?.forEach { put("galeri_latar/${it.name}", it) }
         // Kuas ruang gambar (pengaturan, daftar, gambar ujung/tekstur impor) ikut dicadangkan.
         runCatching { id.goresan.engine.BrushSync.backupFiles(appContext).forEach { (name, f) -> put(name, f) } }
         zip.finish()
@@ -2108,10 +2217,12 @@ class Repository private constructor(context: Context) {
             File(tmp, "stickers").listFiles()?.forEach { f -> val t = File(stickersDir, f.name); if (!t.exists()) f.copyTo(t) }
             File(tmp, "latar").listFiles()?.forEach { f -> val t = File(backgroundsDir, f.name); if (!t.exists()) f.copyTo(t) }
             File(tmp, "covers").listFiles()?.forEach { f -> val t = File(coversDir, f.name); if (!t.exists()) f.copyTo(t) }
+            File(tmp, "galeri_latar").listFiles()?.forEach { f -> val t = File(savedBackdropDir, f.name); if (!t.exists()) f.copyTo(t) }
             runCatching { id.goresan.engine.BrushSync.restore(appContext, File(tmp, "kuas")) }
             _fonts.value = scanFonts()
             _stickers.value = scanStickers()
             _backgrounds.value = scanBackgrounds()
+            refreshSavedBackdrops()
             _thumbsVersion.value = _thumbsVersion.value + 1
             widgetsChanged()
             return RestoreResult(added, updated, kept)
@@ -2391,6 +2502,8 @@ class Repository private constructor(context: Context) {
         const val DESIGN_STAMP = "tampilan_diubah"
         /** Waktu ubah tiap pengaturan tampilan (JSON kunci → ms): sinkron digabung per pengaturan. */
         const val DESIGN_KEY_STAMPS = "tampilan_waktu"
+        /** Latar yang sedang dipakai sudah dimasukkan ke latar tersimpan (sekali per perangkat). */
+        private const val SAVED_BACKDROPS_SEEDED = "galeri_latar_awal"
 
         /** Kunci warna tulisan yang bisa diubah (urutan = urutan di dialog Warna tulisan). */
         val TEXT_COLOR_KEYS = listOf(
@@ -2444,7 +2557,7 @@ class Repository private constructor(context: Context) {
         /** Nama berkas yang boleh ada di dalam folder catatan. */
         private val SAFE_NAME = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,120}")
         /** Jalur yang boleh ada di dalam zip cadangan (mencegah berkas tertulis di luar folder pulihan). */
-        private val BACKUP_PATH = Regex("(books\\.json|notes\\.json|notes/[A-Za-z0-9-]{1,64}/[A-Za-z0-9][A-Za-z0-9._-]{0,120}|karya/[A-Za-z0-9-]{1,64}/[A-Za-z0-9][A-Za-z0-9._-]{0,120}|fonts/[A-Za-z0-9][A-Za-z0-9 _.-]{0,120}|stickers/[A-Za-z0-9][A-Za-z0-9._-]{0,120}|latar/[A-Za-z0-9][A-Za-z0-9._-]{0,120}|covers/[A-Za-z0-9][A-Za-z0-9._-]{0,120}|kuas/kuas\\.json|kuas/kuas-daftar\\.json|kuas/files/[A-Za-z0-9][A-Za-z0-9._-]{0,120})")
+        private val BACKUP_PATH = Regex("(books\\.json|notes\\.json|notes/[A-Za-z0-9-]{1,64}/[A-Za-z0-9][A-Za-z0-9._-]{0,120}|karya/[A-Za-z0-9-]{1,64}/[A-Za-z0-9][A-Za-z0-9._-]{0,120}|fonts/[A-Za-z0-9][A-Za-z0-9 _.-]{0,120}|stickers/[A-Za-z0-9][A-Za-z0-9._-]{0,120}|latar/[A-Za-z0-9][A-Za-z0-9._-]{0,120}|covers/[A-Za-z0-9][A-Za-z0-9._-]{0,120}|galeri_latar/[A-Za-z0-9][A-Za-z0-9._-]{0,120}|kuas/kuas\\.json|kuas/kuas-daftar\\.json|kuas/files/[A-Za-z0-9][A-Za-z0-9._-]{0,120})")
         private const val BACKUP_MARK = "hananote-backup.json"
         /** Lama isi Sampah disimpan sebelum dihapus permanen. */
         const val TRASH_DAYS = 30

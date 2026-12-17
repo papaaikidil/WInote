@@ -790,18 +790,8 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
     // Foto asli disimpan supaya posisinya bisa diatur ulang tanpa memilih foto lagi.
     val headOriginal = remember { java.io.File(ctx.filesDir, "kepala_asli.jpg") }
     val cropIsOriginal = cropSrc?.path == headOriginal.path
-    val pickHead = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) headScope.launch {
-            val tmp = java.io.File(ctx.cacheDir, "kepala_pilih_${System.currentTimeMillis()}.jpg")
-            val ok = withContext(Dispatchers.IO) {
-                runCatching {
-                    ctx.contentResolver.openInputStream(uri)!!.use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }
-                    true
-                }.getOrDefault(false)
-            }
-            if (ok) cropSrc = tmp
-        }
-    }
+    // Foto kepala dipilih dari latar tersimpan (atau ditambah dari galeri ke sana), lalu diatur posisinya.
+    var headPicker by remember { mutableStateOf(false) }
     cropSrc?.let { src ->
         HeaderCropDialog(
             source = src,
@@ -832,7 +822,7 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
             },
         )
     }
-    val pickHeadPhoto = { runCatching { pickHead.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }; Unit }
+    val pickHeadPhoto = { headPicker = true }
     /** Atur ulang posisi foto latar: dari foto aslinya (foto lama dari versi sebelumnya: dari potongannya sendiri). */
     val adjustHead = {
         if (headOriginal.exists()) cropSrc = headOriginal
@@ -886,6 +876,10 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
             editText = { editTextColors = true },
         ),
     )
+    if (headPicker) HeadPhotoPickerDialog(repo, "Foto kepala beranda", onDismiss = { headPicker = false }) { f ->
+        headPicker = false
+        cropSrc = f
+    }
     if (editGreet) GreetingDialog(greetText, subText, greetColor, onDismiss = { editGreet = false }) { g, sub, col ->
         greetText = g
         subText = sub
@@ -1183,14 +1177,10 @@ private fun BookScreen(
     var headAspect by remember { mutableStateOf(2.4f) }
     var headCropSrc by remember { mutableStateOf<java.io.File?>(null) }
     val headScope = rememberCoroutineScope()
-    val pickBookHead = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) headScope.launch {
-            val tmp = java.io.File(ctx.cacheDir, "kepala_buku_${System.currentTimeMillis()}.jpg")
-            val ok = withContext(Dispatchers.IO) {
-                runCatching { ctx.contentResolver.openInputStream(uri)!!.use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }; true }.getOrDefault(false)
-            }
-            if (ok) headCropSrc = tmp
-        }
+    var headPicker by remember { mutableStateOf(false) }
+    if (headPicker) HeadPhotoPickerDialog(repo, "Foto kepala buku", onDismiss = { headPicker = false }) { f ->
+        headPicker = false
+        headCropSrc = f
     }
     val origFile = book.headOrig.takeIf { it.isNotBlank() }?.let { repo.coverFile(it) }
     headCropSrc?.let { src ->
@@ -1377,7 +1367,7 @@ private fun BookScreen(
                 repo,
                 onClose = { lookOpen = false },
                 onBackdrop = { actions.show(LibDialog.BookBackdrop(book)) },
-                onPickHead = { runCatching { pickBookHead.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } },
+                onPickHead = { headPicker = true },
                 onAdjustHead = if (book.head.isNotBlank()) ({
                     headCropSrc = origFile?.takeIf { it.exists() } ?: repo.coverFile(book.head)?.takeIf { it.exists() }
                 }) else null,
