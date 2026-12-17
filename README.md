@@ -2168,6 +2168,10 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 
 - **Isi gelembung bisa transparan**: penggeser "Isi terlihat" (0–100%) di panel ketebalan kuas Gelembung. Di 0% isinya bening dan hanya garis luarnya yang tampak; bagian dalam benar-benar berlubang, jadi kertas dan tulisan di bawahnya terlihat. Warna isi bisa dipilih tanpa mengubah tingkat keterlihatannya.
 
+## Perubahan 0.1.246
+
+- Tombol **+** (tambah halaman) di pojok kanan bawah layar menulis kini ikut **Tampilan layar menulis** seperti tombol kaca lain (warna kaca, transparansi, blur), tidak lagi memakai warna utama dari beranda.
+
 ## Perubahan 0.1.245
 
 **Tiap tingkat punya Tampilan sendiri, masing-masing satu pintu** (tidak saling memengaruhi):

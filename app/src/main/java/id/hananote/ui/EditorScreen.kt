@@ -9565,13 +9565,16 @@ private fun PagePill(c: EditorController, modifier: Modifier, onPages: (() -> Un
             }
         }
         if (!c.readMode) {
-            val tint = glassTint().let { if (it == Color.Unspecified) MaterialTheme.colorScheme.primary else it }
+            // Tombol + ikut Tampilan layar menulis seperti tombol kaca lain (warna kaca, transparansi), bukan warna utama.
+            val plusProbe = remember { GlassProbe() }
             Box(
-                Modifier.size(48.dp).liquid(CircleShape, slice = false, tint = tint, float = true, button = true).clip(CircleShape)
+                Modifier.size(48.dp).liquid(CircleShape, float = true, probe = plusProbe, button = true).clip(CircleShape)
                     .clickable(onClickLabel = "Tambah halaman", role = androidx.compose.ui.semantics.Role.Button) { c.addPage() },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Filled.Add, contentDescription = "Tambah halaman", tint = Color.White, modifier = Modifier.size(26.dp))
+                GlassInk(dark = LocalGlass.current.darkGlass || plusProbe.effective().dark) { ink ->
+                    Icon(Icons.Filled.Add, contentDescription = "Tambah halaman", tint = ink, modifier = Modifier.size(26.dp))
+                }
             }
         }
     }
