@@ -133,7 +133,7 @@ internal fun GlassStyleDialog(repo: Repository, onDismiss: () -> Unit) {
                 onChange = { v -> set { it.copy(liquidSeeBar = ((v / 5f).roundToInt() * 5).coerceIn(0, 100)) } },
             )
             Text(
-                "Menu samping beranda (tablet), wadah tombol fitur, bilah kuas di bawah, bilah atas, daftar halaman, dan panel kaca lain. " +
+                "Menu samping beranda (tablet), menu pilihan (mis. Lainnya, titik tiga), wadah tombol fitur, bilah kuas di bawah, bilah atas, daftar halaman, dan panel kaca lain. " +
                     "0% = padat (paling mudah dibaca di atas foto), 70% = bawaan, 100% = paling bening.",
                 style = MaterialTheme.typography.bodySmall, color = soft,
             )
