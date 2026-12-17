@@ -37,13 +37,9 @@ internal fun DropdownMenu(
     // Kerapatannya ikut slider "Transparansi bilah dan wadah" (0% = padat), warnanya ikut "Warna kaca"
     // (Bening = putih susu, warna lain = kaca berwarna dengan tulisan putih).
     val tint = glassTint()
-    val solid = g.solidOf(g.seeBar)
-    val thin = g.thinOf(g.seeBar)
-    val a = if (g.reduce) 0.97f else ((if (g.dark) 0.84f else 0.80f) + 0.17f * solid).coerceAtMost(1f) * (0.55f + 0.45f * thin)
     val fill = when {
-        tint != Color.Unspecified -> lerp(tint, Color.Black, 0.1f).copy(alpha = a.coerceAtLeast(0.72f))
-        g.dark -> Color(0xFF16261B).copy(alpha = a)
-        else -> Color(0xFFF7FAF2).copy(alpha = a)
+        tint != Color.Unspecified -> lerp(tint, Color.Black, 0.1f).copy(alpha = panelAlpha(g).coerceAtLeast(0.72f))
+        else -> glassPanelFill()
     }
     GlassInk(dark = g.dark || tint != Color.Unspecified) {
         androidx.compose.material3.DropdownMenu(
@@ -56,6 +52,68 @@ internal fun DropdownMenu(
             tonalElevation = 0.dp,
             shadowElevation = 8.dp,
             content = content,
+        )
+    }
+}
+
+/** Kerapatan panel kaca (menu, jendela) dari slider Transparansi kaca: 0% hampir padat, 70% bawaan, 100% tipis. */
+private fun panelAlpha(g: id.hananote.ui.theme.Glass): Float {
+    if (g.reduce) return 0.97f
+    val s = g.seeFor(false)
+    return ((if (g.dark) 0.84f else 0.80f) + 0.17f * g.solidOf(s)).coerceAtMost(1f) * (0.55f + 0.45f * g.thinOf(s))
+}
+
+/**
+ * Isi panel kaca yang berisi banyak tulisan (jendela): kaca susu yang diberi sedikit Warna kaca (Bening = putih susu),
+ * jadi tulisan dan isian di dalamnya tetap berwarna gelap dan terbaca; di tema gelap kaca gelap yang diberi sedikit warna.
+ */
+@Composable
+internal fun glassPanelFill(): Color {
+    val g = LocalGlass.current
+    val tint = glassTint()
+    val base = if (g.dark) Color(0xFF16261B) else Color(0xFFF7FAF2)
+    val c = if (tint == Color.Unspecified) base else lerp(tint, base, if (g.dark) 0.74f else 0.84f)
+    return c.copy(alpha = panelAlpha(g))
+}
+
+/**
+ * Jendela tindakan (AlertDialog) dengan gaya kaca: di Liquid Glass panelnya kaca yang kerapatannya ikut slider
+ * Transparansi kaca dan warnanya diberi sedikit Warna kaca. Gaya lain tetap jendela Material biasa.
+ */
+@Composable
+internal fun AlertDialog(
+    onDismissRequest: () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    dismissButton: @Composable (() -> Unit)? = null,
+    icon: @Composable (() -> Unit)? = null,
+    title: @Composable (() -> Unit)? = null,
+    text: @Composable (() -> Unit)? = null,
+    properties: androidx.compose.ui.window.DialogProperties = androidx.compose.ui.window.DialogProperties(),
+) {
+    val g = LocalGlass.current
+    if (!g.liquid) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = onDismissRequest, confirmButton = confirmButton, modifier = modifier,
+            dismissButton = dismissButton, icon = icon, title = title, text = text, properties = properties,
+        )
+        return
+    }
+    val shape = RoundedCornerShape(28.dp)
+    val fill = glassPanelFill()
+    GlassInk(dark = g.dark) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = onDismissRequest,
+            confirmButton = confirmButton,
+            modifier = modifier.liquid(shape, fill = fill, lens = false),
+            dismissButton = dismissButton,
+            icon = icon,
+            title = title,
+            text = text,
+            shape = shape,
+            containerColor = Color.Transparent,
+            tonalElevation = 0.dp,
+            properties = properties,
         )
     }
 }

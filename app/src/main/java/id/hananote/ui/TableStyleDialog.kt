@@ -36,7 +36,6 @@ import androidx.compose.material.icons.filled.BorderOuter
 import androidx.compose.material.icons.filled.BorderRight
 import androidx.compose.material.icons.filled.BorderTop
 import androidx.compose.material.icons.filled.BorderVertical
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme

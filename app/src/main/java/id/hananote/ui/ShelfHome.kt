@@ -12,7 +12,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.draw.drawWithContent
@@ -622,7 +621,7 @@ internal fun ShelfSidebar(
     val tc = LocalTextColors.current
     val lq = LocalGlass.current.liquid
     // Kaca bening: tulisan mengikuti terang latar di belakang menu (putih di atas latar gelap), supaya tetap terbaca
-    // juga saat Transparansi bilah dibuat padat.
+    // juga saat Transparansi kaca dibuat padat.
     val sideProbe = remember { GlassProbe() }
     val clearSide = lq && glassTint() == Color.Unspecified
     val fg = tc.pick(
@@ -865,7 +864,7 @@ internal fun TextColorsDialog(
                             Text("Label judul berlatar kaca", style = MaterialTheme.typography.bodyMedium)
                             Text(
                                 "Judul dan keterangan di bawah sampul buku dan catatan diberi label kaca supaya terbaca di atas foto latar. " +
-                                    "Kepadatannya ikut Transparansi tombol.",
+                                    "Kepadatannya ikut Transparansi kaca.",
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }

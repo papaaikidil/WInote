@@ -367,7 +367,7 @@ fun LinkTargetDialog(
         1 -> c.pages.getOrNull(pageSel)?.let { id.hananote.data.InternalLink.page(it.id) }
         else -> noteSel?.let { id.hananote.data.InternalLink.note(it, notePages.getOrNull(notePage)?.id) }
     }
-    androidx.compose.material3.AlertDialog(
+    AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(heading) },
         text = {

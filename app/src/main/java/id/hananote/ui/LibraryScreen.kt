@@ -137,7 +137,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Button
@@ -1793,7 +1792,7 @@ private fun tileLabelsOn(repo: Repository): Boolean =
 /**
  * Judul dan keterangan di bawah sampul buku atau catatan. Di Liquid Glass (bila "Label judul berlatar kaca" menyala)
  * diberi label kaca susu, supaya tetap terbaca di atas foto latar yang terang di satu sisi dan gelap di sisi lain.
- * Kepadatannya ikut slider Transparansi tombol.
+ * Kepadatannya ikut slider Transparansi kaca.
  */
 @Composable
 private fun TileLabel(repo: Repository, content: @Composable ColumnScope.() -> Unit) {
@@ -2988,7 +2987,7 @@ private fun ThemeDialog(repo: Repository, onDismiss: () -> Unit) {
                         Text("  Atur gaya kaca…")
                     }
                     Text(
-                        "Blur ${t.liquidBlur} dp · tombol ${t.liquidSee}% · bilah ${t.liquidSeeBar}% · kilau ${t.liquidShine}% · bias ${t.liquidRefract} · " +
+                        "Blur ${t.liquidBlur} dp · transparansi ${t.liquidSee}% · kilau ${t.liquidShine}% · bias ${t.liquidRefract} · " +
                             id.hananote.ui.theme.liquidTintLabel(t.liquidTint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

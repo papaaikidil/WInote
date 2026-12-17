@@ -2168,6 +2168,10 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 
 - **Isi gelembung bisa transparan**: penggeser "Isi terlihat" (0–100%) di panel ketebalan kuas Gelembung. Di 0% isinya bening dan hanya garis luarnya yang tampak; bagian dalam benar-benar berlubang, jadi kertas dan tulisan di bawahnya terlihat. Warna isi bisa dipilih tanpa mengubah tingkat keterlihatannya.
 
+## Perubahan 0.1.240
+
+- **Menu pilihan kaca** (Lainnya, titik tiga, dan semua menu lain) kini ikut pengaturan: kerapatannya ikut slider **Transparansi bilah dan wadah** (0% = padat, tidak tembus ke tulisan di belakangnya), warnanya ikut **Warna kaca** (Bening = putih susu, warna lain = kaca berwarna dengan tulisan putih). Sebelumnya menu tidak ikut pengaturan apa pun.
+
 ## Perubahan 0.1.239
 
 - Perbaikan warna kaca di beranda, isi buku, dan pencarian: menu samping, label judul, menu, dan panel kaca lain dulu memburamkan latar hutan hijau bawaan yang tersembunyi, sehingga tampak kehijauan di atas foto latar rak. Sekarang yang diburamkan adalah latar yang benar-benar tampil (foto, warna, atau gradasi rak atau buku), sama seperti layar menulis.

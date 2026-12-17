@@ -121,20 +121,15 @@ internal fun GlassStyleDialog(repo: Repository, onDismiss: () -> Unit) {
                 onDone = { set { s -> s.copy(liquidBlur = blur) } })
             fun seeLabel(v: Int) = when { v <= 5 -> "$v% · padat"; v >= 95 -> "$v% · bening"; v == Glass.SEE_DEFAULT -> "$v% · bawaan"; else -> "$v%" }
             GlassSlider(
-                "Transparansi tombol", seeLabel(t.liquidSee), t.liquidSee.toFloat(), 0f..100f, 19, ink,
-                onChange = { v -> set { it.copy(liquidSee = ((v / 5f).roundToInt() * 5).coerceIn(0, 100)) } },
+                "Transparansi kaca", seeLabel(t.liquidSee), t.liquidSee.toFloat(), 0f..100f, 19, ink,
+                onChange = { v ->
+                    val n = ((v / 5f).roundToInt() * 5).coerceIn(0, 100)
+                    set { it.copy(liquidSee = n, liquidSeeBar = n) }
+                },
             )
             Text(
-                "Tombol Sisipkan sampai AI, tombol bulat (kembali, cari, urungkan, ulangi), tombol halaman ‹ › dan +.",
-                style = MaterialTheme.typography.bodySmall, color = soft,
-            )
-            GlassSlider(
-                "Transparansi bilah dan wadah", seeLabel(t.liquidSeeBar), t.liquidSeeBar.toFloat(), 0f..100f, 19, ink,
-                onChange = { v -> set { it.copy(liquidSeeBar = ((v / 5f).roundToInt() * 5).coerceIn(0, 100)) } },
-            )
-            Text(
-                "Menu samping beranda (tablet), menu pilihan (mis. Lainnya, titik tiga), wadah tombol fitur, bilah kuas di bawah, bilah atas, daftar halaman, dan panel kaca lain. " +
-                    "0% = padat (paling mudah dibaca di atas foto), 70% = bawaan, 100% = paling bening.",
+                "Satu pengaturan untuk semua kaca: tombol, bilah, wadah tombol, menu samping, menu pilihan, jendela (mis. Tampilan), " +
+                    "dan label judul. 0% = padat (paling mudah dibaca di atas foto), 70% = bawaan, 100% = paling bening.",
                 style = MaterialTheme.typography.bodySmall, color = soft,
             )
             GlassSlider("Kilau tepi", "${t.liquidShine}%", t.liquidShine.toFloat(), 0f..100f, 19, ink,
@@ -278,7 +273,7 @@ private fun GlassPreview(blurDp: Int) {
                 Spacer(Modifier.width(8.dp))
                 Text("Catatan Baru", color = fg, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             }
-            // Contoh bilah (mengikuti Transparansi bilah dan wadah); pil di atas mengikuti Transparansi tombol.
+            // Contoh bilah; pil di atas dan bilah ini sama-sama mengikuti Transparansi kaca.
             val barProbe = remember { GlassProbe() }
             GlassInk(dark = LocalGlass.current.dark || barProbe.effective().dark) { barInk ->
                 Row(
