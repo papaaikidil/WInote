@@ -45,7 +45,8 @@ internal fun DropdownMenu(
         androidx.compose.material3.DropdownMenu(
             expanded = expanded,
             onDismissRequest = onDismissRequest,
-            modifier = modifier.liquid(shape, fill = fill),
+            // Tanpa lensa: menu ada di jendela sendiri; potongan latar digambar langsung supaya tidak tembus ke isi di belakangnya.
+            modifier = modifier.liquid(shape, fill = fill, lens = false),
             offset = offset,
             shape = shape,
             containerColor = Color.Transparent,

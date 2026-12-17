@@ -2170,7 +2170,9 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 
 ## Perubahan 0.1.240
 
-- **Menu pilihan kaca** (Lainnya, titik tiga, dan semua menu lain) kini ikut pengaturan: kerapatannya ikut slider **Transparansi bilah dan wadah** (0% = padat, tidak tembus ke tulisan di belakangnya), warnanya ikut **Warna kaca** (Bening = putih susu, warna lain = kaca berwarna dengan tulisan putih). Sebelumnya menu tidak ikut pengaturan apa pun.
+- **Satu slider "Transparansi kaca"** (Tampilan aplikasi › Atur gaya kaca…) menggantikan dua slider tombol dan bilah: mengatur semua kaca sekaligus, yaitu tombol, bilah, wadah tombol, menu samping, menu pilihan, jendela, dan label judul. 0% = padat, 70% = bawaan, 100% = paling bening.
+- **Menu pilihan kaca** (Lainnya, titik tiga, dan semua menu lain) kini ikut pengaturan: kerapatannya ikut Transparansi kaca, warnanya ikut **Warna kaca** (Bening = putih susu, warna lain = kaca berwarna dengan tulisan putih). Menu digambar tanpa lensa pembiasan supaya potongan latarnya selalu tampil dan tidak tembus ke tulisan di belakangnya.
+- **Jendela tindakan** (mis. Tampilan, Gaya tulisan, Sinkron, Cadangan, dan jendela lain) kini juga kaca di Liquid Glass: kerapatannya ikut Transparansi kaca, warnanya kaca susu yang diberi sedikit Warna kaca supaya isian dan tulisan di dalamnya tetap terbaca.
 
 ## Perubahan 0.1.239
 
