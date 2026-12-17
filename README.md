@@ -2168,6 +2168,14 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 
 - **Isi gelembung bisa transparan**: penggeser "Isi terlihat" (0–100%) di panel ketebalan kuas Gelembung. Di 0% isinya bening dan hanya garis luarnya yang tampak; bagian dalam benar-benar berlubang, jadi kertas dan tulisan di bawahnya terlihat. Warna isi bisa dipilih tanpa mengubah tingkat keterlihatannya.
 
+## Perubahan 0.1.251
+
+Penyebab gerak patah-patah ditemukan dan diperbaiki (dari rekaman layar di Realme: buka/tutup catatan turun ke sekitar 30 bingkai per detik):
+- **Layar yang bergerak digambar sekali saja**: selama zoom, geser, dan pudar, isi layar (kaca, foto, kertas) digambar SEKALI ke satu gambar di kartu grafis, lalu hanya gambar itu yang diperbesar/digeser/dipudarkan di setiap bingkai. Sebelumnya seluruh layar digambar ulang di setiap bingkai.
+- **Latar buram kaca tidak dibuat ulang** setiap kali catatan atau buku dibuka (disimpan di ingatan), jadi tidak ada penggantian latar kaca di tengah gerak zoom.
+- **Gambar kecil catatan, sampul, dan foto kepala langsung dari ingatan** sejak bingkai pertama; yang baru selesai dibaca di tengah gerak dipasang sesudah geraknya selesai.
+- Rak di bawah layar menulis tidak digambar ulang di setiap bingkai gerak.
+
 ## Perubahan 0.1.250
 
 Gerak perpindahan layar dibuat jauh lebih ringan:
