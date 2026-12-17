@@ -136,22 +136,23 @@ ambil() { sleep 2; adb pull /sdcard/$1.mp4 $OUT/$1.mp4 >/dev/null 2>&1
   ffmpeg -loglevel error -y -i $OUT/$1.mp4 -vf "fps=12,scale=200:-1,tile=8x4" -q:v 4 $OUT/$1-lembar%02d.jpg
   rm -f $OUT/$1.mp4; }
 # 1. Buka buku (zoom) lalu kembali (geser + karet).
-rekam buka-buku 9
+rekam buka-buku 14
 [ -n "$P_BUKU" ] && adb shell input tap $P_BUKU
 sleep 4
+sleep 2
 adb shell input keyevent 4
-sleep 4
+sleep 6
 ambil buka-buku
 lihat sesudah-kembali
 # 2. Buka buku, menu + (menyembul), Catatan baru (jendela menyembul), Buat (zoom ke catatan), kembali (zoom keluar).
 [ -n "$P_BUKU" ] && adb shell input tap $P_BUKU; sleep 4
-rekam tambah 16
+rekam tambah 22
 tap_node "Tambah catatan atau gambar" 3
 tap_node "Catatan baru" 3
 tap_node "Buat" 6
 adb shell input keyevent 4; sleep 1
 adb shell input keyevent 4
-sleep 5
+sleep 8
 ambil tambah
 lihat akhir
 adb shell settings put global animator_duration_scale 0

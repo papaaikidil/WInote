@@ -72,7 +72,14 @@ fun HanaApp(repo: Repository, openRequest: MutableStateFlow<String?> = MutableSt
     // Titik asal zoom catatan yang sedang dibuka (tempat catatannya diketuk), supaya menutupnya mengecil ke sana lagi.
     val zoomFrom = remember { arrayOf(TransformOrigin.Center) }
 
+    // Latar yang sedang tampil (latar buku yang dibuka, atau latar rak): digambar di bawah semua layar, supaya selama
+    // gerak zoom/geser yang terlihat di sela-selanya latar itu sendiri, bukan hutan bawaan Liquid Glass.
+    val shelfBg by repo.shelfBackdrop.collectAsState()
+    val levelBg = openBook?.let { id -> id.hananote.data.bookPath(books, id).lastOrNull { it.backdrop.isNotBlank() }?.backdrop } ?: shelfBg
+
     Surface(Modifier.fillMaxSize().trackTouch(), color = MaterialTheme.colorScheme.background) {
+     Box(Modifier.fillMaxSize()) {
+      BackdropLayer(repo, levelBg, Modifier.matchParentSize())
       // Buka catatan: membesar dari catatan yang diketuk; tutup: mengecil kembali ke sana. Pindah antarcatatan: langsung.
       AnimatedContent(
         targetState = openNote,
@@ -124,6 +131,7 @@ fun HanaApp(repo: Repository, openRequest: MutableStateFlow<String?> = MutableSt
             )
         }
       }
+     }
     }
 }
 
