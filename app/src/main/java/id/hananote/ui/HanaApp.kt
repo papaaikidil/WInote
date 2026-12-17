@@ -75,7 +75,7 @@ fun HanaApp(repo: Repository, openRequest: MutableStateFlow<String?> = MutableSt
     // Latar yang sedang tampil (latar buku yang dibuka, atau latar rak): digambar di bawah semua layar, supaya selama
     // gerak zoom/geser yang terlihat di sela-selanya latar itu sendiri, bukan hutan bawaan Liquid Glass.
     val shelfBg by repo.shelfBackdrop.collectAsState()
-    val levelBg = openBook?.let { id -> id.hananote.data.bookPath(books, id).lastOrNull { it.backdrop.isNotBlank() }?.backdrop } ?: shelfBg
+    val levelBg = openBook?.let { bid -> id.hananote.data.bookPath(books, bid).lastOrNull { it.backdrop.isNotBlank() }?.backdrop } ?: shelfBg
 
     Surface(Modifier.fillMaxSize().trackTouch(), color = MaterialTheme.colorScheme.background) {
      Box(Modifier.fillMaxSize()) {
