@@ -75,20 +75,22 @@ internal fun EditorGlassPanel(repo: Repository, onClose: () -> Unit, modifier: M
     ) {
         val ink = MaterialTheme.colorScheme.onSurface
         val soft = MaterialTheme.colorScheme.onSurfaceVariant
+        Column {
+        // Judul dan "Selesai" tetap di atas walau isi panel digulir.
+        Row(Modifier.padding(start = 18.dp, end = 10.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Gaya kaca layar menulis", style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold, color = ink, modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onClose) { Text("Selesai") }
+        }
         Column(
             Modifier
-                .heightIn(max = 460.dp)
+                .heightIn(max = 420.dp)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp, vertical = 12.dp),
+                .padding(start = 18.dp, end = 18.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "Gaya kaca layar menulis", style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold, color = ink, modifier = Modifier.weight(1f),
-                )
-                TextButton(onClick = onClose) { Text("Selesai") }
-            }
             Text(
                 "Hanya untuk layar menulis dan Mode baca. Beranda tetap memakai Tampilan aplikasi. \"Bawaan\" = ikut Tampilan aplikasi.",
                 style = MaterialTheme.typography.bodySmall, color = soft,
@@ -163,6 +165,7 @@ internal fun EditorGlassPanel(repo: Repository, onClose: () -> Unit, modifier: M
                 onTogglePick = { pick = if (pick == "warna_aktif_editor") null else "warna_aktif_editor" },
             ) { pick = null; repo.setTextColor("warna_aktif_editor", it) }
         }
+        }
     }
 }
 
@@ -190,7 +193,8 @@ private fun ColorChoice(
                     .clip(CircleShape)
                     .background(if (argb == 0) ink.copy(alpha = 0.10f) else Color(argb))
                     .border(if (on) 3.dp else 1.dp, if (on) ink else ink.copy(alpha = 0.35f), CircleShape)
-                    .clickable(onClickLabel = "$title: $name") { onPick(argb) },
+                    .clickable(onClickLabel = "$title: $name") { onPick(argb) }
+                    .semantics { contentDescription = "$title: $name" },
                 contentAlignment = Alignment.Center,
             ) {
                 if (argb == 0) Text("A", style = MaterialTheme.typography.labelMedium, color = ink)
