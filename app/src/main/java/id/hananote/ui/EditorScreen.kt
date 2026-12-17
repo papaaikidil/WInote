@@ -7120,9 +7120,18 @@ fun EditorScreen(
     // (bukan hutan beranda). Hutan = latar hutan aplikasi apa adanya.
     var edSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     val edBack = rememberWriteGlass(repo, writeBd, dark, edSize, enabled = lqEditor)
+    // Warna tulisan & ikon bilah dan tanda tombol aktif pilihan pengguna (Gaya tulisan), untuk menulis dan Mode baca.
+    val barColors by repo.textColors.collectAsState()
+    val barInk = id.hananote.ui.theme.BarInk(
+        ink = barColors["warna_bilah_editor"]?.let { Color(it) } ?: Color.Unspecified,
+        active = barColors["warna_aktif_editor"]?.let { Color(it) } ?: Color.Unspecified,
+    )
     Box(Modifier.fillMaxSize().onSizeChanged { edSize = it }) {
         if (lqEditor && writeBd.kind != id.hananote.data.Backdrop.Kind.FOREST) WriteBackdrop(repo, writeBd, dark, Modifier.matchParentSize())
-        CompositionLocalProvider(id.hananote.ui.theme.LocalLiquidBackdrop provides (edBack ?: id.hananote.ui.theme.LocalLiquidBackdrop.current)) {
+        CompositionLocalProvider(
+            id.hananote.ui.theme.LocalLiquidBackdrop provides (edBack ?: id.hananote.ui.theme.LocalLiquidBackdrop.current),
+            id.hananote.ui.theme.LocalBarInk provides barInk,
+        ) {
             if (isTablet) {
                 TabletEditor(c, canvas, side, snackbar, onBack, insert, onDialog = { dialog = it }, typeRibbon = { TypeRibbon(c, fonts, addFont) })
             } else {
@@ -7791,10 +7800,14 @@ private fun FeaturePill(
     val g = LocalGlass.current
     if (g.liquid) {
         // Liquid Glass: kelompok terbuka = pil kaca berwarna; lainnya tulisan saja (tablet) atau kaca bening (HP).
-        val tint = glassTint().let { if (it == Color.Unspecified) MaterialTheme.colorScheme.primary else it }
+        val bar = id.hananote.ui.theme.LocalBarInk.current
+        val tint = if (bar.active != Color.Unspecified) bar.active
+            else glassTint().let { if (it == Color.Unspecified) (id.hananote.ui.theme.LocalBaseScheme.current ?: MaterialTheme.colorScheme).primary else it }
         val probe = remember { GlassProbe() }
         // Tulisan pil: putih di pil terbuka dan di kaca bening di atas latar gelap; di dalam kapsul ikut warna kapsul.
-        val fg = if (open) Color.White
+        // Warna pilihan pengguna (Gaya tulisan) menggantikan yang otomatis.
+        val fg = if (open) (if (tint.luminance() > 0.55f) Color(0xFF14201A) else Color.White)
+            else if (bar.ink != Color.Unspecified) bar.ink
             else if (!compact) LocalContentColor.current
             else if (g.dark || probe.effective().dark) Color.White else Color(0xFF1C2A1E)
         val turn by animateFloatAsState(if (open) 180f else 0f, tween(220), label = "panah")
@@ -7872,7 +7885,9 @@ private fun AiPill(modifier: Modifier = Modifier, compact: Boolean = false) {
     // Tampil seperti kelompok yang tertutup (bukan berwarna penuh), supaya tidak dikira fitur yang sedang menyala;
     // hanya ikon kilaunya yang berwarna.
     val probe = remember { GlassProbe() }
+    val barInk = id.hananote.ui.theme.LocalBarInk.current.ink
     val fg = if (!g.liquid) (if (compact) cs.onSurface else cs.onSurfaceVariant)
+        else if (barInk != Color.Unspecified) barInk
         else if (!compact) LocalContentColor.current
         else if (g.dark || probe.effective().dark) Color.White else Color(0xFF1C2A1E)
     val accent = (if (g.liquid) glassTint().let { if (it == Color.Unspecified) cs.primary else it } else cs.primary)
@@ -7911,8 +7926,13 @@ private fun FeatureButton(icon: androidx.compose.ui.graphics.vector.ImageVector,
     val lq = LocalGlass.current.liquid
     // Fitur yang sedang menyala harus jelas beda: kotak berwarna penuh (warna kaca / warna utama), ikon putih,
     // titik kecil di pojok, dan tulisan tebal berwarna. Dulu memakai warna wadah yang pucat, jadi hampir sama.
-    val onColor = if (lq) glassTint().let { if (it == Color.Unspecified) cs.primary else it } else cs.primary
-    val onInk = if (lq) Color.White else cs.onPrimary
+    // Warna tanda aktif: pilihan pengguna (Gaya tulisan), atau warna kaca / warna utama asli (bukan yang dibuat terang
+    // untuk tulisan di kaca gelap, supaya latar tombol tetap pekat dan ikon putihnya terbaca).
+    val barActive = id.hananote.ui.theme.LocalBarInk.current.active
+    val basePrimary = (id.hananote.ui.theme.LocalBaseScheme.current ?: cs).primary
+    val onColor = if (barActive != Color.Unspecified) barActive
+        else if (lq) glassTint().let { if (it == Color.Unspecified) basePrimary else it } else cs.primary
+    val onInk = if (lq || barActive != Color.Unspecified) (if (onColor.luminance() > 0.55f) Color(0xFF14201A) else Color.White) else cs.onPrimary
     val semantic = Modifier.semantics { if (active) stateDescription = "Menyala" }
     if (tile != null) {
         Column(
@@ -7944,7 +7964,7 @@ private fun FeatureButton(icon: androidx.compose.ui.graphics.vector.ImageVector,
             Text(
                 label,
                 style = MaterialTheme.typography.labelSmall.let { if (label.length > 9) it.copy(fontSize = 10.sp) else it },
-                color = if (active && !lq) cs.primary else cs.onSurface,
+                color = if (active && !lq) onColor else cs.onSurface,
                 fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
                 maxLines = 2,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -9581,8 +9601,9 @@ private fun SearchButton(c: EditorController) {
 private fun ReadModeChip(c: EditorController, modifier: Modifier) {
     val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
     val ctx = LocalContext.current
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
     GlassSurface(modifier.padding(horizontal = 8.dp), shape = RoundedCornerShape(50), tonalElevation = 4.dp, shadowElevation = glassShadow(6.dp), border = glassBorder()) {
+        // Warna dibaca di dalam kaca (tulisan putih di atas kaca gelap), bukan dari luar.
+        val muted = MaterialTheme.colorScheme.onSurfaceVariant
         Row(
             Modifier
                 .height(if (narrow) 44.dp else 48.dp)

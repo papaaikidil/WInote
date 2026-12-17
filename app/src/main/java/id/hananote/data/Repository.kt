@@ -2332,6 +2332,8 @@ class Repository private constructor(context: Context) {
         val TEXT_COLOR_KEYS = listOf(
             "sapaan_warna", "warna_sapaan_bawah", "warna_judul_bagian", "warna_nama_buku", "warna_info_buku",
             "warna_judul_isi", "warna_ket_isi", "warna_judul_catatan", "warna_info_catatan", "warna_menu_samping",
+            // Layar menulis dan Mode baca (hanya warna; tanpa huruf dan ukuran).
+            "warna_bilah_editor", "warna_aktif_editor",
         )
 
         /** Kunci huruf tulisan, sejajar dengan [TEXT_COLOR_KEYS]. */

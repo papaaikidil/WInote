@@ -824,6 +824,8 @@ private val TEXT_COLOR_ROWS = listOf(
     Triple("Di dalam buku", "warna_judul_catatan", "Judul catatan"),
     Triple("Di dalam buku", "warna_info_catatan", "Tanggal dan jumlah halaman catatan"),
     Triple("Tablet", "warna_menu_samping", "Menu samping"),
+    Triple("Layar menulis & Mode baca", "warna_bilah_editor", "Tulisan & ikon bilah"),
+    Triple("Layar menulis & Mode baca", "warna_aktif_editor", "Tanda tombol aktif"),
 )
 
 /** Atur warna dan huruf setiap tulisan di beranda dan di daftar catatan; perubahan langsung terlihat dan ikut sinkron. */
@@ -883,8 +885,11 @@ internal fun TextColorsDialog(
                     val curFont = fonts[fontKey].orEmpty()
                     val sizeKey = id.hananote.data.Repository.sizeKeyFor(key)
                     val curSize = sizes[sizeKey] ?: 100
-                    val fontName = (if (curFont.isEmpty()) "Bawaan" else allFonts.firstOrNull { it.id == curFont }?.name ?: "Lain") +
-                        (if (curSize != 100) " · $curSize%" else "")
+                    // Baris layar menulis & Mode baca hanya mengatur warna (tanpa huruf dan ukuran).
+                    val colorOnly = fontKey.isEmpty()
+                    val fontName = if (colorOnly) (if (cur == 0) "Otomatis" else "") else
+                        (if (curFont.isEmpty()) "Bawaan" else allFonts.firstOrNull { it.id == curFont }?.name ?: "Lain") +
+                            (if (curSize != 100) " · $curSize%" else "")
                     Row(
                         Modifier
                             .fillMaxWidth()
@@ -944,8 +949,16 @@ internal fun TextColorsDialog(
                                 modifier = Modifier.padding(start = 8.dp, bottom = 8.dp),
                             )
                         }
-                        Text("Ukuran $curSize%", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
-                        Row(Modifier.fillMaxWidth().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (colorOnly) Text(
+                            if (key == "warna_aktif_editor")
+                                "Warna latar tombol fitur yang menyala, ikon Mode baca atau Cari yang aktif, tombol \"Sunting\", dan lencana. \"A\" = otomatis (warna kaca atau warna utama, dibuat terang di atas kaca gelap)."
+                            else
+                                "Judul catatan, nomor halaman, ikon tombol, dan tulisan di bilah atas, wadah tombol, bilah kuas, dan bilah Mode baca (Liquid Glass). \"A\" = otomatis (putih di atas kaca gelap, gelap di atas kaca terang).",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 8.dp, bottom = 8.dp),
+                        )
+                        if (!colorOnly) Text("Ukuran $curSize%", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
+                        if (!colorOnly) Row(Modifier.fillMaxWidth().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             androidx.compose.material3.Slider(
                                 value = curSize.toFloat(),
                                 onValueChange = { v -> onSize(sizeKey, (v / 5f).roundToInt() * 5) },
@@ -955,8 +968,8 @@ internal fun TextColorsDialog(
                             )
                             TextButton(onClick = { onSize(sizeKey, 100) }) { Text("100%") }
                         }
-                        Text("Huruf", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
-                        Row(
+                        if (!colorOnly) Text("Huruf", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
+                        if (!colorOnly) Row(
                             Modifier.horizontalScroll(rememberScrollState()).padding(start = 8.dp, top = 4.dp, bottom = 10.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically,

@@ -41,6 +41,8 @@ internal fun DropdownMenu(
         tint != Color.Unspecified -> lerp(tint, Color.Black, 0.1f).copy(alpha = panelAlpha(g).coerceAtLeast(0.72f))
         else -> glassPanelFill()
     }
+    // Menu punya warna panel sendiri: warna tulisan bilah pilihan pengguna tidak dipakai di sini.
+    androidx.compose.runtime.CompositionLocalProvider(id.hananote.ui.theme.LocalBarInk provides id.hananote.ui.theme.BarInk()) {
     GlassInk(dark = g.dark || tint != Color.Unspecified) {
         androidx.compose.material3.DropdownMenu(
             expanded = expanded,
@@ -54,6 +56,7 @@ internal fun DropdownMenu(
             shadowElevation = 8.dp,
             content = content,
         )
+    }
     }
 }
 
@@ -102,6 +105,7 @@ internal fun AlertDialog(
     }
     val shape = RoundedCornerShape(28.dp)
     val fill = glassPanelFill()
+    androidx.compose.runtime.CompositionLocalProvider(id.hananote.ui.theme.LocalBarInk provides id.hananote.ui.theme.BarInk()) {
     GlassInk(dark = g.dark) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = onDismissRequest,
@@ -116,5 +120,6 @@ internal fun AlertDialog(
             tonalElevation = 0.dp,
             properties = properties,
         )
+    }
     }
 }

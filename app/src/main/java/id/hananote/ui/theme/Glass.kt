@@ -686,16 +686,30 @@ fun GlassInk(dark: Boolean, content: @Composable (Color) -> Unit) {
     // Warna dasar tema aplikasi (bukan warna kaca di luarnya), supaya kaca di dalam kaca tetap benar.
     val base = LocalBaseScheme.current ?: cs
     val light = dark && !LocalGlass.current.dark
-    val ink = if (light) Color.White else base.onSurface
+    // Pilihan pengguna untuk layar menulis dan baca (Gaya tulisan); kosong = otomatis.
+    val bar = LocalBarInk.current
+    val custom = bar.ink != Color.Unspecified
+    val ink = if (custom) bar.ink.copy(alpha = 1f) else if (light) Color.White else base.onSurface
+    // Warna utama untuk ikon aktif, tombol teks ("Sunting"), dan lencana. Di atas kaca gelap warna utama yang gelap
+    // (mis. Daun, Anggur) dibuat jauh lebih terang supaya tetap terbaca dan tetap tampak berwarna.
+    val bp = base.primary
+    val primary = when {
+        bar.active != Color.Unspecified -> bar.active.copy(alpha = 1f)
+        light && bp.luminance() < 0.45f -> androidx.compose.ui.graphics.lerp(bp, Color.White, 0.62f)
+        else -> bp
+    }
+    val onPrimary = if (primary.luminance() > 0.5f) Color(0xFF14201A) else Color.White
     // Susunannya selalu sama (tema lalu warna isi), jadi isi panel tidak dibuat ulang saat tulisannya berganti warna.
     MaterialTheme(
-        colorScheme = if (light) cs.copy(
+        colorScheme = if (light || custom) cs.copy(
+            primary = primary, onPrimary = onPrimary,
             onSurface = ink, onSurfaceVariant = ink.copy(alpha = 0.8f), onBackground = ink,
             outline = ink.copy(alpha = 0.45f), outlineVariant = ink.copy(alpha = 0.22f),
-            // Banyak tombol memakai surfaceVariant dengan alfa sendiri (mis. 0,7): warnanya dibuat hijau keabuan
-            // gelap supaya tombol tetap tampak kaca gelap dan tulisan putihnya terbaca.
-            surfaceVariant = Color(0xFF4A5C4C).copy(alpha = 0.35f),
+            // Banyak tombol memakai surfaceVariant dengan alfa sendiri (mis. 0,7): di kaca gelap warnanya dibuat hijau
+            // keabuan gelap supaya tombol tetap tampak kaca gelap dan tulisan putihnya terbaca.
+            surfaceVariant = if (light) Color(0xFF4A5C4C).copy(alpha = 0.35f) else base.surfaceVariant,
         ) else cs.copy(
+            primary = primary, onPrimary = onPrimary,
             onSurface = base.onSurface, onSurfaceVariant = base.onSurfaceVariant, onBackground = base.onBackground,
             outline = base.outline, outlineVariant = base.outlineVariant, surfaceVariant = base.surfaceVariant,
         ),
@@ -703,6 +717,14 @@ fun GlassInk(dark: Boolean, content: @Composable (Color) -> Unit) {
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides ink) { content(ink) }
     }
 }
+
+/**
+ * Warna tulisan dan ikon bilah serta tanda tombol aktif pilihan pengguna di layar menulis dan Mode baca (Gaya tulisan).
+ * [Color.Unspecified] = otomatis (putih di kaca gelap, gelap di kaca terang). Menu dan jendela tidak ikut.
+ */
+data class BarInk(val ink: Color = Color.Unspecified, val active: Color = Color.Unspecified)
+
+val LocalBarInk = staticCompositionLocalOf { BarInk() }
 
 /** Warna tema aplikasi yang asli (diisi HanaTheme), untuk mengembalikan warna tulisan di dalam kaca bersarang. */
 val LocalBaseScheme = staticCompositionLocalOf<androidx.compose.material3.ColorScheme?> { null }
