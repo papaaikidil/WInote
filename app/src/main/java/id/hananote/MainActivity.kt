@@ -22,6 +22,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.setValue
 import id.hananote.data.Backups
 import id.hananote.data.Repository
 import id.hananote.data.Sync
@@ -440,10 +443,21 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
             HanaTheme(theme) {
-                id.hananote.ui.LicenseGate {
-                    androidx.compose.foundation.layout.Box {
-                        HanaApp(repo, openRequest)
-                        id.hananote.ui.AiPanelHost()
+                // Liquid Glass: bila latar rak dipilih (foto, warna, gradasi), semua kaca di aplikasi (termasuk menu dan
+                // jendela) memburamkan latar itu, bukan hutan hijau bawaan. Editor dan buku berlatar sendiri menimpanya.
+                val shelfBg by repo.shelfBackdrop.collectAsState()
+                var appSize by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+                val appGlass = id.hananote.ui.rememberLibraryGlass(repo, shelfBg, appSize)
+                androidx.compose.runtime.CompositionLocalProvider(
+                    id.hananote.ui.theme.LocalLiquidBackdrop provides (appGlass ?: id.hananote.ui.theme.LocalLiquidBackdrop.current),
+                ) {
+                    id.hananote.ui.LicenseGate {
+                        androidx.compose.foundation.layout.Box(
+                            androidx.compose.ui.Modifier.fillMaxSize().onSizeChanged { appSize = it },
+                        ) {
+                            HanaApp(repo, openRequest)
+                            id.hananote.ui.AiPanelHost()
+                        }
                     }
                 }
             }

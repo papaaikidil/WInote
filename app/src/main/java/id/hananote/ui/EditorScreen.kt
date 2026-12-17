@@ -7119,7 +7119,7 @@ fun EditorScreen(
     // Liquid Glass: latar layar menulis di belakang seluruh layar editor, dan kaca di editor memburamkan latar itu
     // (bukan hutan beranda). Hutan = latar hutan aplikasi apa adanya.
     var edSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
-    val edBack = rememberWriteGlass(repo, writeBd, dark, edSize, enabled = lqEditor && writeBd.kind != id.hananote.data.Backdrop.Kind.FOREST)
+    val edBack = rememberWriteGlass(repo, writeBd, dark, edSize, enabled = lqEditor)
     Box(Modifier.fillMaxSize().onSizeChanged { edSize = it }) {
         if (lqEditor && writeBd.kind != id.hananote.data.Backdrop.Kind.FOREST) WriteBackdrop(repo, writeBd, dark, Modifier.matchParentSize())
         CompositionLocalProvider(id.hananote.ui.theme.LocalLiquidBackdrop provides (edBack ?: id.hananote.ui.theme.LocalLiquidBackdrop.current)) {
@@ -12260,6 +12260,7 @@ internal fun paintWriteBackdrop(c: android.graphics.Canvas, w: Float, h: Float, 
                 c.drawBitmap(img, null, android.graphics.RectF((w - dw) / 2f, (h - dh) / 2f, (w + dw) / 2f, (h + dh) / 2f), p)
             }
         }
+        id.hananote.data.Backdrop.Kind.FOREST -> id.hananote.ui.theme.LiquidScene.paint(c, w, h, dark = dark, vivid = true)
         else -> c.drawColor(if (dark) DESK_DARK else DESK_LIGHT)
     }
     val dim = when (b.kind) {
@@ -12295,7 +12296,23 @@ internal fun rememberWriteGlass(
             }.getOrNull()
         }
     }
-    return state.value
+    // Selama latar buram sedang dibuat (atau bila gagal), kaca memakai warna polos dari latar itu sendiri, bukan
+    // hutan hijau bawaan, supaya warna hutan tidak pernah "bocor" ke kaca di atas latar pilihan.
+    val stand = remember(b, dark, size, enabled) {
+        if (!enabled || size.width <= 0 || size.height <= 0) null else runCatching {
+            val col = when (b.kind) {
+                id.hananote.data.Backdrop.Kind.COLOR -> b.color
+                id.hananote.data.Backdrop.Kind.GRADIENT ->
+                    id.hananote.data.Backdrop.GRADIENTS.getOrNull(b.gradient)?.second?.firstOrNull() ?: DESK_LIGHT
+                id.hananote.data.Backdrop.Kind.FOREST -> if (dark) 0xFF16291B.toInt() else 0xFF6F9D52.toInt()
+                id.hananote.data.Backdrop.Kind.IMAGE -> if (dark) 0xFF121317.toInt() else 0xFFF4F5F7.toInt()
+                else -> if (dark) DESK_DARK else DESK_LIGHT
+            }
+            val bmp = android.graphics.Bitmap.createBitmap(2, 2, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(col) }
+            id.hananote.ui.theme.LiquidBackdrop(bmp, bmp, size.width, size.height)
+        }.getOrNull()
+    }
+    return state.value ?: stand
 }
 
 /**

@@ -646,8 +646,9 @@ fun LibraryScreen(
     val custom = Backdrop.parse(bg).kind != Backdrop.Kind.DEFAULT
     // Liquid Glass: kaca (menu samping, label judul, menu) memburamkan latar yang benar-benar tampil (foto, warna,
     // atau gradasi rak/buku), bukan hutan bawaan, supaya warnanya tidak kehijauan di atas foto.
+    // Latar rak sudah disediakan untuk seluruh aplikasi (MainActivity); di sini hanya latar milik buku.
     var libSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
-    val libGlass = rememberLibraryGlass(repo, bg, libSize)
+    val libGlass = rememberLibraryGlass(repo, if (bg != shelfBg) bg else "", libSize)
     Box(Modifier.fillMaxSize().onSizeChanged { libSize = it }) {
         if (custom) BackdropLayer(repo, bg, Modifier.matchParentSize())
         val scheme = MaterialTheme.colorScheme
@@ -1514,11 +1515,10 @@ private fun SearchScreen(repo: Repository, onClose: () -> Unit, onOpen: (SearchH
     val shelfBg by repo.shelfBackdrop.collectAsState()
     val customBg = Backdrop.parse(shelfBg).kind != Backdrop.Kind.DEFAULT
     val lq = LocalGlass.current.liquid
-    var searchSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
-    val searchGlass = rememberLibraryGlass(repo, shelfBg, searchSize)
-    Box(Modifier.fillMaxSize().onSizeChanged { searchSize = it }) {
+    // Kaca memburamkan latar rak: disediakan untuk seluruh aplikasi (MainActivity).
+    Box(Modifier.fillMaxSize()) {
     if (customBg) BackdropLayer(repo, shelfBg, Modifier.matchParentSize())
-    CompositionLocalProvider(id.hananote.ui.theme.LocalLiquidBackdrop provides (searchGlass ?: id.hananote.ui.theme.LocalLiquidBackdrop.current)) {
+    run {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -3137,7 +3137,7 @@ private fun rememberAddTextFont(repo: Repository): (String) -> Unit {
 
 /** Latar buram kaca dari latar rak atau buku (foto, warna, gradasi); null = latar bawaan (hutan) dipakai. */
 @Composable
-private fun rememberLibraryGlass(repo: Repository, spec: String, size: androidx.compose.ui.unit.IntSize): id.hananote.ui.theme.LiquidBackdrop? {
+internal fun rememberLibraryGlass(repo: Repository, spec: String, size: androidx.compose.ui.unit.IntSize): id.hananote.ui.theme.LiquidBackdrop? {
     val g = LocalGlass.current
     val b = remember(spec) { Backdrop.parse(spec) }
     val own = b.kind == Backdrop.Kind.IMAGE || b.kind == Backdrop.Kind.COLOR || b.kind == Backdrop.Kind.GRADIENT
