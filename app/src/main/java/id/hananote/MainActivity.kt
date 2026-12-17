@@ -410,10 +410,16 @@ class MainActivity : ComponentActivity() {
                 .filter { it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight }
                 .maxByOrNull { it.refreshRate } ?: return
             val lp = window.attributes
-            if (lp.preferredDisplayModeId == best.modeId) return
-            lp.preferredDisplayModeId = best.modeId
-            lp.preferredRefreshRate = best.refreshRate
-            window.attributes = lp
+            if (lp.preferredDisplayModeId != best.modeId) {
+                lp.preferredDisplayModeId = best.modeId
+                lp.preferredRefreshRate = best.refreshRate
+                window.attributes = lp
+            }
+        }
+        // Android 15 ke atas: jangan turunkan kecepatan layar untuk hemat daya saat ada gerak, dan naikkan saat disentuh.
+        if (Build.VERSION.SDK_INT >= 35) runCatching {
+            window.setFrameRatePowerSavingsBalanced(false)
+            window.setFrameRateBoostOnTouchEnabled(true)
         }
     }
 

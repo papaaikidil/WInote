@@ -23,6 +23,8 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawWithContent
 
 /**
  * Tablet (lebar terpendek layar 600 dp ke atas) dan HP memakai tata letak yang berbeda:
@@ -71,34 +73,84 @@ fun HanaApp(repo: Repository, openRequest: MutableStateFlow<String?> = MutableSt
     }
     // Titik asal zoom catatan yang sedang dibuka (tempat catatannya diketuk), supaya menutupnya mengecil ke sana lagi.
     val zoomFrom = remember { arrayOf(TransformOrigin.Center) }
+    // Layar menulis memudar hanya saat dibuka dari rak atau ditutup ke rak (pindah antarcatatan: langsung).
+    val editorFades = remember { booleanArrayOf(true) }
 
     // Latar yang sedang tampil (latar buku yang dibuka, atau latar rak): digambar di bawah semua layar, supaya selama
     // gerak zoom/geser yang terlihat di sela-selanya latar itu sendiri, bukan hutan bawaan Liquid Glass.
     val shelfBg by repo.shelfBackdrop.collectAsState()
     val levelBg = openBook?.let { bid -> id.hananote.data.bookPath(books, bid).lastOrNull { it.backdrop.isNotBlank() }?.backdrop } ?: shelfBg
 
+    // Rak dan daftar catatan tetap tersusun di bawah layar menulis (hanya tidak digambar, dan tidak ikut diperbarui
+    // selama menulis), jadi menutup catatan tidak perlu menyusun daftar catatan dari awal: geraknya tidak tersendat.
+    val covered = current != null && current.art.isEmpty()
+    val libShow = remember { androidx.compose.animation.core.Animatable(if (covered) 0f else 1f) }
+    val firstCover = remember { booleanArrayOf(true) }
+    LaunchedEffect(covered) {
+        if (firstCover[0]) { firstCover[0] = false; return@LaunchedEffect }
+        libShow.animateTo(if (covered) 0f else 1f, if (covered) libraryHideSpec() else libraryShowSpec())
+    }
+    // Selama tertutup layar menulis, tombol kembali milik rak tidak ikut menanggapi.
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    val idleBack = remember(lifecycleOwner) {
+        object : androidx.activity.OnBackPressedDispatcherOwner {
+            override val onBackPressedDispatcher = androidx.activity.OnBackPressedDispatcher()
+            override val lifecycle: androidx.lifecycle.Lifecycle get() = lifecycleOwner.lifecycle
+        }
+    }
+    val realBack = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current
+
     Surface(Modifier.fillMaxSize().trackTouch(), color = MaterialTheme.colorScheme.background) {
      Box(Modifier.fillMaxSize()) {
       BackdropLayer(repo, levelBg, Modifier.matchParentSize())
+      Box(
+          Modifier.fillMaxSize()
+              .graphicsLayer {
+                  val f = libShow.value
+                  val sc = 1f + 0.08f * (1f - f)
+                  scaleX = sc
+                  scaleY = sc
+                  alpha = f.coerceIn(0f, 1f)
+                  transformOrigin = zoomFrom[0]
+                  compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
+              }
+              .drawWithContent { if (libShow.value > 0.002f) drawContent() },
+      ) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.activity.compose.LocalOnBackPressedDispatcherOwner provides (if (covered || realBack == null) idleBack else realBack),
+        ) {
+            LibraryScreen(
+                paused = covered,
+                repo = repo,
+                isTablet = isTablet,
+                selectedBookId = openBook,
+                onSelectBook = { openBook = it },
+                onOpenNote = { n ->
+                    openBook = n.bookId
+                    if (n.art.isNotEmpty()) openDrawingLocked(repo, appCtx, n) else openNote = n.id
+                },
+            )
+        }
+      }
       // Buka catatan: membesar dari catatan yang diketuk; tutup: mengecil kembali ke sana. Pindah antarcatatan: langsung.
       AnimatedContent(
         targetState = openNote,
         transitionSpec = {
             when {
-                initialState == null && targetState != null -> TouchSpot.origin().let { o -> zoomFrom[0] = o; zoomOpen(o, wait = 100) }
-                initialState != null && targetState == null -> zoomClose(zoomFrom[0], wait = 110)
-                else -> noMotion()
+                initialState == null && targetState != null -> TouchSpot.origin().let { o -> zoomFrom[0] = o; editorFades[0] = true; editorOpen(o) }
+                initialState != null && targetState == null -> { editorFades[0] = true; editorClose(zoomFrom[0]) }
+                else -> { editorFades[0] = false; noMotion() }
             }
         },
         modifier = Modifier.fillMaxSize(),
         label = "catatan",
       ) { noteId ->
         val shown = noteId?.let { id -> notes.firstOrNull { it.id == id } }
-        if (noteId != null && shown == null) {
-            // Catatan yang baru saja hilang: kosong selama gerak penutupnya.
+        if (noteId == null || shown == null) {
+            // Rak (di bawah), atau catatan yang baru saja hilang: kosong.
             Box(Modifier.fillMaxSize())
-        } else if (noteId != null && shown != null && shown.art.isEmpty() && !NoteLock.canSee(repo, shown, unlocked, books)) {
-            MotionPane(Modifier.blockTouches()) {
+        } else if (shown.art.isEmpty() && !NoteLock.canSee(repo, shown, unlocked, books)) {
+            MotionPane(paneFade(editorFades[0], editorFades[0], EDITOR_WAIT_MS, START_FADE_OUT_MS).then(Modifier.blockTouches())) {
                 LockedNoteScreen(shown, onBack = { openNote = null }, onUnlocked = {
                     // Sudah memakai sidik jari/PIN: catatan ini dan buku-buku terkuncinya terbuka.
                     NoteLock.markBooksOpen(repo.lockedBooksFor(shown.bookId))
@@ -107,7 +159,7 @@ fun HanaApp(repo: Repository, openRequest: MutableStateFlow<String?> = MutableSt
             }
         } else if (noteId != null && repo.note(noteId)?.let { it.art.isEmpty() } == true) {
             // Layar menulis dengan akar geraknya sendiri: kacanya tidak diukur ulang selama zoom buka/tutup.
-            key(noteId) { MotionPane(Modifier.blockTouches()) {
+            key(noteId) { MotionPane(paneFade(editorFades[0], editorFades[0], EDITOR_WAIT_MS, START_FADE_OUT_MS).then(Modifier.blockTouches())) {
                 EditorScreen(
                     repo, noteId, isTablet,
                     onBack = { openNote = null },
@@ -121,17 +173,6 @@ fun HanaApp(repo: Repository, openRequest: MutableStateFlow<String?> = MutableSt
                     },
                 )
             } }
-        } else {
-            LibraryScreen(
-                repo = repo,
-                isTablet = isTablet,
-                selectedBookId = openBook,
-                onSelectBook = { openBook = it },
-                onOpenNote = { n ->
-                    openBook = n.bookId
-                    if (n.art.isNotEmpty()) openDrawingLocked(repo, appCtx, n) else openNote = n.id
-                },
-            )
         }
       }
      }

@@ -2168,6 +2168,13 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 
 - **Isi gelembung bisa transparan**: penggeser "Isi terlihat" (0–100%) di panel ketebalan kuas Gelembung. Di 0% isinya bening dan hanya garis luarnya yang tampak; bagian dalam benar-benar berlubang, jadi kertas dan tulisan di bawahnya terlihat. Warna isi bisa dipilih tanpa mengubah tingkat keterlihatannya.
 
+## Perubahan 0.1.250
+
+Gerak perpindahan layar dibuat jauh lebih ringan:
+- **Rak dan daftar catatan tetap siap di bawah layar menulis**: menutup catatan tidak lagi menyusun daftar catatan dari awal. Selama menulis, rak tidak ikut diperbarui setiap kali catatan disimpan (menulis tetap ringan); begitu catatan ditutup, isinya diperbarui sekali.
+- **Pudar layar tanpa lapisan sementara**: saat layar memudar masuk/keluar, tembus pandangnya diterapkan langsung pada tiap gambar, bukan dengan menggambar seluruh layar ke lapisan sementara dulu di setiap bingkai.
+- **Laju layar tinggi**: aplikasi meminta laju layar tertinggi HP (90/120/144 Hz). Di Android 15 ke atas juga meminta sistem tidak menurunkan laju layar untuk hemat daya saat ada gerak.
+
 ## Perubahan 0.1.249
 
 Gerak perpindahan layar dibuat lebih halus (sebelumnya patah-patah di HP, terutama saat kembali ke beranda dan menutup catatan):

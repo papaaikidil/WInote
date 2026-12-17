@@ -375,10 +375,12 @@ fun LibraryScreen(
     selectedBookId: String?,
     onSelectBook: (String?) -> Unit,
     onOpenNote: (Note) -> Unit,
+    /** Tertutup layar menulis: tidak ikut diperbarui setiap kali catatan disimpan (menulis tetap ringan). */
+    paused: Boolean = false,
 ) {
-    val books by repo.books.collectAsState()
-    val notes by repo.notes.collectAsState()
-    val thumbs by repo.thumbsVersion.collectAsState()
+    val books = repo.books.collectUnlessPaused(paused)
+    val notes = repo.notes.collectUnlessPaused(paused)
+    val thumbs = repo.thumbsVersion.collectUnlessPaused(paused)
     var dialog by remember { mutableStateOf<LibDialog?>(null) }
     var searching by rememberSaveable { mutableStateOf(false) }
 
@@ -744,6 +746,8 @@ fun LibraryScreen(
                         scaleY = sc
                         alpha = f.coerceIn(0f, 1f)
                         transformOrigin = shelfOrigin[0]
+                        // Tembus pandang per gambar (tanpa lapisan sementara seukuran layar): ringan selama memudar.
+                        compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
                     } else {
                         val k = 1f - shelfSlide.value
                         translationX = -size.width / 6f * k
@@ -775,7 +779,8 @@ fun LibraryScreen(
                 Box(Modifier.fillMaxSize())
             } else {
                 // Sentuhan berhenti di daftar catatan, tidak tembus ke beranda di bawahnya.
-                pane(level, rubberStretch(on = goingBack).then(Modifier.blockTouches()))
+                // Buka buku: memudar masuk; kembali: tanpa pudar (bergeser).
+                pane(level, paneFade(fadeIn = !goingBack, fadeOut = !goingBack).then(rubberStretch(on = goingBack)).then(Modifier.blockTouches()))
             }
         }
     }

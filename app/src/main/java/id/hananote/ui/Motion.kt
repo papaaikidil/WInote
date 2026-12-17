@@ -28,6 +28,7 @@ import id.hananote.ui.theme.LocalMotionRoot
 import id.hananote.ui.theme.MotionRoot
 import id.hananote.ui.theme.motionRoot
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -101,18 +102,8 @@ internal fun Modifier.trackTouch(): Modifier = pointerInput(Unit) {
 
 /** Buka (buku atau catatan): layar baru membesar dari titik [o], layar lama sedikit membesar sambil memudar. */
 internal fun zoomOpen(o: TransformOrigin, from: Float = 0.45f, wait: Int = START_MS): ContentTransform =
-    (scaleIn(tween(ZOOM_MS, delayMillis = wait, easing = EaseZoom), initialScale = from, transformOrigin = o) +
-        fadeIn(tween(ZOOM_MS * 55 / 100, delayMillis = wait, easing = LinearOutSlowInEasing))) togetherWith
-        (scaleOut(tween(ZOOM_MS, delayMillis = wait, easing = EaseZoom), targetScale = 1.08f, transformOrigin = o) +
-            fadeOut(tween(ZOOM_MS * 70 / 100, delayMillis = wait, easing = EaseZoom)))
-
-/** Tutup catatan: layar catatan mengecil kembali ke titik [o] (di atas), daftar di bawahnya kembali ke ukuran biasa. */
-internal fun zoomClose(o: TransformOrigin, to: Float = 0.45f, wait: Int = START_MS): ContentTransform =
-    ((scaleIn(tween(ZOOM_MS, delayMillis = wait, easing = EaseZoom), initialScale = 1.08f, transformOrigin = o) +
-        fadeIn(tween(ZOOM_MS * 60 / 100, delayMillis = wait, easing = LinearOutSlowInEasing))) togetherWith
-        (scaleOut(tween(ZOOM_MS, delayMillis = wait, easing = EaseZoom), targetScale = to, transformOrigin = o) +
-            fadeOut(tween(ZOOM_MS * 45 / 100, delayMillis = wait + ZOOM_MS * 30 / 100))))
-        .apply { targetContentZIndex = -1f }
+    scaleIn(tween(ZOOM_MS, delayMillis = wait, easing = EaseZoom), initialScale = from, transformOrigin = o) togetherWith
+        scaleOut(tween(ZOOM_MS, delayMillis = wait, easing = EaseZoom), targetScale = 1.08f, transformOrigin = o)
 
 /**
  * Kembali dari daftar catatan: daftar bergeser keluar ke kanan (di atas), beranda di bawahnya ikut bergeser masuk
@@ -125,8 +116,7 @@ internal fun slideBack(): ContentTransform =
 
 /** Buka buku dari beranda: daftar catatan membesar dari buku yang diketuk (beranda memudar sendiri di bawahnya). */
 internal fun bookOpen(o: TransformOrigin): ContentTransform =
-    (scaleIn(tween(ZOOM_MS, delayMillis = START_MS, easing = EaseZoom), initialScale = 0.5f, transformOrigin = o) +
-        fadeIn(tween(ZOOM_MS * 55 / 100, delayMillis = START_MS, easing = LinearOutSlowInEasing))) togetherWith
+    scaleIn(tween(ZOOM_MS, delayMillis = START_MS, easing = EaseZoom), initialScale = 0.5f, transformOrigin = o) togetherWith
         androidx.compose.animation.ExitTransition.None
 
 /** Kembali ke beranda: daftar catatan bergeser keluar ke kanan (beranda masuk seperti karet di bawahnya). */
@@ -134,6 +124,72 @@ internal fun bookLeave(): ContentTransform =
     (androidx.compose.animation.EnterTransition.None togetherWith
         slideOutHorizontally(tween(SLIDE_MS, delayMillis = START_MS, easing = EaseSlide)) { it })
         .apply { targetContentZIndex = -1f }
+
+/** Buka catatan: layar menulis membesar dari catatan yang diketuk (rak memudar sendiri di bawahnya). */
+internal fun editorOpen(o: TransformOrigin): ContentTransform =
+    scaleIn(tween(ZOOM_MS, delayMillis = EDITOR_WAIT_MS, easing = EaseZoom), initialScale = 0.45f, transformOrigin = o) togetherWith
+        androidx.compose.animation.ExitTransition.None
+
+/** Tutup catatan: layar menulis mengecil kembali ke catatannya (di atas rak yang muncul lagi). */
+internal fun editorClose(o: TransformOrigin): ContentTransform =
+    (androidx.compose.animation.EnterTransition.None togetherWith
+        scaleOut(tween(ZOOM_MS, delayMillis = START_MS, easing = EaseZoom), targetScale = 0.45f, transformOrigin = o))
+        .apply { targetContentZIndex = -1f }
+
+/** Rak memudar sambil membesar saat catatan dibuka. */
+internal fun libraryHideSpec() = tween<Float>(ZOOM_MS, delayMillis = EDITOR_WAIT_MS, easing = EaseZoom)
+
+/** Rak muncul lagi (mengecil ke ukuran biasa) saat catatan ditutup. */
+internal fun libraryShowSpec() = tween<Float>(ZOOM_MS, delayMillis = START_MS, easing = EaseZoom)
+
+/** Jeda awal buka catatan: layar menulis paling berat disusun, jadi diberi waktu sedikit lebih lama. */
+internal const val EDITOR_WAIT_MS = 100
+
+/** Layar menulis mulai memudar sesudah sepertiga gerak tutupnya (terlihat mengecil dulu ke catatannya). */
+internal const val START_FADE_OUT_MS = START_MS + ZOOM_MS * 30 / 100
+
+/**
+ * Pudar masuk/keluar satu layar di dalam gerak perpindahannya. Tembus pandangnya diterapkan langsung pada tiap
+ * gambar (tanpa menggambar seluruh layar ke lapisan sementara dulu), jadi memudarkan layar yang berat (kaca, foto,
+ * kertas) tetap ringan. [fadeIn]/[fadeOut]: layar ini memudar saat masuk/keluar (selain itu langsung tampak penuh).
+ */
+@OptIn(androidx.compose.animation.ExperimentalAnimationApi::class)
+@Composable
+internal fun AnimatedContentScope.paneFade(fadeIn: Boolean, fadeOut: Boolean, inDelay: Int = START_MS, outDelay: Int = START_MS): Modifier {
+    val a by transition.animateFloat(
+        transitionSpec = {
+            if (targetState == EnterExitState.PostExit) tween(ZOOM_MS * 45 / 100, delayMillis = outDelay)
+            else tween(ZOOM_MS * 55 / 100, delayMillis = inDelay, easing = LinearOutSlowInEasing)
+        },
+        label = "pudar",
+    ) { st ->
+        when (st) {
+            EnterExitState.Visible -> 1f
+            EnterExitState.PreEnter -> if (fadeIn) 0f else 1f
+            EnterExitState.PostExit -> if (fadeOut) 0f else 1f
+        }
+    }
+    return Modifier.graphicsLayer {
+        alpha = a
+        compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
+    }
+}
+
+/**
+ * Isi [StateFlow] yang dibaca layar, kecuali selama [paused]: nilainya ditahan (dan layar tidak disusun ulang)
+ * sampai tidak dijeda lagi.
+ */
+@Composable
+internal fun <T> kotlinx.coroutines.flow.StateFlow<T>.collectUnlessPaused(paused: Boolean): T {
+    val held = remember { arrayOfNulls<Any?>(1).also { it[0] = value } }
+    if (paused) {
+        @Suppress("UNCHECKED_CAST")
+        return held[0] as T
+    }
+    val v by collectAsState()
+    held[0] = v
+    return v
+}
 
 /** Beranda memudar dan membesar saat buku dibuka. */
 internal fun shelfOpenSpec() = tween<Float>(ZOOM_MS, delayMillis = START_MS, easing = EaseZoom)
