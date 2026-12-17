@@ -86,7 +86,7 @@ fun HanaApp(repo: Repository, openRequest: MutableStateFlow<String?> = MutableSt
         transitionSpec = {
             when {
                 initialState == null && targetState != null -> TouchSpot.origin().let { o -> zoomFrom[0] = o; zoomOpen(o, wait = 100) }
-                initialState != null && targetState == null -> zoomClose(zoomFrom[0])
+                initialState != null && targetState == null -> zoomClose(zoomFrom[0], wait = 110)
                 else -> noMotion()
             }
         },
@@ -98,13 +98,16 @@ fun HanaApp(repo: Repository, openRequest: MutableStateFlow<String?> = MutableSt
             // Catatan yang baru saja hilang: kosong selama gerak penutupnya.
             Box(Modifier.fillMaxSize())
         } else if (noteId != null && shown != null && shown.art.isEmpty() && !NoteLock.canSee(repo, shown, unlocked, books)) {
-            LockedNoteScreen(shown, onBack = { openNote = null }, onUnlocked = {
-                // Sudah memakai sidik jari/PIN: catatan ini dan buku-buku terkuncinya terbuka.
-                NoteLock.markBooksOpen(repo.lockedBooksFor(shown.bookId))
-                NoteLock.markOpen(noteId)
-            })
+            MotionPane(Modifier.blockTouches()) {
+                LockedNoteScreen(shown, onBack = { openNote = null }, onUnlocked = {
+                    // Sudah memakai sidik jari/PIN: catatan ini dan buku-buku terkuncinya terbuka.
+                    NoteLock.markBooksOpen(repo.lockedBooksFor(shown.bookId))
+                    NoteLock.markOpen(noteId)
+                })
+            }
         } else if (noteId != null && repo.note(noteId)?.let { it.art.isEmpty() } == true) {
-            key(noteId) {
+            // Layar menulis dengan akar geraknya sendiri: kacanya tidak diukur ulang selama zoom buka/tutup.
+            key(noteId) { MotionPane(Modifier.blockTouches()) {
                 EditorScreen(
                     repo, noteId, isTablet,
                     onBack = { openNote = null },
@@ -117,7 +120,7 @@ fun HanaApp(repo: Repository, openRequest: MutableStateFlow<String?> = MutableSt
                         openNote = id
                     },
                 )
-            }
+            } }
         } else {
             LibraryScreen(
                 repo = repo,

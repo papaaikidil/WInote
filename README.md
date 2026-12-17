@@ -2168,6 +2168,14 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 
 - **Isi gelembung bisa transparan**: penggeser "Isi terlihat" (0–100%) di panel ketebalan kuas Gelembung. Di 0% isinya bening dan hanya garis luarnya yang tampak; bagian dalam benar-benar berlubang, jadi kertas dan tulisan di bawahnya terlihat. Warna isi bisa dipilih tanpa mengubah tingkat keterlihatannya.
 
+## Perubahan 0.1.249
+
+Gerak perpindahan layar dibuat lebih halus (sebelumnya patah-patah di HP, terutama saat kembali ke beranda dan menutup catatan):
+- **Beranda tidak disusun ulang** setiap kali kembali dari daftar catatan: beranda tetap siap di bawah daftar catatan (hanya tidak digambar), jadi geser-karet kembali ke beranda tidak tersendat.
+- **Kaca tidak dihitung ulang di setiap bingkai** selama zoom atau geser: posisi kaca diukur terhadap layarnya sendiri, sehingga selama layar bergerak kaca tidak digambar ulang dan terang latarnya tidak diukur ulang.
+- **Lengkung gerak lebih rata**: mulai pelan, paling cepat di sepertiga awal, lalu berhenti halus — geraknya tidak habis di awal, jadi bingkai yang sedikit telat tidak terlihat melompat.
+- Jeda awal sedikit lebih panjang saat menutup catatan supaya daftar catatan sempat disusun sebelum gerak dimulai.
+
 ## Perubahan 0.1.248
 
 **Gerak perpindahan layar** yang halus dan tidak terburu-buru:

@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.runtime.getValue
@@ -156,6 +157,31 @@ private fun tintTop(t: Color): Color = when (t) {
  * pratinjau, supaya kaca di dalamnya memotong latar pratinjau, bukan latar layar.
  */
 val LocalLiquidOrigin = staticCompositionLocalOf<() -> Offset> { { Offset.Zero } }
+
+/**
+ * Akar satu layar (beranda, daftar catatan, layar menulis) di dalam gerak perpindahannya. Kaca mengukur posisinya
+ * terhadap akar ini, bukan terhadap layar HP: selama layar di-zoom atau digeser, posisinya tidak berubah, jadi kaca
+ * tidak digambar ulang dan latarnya tidak diukur ulang di setiap bingkai (gerak tetap mulus). Layarnya sendiri selalu
+ * penuh dan berada di pojok kiri atas jendela, jadi posisi terhadap akarnya sama dengan posisi di jendela saat diam.
+ */
+class MotionRoot {
+    var coords: androidx.compose.ui.layout.LayoutCoordinates? = null
+}
+
+val LocalMotionRoot = staticCompositionLocalOf<MotionRoot?> { null }
+
+/** Tandai akar layar untuk [LocalMotionRoot]. */
+fun Modifier.motionRoot(root: MotionRoot): Modifier = this.onGloballyPositioned { root.coords = it }
+
+/** Posisi [c] untuk kaca: terhadap akar layarnya bila ada (di jendela yang sama), selain itu terhadap jendela. */
+internal fun glassPosition(c: androidx.compose.ui.layout.LayoutCoordinates, root: MotionRoot?, origin: () -> Offset): Offset {
+    val r = root?.coords
+    if (r != null && r.isAttached && c.isAttached) {
+        val same = runCatching { r.findRootCoordinates() === c.findRootCoordinates() }.getOrDefault(false)
+        if (same) return runCatching { r.localPositionOf(c, Offset.Zero) }.getOrNull() ?: (c.positionOnScreen() - origin())
+    }
+    return c.positionOnScreen() - origin()
+}
 
 /** Bayangan menembus panel bening dan tampak kotor, jadi di gaya kaca bayangan diganti garis tepi. */
 @Composable
@@ -369,7 +395,9 @@ fun Modifier.liquid(
     val clr = g.clearOf(see)
     val back = LocalLiquidBackdrop.current
     val origin = LocalLiquidOrigin.current
+    val motionRoot = LocalMotionRoot.current
     val pos = remember { mutableStateOf(Offset.Zero) }
+    val measured = remember(back) { androidx.compose.ui.geometry.MutableRect(0f, 0f, -1f, -1f) }
     // Terang latar di balik kaca (0..1, -1 = belum diukur): kaca di atas latar gelap dibuat bening, di atas latar
     // terang dibuat kaca susu, supaya tulisan selalu terbaca apa pun latarnya.
     val ownProbe = remember { GlassProbe() }
@@ -401,11 +429,16 @@ fun Modifier.liquid(
     val refract = if (useSlice && !g.reduce && lens) g.refract.coerceIn(0, 5) else 0
     return this
         .onGloballyPositioned {
-            val p = it.positionOnScreen() - origin()
+            val p = glassPosition(it, motionRoot, origin)
+            val w = it.size.width.toFloat()
+            val h = it.size.height.toFloat()
+            // Tidak berpindah (mis. selama gerak zoom/geser layar): tidak perlu digambar ulang atau diukur ulang.
+            if (measured.left == p.x && measured.top == p.y && measured.right == p.x + w && measured.bottom == p.y + h) return@onGloballyPositioned
+            measured.set(p.x, p.y, p.x + w, p.y + h)
             pos.value = p
             val b = back
             // Di dalam kelompok, terang latar diukur oleh kelompoknya, bukan oleh tiap kaca.
-            if (b != null && useSlice && group == null) lum.lum = sampleLum(b, p, it.size.width.toFloat(), it.size.height.toFloat())
+            if (b != null && useSlice && group == null) lum.lum = sampleLum(b, p, w, h)
         }
         .drawWithCache {
             val outline = shape.createOutline(size, layoutDirection, this)
@@ -505,8 +538,15 @@ fun Modifier.liquid(
 fun Modifier.probeLum(probe: GlassProbe): Modifier {
     val back = LocalLiquidBackdrop.current ?: return this
     val origin = LocalLiquidOrigin.current
+    val motionRoot = LocalMotionRoot.current
+    val measured = remember(back) { androidx.compose.ui.geometry.MutableRect(0f, 0f, -1f, -1f) }
     return onGloballyPositioned {
-        probe.lum = sampleLum(back, it.positionOnScreen() - origin(), it.size.width.toFloat(), it.size.height.toFloat())
+        val p = glassPosition(it, motionRoot, origin)
+        val w = it.size.width.toFloat()
+        val h = it.size.height.toFloat()
+        if (measured.left == p.x && measured.top == p.y && measured.right == p.x + w && measured.bottom == p.y + h) return@onGloballyPositioned
+        measured.set(p.x, p.y, p.x + w, p.y + h)
+        probe.lum = sampleLum(back, p, w, h)
     }
 }
 

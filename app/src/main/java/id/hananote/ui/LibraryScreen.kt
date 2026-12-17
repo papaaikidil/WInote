@@ -63,6 +63,8 @@ import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -659,6 +661,7 @@ fun LibraryScreen(
     )
     // Arah perpindahan: masuk lebih dalam (buka buku/sub-buku) atau kembali (ke buku induk atau beranda).
     val shownId = current?.id
+    val atHome = shownId == null
     val nav = remember { arrayOf<String?>(shownId) }
     val back = remember { booleanArrayOf(false) }
     if (nav[0] != shownId) {
@@ -667,29 +670,20 @@ fun LibraryScreen(
         nav[0] = shownId
     }
     val goingBack = back[0]
-    CompositionLocalProvider(LocalGlass provides glassFor(current)) {
-    // Buka buku: membesar dari buku yang diketuk. Kembali: daftar catatan bergeser keluar, beranda masuk seperti karet.
-    AnimatedContent(
-        targetState = shownId,
-        transitionSpec = { if (goingBack) slideBack() else zoomOpen(TouchSpot.origin(), from = 0.5f) },
-        modifier = Modifier.fillMaxSize(),
-        label = "buku",
-    ) { levelId ->
-        val level = levelId?.let { id -> books.firstOrNull { it.id == id } }
-        if (levelId != null && level == null) {
-            // Buku yang baru saja dihapus: kosong selama geraknya.
-            Box(Modifier.fillMaxSize())
-        } else {
-            val levelUp = level?.parent?.takeIf { p -> p.isNotEmpty() && books.any { it.id == p } }
-            // Latar: milik buku ini, atau buku induk terdekat yang punya latar, atau latar rak.
-            val bg = if (level == null) shelfBg else bookPath(books, level.id).lastOrNull { it.backdrop.isNotBlank() }?.backdrop ?: shelfBg
-            val custom = Backdrop.parse(bg).kind != Backdrop.Kind.DEFAULT
-            CompositionLocalProvider(LocalGlass provides glassFor(level)) {
+
+    // Satu tingkat (beranda, atau isi satu buku): latar, kaca, dan layarnya, di dalam akar geraknya sendiri.
+    val pane: @Composable (Book?, Modifier) -> Unit = { level, mod ->
+        val levelUp = level?.parent?.takeIf { p -> p.isNotEmpty() && books.any { it.id == p } }
+        // Latar: milik buku ini, atau buku induk terdekat yang punya latar, atau latar rak.
+        val bg = if (level == null) shelfBg else bookPath(books, level.id).lastOrNull { it.backdrop.isNotBlank() }?.backdrop ?: shelfBg
+        val custom = Backdrop.parse(bg).kind != Backdrop.Kind.DEFAULT
+        CompositionLocalProvider(LocalGlass provides glassFor(level)) {
             var libSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
             // Di dalam buku latar buram dibuat sendiri (blur daftar catatan); di beranda memakai latar rak seluruh aplikasi.
             val libGlass = rememberLibraryGlass(repo, if (level != null || bg != shelfBg) bg else "", libSize)
-            Box(Modifier.fillMaxSize().then(rubberStretch(on = goingBack && level == null)).onSizeChanged { libSize = it }) {
-                if (custom) BackdropLayer(repo, bg, Modifier.matchParentSize())
+            Box(Modifier.fillMaxSize().then(mod).onSizeChanged { libSize = it }) {
+              MotionPane {
+                if (custom) BackdropLayer(repo, bg, Modifier.fillMaxSize())
                 val scheme = MaterialTheme.colorScheme
                 val textColorMap by repo.textColors.collectAsState()
                 val textFontMap by repo.textFonts.collectAsState()
@@ -706,7 +700,82 @@ fun LibraryScreen(
                     else BookScreen(repo, level, notes, counts[level.id] ?: 0, thumbs, actions, books, counts, onUp = { onSelectBook(levelUp) })
                   }
                 }
+              }
             }
+        }
+    }
+
+    // Beranda tetap tersusun di bawah daftar catatan (hanya tidak digambar), jadi kembali ke beranda tidak perlu
+    // menyusunnya dari awal: geraknya tidak tersendat. Bila dibuka langsung di dalam buku (mis. sesudah menutup
+    // catatan), beranda disusun sebentar kemudian, sesudah gerak penutupnya selesai.
+    var shelfAlive by remember { mutableStateOf(atHome) }
+    LaunchedEffect(atHome) {
+        if (atHome) shelfAlive = true
+        else if (!shelfAlive) { kotlinx.coroutines.delay(900); shelfAlive = true }
+    }
+    // Gerak beranda: memudar sambil membesar saat buku dibuka; masuk bergeser seperti karet saat kembali.
+    val shelfFade = remember { androidx.compose.animation.core.Animatable(if (atHome) 1f else 0f) }
+    val shelfSlide = remember { androidx.compose.animation.core.Animatable(1f) }
+    val shelfOrigin = remember { arrayOf(androidx.compose.ui.graphics.TransformOrigin.Center) }
+    val firstNav = remember { booleanArrayOf(true) }
+    LaunchedEffect(atHome) {
+        if (firstNav[0]) { firstNav[0] = false; return@LaunchedEffect }
+        if (atHome) {
+            shelfFade.snapTo(1f)
+            shelfSlide.snapTo(0f)
+            shelfSlide.animateTo(1f, shelfBackSpec())
+        } else {
+            shelfOrigin[0] = TouchSpot.origin()
+            shelfSlide.snapTo(1f)
+            shelfFade.animateTo(0f, shelfOpenSpec())
+        }
+    }
+
+    CompositionLocalProvider(LocalGlass provides glassFor(current)) {
+    Box(Modifier.fillMaxSize()) {
+        if (atHome || shelfAlive) pane(
+            null,
+            Modifier
+                .graphicsLayer {
+                    val f = shelfFade.value
+                    if (f < 1f) {
+                        val sc = 1f + 0.08f * (1f - f)
+                        scaleX = sc
+                        scaleY = sc
+                        alpha = f.coerceIn(0f, 1f)
+                        transformOrigin = shelfOrigin[0]
+                    } else {
+                        val k = 1f - shelfSlide.value
+                        translationX = -size.width / 6f * k
+                        scaleX = 1f + 0.07f * k
+                        scaleY = 1f - 0.025f * k
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+                    }
+                }
+                // Tersembunyi di bawah daftar catatan: tidak digambar sama sekali.
+                .drawWithContent { if (atHome || shelfFade.value > 0.002f) drawContent() },
+        )
+        // Buka buku: membesar dari buku yang diketuk. Kembali ke beranda: daftar catatan bergeser keluar ke kanan.
+        AnimatedContent(
+            targetState = shownId,
+            transitionSpec = {
+                when {
+                    initialState == null && targetState != null -> bookOpen(TouchSpot.origin())
+                    initialState != null && targetState == null -> bookLeave()
+                    goingBack -> slideBack()
+                    else -> zoomOpen(TouchSpot.origin(), from = 0.5f)
+                }
+            },
+            modifier = Modifier.fillMaxSize(),
+            label = "buku",
+        ) { levelId ->
+            val level = levelId?.let { id -> books.firstOrNull { it.id == id } }
+            if (level == null) {
+                // Beranda (digambar di bawah), atau buku yang baru saja dihapus: kosong.
+                Box(Modifier.fillMaxSize())
+            } else {
+                // Sentuhan berhenti di daftar catatan, tidak tembus ke beranda di bawahnya.
+                pane(level, rubberStretch(on = goingBack).then(Modifier.blockTouches()))
             }
         }
     }

@@ -20,7 +20,13 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import id.hananote.ui.theme.LocalMotionRoot
+import id.hananote.ui.theme.MotionRoot
+import id.hananote.ui.theme.motionRoot
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -40,8 +46,11 @@ import androidx.compose.ui.input.pointer.pointerInput
  * - Menu tambah dan jendela tambah catatan/buku: menyembul halus.
  */
 
-/** Lengkung gerak yang mulai lembut dan berhenti sangat halus. */
-internal val EaseZoom = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
+/**
+ * Lengkung zoom: mulai pelan, paling cepat di sepertiga awal, lalu berhenti sangat halus. Geraknya tersebar di
+ * sepanjang waktunya (tidak habis di awal), jadi bila ada bingkai yang telat di awal tidak terlihat melompat.
+ */
+internal val EaseZoom = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
 private val EaseSlide = CubicBezierEasing(0.45f, 0f, 0.2f, 1f)
 
 /** Lengkung karet: melewati tujuan sedikit, memantul pelan, lalu diam (pantulan makin kecil). */
@@ -56,7 +65,7 @@ private val EaseRubber = androidx.compose.animation.core.Easing { t ->
 private const val START_MS = 60
 
 /** Lama zoom buka/tutup (ms). */
-private const val ZOOM_MS = 560
+private const val ZOOM_MS = 520
 /** Lama geser keluar daftar catatan saat kembali ke beranda (ms). */
 private const val SLIDE_MS = 480
 
@@ -113,6 +122,38 @@ internal fun slideBack(): ContentTransform =
     (slideInHorizontally(tween(SLIDE_MS + 220, delayMillis = START_MS, easing = EaseRubber)) { -it / 6 })
         .togetherWith(slideOutHorizontally(tween(SLIDE_MS, delayMillis = START_MS, easing = EaseSlide)) { it })
         .apply { targetContentZIndex = -1f }
+
+/** Buka buku dari beranda: daftar catatan membesar dari buku yang diketuk (beranda memudar sendiri di bawahnya). */
+internal fun bookOpen(o: TransformOrigin): ContentTransform =
+    (scaleIn(tween(ZOOM_MS, delayMillis = START_MS, easing = EaseZoom), initialScale = 0.5f, transformOrigin = o) +
+        fadeIn(tween(ZOOM_MS * 55 / 100, delayMillis = START_MS, easing = LinearOutSlowInEasing))) togetherWith
+        androidx.compose.animation.ExitTransition.None
+
+/** Kembali ke beranda: daftar catatan bergeser keluar ke kanan (beranda masuk seperti karet di bawahnya). */
+internal fun bookLeave(): ContentTransform =
+    (androidx.compose.animation.EnterTransition.None togetherWith
+        slideOutHorizontally(tween(SLIDE_MS, delayMillis = START_MS, easing = EaseSlide)) { it })
+        .apply { targetContentZIndex = -1f }
+
+/** Beranda memudar dan membesar saat buku dibuka. */
+internal fun shelfOpenSpec() = tween<Float>(ZOOM_MS, delayMillis = START_MS, easing = EaseZoom)
+
+/** Beranda masuk seperti karet saat kembali (dipakai untuk geser dan melarnya). */
+internal fun shelfBackSpec() = tween<Float>(SLIDE_MS + 220, delayMillis = START_MS, easing = EaseRubber)
+
+/** Satu layar penuh dengan akar geraknya sendiri (lihat [id.hananote.ui.theme.MotionRoot]). */
+@Composable
+internal fun MotionPane(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val root = remember { MotionRoot() }
+    Box(modifier.fillMaxSize().motionRoot(root)) {
+        CompositionLocalProvider(LocalMotionRoot provides root) { content() }
+    }
+}
+
+/** Sentuhan berhenti di layar ini (tidak tembus ke layar di bawahnya); isinya tetap menerima sentuhan seperti biasa. */
+internal fun Modifier.blockTouches(): Modifier = pointerInput(Unit) {
+    awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Final) }
+}
 
 /** Tanpa gerak (misalnya pindah dari satu catatan ke catatan lain). */
 internal fun noMotion(): ContentTransform =
