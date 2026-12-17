@@ -6763,10 +6763,14 @@ fun EditorScreen(
     val eg by repo.editorGlass.collectAsState()
     val g0 = LocalGlass.current
     val edGlass = if (!g0.liquid) g0 else g0.copy(
-        tint = eg.tint.ifEmpty { g0.tint },
-        see = if (eg.see >= 0) eg.see else g0.see,
-        seeBar = if (eg.see >= 0) eg.see else g0.seeBar,
-        clear = if (eg.see >= 0) eg.see * id.hananote.ui.theme.Glass.MAX_CLEAR / 100 else g0.clear,
+        tint = eg.tint,
+        see = eg.see,
+        seeBar = eg.see,
+        clear = eg.see * id.hananote.ui.theme.Glass.MAX_CLEAR / 100,
+        blur = eg.blur,
+        shine = eg.shine / 100f,
+        refract = eg.refract,
+        body = if (eg.tint == "BENING") Color.Unspecified else id.hananote.ui.theme.liquidTintColor(eg.tint),
     )
     CompositionLocalProvider(LocalGlass provides edGlass) {
         EditorScreenBody(repo, noteId, isTablet, onBack, onOpenNote)
@@ -7446,7 +7450,7 @@ private fun TabletEditor(
             val focus = c.focusMode
             // Liquid Glass: judul, kelompok fitur, dan bilah alat menjadi satu kapsul kaca yang melayang di atas latar.
             val capProbe = remember { GlassProbe() }
-            GlassInk(dark = lq && !focus && (LocalGlass.current.dark || capProbe.effective().dark)) { _ ->
+            GlassInk(dark = lq && !focus && (LocalGlass.current.darkGlass || capProbe.effective().dark)) { _ ->
             Column(
                 if (lq && !focus) Modifier.padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 8.dp).liquid(RoundedCornerShape(28.dp), float = true, probe = capProbe)
                 else Modifier
@@ -7705,7 +7709,7 @@ private fun FeatureBar(c: EditorController, insert: InsertActions, onDialog: (Ed
                             if (LocalGlass.current.liquid) Modifier.liquid(RoundedCornerShape(28.dp), float = true, probe = cardProbe)
                             else Modifier.shadow(6.dp, RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surface.copy(alpha = 1f), RoundedCornerShape(28.dp))
                         )
-                ) { GlassInk(dark = LocalGlass.current.liquid && (LocalGlass.current.dark || cardProbe.effective().dark)) { _ ->
+                ) { GlassInk(dark = LocalGlass.current.liquid && (LocalGlass.current.darkGlass || cardProbe.effective().dark)) { _ ->
                     val tileW = ((LocalConfiguration.current.screenWidthDp - 16 - 20) / 5).coerceAtLeast(56).dp
                     CompositionLocalProvider(LocalFeatureTile provides tileW) {
                         run { val g = target
@@ -7832,15 +7836,14 @@ private fun FeaturePill(
     if (g.liquid) {
         // Liquid Glass: kelompok terbuka = pil kaca berwarna; lainnya tulisan saja (tablet) atau kaca bening (HP).
         val bar = id.hananote.ui.theme.LocalBarInk.current
-        val tint = if (bar.active != Color.Unspecified) bar.active
-            else glassTint().let { if (it == Color.Unspecified) (id.hananote.ui.theme.LocalBaseScheme.current ?: MaterialTheme.colorScheme).primary else it }
+        val tint = id.hananote.ui.theme.glassActiveColor()
         val probe = remember { GlassProbe() }
         // Tulisan pil: putih di pil terbuka dan di kaca bening di atas latar gelap; di dalam kapsul ikut warna kapsul.
         // Warna pilihan pengguna (Gaya tulisan) menggantikan yang otomatis.
         val fg = if (open) (if (tint.luminance() > 0.55f) Color(0xFF14201A) else Color.White)
             else if (bar.ink != Color.Unspecified) bar.ink
             else if (!compact) LocalContentColor.current
-            else if (g.dark || probe.effective().dark) Color.White else Color(0xFF1C2A1E)
+            else if (g.darkGlass || probe.effective().dark) Color.White else Color(0xFF1C2A1E)
         val turn by animateFloatAsState(if (open) 180f else 0f, tween(220), label = "panah")
         Row(
             modifier
@@ -7920,7 +7923,7 @@ private fun AiPill(modifier: Modifier = Modifier, compact: Boolean = false) {
     val fg = if (!g.liquid) (if (compact) cs.onSurface else cs.onSurfaceVariant)
         else if (barInk != Color.Unspecified) barInk
         else if (!compact) LocalContentColor.current
-        else if (g.dark || probe.effective().dark) Color.White else Color(0xFF1C2A1E)
+        else if (g.darkGlass || probe.effective().dark) Color.White else Color(0xFF1C2A1E)
     val accent = (if (g.liquid) glassTint().let { if (it == Color.Unspecified) cs.primary else it } else cs.primary)
         .let { if (fg == Color.White) androidx.compose.ui.graphics.lerp(it, Color.White, 0.35f) else it }
     Row(
@@ -7962,7 +7965,7 @@ private fun FeatureButton(icon: androidx.compose.ui.graphics.vector.ImageVector,
     val barActive = id.hananote.ui.theme.LocalBarInk.current.active
     val basePrimary = (id.hananote.ui.theme.LocalBaseScheme.current ?: cs).primary
     val onColor = if (barActive != Color.Unspecified) barActive
-        else if (lq) glassTint().let { if (it == Color.Unspecified) basePrimary else it } else cs.primary
+        else if (lq) id.hananote.ui.theme.glassActiveColor() else cs.primary
     val onInk = if (lq || barActive != Color.Unspecified) (if (onColor.luminance() > 0.55f) Color(0xFF14201A) else Color.White) else cs.onPrimary
     val semantic = Modifier.semantics { if (active) stateDescription = "Menyala" }
     if (tile != null) {
@@ -7995,7 +7998,7 @@ private fun FeatureButton(icon: androidx.compose.ui.graphics.vector.ImageVector,
             Text(
                 label,
                 style = MaterialTheme.typography.labelSmall.let { if (label.length > 9) it.copy(fontSize = 10.sp) else it },
-                color = if (active && !lq) onColor else cs.onSurface,
+                color = if (active) (if (lq) onInk else onColor) else cs.onSurface,
                 fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
                 maxLines = 2,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -8234,7 +8237,7 @@ private fun PagesRail(c: EditorController, onDialog: (EditorDialog) -> Unit, mod
     LaunchedEffect(reorder.dragKey) { reorder.autoScroll(state, edge) }
     val lq = LocalGlass.current.liquid
     val probe = remember { GlassProbe() }
-    GlassInk(dark = lq && (LocalGlass.current.dark || probe.effective().dark)) { _ ->
+    GlassInk(dark = lq && (LocalGlass.current.darkGlass || probe.effective().dark)) { _ ->
     Column(if (lq) modifier.liquid(RoundedCornerShape(24.dp), float = true, probe = probe) else modifier.background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))) {
         LazyColumn(
             Modifier.weight(1f).onGloballyPositioned { reorder.listBounds = rectInRoot(it) },
@@ -8402,7 +8405,7 @@ private fun PhoneEditor(
     Scaffold(
         topBar = {
             // Liquid Glass: tombol bulat kaca; tulisan putih di atas latar gelap, gelap di atas latar terang.
-            if (!c.focusMode) GlassInk(dark = lq && (LocalGlass.current.dark || topProbe.effective().dark)) { topInk ->
+            if (!c.focusMode) GlassInk(dark = lq && (LocalGlass.current.darkGlass || topProbe.effective().dark)) { topInk ->
             CompositionLocalProvider(LocalBubbleButtons provides lq, id.hananote.ui.theme.LocalGlassGroup provides (if (lq) topProbe else null)) {
             Column(Modifier.then(if (lq) Modifier.probeLum(topProbe) else Modifier)) {
             TopAppBar(
@@ -8506,7 +8509,7 @@ private fun EdIconButton(onClick: () -> Unit, enabled: Boolean = true, content: 
         return
     }
     val probe = remember { GlassProbe() }
-    GlassInk(dark = g.dark || probe.effective().dark) {
+    GlassInk(dark = g.darkGlass || probe.effective().dark) {
         Box(
             Modifier
                 .padding(horizontal = 3.dp)

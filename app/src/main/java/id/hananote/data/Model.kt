@@ -1922,10 +1922,17 @@ enum class Accent(val label: String, val light: Long, val lightContainer: Long, 
 enum class ThemeMode(val label: String) { SYSTEM("Ikuti sistem"), LIGHT("Terang"), DARK("Gelap") }
 
 /**
- * Gaya kaca khusus layar menulis dan Mode baca (diatur dari titik tiga di layar menulis). Beranda tidak ikut.
- * [tint] "" = ikut Tampilan aplikasi, selain itu kunci warna kaca atau "#RRGGBB"; [see] -1 = ikut Tampilan aplikasi.
+ * Gaya kaca khusus layar menulis dan Mode baca (titik tiga › Gaya kaca layar menulis), terpisah dari Tampilan
+ * aplikasi. [tint] = warna badan semua kaca ("BENING" = kaca tanpa warna, kunci warna kaca, atau "#RRGGBB");
+ * [see] transparansi 0..100; [blur] dp 0..40; [shine] kilau tepi 0..100; [refract] pembiasan tepi 0..5.
  */
-data class EditorGlass(val tint: String = "", val see: Int = -1)
+data class EditorGlass(
+    val tint: String = "BENING",
+    val see: Int = 70,
+    val blur: Int = 24,
+    val shine: Int = 80,
+    val refract: Int = 2,
+)
 
 data class ThemeSettings(
     val accent: Accent = Accent.HANA,

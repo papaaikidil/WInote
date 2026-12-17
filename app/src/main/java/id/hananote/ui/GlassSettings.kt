@@ -112,7 +112,7 @@ internal fun GlassStyleDialog(repo: Repository, onDismiss: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text("Gaya kaca", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = ink)
-            Text("Atur bening, buram, dan kilau bilah serta panel.", style = MaterialTheme.typography.bodyMedium, color = soft)
+            Text("Atur bening, buram, dan kilau kaca di beranda. Layar menulis diatur sendiri lewat titik tiga di layar menulis.", style = MaterialTheme.typography.bodyMedium, color = soft)
             Spacer(Modifier.height(8.dp))
             GlassPreview(blur)
             Spacer(Modifier.height(10.dp))
@@ -130,7 +130,7 @@ internal fun GlassStyleDialog(repo: Repository, onDismiss: () -> Unit) {
             Text(
                 "Satu pengaturan untuk semua kaca: tombol, bilah, wadah tombol, menu samping, menu pilihan, jendela (mis. Tampilan), " +
                     "dan label judul. 0% = padat (paling mudah dibaca di atas foto), 70% = bawaan, 100% = paling bening. " +
-                    "Layar menulis memakai ini juga, kecuali bila diatur sendiri lewat titik tiga › Gaya kaca layar menulis.",
+                    "Untuk beranda; layar menulis punya pengaturan sendiri (titik tiga › Gaya kaca layar menulis).",
                 style = MaterialTheme.typography.bodySmall, color = soft,
             )
             GlassSlider("Kilau tepi", "${t.liquidShine}%", t.liquidShine.toFloat(), 0f..100f, 19, ink,

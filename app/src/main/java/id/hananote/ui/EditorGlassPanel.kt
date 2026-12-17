@@ -62,7 +62,6 @@ import kotlin.math.roundToInt
 @Composable
 internal fun EditorGlassPanel(repo: Repository, onClose: () -> Unit, modifier: Modifier = Modifier) {
     val eg by repo.editorGlass.collectAsState()
-    val theme by repo.theme.collectAsState()
     val colors by repo.textColors.collectAsState()
     // Bagian yang sedang membuka palet warna sendiri: "kaca", "warna_bilah_editor", atau "warna_aktif_editor".
     var pick by remember { mutableStateOf<String?>(null) }
@@ -92,18 +91,22 @@ internal fun EditorGlassPanel(repo: Repository, onClose: () -> Unit, modifier: M
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
-                "Hanya untuk layar menulis dan Mode baca. Beranda tetap memakai Tampilan aplikasi. \"Bawaan\" = ikut Tampilan aplikasi.",
+                "Khusus layar menulis dan Mode baca, terpisah dari Tampilan aplikasi di beranda.",
                 style = MaterialTheme.typography.bodySmall, color = soft,
             )
 
-            // ---- Warna kaca
+            // ---- Warna kaca (badan semua tombol dan bilah)
             val custom = eg.tint.startsWith("#")
             Text(
-                "Warna kaca · " + if (eg.tint.isEmpty()) "Bawaan (${liquidTintLabel(theme.liquidTint)})" else liquidTintLabel(eg.tint),
+                "Warna kaca · " + liquidTintLabel(eg.tint),
                 style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = ink,
             )
+            Text(
+                "Mewarnai semua tombol dan bilah kaca: tombol bulat, pil Sisipkan sampai AI, wadah tombol, pil halaman, " +
+                    "urungkan/ulangi, +, bilah kuas, bilah Mode baca, dan menu. Bening = kaca tanpa warna.",
+                style = MaterialTheme.typography.bodySmall, color = soft,
+            )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                TintSwatch("Bawaan", liquidTintColor(theme.liquidTint), eg.tint.isEmpty(), ink) { pick = null; set(eg.copy(tint = "")) }
                 LIQUID_TINTS.forEach { (k, label) ->
                     TintSwatch(label, liquidTintColor(k), eg.tint == k, ink) { pick = null; set(eg.copy(tint = k)) }
                 }
@@ -113,7 +116,7 @@ internal fun EditorGlassPanel(repo: Repository, onClose: () -> Unit, modifier: M
             }
             if (pick == "kaca") key("kaca") {
                 InlineColorPicker(
-                    initial = liquidTintColor(eg.tint.ifEmpty { theme.liquidTint }).toArgb(),
+                    initial = (if (eg.tint == "BENING") liquidTintColor("DAUN") else liquidTintColor(eg.tint)).toArgb(),
                     adjust = { readableTint(it) },
                     note = "Warna yang terlalu terang otomatis digelapkan sedikit supaya tulisan putih di atas kaca tetap terbaca.",
                     onCancel = { pick = null },
@@ -123,30 +126,24 @@ internal fun EditorGlassPanel(repo: Repository, onClose: () -> Unit, modifier: M
                 }
             }
 
-            // ---- Transparansi kaca
-            val see = if (eg.see < 0) theme.liquidSee else eg.see
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "Transparansi kaca", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
-                    color = ink, modifier = Modifier.weight(1f),
-                )
-                Text(
-                    (if (eg.see < 0) "Bawaan · " else "") + when { see <= 5 -> "$see% · padat"; see >= 95 -> "$see% · bening"; else -> "$see%" },
-                    style = MaterialTheme.typography.labelLarge, color = soft,
-                )
-            }
-            Slider(
-                value = see.toFloat(),
-                onValueChange = { v -> set(eg.copy(see = ((v / 5f).roundToInt() * 5).coerceIn(0, 100))) },
-                valueRange = 0f..100f,
-                modifier = Modifier.semantics { contentDescription = "Transparansi kaca layar menulis" },
+            // ---- Transparansi, blur, kilau, pembiasan
+            val see = eg.see
+            PanelSlider(
+                "Transparansi kaca", when { see <= 5 -> "$see% · padat"; see >= 95 -> "$see% · bening"; else -> "$see%" },
+                see.toFloat(), 0f..100f, ink, soft,
+            ) { v -> set(eg.copy(see = ((v / 5f).roundToInt() * 5).coerceIn(0, 100))) }
+            Text(
+                "0% = padat, 100% = paling bening. Untuk tombol, bilah, wadah tombol, bilah kuas, menu, dan jendela di layar menulis.",
+                style = MaterialTheme.typography.bodySmall, color = soft,
             )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "0% = padat, 100% = paling bening. Untuk tombol, bilah, wadah tombol, bilah kuas, menu, dan jendela di layar menulis.",
-                    style = MaterialTheme.typography.bodySmall, color = soft, modifier = Modifier.weight(1f),
-                )
-                if (eg.see >= 0) TextButton(onClick = { set(eg.copy(see = -1)) }) { Text("Bawaan") }
+            PanelSlider("Kekuatan blur", "${eg.blur} dp", eg.blur.toFloat(), 0f..40f, ink, soft) { v ->
+                set(eg.copy(blur = ((v / 2f).roundToInt() * 2).coerceIn(0, 40)))
+            }
+            PanelSlider("Kilau tepi", "${eg.shine}%", eg.shine.toFloat(), 0f..100f, ink, soft) { v ->
+                set(eg.copy(shine = ((v / 5f).roundToInt() * 5).coerceIn(0, 100)))
+            }
+            PanelSlider("Pembiasan tepi", "${eg.refract}", eg.refract.toFloat(), 0f..5f, ink, soft, steps = 4) { v ->
+                set(eg.copy(refract = v.roundToInt().coerceIn(0, 5)))
             }
 
             // ---- Warna tulisan dan tanda aktif
@@ -265,4 +262,26 @@ private fun InlineColorPicker(
             Button(onClick = { onApply(c) }) { Text("Pakai warna ini") }
         }
     }
+}
+
+/** Satu slider panel: judul dan nilainya di atas, slider di bawah. */
+@Composable
+private fun PanelSlider(
+    title: String,
+    value: String,
+    v: Float,
+    range: ClosedFloatingPointRange<Float>,
+    ink: Color,
+    soft: Color,
+    steps: Int = 0,
+    onChange: (Float) -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = ink, modifier = Modifier.weight(1f))
+        Text(value, style = MaterialTheme.typography.labelLarge, color = soft)
+    }
+    Slider(
+        value = v, onValueChange = onChange, valueRange = range, steps = steps,
+        modifier = Modifier.semantics { contentDescription = "$title layar menulis" },
+    )
 }

@@ -62,7 +62,15 @@ data class Glass(
     val see: Int = 70,
     /** Transparansi bilah dan wadah Liquid Glass (bilah kuas, wadah tombol, bilah atas, panel): 0..100, bawaan 70. */
     val seeBar: Int = 70,
+    /**
+     * Warna badan kaca (Gaya kaca layar menulis): bila diisi, semua kaca tanpa warna khusus (tombol, bilah, wadah)
+     * jadi kaca berwarna ini dengan tulisan putih. [Color.Unspecified] = kaca bening/susu biasa.
+     */
+    val body: Color = Color.Unspecified,
 ) {
+    /** Kaca gelap: tema gelap atau kaca berwarna (tulisan dan ikon di atasnya putih). */
+    val darkGlass: Boolean get() = dark || body != Color.Unspecified
+
     fun seeFor(button: Boolean): Int = if (button) see else seeBar
 
     /** Bening kaca (0..[MAX_CLEAR]) untuk transparansi [s]: menipiskan isi kaca susu, kaca bening, dan kaca berwarna. */
@@ -355,6 +363,8 @@ fun Modifier.liquid(
 ): Modifier {
     val g = LocalGlass.current
     if (!g.liquid) return this
+    // Kaca berwarna (Gaya kaca layar menulis): kaca tanpa warna atau isi khusus ikut warna badan kaca.
+    val tint = if (tint == Color.Unspecified && fill == Color.Unspecified && g.body != Color.Unspecified) g.body else tint
     val see = g.seeFor(button)
     val clr = g.clearOf(see)
     val back = LocalLiquidBackdrop.current
@@ -671,7 +681,7 @@ fun GlassSurface(
         return
     }
     // Kaca bening di atas latar gelap: tulisan dan ikon di dalamnya jadi putih (warna tema di-dalam-kan sementara).
-    GlassInk(dark = g.dark || probe.effective().dark) { ink ->
+    GlassInk(dark = g.darkGlass || probe.effective().dark) { ink ->
         Surface(m, shape, Color.Transparent, ink, 0.dp, 0.dp, null, content)
     }
 }
@@ -728,3 +738,16 @@ val LocalBarInk = staticCompositionLocalOf { BarInk() }
 
 /** Warna tema aplikasi yang asli (diisi HanaTheme), untuk mengembalikan warna tulisan di dalam kaca bersarang. */
 val LocalBaseScheme = staticCompositionLocalOf<androidx.compose.material3.ColorScheme?> { null }
+
+/**
+ * Warna tanda aktif (pil kelompok terbuka, tombol fitur menyala): pilihan pengguna; di kaca berwarna versi pucat warna
+ * kaca (bertulisan gelap) supaya beda dari kaca biasa; selain itu warna kaca atau warna utama.
+ */
+@Composable
+fun glassActiveColor(): Color {
+    val g = LocalGlass.current
+    val bar = LocalBarInk.current
+    if (bar.active != Color.Unspecified) return bar.active
+    if (g.body != Color.Unspecified) return lerp(g.body, Color.White, 0.8f)
+    return glassTint().let { if (it == Color.Unspecified) (LocalBaseScheme.current ?: MaterialTheme.colorScheme).primary else it }
+}
