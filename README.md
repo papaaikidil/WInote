@@ -2168,6 +2168,10 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 
 - **Isi gelembung bisa transparan**: penggeser "Isi terlihat" (0–100%) di panel ketebalan kuas Gelembung. Di 0% isinya bening dan hanya garis luarnya yang tampak; bagian dalam benar-benar berlubang, jadi kertas dan tulisan di bawahnya terlihat. Warna isi bisa dipilih tanpa mengubah tingkat keterlihatannya.
 
+## Perubahan 0.1.241
+
+- **Warna hutan bawaan tidak bocor lagi ke kaca.** Bila latar rak dipilih (foto, warna, gradasi), semua kaca di aplikasi (tombol, bilah, menu, jendela, label) memburamkan latar itu, juga jendela dan menu yang dibuka dari luar beranda. Selama latar buram sedang dibuat (sesaat setelah layar dibuka) atau bila gagal dibuat, kaca memakai warna polos dari latar itu sendiri, bukan hutan hijau. Hutan hanya dipakai bila memang dipilih (latar layar menulis "Hutan", atau beranda tanpa latar pilihan).
+
 ## Perubahan 0.1.240
 
 - **Satu slider "Transparansi kaca"** (Tampilan aplikasi › Atur gaya kaca…) menggantikan dua slider tombol dan bilah: mengatur semua kaca sekaligus, yaitu tombol, bilah, wadah tombol, menu samping, menu pilihan, jendela, dan label judul. 0% = padat, 70% = bawaan, 100% = paling bening.
