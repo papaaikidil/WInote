@@ -85,7 +85,7 @@ fun HanaApp(repo: Repository, openRequest: MutableStateFlow<String?> = MutableSt
         targetState = openNote,
         transitionSpec = {
             when {
-                initialState == null && targetState != null -> TouchSpot.origin().let { o -> zoomFrom[0] = o; zoomOpen(o) }
+                initialState == null && targetState != null -> TouchSpot.origin().let { o -> zoomFrom[0] = o; zoomOpen(o, wait = 100) }
                 initialState != null && targetState == null -> zoomClose(zoomFrom[0])
                 else -> noMotion()
             }

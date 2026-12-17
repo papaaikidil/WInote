@@ -9,7 +9,6 @@ import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -31,7 +30,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.unit.IntOffset
 
 /*
  * Gerak perpindahan layar WInote: dibuat pelan dan lembut (tidak terlalu cepat).
@@ -45,6 +43,17 @@ import androidx.compose.ui.unit.IntOffset
 /** Lengkung gerak yang mulai lembut dan berhenti sangat halus. */
 internal val EaseZoom = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
 private val EaseSlide = CubicBezierEasing(0.45f, 0f, 0.2f, 1f)
+
+/** Lengkung karet: melewati tujuan sedikit, memantul pelan, lalu diam (pantulan makin kecil). */
+private val EaseRubber = androidx.compose.animation.core.Easing { t ->
+    if (t >= 1f) 1f else 1f - kotlin.math.exp(-5.5f * t) * kotlin.math.cos(9.5f * t)
+}
+
+/**
+ * Jeda kecil sebelum gerak mulai: layar baru disusun dulu (bingkai pertamanya paling berat), jadi geraknya tidak
+ * melompat di awal.
+ */
+private const val START_MS = 60
 
 /** Lama zoom buka/tutup (ms). */
 private const val ZOOM_MS = 560
@@ -82,18 +91,18 @@ internal fun Modifier.trackTouch(): Modifier = pointerInput(Unit) {
 }
 
 /** Buka (buku atau catatan): layar baru membesar dari titik [o], layar lama sedikit membesar sambil memudar. */
-internal fun zoomOpen(o: TransformOrigin, from: Float = 0.45f): ContentTransform =
-    (scaleIn(tween(ZOOM_MS, easing = EaseZoom), initialScale = from, transformOrigin = o) +
-        fadeIn(tween(ZOOM_MS * 55 / 100, easing = LinearOutSlowInEasing))) togetherWith
-        (scaleOut(tween(ZOOM_MS, easing = EaseZoom), targetScale = 1.08f, transformOrigin = o) +
-            fadeOut(tween(ZOOM_MS * 70 / 100, easing = EaseZoom)))
+internal fun zoomOpen(o: TransformOrigin, from: Float = 0.45f, wait: Int = START_MS): ContentTransform =
+    (scaleIn(tween(ZOOM_MS, delayMillis = wait, easing = EaseZoom), initialScale = from, transformOrigin = o) +
+        fadeIn(tween(ZOOM_MS * 55 / 100, delayMillis = wait, easing = LinearOutSlowInEasing))) togetherWith
+        (scaleOut(tween(ZOOM_MS, delayMillis = wait, easing = EaseZoom), targetScale = 1.08f, transformOrigin = o) +
+            fadeOut(tween(ZOOM_MS * 70 / 100, delayMillis = wait, easing = EaseZoom)))
 
 /** Tutup catatan: layar catatan mengecil kembali ke titik [o] (di atas), daftar di bawahnya kembali ke ukuran biasa. */
-internal fun zoomClose(o: TransformOrigin, to: Float = 0.45f): ContentTransform =
-    ((scaleIn(tween(ZOOM_MS, easing = EaseZoom), initialScale = 1.08f, transformOrigin = o) +
-        fadeIn(tween(ZOOM_MS * 60 / 100, easing = LinearOutSlowInEasing))) togetherWith
-        (scaleOut(tween(ZOOM_MS, easing = EaseZoom), targetScale = to, transformOrigin = o) +
-            fadeOut(tween(ZOOM_MS * 45 / 100, delayMillis = ZOOM_MS * 30 / 100))))
+internal fun zoomClose(o: TransformOrigin, to: Float = 0.45f, wait: Int = START_MS): ContentTransform =
+    ((scaleIn(tween(ZOOM_MS, delayMillis = wait, easing = EaseZoom), initialScale = 1.08f, transformOrigin = o) +
+        fadeIn(tween(ZOOM_MS * 60 / 100, delayMillis = wait, easing = LinearOutSlowInEasing))) togetherWith
+        (scaleOut(tween(ZOOM_MS, delayMillis = wait, easing = EaseZoom), targetScale = to, transformOrigin = o) +
+            fadeOut(tween(ZOOM_MS * 45 / 100, delayMillis = wait + ZOOM_MS * 30 / 100))))
         .apply { targetContentZIndex = -1f }
 
 /**
@@ -101,8 +110,8 @@ internal fun zoomClose(o: TransformOrigin, to: Float = 0.45f): ContentTransform 
  * dengan pegas lembut; tarikan karetnya dibuat oleh [rubberStretch].
  */
 internal fun slideBack(): ContentTransform =
-    (slideInHorizontally(spring(dampingRatio = 0.72f, stiffness = 150f, visibilityThreshold = IntOffset.VisibilityThreshold)) { -it / 6 })
-        .togetherWith(slideOutHorizontally(tween(SLIDE_MS, easing = EaseSlide)) { it })
+    (slideInHorizontally(tween(SLIDE_MS + 220, delayMillis = START_MS, easing = EaseRubber)) { -it / 6 })
+        .togetherWith(slideOutHorizontally(tween(SLIDE_MS, delayMillis = START_MS, easing = EaseSlide)) { it })
         .apply { targetContentZIndex = -1f }
 
 /** Tanpa gerak (misalnya pindah dari satu catatan ke catatan lain). */
@@ -117,7 +126,7 @@ internal fun noMotion(): ContentTransform =
 @Composable
 internal fun AnimatedContentScope.rubberStretch(on: Boolean): Modifier {
     val p by transition.animateFloat(
-        transitionSpec = { if (on) spring(dampingRatio = 0.42f, stiffness = 170f) else snap() },
+        transitionSpec = { if (on) tween(SLIDE_MS + 320, delayMillis = START_MS, easing = EaseRubber) else snap() },
         label = "karet",
     ) { st -> if (st == EnterExitState.PreEnter) 0f else 1f }
     if (!on) return Modifier
