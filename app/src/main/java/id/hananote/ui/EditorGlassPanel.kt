@@ -81,7 +81,7 @@ internal fun EditorGlassPanel(repo: Repository, onClose: () -> Unit, modifier: M
                 "Gaya kaca layar menulis", style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold, color = ink, modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = onClose) { Text("Selesai") }
+            TextButton(onClick = onClose) { Text("Selesai", color = ink, fontWeight = FontWeight.SemiBold) }
         }
         Column(
             Modifier

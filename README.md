@@ -2168,6 +2168,14 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 
 - **Isi gelembung bisa transparan**: penggeser "Isi terlihat" (0–100%) di panel ketebalan kuas Gelembung. Di 0% isinya bening dan hanya garis luarnya yang tampak; bagian dalam benar-benar berlubang, jadi kertas dan tulisan di bawahnya terlihat. Warna isi bisa dipilih tanpa mengubah tingkat keterlihatannya.
 
+## Perubahan 0.1.244
+
+- **Gaya kaca layar menulis kini berdiri sendiri**, terpisah dari Tampilan aplikasi di beranda (nilai awalnya disalin sekali dari pengaturan yang sekarang, lalu terpisah):
+  - **Warna kaca** mewarnai **semua** tombol dan bilah kaca di layar menulis (tombol bulat, pil Sisipkan sampai AI, wadah tombol, pil halaman, urungkan/ulangi, +, bilah kuas, bilah Mode baca, menu) dengan tulisan putih. "Bening" = kaca tanpa warna seperti sebelumnya.
+  - **Transparansi kaca, Kekuatan blur, Kilau tepi, Pembiasan tepi** khusus layar menulis.
+  - Di kaca berwarna, pil kelompok yang terbuka dan tombol fitur yang menyala memakai versi pucat warna kaca (tulisan gelap) supaya tetap beda; bisa diganti lewat "Tanda tombol aktif".
+  - Pilihan "Bawaan" (ikut beranda) dihapus.
+
 ## Perubahan 0.1.243
 
 - **Gaya kaca layar menulis** (titik tiga di kanan atas layar menulis, Liquid Glass): panel di bawah layar untuk mengatur kaca khusus layar menulis dan Mode baca, sementara bilah dan tombol di atasnya langsung terlihat berubah:
