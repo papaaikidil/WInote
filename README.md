@@ -2168,6 +2168,14 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 
 - **Isi gelembung bisa transparan**: penggeser "Isi terlihat" (0–100%) di panel ketebalan kuas Gelembung. Di 0% isinya bening dan hanya garis luarnya yang tampak; bagian dalam benar-benar berlubang, jadi kertas dan tulisan di bawahnya terlihat. Warna isi bisa dipilih tanpa mengubah tingkat keterlihatannya.
 
+## Perubahan 0.1.245
+
+**Tiap tingkat punya Tampilan sendiri, masing-masing satu pintu** (tidak saling memengaruhi):
+- **Beranda** (Lainnya / menu samping) › **Tampilan beranda**: latar rak, foto kepala (ganti, atur posisi, bawaan), ubah sapaan, gaya tulisan beranda (dengan label judul buku), gaya kaca beranda; lalu bagian **Seluruh aplikasi**: warna utama, mode terang/gelap, gaya tampilan, ukuran tulisan, dan lainnya. Item terpisah lama (Ganti latar beranda, Atur posisi foto, Latar beranda bawaan, Ubah sapaan, Gaya tulisan) digabung ke sini.
+- **Daftar catatan** (titik tiga di dalam buku) › **Tampilan daftar catatan** (panel di bawah layar): latar isi buku, foto kepala buku, gaya tulisan di dalam buku, label judul catatan, dan **gaya kaca daftar catatan sendiri** (warna badan kaca, transparansi, blur, kilau, pembiasan) untuk semua buku. Gaya tulisan di dalam buku tidak ada lagi di beranda.
+- **Layar menulis** (titik tiga) › **Tampilan layar menulis**: latar layar menulis, bentuk kertas (sudut, ring, pita, bening), gaya kaca, tulisan & ikon bilah, tanda tombol aktif. Latar layar menulis tidak ada lagi di Tampilan beranda; bentuk kertas pindah dari Pengaturan kertas (yang kini hanya pola, ukuran, arah, dan warna kertas).
+- Di setiap menu dan panel tidak ada dua ikon yang sama.
+
 ## Perubahan 0.1.244
 
 - **Gaya kaca layar menulis kini berdiri sendiri**, terpisah dari Tampilan aplikasi di beranda (nilai awalnya disalin sekali dari pengaturan yang sekarang, lalu terpisah):

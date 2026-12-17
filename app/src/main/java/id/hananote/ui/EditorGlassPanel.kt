@@ -1,6 +1,13 @@
 package id.hananote.ui
 
 import androidx.compose.foundation.background
+import id.hananote.ui.theme.LocalGlass
+import androidx.compose.material.icons.filled.FormatColorText
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Crop
+import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.filled.Wallpaper
+import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -54,19 +61,141 @@ import id.hananote.ui.theme.readableTint
 import kotlin.math.roundToInt
 
 /**
- * Panel "Gaya kaca layar menulis" (titik tiga di layar menulis): warna dan transparansi kaca, warna tulisan dan ikon
- * bilah, dan tanda tombol aktif. Hanya untuk layar menulis dan Mode baca; beranda tetap memakai Tampilan aplikasi.
- * Panel ada di bawah layar sehingga bilah dan tombol di atasnya langsung terlihat berubah.
+ * Panel "Tampilan layar menulis" (titik tiga di layar menulis): semua tampilan layar menulis di satu tempat, yaitu
+ * latar layar menulis, bentuk kertas, gaya kaca, warna tulisan dan ikon bilah, dan tanda tombol aktif.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun EditorGlassPanel(repo: Repository, onClose: () -> Unit, modifier: Modifier = Modifier) {
+internal fun EditorLookPanel(repo: Repository, onClose: () -> Unit, modifier: Modifier = Modifier) {
     val eg by repo.editorGlass.collectAsState()
     val colors by repo.textColors.collectAsState()
-    // Bagian yang sedang membuka palet warna sendiri: "kaca", "warna_bilah_editor", atau "warna_aktif_editor".
-    var pick by remember { mutableStateOf<String?>(null) }
-    fun set(g: EditorGlass) = repo.setEditorGlass(g)
+    val lq = LocalGlass.current.liquid
+    var writePicker by remember { mutableStateOf(false) }
+    if (writePicker) {
+        val cur by repo.writeBackdrop.collectAsState()
+        BackdropPickerDialog(repo, "Latar layar menulis", cur, inheritLabel = null, onDismiss = { writePicker = false }, forest = true) { spec ->
+            val old = cur
+            repo.setWriteBackdrop(spec)
+            id.hananote.data.Backdrop.imageOf(old).takeIf { it.isNotBlank() && it != id.hananote.data.Backdrop.imageOf(spec) }
+                ?.let { repo.dropUnusedCover(it) }
+            writePicker = false
+        }
+    }
+    LevelPanel("Tampilan layar menulis", onClose, modifier) { pick, setPick, ink, soft ->
+        Text(
+            "Khusus layar menulis dan Mode baca, terpisah dari beranda dan daftar catatan.",
+            style = MaterialTheme.typography.bodySmall, color = soft,
+        )
+        PanelHeading("Latar layar menulis", ink)
+        PanelButton(Icons.Filled.Wallpaper, "Ganti latar layar menulis…") { writePicker = true }
+        PaperShapeOptions(repo, onWriteBackdrop = null)
+        if (lq) {
+            GlassSection(
+                eg, { repo.setEditorGlass(it) }, pick, setPick, ink, soft,
+                what = "tombol bulat, pil Sisipkan sampai AI, wadah tombol, pil halaman, urungkan/ulangi, +, bilah kuas, bilah Mode baca, dan menu",
+            )
+            ColorChoice(
+                "Tulisan & ikon bilah",
+                "Judul catatan, nomor halaman, ikon tombol, dan tulisan di bilah. \"A\" = otomatis (putih di kaca gelap, gelap di kaca terang).",
+                colors["warna_bilah_editor"] ?: 0, ink, soft,
+                picking = pick == "warna_bilah_editor",
+                onTogglePick = { setPick(if (pick == "warna_bilah_editor") null else "warna_bilah_editor") },
+            ) { setPick(null); repo.setTextColor("warna_bilah_editor", it) }
+            ColorChoice(
+                "Tanda tombol aktif",
+                "Latar tombol fitur yang menyala, ikon Mode baca atau Cari yang aktif, tombol \"Sunting\", dan lencana. \"A\" = otomatis.",
+                colors["warna_aktif_editor"] ?: 0, ink, soft,
+                picking = pick == "warna_aktif_editor",
+                onTogglePick = { setPick(if (pick == "warna_aktif_editor") null else "warna_aktif_editor") },
+            ) { setPick(null); repo.setTextColor("warna_aktif_editor", it) }
+        }
+    }
+}
 
+/**
+ * Panel "Tampilan daftar catatan" (titik tiga di dalam buku): latar isi buku, foto kepala buku, gaya tulisan di dalam
+ * buku, label judul catatan, dan gaya kaca daftar catatan (untuk semua buku).
+ */
+@Composable
+internal fun BookLookPanel(
+    repo: Repository,
+    onClose: () -> Unit,
+    onBackdrop: () -> Unit,
+    onPickHead: () -> Unit,
+    onAdjustHead: (() -> Unit)?,
+    onResetHead: (() -> Unit)?,
+    onEditText: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val bg by repo.bookGlass.collectAsState()
+    val labels by repo.bookLabels.collectAsState()
+    val lq = LocalGlass.current.liquid
+    LevelPanel("Tampilan daftar catatan", onClose, modifier) { pick, setPick, ink, soft ->
+        Text(
+            "Untuk daftar catatan di dalam buku, terpisah dari beranda dan layar menulis. Latar dan foto kepala milik buku ini; " +
+                "tulisan dan kaca berlaku untuk semua buku.",
+            style = MaterialTheme.typography.bodySmall, color = soft,
+        )
+        PanelHeading("Latar isi buku", ink)
+        PanelButton(Icons.Filled.Wallpaper, "Ganti latar isi buku…", onBackdrop)
+        PanelHeading("Foto kepala buku", ink)
+        PanelButton(Icons.Filled.AddPhotoAlternate, "Ganti foto kepala…", onPickHead)
+        onAdjustHead?.let { PanelButton(Icons.Filled.Crop, "Atur posisi foto kepala", it) }
+        onResetHead?.let { PanelButton(Icons.Filled.Restore, "Foto kepala bawaan", it) }
+        PanelHeading("Tulisan", ink)
+        PanelButton(Icons.Filled.FormatColorText, "Gaya tulisan daftar catatan (warna, huruf, ukuran)…", onEditText)
+        if (lq) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(onClickLabel = "Label judul berlatar kaca") { repo.setBookLabels(!labels) }
+                    .padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Label judul berlatar kaca", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = ink)
+                    Text(
+                        "Judul dan tanggal di bawah sampul catatan diberi label kaca supaya terbaca di atas foto latar.",
+                        style = MaterialTheme.typography.bodySmall, color = soft,
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                androidx.compose.material3.Switch(checked = labels, onCheckedChange = { repo.setBookLabels(it) })
+            }
+            GlassSection(
+                bg, { repo.setBookGlass(it) }, pick, setPick, ink, soft,
+                what = "tombol bulat di atas, label jumlah catatan, label judul catatan, menu, dan jendela",
+            )
+        }
+    }
+}
+
+@Composable
+private fun PanelHeading(text: String, ink: Color) {
+    Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = ink, modifier = Modifier.padding(top = 4.dp))
+}
+
+@Composable
+private fun PanelButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+    androidx.compose.material3.OutlinedButton(onClick = onClick) {
+        androidx.compose.material3.Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+        Text("  $label")
+    }
+}
+
+/**
+ * Kerangka panel tampilan satu tingkat (layar menulis atau daftar catatan), di bawah layar supaya tombol dan bilah
+ * di atasnya langsung terlihat berubah. Judul dan "Selesai" tetap di atas walau isinya digulir.
+ */
+@Composable
+private fun LevelPanel(
+    title: String,
+    onClose: () -> Unit,
+    modifier: Modifier,
+    content: @Composable (pick: String?, setPick: (String?) -> Unit, ink: Color, soft: Color) -> Unit,
+) {
+    // Bagian yang sedang membuka palet warna sendiri ("kaca" atau kunci warna).
+    var pick by remember { mutableStateOf<String?>(null) }
     GlassSurface(
         modifier.fillMaxWidth().navigationBarsPadding().padding(10.dp),
         shape = RoundedCornerShape(28.dp),
@@ -75,94 +204,71 @@ internal fun EditorGlassPanel(repo: Repository, onClose: () -> Unit, modifier: M
         val ink = MaterialTheme.colorScheme.onSurface
         val soft = MaterialTheme.colorScheme.onSurfaceVariant
         Column {
-        // Judul dan "Selesai" tetap di atas walau isi panel digulir.
-        Row(Modifier.padding(start = 18.dp, end = 10.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "Gaya kaca layar menulis", style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold, color = ink, modifier = Modifier.weight(1f),
-            )
-            TextButton(onClick = onClose) { Text("Selesai", color = ink, fontWeight = FontWeight.SemiBold) }
+            Row(Modifier.padding(start = 18.dp, end = 10.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = ink, modifier = Modifier.weight(1f))
+                TextButton(onClick = onClose) { Text("Selesai", color = ink, fontWeight = FontWeight.SemiBold) }
+            }
+            Column(
+                Modifier
+                    .heightIn(max = 440.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 18.dp, end = 18.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                content(pick, { pick = it }, ink, soft)
+            }
         }
-        Column(
-            Modifier
-                .heightIn(max = 420.dp)
-                .verticalScroll(rememberScrollState())
-                .padding(start = 18.dp, end = 18.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(
-                "Khusus layar menulis dan Mode baca, terpisah dari Tampilan aplikasi di beranda.",
-                style = MaterialTheme.typography.bodySmall, color = soft,
-            )
+    }
+}
 
-            // ---- Warna kaca (badan semua tombol dan bilah)
-            val custom = eg.tint.startsWith("#")
-            Text(
-                "Warna kaca · " + liquidTintLabel(eg.tint),
-                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = ink,
-            )
-            Text(
-                "Mewarnai semua tombol dan bilah kaca: tombol bulat, pil Sisipkan sampai AI, wadah tombol, pil halaman, " +
-                    "urungkan/ulangi, +, bilah kuas, bilah Mode baca, dan menu. Bening = kaca tanpa warna.",
-                style = MaterialTheme.typography.bodySmall, color = soft,
-            )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                LIQUID_TINTS.forEach { (k, label) ->
-                    TintSwatch(label, liquidTintColor(k), eg.tint == k, ink) { pick = null; set(eg.copy(tint = k)) }
-                }
-                TintSwatch(if (custom) "Sendiri" else "Pilih…", if (custom) liquidTintColor(eg.tint) else null, custom, ink) {
-                    pick = if (pick == "kaca") null else "kaca"
-                }
-            }
-            if (pick == "kaca") key("kaca") {
-                InlineColorPicker(
-                    initial = (if (eg.tint == "BENING") liquidTintColor("DAUN") else liquidTintColor(eg.tint)).toArgb(),
-                    adjust = { readableTint(it) },
-                    note = "Warna yang terlalu terang otomatis digelapkan sedikit supaya tulisan putih di atas kaca tetap terbaca.",
-                    onCancel = { pick = null },
-                ) { argb ->
-                    pick = null
-                    set(eg.copy(tint = "#" + Integer.toHexString(argb and 0xFFFFFF).padStart(6, '0').uppercase()))
-                }
-            }
-
-            // ---- Transparansi, blur, kilau, pembiasan
-            val see = eg.see
-            PanelSlider(
-                "Transparansi kaca", when { see <= 5 -> "$see% · padat"; see >= 95 -> "$see% · bening"; else -> "$see%" },
-                see.toFloat(), 0f..100f, ink, soft,
-            ) { v -> set(eg.copy(see = ((v / 5f).roundToInt() * 5).coerceIn(0, 100))) }
-            Text(
-                "0% = padat, 100% = paling bening. Untuk tombol, bilah, wadah tombol, bilah kuas, menu, dan jendela di layar menulis.",
-                style = MaterialTheme.typography.bodySmall, color = soft,
-            )
-            PanelSlider("Kekuatan blur", "${eg.blur} dp", eg.blur.toFloat(), 0f..40f, ink, soft) { v ->
-                set(eg.copy(blur = ((v / 2f).roundToInt() * 2).coerceIn(0, 40)))
-            }
-            PanelSlider("Kilau tepi", "${eg.shine}%", eg.shine.toFloat(), 0f..100f, ink, soft) { v ->
-                set(eg.copy(shine = ((v / 5f).roundToInt() * 5).coerceIn(0, 100)))
-            }
-            PanelSlider("Pembiasan tepi", "${eg.refract}", eg.refract.toFloat(), 0f..5f, ink, soft, steps = 4) { v ->
-                set(eg.copy(refract = v.roundToInt().coerceIn(0, 5)))
-            }
-
-            // ---- Warna tulisan dan tanda aktif
-            ColorChoice(
-                "Tulisan & ikon bilah",
-                "Judul catatan, nomor halaman, ikon tombol, dan tulisan di bilah. \"A\" = otomatis (putih di kaca gelap, gelap di kaca terang).",
-                colors["warna_bilah_editor"] ?: 0, ink, soft,
-                picking = pick == "warna_bilah_editor",
-                onTogglePick = { pick = if (pick == "warna_bilah_editor") null else "warna_bilah_editor" },
-            ) { pick = null; repo.setTextColor("warna_bilah_editor", it) }
-            ColorChoice(
-                "Tanda tombol aktif",
-                "Latar tombol fitur yang menyala, ikon Mode baca atau Cari yang aktif, tombol \"Sunting\", dan lencana. \"A\" = otomatis.",
-                colors["warna_aktif_editor"] ?: 0, ink, soft,
-                picking = pick == "warna_aktif_editor",
-                onTogglePick = { pick = if (pick == "warna_aktif_editor") null else "warna_aktif_editor" },
-            ) { pick = null; repo.setTextColor("warna_aktif_editor", it) }
+/** Gaya kaca satu tingkat: warna badan kaca, transparansi, blur, kilau, dan pembiasan. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun GlassSection(
+    g: EditorGlass,
+    set: (EditorGlass) -> Unit,
+    pick: String?,
+    setPick: (String?) -> Unit,
+    ink: Color,
+    soft: Color,
+    what: String,
+) {
+    val custom = g.tint.startsWith("#")
+    PanelHeading("Warna kaca · " + liquidTintLabel(g.tint), ink)
+    Text("Mewarnai semua kaca: $what. Bening = kaca tanpa warna.", style = MaterialTheme.typography.bodySmall, color = soft)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        LIQUID_TINTS.forEach { (k, label) ->
+            TintSwatch(label, liquidTintColor(k), g.tint == k, ink) { setPick(null); set(g.copy(tint = k)) }
         }
+        TintSwatch(if (custom) "Sendiri" else "Pilih…", if (custom) liquidTintColor(g.tint) else null, custom, ink) {
+            setPick(if (pick == "kaca") null else "kaca")
         }
+    }
+    if (pick == "kaca") key("kaca") {
+        InlineColorPicker(
+            initial = (if (g.tint == "BENING") liquidTintColor("DAUN") else liquidTintColor(g.tint)).toArgb(),
+            adjust = { readableTint(it) },
+            note = "Warna yang terlalu terang otomatis digelapkan sedikit supaya tulisan putih di atas kaca tetap terbaca.",
+            onCancel = { setPick(null) },
+        ) { argb ->
+            setPick(null)
+            set(g.copy(tint = "#" + Integer.toHexString(argb and 0xFFFFFF).padStart(6, '0').uppercase()))
+        }
+    }
+    val see = g.see
+    PanelSlider(
+        "Transparansi kaca", when { see <= 5 -> "$see% · padat"; see >= 95 -> "$see% · bening"; else -> "$see%" },
+        see.toFloat(), 0f..100f, ink, soft,
+    ) { v -> set(g.copy(see = ((v / 5f).roundToInt() * 5).coerceIn(0, 100))) }
+    Text("0% = padat, 100% = paling bening.", style = MaterialTheme.typography.bodySmall, color = soft)
+    PanelSlider("Kekuatan blur", "${g.blur} dp", g.blur.toFloat(), 0f..40f, ink, soft) { v ->
+        set(g.copy(blur = ((v / 2f).roundToInt() * 2).coerceIn(0, 40)))
+    }
+    PanelSlider("Kilau tepi", "${g.shine}%", g.shine.toFloat(), 0f..100f, ink, soft) { v ->
+        set(g.copy(shine = ((v / 5f).roundToInt() * 5).coerceIn(0, 100)))
+    }
+    PanelSlider("Pembiasan tepi", "${g.refract}", g.refract.toFloat(), 0f..5f, ink, soft, steps = 4) { v ->
+        set(g.copy(refract = v.roundToInt().coerceIn(0, 5)))
     }
 }
 

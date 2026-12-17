@@ -534,6 +534,7 @@ class Repository private constructor(context: Context) {
         "theme_liquid", "theme_liquid_blur", "theme_liquid_shine", "theme_liquid_tint", "theme_liquid_refract", "theme_liquid_see", "theme_liquid_see_bar",
         "theme_text_scale", "theme_reduce_clear", "tray_compact", "label_kaca",
         "editor_kaca_warna", "editor_kaca_see", "editor_kaca_blur", "editor_kaca_kilau", "editor_kaca_bias",
+        "buku_kaca_warna", "buku_kaca_see", "buku_kaca_blur", "buku_kaca_kilau", "buku_kaca_bias", "label_kaca_buku",
         "kertas_sudut", "kertas_ring", "kertas_pita", "kertas_bening",
         "paper_tpl", "paper_size", "paper_land", "paper_color", "paper_custom_w", "paper_custom_h",
         "latar_rak", "latar_tulis", "kepala_beranda", "kepala_potong", "sapaan", "sapaan_bawah", "rak_daftar", STICKER_THEMES,
@@ -551,9 +552,12 @@ class Repository private constructor(context: Context) {
         textColors.value = loadTextColors()
     }
 
-    fun resetTextColors() {
+    /** Kembalikan gaya tulisan [keys] (kunci warna; huruf dan ukurannya ikut), atau semuanya bila null. */
+    fun resetTextColors(keys: Collection<String>? = null) {
         val e = prefs.edit()
-        for (k in TEXT_COLOR_KEYS + TEXT_FONT_KEYS + TEXT_SIZE_KEYS) e.remove(k)
+        val all = if (keys == null) TEXT_COLOR_KEYS + TEXT_FONT_KEYS + TEXT_SIZE_KEYS
+            else keys.flatMap { listOf(it, fontKeyFor(it), sizeKeyFor(it)) }.filter { it.isNotEmpty() }
+        for (k in all) e.remove(k)
         e.apply()
         textColors.value = loadTextColors()
         textFonts.value = loadTextFonts()
@@ -591,30 +595,57 @@ class Repository private constructor(context: Context) {
     /** Gaya kaca khusus layar menulis dan Mode baca (titik tiga di layar menulis). */
     val editorGlass = MutableStateFlow(loadEditorGlass())
 
-    /** Nilai yang belum pernah diatur diambil sekali dari Tampilan aplikasi (warna: Bening, seperti sebelumnya). */
-    private fun loadEditorGlass(): EditorGlass {
+    private fun loadEditorGlass(): EditorGlass = loadLevelGlass("editor_kaca")
+
+    /**
+     * Gaya kaca satu tingkat (layar menulis "editor_kaca", daftar catatan "buku_kaca"). Nilai yang belum pernah diatur
+     * diambil sekali dari Tampilan aplikasi (warna: Bening, seperti sebelumnya).
+     */
+    private fun loadLevelGlass(p: String): EditorGlass {
         val t = _theme.value
         fun int(k: String, dflt: Int, range: IntRange) = prefs.getInt(k, -1).let { if (it < 0) dflt else it }.coerceIn(range)
         return EditorGlass(
-            tint = prefs.getString("editor_kaca_warna", "").orEmpty().ifEmpty { "BENING" },
-            see = int("editor_kaca_see", t.liquidSee, 0..100),
-            blur = int("editor_kaca_blur", t.liquidBlur, 0..40),
-            shine = int("editor_kaca_kilau", t.liquidShine, 0..100),
-            refract = int("editor_kaca_bias", t.liquidRefract, 0..5),
+            tint = prefs.getString("${p}_warna", "").orEmpty().ifEmpty { "BENING" },
+            see = int("${p}_see", t.liquidSee, 0..100),
+            blur = int("${p}_blur", t.liquidBlur, 0..40),
+            shine = int("${p}_kilau", t.liquidShine, 0..100),
+            refract = int("${p}_bias", t.liquidRefract, 0..5),
         )
     }
 
-    fun setEditorGlass(g: EditorGlass) {
+    private fun saveLevelGlass(p: String, g: EditorGlass) {
         prefs.edit()
-            .putString("editor_kaca_warna", g.tint).putInt("editor_kaca_see", g.see).putInt("editor_kaca_blur", g.blur)
-            .putInt("editor_kaca_kilau", g.shine).putInt("editor_kaca_bias", g.refract)
+            .putString("${p}_warna", g.tint).putInt("${p}_see", g.see).putInt("${p}_blur", g.blur)
+            .putInt("${p}_kilau", g.shine).putInt("${p}_bias", g.refract)
             .apply()
+    }
+
+    fun setEditorGlass(g: EditorGlass) {
+        saveLevelGlass("editor_kaca", g)
         editorGlass.value = g
     }
 
+    /** Gaya kaca daftar catatan (titik tiga di dalam buku), untuk semua buku. */
+    val bookGlass = MutableStateFlow(loadLevelGlass("buku_kaca"))
+
+    fun setBookGlass(g: EditorGlass) {
+        saveLevelGlass("buku_kaca", g)
+        bookGlass.value = g
+    }
+
+    /** Label kaca di bawah sampul catatan di dalam buku (terpisah dari label buku di beranda). */
+    val bookLabels = MutableStateFlow(prefs.getBoolean("label_kaca_buku", prefs.getBoolean("label_kaca", true)))
+
+    fun setBookLabels(on: Boolean) {
+        prefs.edit().putBoolean("label_kaca_buku", on).apply()
+        bookLabels.value = on
+    }
+
     init {
-        // Sekali saja: layar menulis mendapat salinan gaya kaca sendiri, lalu terpisah dari Tampilan aplikasi.
+        // Sekali saja: layar menulis dan daftar catatan mendapat salinan gaya kaca sendiri, lalu terpisah dari beranda.
         if (!prefs.contains("editor_kaca_blur")) runCatching { setEditorGlass(editorGlass.value) }
+        if (!prefs.contains("buku_kaca_blur")) runCatching { setBookGlass(bookGlass.value) }
+        if (!prefs.contains("label_kaca_buku")) runCatching { setBookLabels(bookLabels.value) }
     }
 
     /** Liquid Glass: judul dan keterangan di bawah sampul buku dan catatan diberi label kaca (terbaca di atas foto latar). */
@@ -764,6 +795,8 @@ class Repository private constructor(context: Context) {
         writeBackdrop.value = prefs.getString("latar_tulis", "").orEmpty()
         tileLabels.value = prefs.getBoolean("label_kaca", true)
         editorGlass.value = loadEditorGlass()
+        bookGlass.value = loadLevelGlass("buku_kaca")
+        bookLabels.value = prefs.getBoolean("label_kaca_buku", prefs.getBoolean("label_kaca", true))
         _stickerThemes.value = loadStickerThemes()
         designVersion.value = designVersion.value + 1
     }

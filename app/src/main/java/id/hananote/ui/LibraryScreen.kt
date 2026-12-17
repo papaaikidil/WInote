@@ -186,6 +186,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.Opacity
 import androidx.compose.ui.text.font.FontFamily
 import id.hananote.data.CrashLog
 import id.hananote.data.Accent
@@ -647,8 +650,19 @@ fun LibraryScreen(
     // Liquid Glass: kaca (menu samping, label judul, menu) memburamkan latar yang benar-benar tampil (foto, warna,
     // atau gradasi rak/buku), bukan hutan bawaan, supaya warnanya tidak kehijauan di atas foto.
     // Latar rak sudah disediakan untuk seluruh aplikasi (MainActivity); di sini hanya latar milik buku.
+    // Di dalam buku: gaya kaca daftar catatan sendiri (titik tiga › Gaya kaca daftar catatan), terpisah dari beranda.
+    val bookG by repo.bookGlass.collectAsState()
+    val gHome = LocalGlass.current
+    val gLevel = if (current == null || !gHome.liquid) gHome else gHome.copy(
+        tint = bookG.tint, see = bookG.see, seeBar = bookG.see,
+        clear = bookG.see * id.hananote.ui.theme.Glass.MAX_CLEAR / 100,
+        blur = bookG.blur, shine = bookG.shine / 100f, refract = bookG.refract,
+        body = if (bookG.tint == "BENING") Color.Unspecified else id.hananote.ui.theme.liquidTintColor(bookG.tint),
+    )
+    CompositionLocalProvider(LocalGlass provides gLevel) {
     var libSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
-    val libGlass = rememberLibraryGlass(repo, if (bg != shelfBg) bg else "", libSize)
+    // Di dalam buku latar buram dibuat sendiri (blur daftar catatan); di beranda memakai latar rak seluruh aplikasi.
+    val libGlass = rememberLibraryGlass(repo, if (current != null || bg != shelfBg) bg else "", libSize)
     Box(Modifier.fillMaxSize().onSizeChanged { libSize = it }) {
         if (custom) BackdropLayer(repo, bg, Modifier.matchParentSize())
         val scheme = MaterialTheme.colorScheme
@@ -674,6 +688,7 @@ fun LibraryScreen(
         if (dialog == null && CrashLog.unseen(context).isNotEmpty()) dialog = LibDialog.Crash(fresh = true)
     }
     LibraryDialogs(repo, dialog, shelf, onDismiss = { dialog = null }, actions = actions)
+    }
 }
 
 // ================= rak: kisi sampul buku =================
@@ -845,18 +860,32 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
     val greetColor = textColorMap["sapaan_warna"] ?: 0
     var editGreet by remember { mutableStateOf(false) }
     var editTextColors by remember { mutableStateOf(false) }
+    var homeLook by remember { mutableStateOf(false) }
     val addTextFont = rememberAddTextFont(repo)
     if (editTextColors) {
         val fm by repo.textFonts.collectAsState()
         val fl by repo.fonts.collectAsState()
         val zm by repo.textSizes.collectAsState()
+        // Beranda: hanya tulisan beranda (dan menu samping tablet); daftar catatan punya Gaya tulisan sendiri.
         TextColorsDialog(
             textColorMap, fm, fl, zm, onSize = { k, z -> repo.setTextSize(k, z) },
             onChange = { k, c -> repo.setTextColor(k, c) }, onFont = { k, f -> repo.setTextFont(k, f) }, onAddFont = addTextFont,
-            onReset = { repo.resetTextColors() }, onDismiss = { editTextColors = false },
+            onReset = { repo.resetTextColors(textRowKeys(HOME_TEXT_GROUPS)) }, onDismiss = { editTextColors = false },
             labelGlass = repo.tileLabels.collectAsState().value, onLabelGlass = { repo.setTileLabels(it) },
+            groups = HOME_TEXT_GROUPS,
+            labelHelp = "Nama buku dan jumlah catatan di bawah sampul buku di beranda diberi label kaca supaya terbaca di atas foto latar.",
         )
     }
+    if (homeLook) ThemeDialog(
+        repo, onDismiss = { homeLook = false },
+        home = HomeLook(
+            pickHead = { pickHeadPhoto() },
+            adjustHead = if (headName.isNotEmpty()) ({ adjustHead() }) else null,
+            resetHead = if (headName.isNotEmpty()) ({ resetHead() }) else null,
+            editGreet = { editGreet = true },
+            editText = { editTextColors = true },
+        ),
+    )
     if (editGreet) GreetingDialog(greetText, subText, greetColor, onDismiss = { editGreet = false }) { g, sub, col ->
         greetText = g
         subText = sub
@@ -898,35 +927,11 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
             leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
             onClick = { dismiss(); actions.show(LibDialog.Trash) },
         )
+        // Semua tampilan beranda di satu pintu (latar, foto kepala, sapaan, tulisan, kaca, dan seluruh aplikasi).
         DropdownMenuItem(
-            text = { Text("Tampilan aplikasi") },
+            text = { Text("Tampilan beranda") },
             leadingIcon = { Icon(Icons.Filled.Palette, contentDescription = null) },
-            onClick = { dismiss(); actions.show(LibDialog.Theme) },
-        )
-        DropdownMenuItem(
-            text = { Text("Ganti latar beranda") },
-            leadingIcon = { Icon(Icons.Filled.Wallpaper, contentDescription = null) },
-            onClick = { dismiss(); pickHeadPhoto() },
-        )
-        if (headName.isNotEmpty()) DropdownMenuItem(
-            text = { Text("Atur posisi foto") },
-            leadingIcon = { Icon(Icons.Filled.Crop, contentDescription = null) },
-            onClick = { dismiss(); adjustHead() },
-        )
-        if (headName.isNotEmpty()) DropdownMenuItem(
-            text = { Text("Latar beranda bawaan") },
-            leadingIcon = { Icon(Icons.Filled.Restore, contentDescription = null) },
-            onClick = { dismiss(); resetHead() },
-        )
-        DropdownMenuItem(
-            text = { Text("Ubah sapaan") },
-            leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
-            onClick = { dismiss(); editGreet = true },
-        )
-        DropdownMenuItem(
-            text = { Text("Gaya tulisan (warna, huruf, ukuran)") },
-            leadingIcon = { Icon(Icons.Filled.FormatColorText, contentDescription = null) },
-            onClick = { dismiss(); editTextColors = true },
+            onClick = { dismiss(); homeLook = true },
         )
     }
     val addItems: @Composable ColumnScope.(() -> Unit) -> Unit = { dismiss ->
@@ -965,12 +970,7 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
                     SideEntry(if (liquidOn) Icons.Outlined.CloudSync else Icons.Filled.CloudSync, syncText) { actions.show(LibDialog.Sync) },
                     SideEntry(if (liquidOn) Icons.Outlined.Backup else Icons.Filled.Backup, "Cadangan") { actions.show(LibDialog.Backup) },
                     SideEntry(if (liquidOn) Icons.Outlined.Delete else Icons.Filled.Delete, "Sampah", badge = trashN) { actions.show(LibDialog.Trash) },
-                    SideEntry(if (liquidOn) Icons.Outlined.Palette else Icons.Filled.Palette, "Tampilan aplikasi") { actions.show(LibDialog.Theme) },
-                    SideEntry(if (liquidOn) Icons.Outlined.Wallpaper else Icons.Filled.Wallpaper, "Ganti latar beranda") { pickHeadPhoto() },
-                    *(if (headName.isNotEmpty()) arrayOf(SideEntry(if (liquidOn) Icons.Outlined.Crop else Icons.Filled.Crop, "Atur posisi foto") { adjustHead() }) else emptyArray<SideEntry>()),
-                    *(if (headName.isNotEmpty()) arrayOf(SideEntry(if (liquidOn) Icons.Outlined.Restore else Icons.Filled.Restore, "Latar beranda bawaan") { resetHead() }) else emptyArray<SideEntry>()),
-                    SideEntry(if (liquidOn) Icons.Outlined.Edit else Icons.Filled.Edit, "Ubah sapaan") { editGreet = true },
-                    SideEntry(if (liquidOn) Icons.Outlined.FormatColorText else Icons.Filled.FormatColorText, "Gaya tulisan") { editTextColors = true },
+                    SideEntry(if (liquidOn) Icons.Outlined.Palette else Icons.Filled.Palette, "Tampilan beranda") { homeLook = true },
                 ),
                 onBook = { actions.selectBook(it.id) },
             )
@@ -1225,14 +1225,16 @@ private fun BookScreen(
         val fm by repo.textFonts.collectAsState()
         val fl by repo.fonts.collectAsState()
         val zm by repo.textSizes.collectAsState()
+        // Daftar catatan: hanya tulisan di dalam buku. Label kaca catatan ada di Gaya kaca daftar catatan.
         TextColorsDialog(
             m, fm, fl, zm, onSize = { k, z -> repo.setTextSize(k, z) },
             onChange = { k, c -> repo.setTextColor(k, c) }, onFont = { k, f -> repo.setTextFont(k, f) }, onAddFont = addTextFont,
-            onReset = { repo.resetTextColors() }, onDismiss = { editTextColors = false },
-            labelGlass = repo.tileLabels.collectAsState().value, onLabelGlass = { repo.setTileLabels(it) },
+            onReset = { repo.resetTextColors(textRowKeys(BOOK_TEXT_GROUPS)) }, onDismiss = { editTextColors = false },
+            groups = BOOK_TEXT_GROUPS,
         )
     }
     var editDesc by remember { mutableStateOf(false) }
+    var lookOpen by remember { mutableStateOf(false) }
     if (editDesc) BookDescDialog(book.title, book.desc, onDismiss = { editDesc = false }) { d ->
         repo.setBookDesc(book.id, d)
         editDesc = false
@@ -1275,31 +1277,12 @@ private fun BookScreen(
                             leadingIcon = { Icon(Icons.Filled.Description, contentDescription = null) },
                             onClick = { menu = false; editDesc = true },
                         )
+                        // Semua tampilan daftar catatan (latar, foto kepala, tulisan, label, kaca) di satu panel.
                         DropdownMenuItem(
-                            text = { Text("Gaya tulisan (warna, huruf, ukuran)") },
-                            leadingIcon = { Icon(Icons.Filled.FormatColorText, contentDescription = null) },
-                            onClick = { menu = false; editTextColors = true },
+                            text = { Text("Tampilan daftar catatan") },
+                            leadingIcon = { Icon(Icons.Filled.Palette, contentDescription = null) },
+                            onClick = { menu = false; lookOpen = true },
                         )
-                        DropdownMenuItem(
-                            text = { Text("Ganti foto kepala buku") },
-                            leadingIcon = { Icon(Icons.Filled.Wallpaper, contentDescription = null) },
-                            onClick = { menu = false; runCatching { pickBookHead.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } },
-                        )
-                        if (book.head.isNotBlank()) {
-                            DropdownMenuItem(
-                                text = { Text("Atur posisi foto kepala") },
-                                leadingIcon = { Icon(Icons.Filled.Crop, contentDescription = null) },
-                                onClick = {
-                                    menu = false
-                                    headCropSrc = origFile?.takeIf { it.exists() } ?: repo.coverFile(book.head)?.takeIf { it.exists() }
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Foto kepala bawaan") },
-                                leadingIcon = { Icon(Icons.Filled.Restore, contentDescription = null) },
-                                onClick = { menu = false; repo.setBookHead(book.id, "", "", "") },
-                            )
-                        }
                         DropdownMenuItem(
                             text = { Text("Ubah nama & sampul") },
                             leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
@@ -1314,11 +1297,6 @@ private fun BookScreen(
                             text = { Text(if (book.pinned) "Lepas sematan buku" else "Sematkan buku di depan") },
                             leadingIcon = { Icon(Icons.Filled.PushPin, contentDescription = null) },
                             onClick = { menu = false; actions.pinBook(book, !book.pinned) },
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Latar isi buku…") },
-                            leadingIcon = { Icon(Icons.Filled.Wallpaper, contentDescription = null) },
-                            onClick = { menu = false; actions.show(LibDialog.BookBackdrop(book)) },
                         )
                         DropdownMenuItem(
                             text = { Text(if (book.locked) "Lepas kunci buku" else "Kunci buku") },
@@ -1393,6 +1371,21 @@ private fun BookScreen(
             },
         )
         if (!actions.sel.active) HeaderStatusBar(notesGrid)
+        // Panel Tampilan daftar catatan di bawah layar: daftar dan tombol di atasnya langsung terlihat berubah.
+        if (lookOpen) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+            BookLookPanel(
+                repo,
+                onClose = { lookOpen = false },
+                onBackdrop = { actions.show(LibDialog.BookBackdrop(book)) },
+                onPickHead = { runCatching { pickBookHead.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } },
+                onAdjustHead = if (book.head.isNotBlank()) ({
+                    headCropSrc = origFile?.takeIf { it.exists() } ?: repo.coverFile(book.head)?.takeIf { it.exists() }
+                }) else null,
+                onResetHead = if (book.head.isNotBlank()) ({ repo.setBookHead(book.id, "", "", "") }) else null,
+                onEditText = { editTextColors = true },
+                modifier = Modifier.widthIn(max = 640.dp),
+            )
+        }
     }
 }
 
@@ -1760,8 +1753,8 @@ private fun BookTile(
     }
     Column(tap, horizontalAlignment = Alignment.CenterHorizontally) {
         coverBox(Modifier.fillMaxWidth())
-        Spacer(Modifier.height(if (tileLabelsOn(repo)) 10.dp else 14.dp))
-        TileLabel(repo) {
+        Spacer(Modifier.height(if (tileLabelsOn(repo, inBook = false)) 10.dp else 14.dp))
+        TileLabel(repo, inBook = false) {
         Text(
             book.title,
             style = LocalTextColors.current.style("warna_nama_buku", MaterialTheme.typography.titleMedium),
@@ -1786,8 +1779,8 @@ private fun BookTile(
 }
 
 @Composable
-private fun tileLabelsOn(repo: Repository): Boolean =
-    LocalGlass.current.liquid && repo.tileLabels.collectAsState().value
+private fun tileLabelsOn(repo: Repository, inBook: Boolean): Boolean =
+    LocalGlass.current.liquid && (if (inBook) repo.bookLabels else repo.tileLabels).collectAsState().value
 
 /**
  * Judul dan keterangan di bawah sampul buku atau catatan. Di Liquid Glass (bila "Label judul berlatar kaca" menyala)
@@ -1795,8 +1788,8 @@ private fun tileLabelsOn(repo: Repository): Boolean =
  * Kepadatannya ikut slider Transparansi kaca.
  */
 @Composable
-private fun TileLabel(repo: Repository, content: @Composable ColumnScope.() -> Unit) {
-    if (!tileLabelsOn(repo)) {
+private fun TileLabel(repo: Repository, inBook: Boolean, content: @Composable ColumnScope.() -> Unit) {
+    if (!tileLabelsOn(repo, inBook)) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, content = content)
         return
     }
@@ -1961,8 +1954,8 @@ private fun NoteCard(
                 )
             }
         }
-        Spacer(Modifier.height(if (tileLabelsOn(repo)) 10.dp else 14.dp))
-        TileLabel(repo) {
+        Spacer(Modifier.height(if (tileLabelsOn(repo, inBook = true)) 10.dp else 14.dp))
+        TileLabel(repo, inBook = true) {
         Text(
             note.title,
             style = LocalTextColors.current.style("warna_judul_catatan", MaterialTheme.typography.titleMedium),
@@ -2844,8 +2837,30 @@ fun PaperOptions(
 }
 
 /** Pengaturan tampilan: warna utama, terang/gelap, dan gaya huruf judul. Langsung berlaku. */
+/** Tombol beranda di jendela Tampilan beranda (foto kepala, sapaan, gaya tulisan); null = tidak ditampilkan. */
+internal class HomeLook(
+    val pickHead: () -> Unit,
+    val adjustHead: (() -> Unit)?,
+    val resetHead: (() -> Unit)?,
+    val editGreet: () -> Unit,
+    val editText: () -> Unit,
+)
+
 @Composable
-private fun ThemeDialog(repo: Repository, onDismiss: () -> Unit) {
+private fun LookButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+        Text("  $label")
+    }
+}
+
+@Composable
+private fun LookSection(title: String) {
+    Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
+}
+
+@Composable
+private fun ThemeDialog(repo: Repository, onDismiss: () -> Unit, home: HomeLook? = null) {
     val t by repo.theme.collectAsState()
     val fonts by repo.fonts.collectAsState()
     val context = LocalContext.current
@@ -2892,19 +2907,35 @@ private fun ThemeDialog(repo: Repository, onDismiss: () -> Unit) {
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Tampilan") },
+        title = { Text("Tampilan beranda") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Semua tampilan beranda di satu jendela. Daftar catatan dan layar menulis punya Tampilan sendiri
+                // (titik tiga di masing-masing layar).
+                LookSection("Beranda")
                 Text("Latar rak", style = MaterialTheme.typography.labelLarge)
-                OutlinedButton(onClick = { shelfPicker = true }) {
-                    Icon(Icons.Filled.Wallpaper, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text("  Ganti latar rak…")
+                LookButton(Icons.Filled.Wallpaper, "Ganti latar rak…") { shelfPicker = true }
+                if (home != null) {
+                    Text("Foto kepala dan sapaan", style = MaterialTheme.typography.labelLarge)
+                    LookButton(Icons.Filled.AddPhotoAlternate, "Ganti foto kepala…", home.pickHead)
+                    home.adjustHead?.let { LookButton(Icons.Filled.Crop, "Atur posisi foto kepala", it) }
+                    home.resetHead?.let { LookButton(Icons.Filled.Restore, "Foto kepala bawaan", it) }
+                    LookButton(Icons.Filled.EditNote, "Ubah sapaan…", home.editGreet)
+                    Text("Tulisan", style = MaterialTheme.typography.labelLarge)
+                    LookButton(Icons.Filled.FormatColorText, "Gaya tulisan beranda (warna, huruf, ukuran, label)…", home.editText)
                 }
-                Text("Latar layar menulis", style = MaterialTheme.typography.labelLarge)
-                OutlinedButton(onClick = { writePicker = true }) {
-                    Icon(Icons.Filled.Wallpaper, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text("  Ganti latar layar menulis…")
+                if (t.liquid) {
+                    Text("Kaca beranda", style = MaterialTheme.typography.labelLarge)
+                    // Semua pengaturan kaca beranda (blur, transparansi, kilau, bias, warna) dengan pratinjau.
+                    LookButton(Icons.Filled.Opacity, "Gaya kaca beranda…") { glassStyle = true }
+                    Text(
+                        "Blur ${t.liquidBlur} dp · transparansi ${t.liquidSee}% · kilau ${t.liquidShine}% · bias ${t.liquidRefract} · " +
+                            id.hananote.ui.theme.liquidTintLabel(t.liquidTint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
+                LookSection("Seluruh aplikasi")
                 Text("Warna utama", style = MaterialTheme.typography.labelLarge)
                 var palette by remember { mutableStateOf(t.customAccent != 0) }
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -2980,19 +3011,7 @@ private fun ThemeDialog(repo: Repository, onDismiss: () -> Unit) {
                     FilterChip(selected = t.glass && !t.liquid, onClick = { repo.setTheme(t.copy(glass = true, liquid = false)) }, label = { Text("Kaca") })
                     FilterChip(selected = !t.glass && !t.liquid, onClick = { repo.setTheme(t.copy(glass = false, liquid = false)) }, label = { Text("Tampilan lama") })
                 }
-                if (t.liquid) {
-                    // Semua pengaturan kaca (blur, bening, kilau, bias, warna) ada di satu layar dengan pratinjau.
-                    OutlinedButton(onClick = { glassStyle = true }) {
-                        Icon(Icons.Filled.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Text("  Atur gaya kaca…")
-                    }
-                    Text(
-                        "Blur ${t.liquidBlur} dp · transparansi ${t.liquidSee}% · kilau ${t.liquidShine}% · bias ${t.liquidRefract} · " +
-                            id.hananote.ui.theme.liquidTintLabel(t.liquidTint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                // Gaya kaca beranda ada di bagian Beranda di atas.
                 if (t.glass && !t.liquid) {
                     Text(
                         "Transparansi kaca: ${t.glassClear}%",

@@ -813,6 +813,12 @@ internal val TEXT_SWATCHES = listOf(
     0xFF0D3B66.toInt() to "Biru tua",
 )
 
+/** Kunci warna baris-baris Gaya tulisan dalam [groups] (untuk "Atur ulang" yang hanya mengenai tingkat itu). */
+internal fun textRowKeys(groups: Set<String>): List<String> = TEXT_COLOR_ROWS.filter { it.first in groups }.map { it.second }
+
+internal val HOME_TEXT_GROUPS = setOf("Beranda", "Tablet")
+internal val BOOK_TEXT_GROUPS = setOf("Di dalam buku")
+
 private val TEXT_COLOR_ROWS = listOf(
     Triple("Beranda", "sapaan_warna", "Sapaan (Selamat pagi…)"),
     Triple("Beranda", "warna_sapaan_bawah", "Kalimat di bawah sapaan"),
@@ -839,9 +845,12 @@ internal fun TextColorsDialog(
     onAddFont: (String) -> Unit,
     onReset: () -> Unit,
     onDismiss: () -> Unit,
-    /** Liquid Glass: label kaca di belakang judul buku dan catatan (null = tidak ditampilkan). */
+    /** Liquid Glass: label kaca di belakang judul (null = tidak ditampilkan). */
     labelGlass: Boolean? = null,
     onLabelGlass: (Boolean) -> Unit = {},
+    /** Kelompok baris yang ditampilkan (beranda: Beranda dan Tablet; daftar catatan: Di dalam buku); null = semua. */
+    groups: Set<String>? = null,
+    labelHelp: String = "Judul dan keterangan di bawah sampul diberi label kaca supaya terbaca di atas foto latar. Kepadatannya ikut Transparansi kaca.",
 ) {
     var open by remember { mutableStateOf<String?>(null) }
     var free by remember { mutableStateOf(false) }
@@ -863,8 +872,7 @@ internal fun TextColorsDialog(
                         Column(Modifier.weight(1f)) {
                             Text("Label judul berlatar kaca", style = MaterialTheme.typography.bodyMedium)
                             Text(
-                                "Judul dan keterangan di bawah sampul buku dan catatan diberi label kaca supaya terbaca di atas foto latar. " +
-                                    "Kepadatannya ikut Transparansi kaca.",
+                                labelHelp,
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -874,6 +882,7 @@ internal fun TextColorsDialog(
                 }
                 var group = ""
                 for ((g, key, label) in TEXT_COLOR_ROWS) {
+                    if (groups != null && g !in groups) continue
                     if (g != group) {
                         group = g
                         Text(g, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))

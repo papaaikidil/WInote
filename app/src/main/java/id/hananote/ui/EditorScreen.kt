@@ -7168,7 +7168,7 @@ private fun EditorScreenBody(
                 PhoneEditor(c, canvas, side, snackbar, onBack, insert, onDialog = { dialog = it }, onSheet = { sheet = it }, desk = Color(desk))
             }
             // Panel gaya kaca layar menulis: di bawah, bilah dan tombol di atasnya tetap terlihat saat diatur.
-            if (c.glassPanel) EditorGlassPanel(
+            if (c.glassPanel) EditorLookPanel(
                 repo, onClose = { c.glassPanel = false },
                 modifier = Modifier.align(Alignment.BottomCenter).widthIn(max = 640.dp),
             )
@@ -10143,13 +10143,12 @@ private fun MoreMenu(
                 leadingIcon = { Icon(Icons.Filled.Tune, null) },
                 onClick = { open = false; onDialog(EditorDialog.Paper) },
             )
-            if (LocalGlass.current.liquid) {
-                DropdownMenuItem(
-                    text = { Text("Gaya kaca layar menulis") },
-                    leadingIcon = { Icon(Icons.Filled.Palette, null) },
-                    onClick = { open = false; c.glassPanel = true },
-                )
-            }
+            // Semua tampilan layar menulis (latar, bentuk kertas, kaca, warna tulisan) di satu panel.
+            DropdownMenuItem(
+                text = { Text("Tampilan layar menulis") },
+                leadingIcon = { Icon(Icons.Filled.Palette, null) },
+                onClick = { open = false; c.glassPanel = true },
+            )
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
             DropdownMenuItem(
                 text = { Text("Hapus halaman") },
@@ -10218,7 +10217,7 @@ private fun PaperDialog(c: EditorController, repo: id.hananote.data.Repository, 
                     ToolChip(selected = !toAll, onClick = { toAll = false }, label = { Text("Halaman ini") })
                     ToolChip(selected = toAll, onClick = { toAll = true }, label = { Text("Semua halaman") })
                 }
-                PaperShapeOptions(repo, onWriteBackdrop = { writePicker = true })
+                // Bentuk kertas dan latar layar menulis ada di titik tiga › Tampilan layar menulis.
             }
         },
         confirmButton = {
@@ -12388,7 +12387,7 @@ internal fun rememberWriteGlass(
  * pembatas, dan kertas bening; plus latar layar menulis. Hanya tampilan: ekspor PDF dan gambar tetap kertas biasa.
  */
 @Composable
-private fun PaperShapeOptions(repo: id.hananote.data.Repository, onWriteBackdrop: () -> Unit) {
+internal fun PaperShapeOptions(repo: id.hananote.data.Repository, onWriteBackdrop: (() -> Unit)?) {
     val t by repo.theme.collectAsState()
     fun set(f: (id.hananote.data.ThemeSettings) -> id.hananote.data.ThemeSettings) = repo.setTheme(f(repo.theme.value))
     HorizontalDivider()
@@ -12428,7 +12427,7 @@ private fun PaperShapeOptions(repo: id.hananote.data.Repository, onWriteBackdrop
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    OutlinedButton(onClick = onWriteBackdrop) { Text("Latar layar menulis…") }
+    if (onWriteBackdrop != null) OutlinedButton(onClick = onWriteBackdrop) { Text("Latar layar menulis…") }
 }
 
 
