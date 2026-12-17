@@ -7790,7 +7790,7 @@ private fun FeatureGroupButtons(c: EditorController, group: String?, insert: Ins
             FeatureButton(Icons.Filled.Adjust, "Laser", active = c.laserOn, onClick = { c.toggleLaser() })
         }
         "Halaman" -> {
-            FeatureButton(Icons.Filled.Tune, "Kertas", onClick = { onDialog(EditorDialog.Paper) })
+            // Pengaturan kertas ada di titik tiga (kanan atas).
             FeatureButton(Icons.Filled.VerticalSplit, "Berdampingan", active = c.sideNote != null, onClick = { if (c.sideNote != null) c.closeSide() else onDialog(EditorDialog.SideNote) })
             // Tambah halaman ada di pil halaman (pojok kanan bawah); impor PDF ada di kelompok PDF.
             FeatureButton(Icons.Filled.ContentCopy, "Duplikat", onClick = { c.duplicatePage() })
@@ -10135,14 +10135,19 @@ private fun MoreMenu(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
             }
             // Yang sudah ada di bilah atas (AI, kelompok fitur) tidak diulang di sini, supaya menu ini pendek.
+            DropdownMenuItem(
+                text = { Text("Pengaturan kertas") },
+                leadingIcon = { Icon(Icons.Filled.Tune, null) },
+                onClick = { open = false; onDialog(EditorDialog.Paper) },
+            )
             if (LocalGlass.current.liquid) {
                 DropdownMenuItem(
                     text = { Text("Gaya kaca layar menulis") },
                     leadingIcon = { Icon(Icons.Filled.Palette, null) },
                     onClick = { open = false; c.glassPanel = true },
                 )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
             }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
             DropdownMenuItem(
                 text = { Text("Hapus halaman") },
                 leadingIcon = { Icon(Icons.Filled.Delete, null) },
