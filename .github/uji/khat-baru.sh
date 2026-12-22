@@ -57,7 +57,6 @@ tap_node() {
   adb shell input tap $p; sleep ${2:-2}
 }
 balik() { adb shell input keyevent 4; sleep ${1:-2}; }
-for k in $(seq 1 60); do adb shell service check activity 2>/dev/null | grep -q "found" && break; sleep 3; done
 python3 -m pip install --quiet --break-system-packages pillow >/dev/null 2>&1 || python3 -m pip install --quiet pillow >/dev/null 2>&1
 perintah() { adb shell "am start -n $PKG/id.hananote.MainActivity --es uji_perintah $1" >/dev/null 2>&1; sleep ${2:-4}; }
 prefs_tulis() { # tambahkan baris ke shared_prefs (aplikasi dihentikan dulu)
@@ -77,6 +76,34 @@ cari_re() {
   adb shell uiautomator dump /sdcard/ui.xml >> "$OUT/dump-log.txt" 2>&1
   adb pull /sdcard/ui.xml "$OUT/ui-last.xml" >/dev/null 2>&1
   python3 - "$1" "${2:-awal}" "$OUT/ui-last.xml" <<'PY'
+import re, sys, html
+pat, which, path = re.compile(sys.argv[1]), sys.argv[2], sys.argv[3]
+xml = open(path, encoding='utf-8', errors='ignore').read()
+hits = []
+for m in re.finditer(r'<node [^>]*>', xml):
+    n = m.group(0)
+    t = re.search(r' text="([^"]*)"', n); d = re.search(r'content-desc="([^"]*)"', n)
+    s = [html.unescape(x.group(1)) for x in (t, d) if x and x.group(1)]
+    if any(pat.search(v) for v in s):
+        b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+        if b:
+            l, tp, r, bt = map(int, b.groups()); hits.append(((tp + bt) // 2, (l + r) // 2))
+if hits:
+    hits.sort()
+    if which == 'awal': y, x = hits[0]
+    elif which == 'akhir': y, x = hits[-1]
+    else:
+        k = int(which)
+        if k >= len(hits): sys.exit(0)
+        y, x = hits[k]
+    print(x, y)
+PY
+}
+ketuk_re() {
+  local p; p=$(cari_re "$1" "${2:-awal}")
+  if [ -z "$p" ]; then echo "TIDAK KETEMU: $1 ($2)" | tee -a $OUT/hilang.txt; return 1; fi
+  adb shell input tap $p; sleep ${3:-2}
+}
 # sendevent perlu akses root ke /dev/input (citra google_apis mengizinkan adb root).
 adb root; sleep 6; adb wait-for-device; sleep 4
 adb shell id
@@ -109,6 +136,7 @@ gerak() {
   sleep 1.5
 }
 for k in $(seq 1 60); do adb shell service check activity 2>/dev/null | grep -q "found" && break; sleep 3; done
+ketik() { local s="$1"; for ((i=0; i<${#s}; i++)); do adb shell input text "${s:$i:1}"; sleep 0.4; done; }
 ADB_BIN=$(type -P adb); adb() { timeout 40 "$ADB_BIN" "$@"; }
 ( command adb logcat -v time > $OUT/logcat-semua.txt 2>&1 & )
 # ---- Beranda (tablet) ----
