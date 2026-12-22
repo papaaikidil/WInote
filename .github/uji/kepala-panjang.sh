@@ -141,7 +141,15 @@ ADB_BIN=$(type -P adb); adb() { timeout 40 "$ADB_BIN" "$@"; }
 ( command adb logcat -v time > $OUT/logcat-semua.txt 2>&1 & )
 mulai 12
 set_len() { adb shell am force-stop $PKG; sleep 1
-  adb shell "run-as $PKG cat shared_prefs/hana_prefs.xml" < /dev/null | grep -v 'name="kepala_panjang' | sed "s#</map>#<int name=\"kepala_panjang\" value=\"$1\" /><int name=\"kepala_panjang_buku\" value=\"$1\" /></map>#" > /tmp/p.xml
+  adb shell "run-as $PKG cat shared_prefs/hana_prefs.xml" < /dev/null > /tmp/p.xml
+  python3 - "$1" <<'PY'
+import re,sys
+s=open('/tmp/p.xml').read()
+s=re.sub(r'<int name="kepala_panjang[^>]*/>','',s)
+v=sys.argv[1]
+s=s.replace('</map>',f'<int name="kepala_panjang" value="{v}" /><int name="kepala_panjang_buku" value="{v}" /></map>')
+open('/tmp/p.xml','w').write(s)
+PY
   adb push /tmp/p.xml /data/local/tmp/p.xml >/dev/null; adb shell "run-as $PKG cp /data/local/tmp/p.xml shared_prefs/hana_prefs.xml" < /dev/null; }
 for v in 0 100 -40; do
   set_len $v; mulai 9; lihat beranda-$v
@@ -154,7 +162,7 @@ g() { adb shell input swipe $((W*$1/100)) $((H*$2/100)) $((W*$3/100)) $((H*$4/10
 g 30 40 60 45 700
 tap_node "Tambah halaman" 4; g 30 60 60 65 700
 tap_node "Halaman sebelumnya" 3
-tap_node "Mode baca" 4; lihat mode-baca
+tap_node "Mode baca (hanya membaca)" 4; lihat mode-baca
 adb logcat -c
 g 80 50 20 50 300; sleep 2; lihat sesudah-sapu
 adb logcat -d | grep "BALIK" > $OUT/balik.txt
