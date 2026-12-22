@@ -8358,6 +8358,9 @@ class InkView(context: Context) : View(context) {
      */
     fun beginPageTurn(dir: Int) {
         if (dir == 0) return
+        // Lembarannya sudah dibalik dengan jari: halaman baru cukup dipasang, jangan dibalik sekali lagi.
+        if (turnDrag?.awaiting == true) { android.util.Log.d("BALIK", "sudah dibalik jari, tanpa animasi lagi"); return }
+        android.util.Log.d("BALIK", "animasi arah $dir baca=$readOnly")
         // Mode baca: dibalik seperti buku. Saat menyunting (atau halaman diputar): bergeser ke samping.
         if (!readOnly || rot != 0f) { beginPageSlide(dir); return }
         val p = page ?: return

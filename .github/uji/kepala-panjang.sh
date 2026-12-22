@@ -147,5 +147,16 @@ for v in 0 100 -40; do
   set_len $v; mulai 9; lihat beranda-$v
   tap_node "Buku Pertama" 4; lihat buku-$v
 done
+# ---- Mode baca: balik halaman dengan jari hanya sekali ----
+set_len 0; mulai 9
+tap_node "Tambah" 2; tap_node "Catatan baru" 3; tap_node "Buku Pertama" 3; tap_node "Buat" 6
+g() { adb shell input swipe $((W*$1/100)) $((H*$2/100)) $((W*$3/100)) $((H*$4/100)) $5; sleep 2; }
+g 30 40 60 45 700
+tap_node "Tambah halaman" 4; g 30 60 60 65 700
+tap_node "Halaman sebelumnya" 3
+tap_node "Mode baca" 4; lihat mode-baca
+adb logcat -c
+g 80 50 20 50 300; sleep 2; lihat sesudah-sapu
+adb logcat -d | grep "BALIK" > $OUT/balik.txt
 adb logcat -d | grep -iE "FATAL|AndroidRuntime: java" | tail -40 > $OUT/logcat.txt
 echo selesai
