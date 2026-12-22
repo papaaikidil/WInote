@@ -635,7 +635,7 @@ class Repository private constructor(context: Context) {
     }
 
     /**
-     * Panjang foto kepala, dalam persen dari ukuran biasanya: plus = memanjang ke bawah (isi di bawahnya ikut turun),
+     * Panjang foto kepala, dalam persen dari ukuran biasanya: plus = foto memanjang ke bawah di belakang isi (isi tidak bergeser),
      * minus = lebih pendek (memudar lebih cepat). Beranda dan daftar catatan masing-masing sendiri.
      */
     val headLength = MutableStateFlow(prefs.getInt("kepala_panjang", 0).coerceIn(HEAD_LENGTH_MIN, HEAD_LENGTH_MAX))

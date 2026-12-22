@@ -168,14 +168,14 @@ internal fun ShelfHeader(
     /** Jarak gulir daftar (piksel) yang sudah lewat; foto latar bergerak lebih lambat dari isi (paralaks). */
     scroll: () -> Int = { 0 },
     /**
-     * Panjang foto kepala dalam persen: plus = kepala memanjang ke bawah (isi di bawahnya ikut turun), minus = foto
+     * Panjang foto kepala dalam persen: plus = foto memanjang ke bawah di belakang isi (isi tidak bergeser), minus = foto
      * lebih pendek dan memudar lebih cepat. 0 = bawaan.
      */
     length: Int = 0,
 ) {
     // Tinggi isi kepala (tombol, sapaan) tanpa tambahan, untuk menghitung panjang tambahan foto.
     var natural by remember { mutableIntStateOf(0) }
-    val extra = with(LocalDensity.current) { (natural * length.coerceAtLeast(0) / 100f).toDp() }
+    val extra = (natural * length.coerceAtLeast(0) / 100f).roundToInt()
     // Bagian kepala yang tertutup foto (dipendekkan bila minus).
     val photoPart = if (length < 0) (1f + length / 100f).coerceIn(0.5f, 1f) else 1f
     val cs = MaterialTheme.colorScheme
@@ -186,12 +186,21 @@ internal fun ShelfHeader(
     val low = lerp(cs.primary, Color.White, 0.70f)
     val hillA = lerp(cs.primary, Color.White, 0.25f).copy(alpha = 0.55f)
     val hillB = cs.primary.copy(alpha = 0.40f)
-    Box(Modifier.fillMaxWidth().onSizeChanged { onMeasured(it.width, it.height) }) {
+    Box(Modifier.fillMaxWidth().onSizeChanged { onMeasured(it.width, it.height + extra) }) {
         // Lapisan gambar dengan topeng gradasi: bawahnya benar-benar tembus pandang, jadi menyatu dengan latar rak.
         // Lapisan gambar dengan topeng gradasi yang memudar pelan (kurva kosinus) sampai tembus pandang di bawah.
         Box(
             Modifier
                 .matchParentSize()
+                // Foto memanjang ke bawah di belakang isi tanpa menambah tinggi kepala, jadi buku dan catatan tidak
+                // bergeser. Tambahannya menyusut saat digulir supaya tidak hilang mendadak begitu kepala lewat.
+                .layout { measurable, c ->
+                    val shrink = if (natural > 0) (extra.toFloat() / natural).coerceAtLeast(1f) else 1f
+                    val more = if (extra > 0) (extra - (scroll().coerceIn(0, 6000) * shrink).roundToInt()).coerceAtLeast(0) else 0
+                    val h = c.maxHeight + more
+                    val p = measurable.measure(c.copy(minHeight = h, maxHeight = h))
+                    layout(c.maxWidth, c.maxHeight) { p.place(0, 0) }
+                }
                 .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen, clip = true)
                 .drawWithContent {
                     drawContent()
@@ -295,8 +304,6 @@ internal fun ShelfHeader(
             bottom()
             Spacer(Modifier.height(6.dp))
         }
-        // Foto kepala dipanjangkan: ruang tambahan di bawah isi kepala (fotonya ikut memanjang, isi di bawahnya turun).
-        if (extra > 0.dp) Spacer(Modifier.height(extra))
         }
     }
 }
