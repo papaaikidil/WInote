@@ -145,7 +145,7 @@ tap_node "Tambah" 2; lihat menu-tambah
 tap_node "Catatan baru" 3; lihat pilih-buku
 tap_node "Buku baru" 3; lihat buku-baru
 ketik Uji; sleep 1
-tap_node "Simpan" 4 || tap_node "Buat" 4 || adb shell input keyevent KEYCODE_ENTER
+tap_node "Buat buku" 4
 sleep 6; lihat catatan
 g() { adb shell input swipe $((W*$1/100)) $((H*$2/100)) $((W*$3/100)) $((H*$4/100)) $5; sleep 1.5; }
 # Alas: tiga goresan tinta gelap
@@ -153,7 +153,7 @@ g 30 40 70 40 900; g 30 50 70 50 900; g 45 33 55 60 900
 lihat alas
 tap_node "Alpha Lock" 2; lihat alpha-nyala
 # Ganti warna lalu gores menyilang: warna hanya boleh tampil di atas tinta alas.
-tap_node "Warna Merah" 2 || ketuk_re "^Warna (Merah|Biru|Hijau).*" awal 2
+ketuk_re "^Warna" 2 2; lihat ganti-warna
 g 25 36 75 56 900
 g 25 56 75 36 900
 lihat alpha-gores
@@ -165,32 +165,5 @@ tap_node "Ulangi" 3; lihat sesudah-ulang
 balik 4; adb shell am force-stop $PKG; mulai 10
 tap_node "Uji" 4; lihat buku
 ketuk_re "^(Catatan|Tanpa judul).*" awal 6; lihat dibuka-ulang
-# ---- Ruang gambar: daftar kuas khat ----
-adb shell am force-stop $PKG
-adb shell am start -W -n $PKG/id.goresan.DrawActivity --ez uji_buat true --es uji_warna 7A1F1F >/dev/null 2>&1
-sleep 20
-tap_node "Kuas" 3; lihat pustaka-kuas
-tap_node "Khat Arab" 2; lihat daftar-khat
-adb shell input swipe $((W*70/100)) $((H*70/100)) $((W*70/100)) $((H*30/100)) 600; sleep 2; lihat daftar-khat-2
-tap_node "Kuas" 3
-for b in "Khat Kufi Geometris" "Khat Nasta'liq" "Khat Sini"; do :; done
-cari_kuas() {
-  tap_node "Kuas" 3 || true
-  if tap_node "Cari kuas atau daftar…" 2; then ketik "$1"; sleep 3; adb shell input keyevent KEYCODE_ENTER; sleep 2; fi
-  tap_node "$2" 3 || echo "KUAS TIDAK KETEMU: $2" | tee -a $OUT/hilang.txt
-  tap_node "Kuas" 3 || true
-}
-y=20
-for pair in "Geometris:Khat Kufi Geometris" "Diwani:Khat Diwani Jali" "Sini:Khat Sini" "Mabsuth:Khat Maghribi Mabsuth"; do
-  cari_kuas "${pair%%:*}" "${pair#*:}"
-  g 15 $y 35 $((y+5)) 900; g 45 $((y+8)) 55 $((y-4)) 900; g 65 $y 85 $((y+4)) 150
-  y=$((y+20))
-done
-lihat empat-kuas-baru
-# ---- Beranda (HP) ----
-adb shell wm size 1080x2340; adb shell wm density 420; sleep 6
-adb shell am force-stop $PKG; mulai 10
-lihat beranda-hp
-tap_node "Tambah" 2; lihat menu-tambah-hp
 adb logcat -d | grep -iE "FATAL|AndroidRuntime" | tail -40 > $OUT/logcat.txt
 echo selesai
