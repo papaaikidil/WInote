@@ -198,6 +198,7 @@ internal fun ShelfHeader(
                     val shrink = if (natural > 0) (extra.toFloat() / natural).coerceAtLeast(1f) else 1f
                     val more = if (extra > 0) (extra - (scroll().coerceIn(0, 6000) * shrink).roundToInt()).coerceAtLeast(0) else 0
                     val h = c.maxHeight + more
+                    android.util.Log.d("KEPALA", "natural=$natural extra=$extra len=$length gulir=${scroll()} tinggi=${c.maxHeight} jadi=$h")
                     val p = measurable.measure(c.copy(minHeight = h, maxHeight = h))
                     layout(c.maxWidth, c.maxHeight) { p.place(0, 0) }
                 }
