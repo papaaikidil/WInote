@@ -2,6 +2,8 @@
 
 package id.hananote.ui
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.layout.statusBars
@@ -165,7 +167,17 @@ internal fun ShelfHeader(
     subtitleKey: String = "warna_sapaan_bawah",
     /** Jarak gulir daftar (piksel) yang sudah lewat; foto latar bergerak lebih lambat dari isi (paralaks). */
     scroll: () -> Int = { 0 },
+    /**
+     * Panjang foto kepala dalam persen: plus = kepala memanjang ke bawah (isi di bawahnya ikut turun), minus = foto
+     * lebih pendek dan memudar lebih cepat. 0 = bawaan.
+     */
+    length: Int = 0,
 ) {
+    // Tinggi isi kepala (tombol, sapaan) tanpa tambahan, untuk menghitung panjang tambahan foto.
+    var natural by remember { mutableIntStateOf(0) }
+    val extra = with(LocalDensity.current) { (natural * length.coerceAtLeast(0) / 100f).toDp() }
+    // Bagian kepala yang tertutup foto (dipendekkan bila minus).
+    val photoPart = if (length < 0) (1f + length / 100f).coerceIn(0.5f, 1f) else 1f
     val cs = MaterialTheme.colorScheme
     val liquidOn = LocalGlass.current.liquid
     val liquidDark = LocalGlass.current.dark
@@ -184,13 +196,16 @@ internal fun ShelfHeader(
                 .drawWithContent {
                     drawContent()
                     // Topeng dilebihkan beberapa piksel: baris piksel yang tidak tertutup topeng tidak ikut memudar.
-                    drawRect(HEADER_FADE, topLeft = Offset(-4f, 0f), size = Size(size.width + 8f, size.height + 4f), blendMode = BlendMode.DstIn)
+                    val maskH = size.height * photoPart
+                    drawRect(HEADER_FADE, topLeft = Offset(-4f, 0f), size = Size(size.width + 8f, maskH + 4f), blendMode = BlendMode.DstIn)
+                    // Foto dipendekkan: di bawah topeng benar-benar bening.
+                    if (photoPart < 1f) drawRect(Color.Transparent, topLeft = Offset(-4f, maskH + 4f), size = Size(size.width + 8f, size.height), blendMode = BlendMode.DstIn)
                 },
         ) {
             // Gambar berhenti sedikit di atas dasar kotak (bagian yang sudah tembus pandang), supaya tepi bawahnya
             // tidak pernah tampil sebagai garis.
             Box(
-                Modifier.fillMaxWidth().fillMaxHeight(0.96f)
+                Modifier.fillMaxWidth().fillMaxHeight(0.96f * photoPart)
                     // Paralaks: foto turun pelan seiring isi naik, jadi tampak bergeser hanya ~60% kecepatan isi.
                     // Celah di atasnya selalu berada di atas tepi layar, jadi tidak terlihat.
                     .graphicsLayer { if (photo != null) translationY = scroll().coerceIn(0, 6000) * 0.4f }
@@ -238,7 +253,8 @@ internal fun ShelfHeader(
             }
             }
         }
-        Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp)) {
+        Column(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().onSizeChanged { natural = it.height }.statusBarsPadding().padding(horizontal = 16.dp)) {
             Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
                 CompositionLocalProvider(LocalContentColor provides Color.White) {
                     leading?.invoke()
@@ -278,6 +294,9 @@ internal fun ShelfHeader(
             Spacer(Modifier.height(18.dp))
             bottom()
             Spacer(Modifier.height(6.dp))
+        }
+        // Foto kepala dipanjangkan: ruang tambahan di bawah isi kepala (fotonya ikut memanjang, isi di bawahnya turun).
+        if (extra > 0.dp) Spacer(Modifier.height(extra))
         }
     }
 }

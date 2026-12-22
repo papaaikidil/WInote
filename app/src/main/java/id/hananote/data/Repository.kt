@@ -538,6 +538,7 @@ class Repository private constructor(context: Context) {
         "kertas_sudut", "kertas_ring", "kertas_pita", "kertas_bening",
         "paper_tpl", "paper_size", "paper_land", "paper_color", "paper_custom_w", "paper_custom_h",
         "latar_rak", "latar_tulis", "kepala_beranda", "kepala_potong", "sapaan", "sapaan_bawah", "rak_daftar", STICKER_THEMES,
+        "kepala_panjang", "kepala_panjang_buku",
     ) + TEXT_COLOR_KEYS + TEXT_FONT_KEYS + TEXT_SIZE_KEYS
 
     /** Warna tulisan di beranda dan daftar catatan (kunci → ARGB; tidak ada atau 0 = bawaan tema). */
@@ -631,6 +632,25 @@ class Repository private constructor(context: Context) {
     fun setBookGlass(g: EditorGlass) {
         saveLevelGlass("buku_kaca", g)
         bookGlass.value = g
+    }
+
+    /**
+     * Panjang foto kepala, dalam persen dari ukuran biasanya: plus = memanjang ke bawah (isi di bawahnya ikut turun),
+     * minus = lebih pendek (memudar lebih cepat). Beranda dan daftar catatan masing-masing sendiri.
+     */
+    val headLength = MutableStateFlow(prefs.getInt("kepala_panjang", 0).coerceIn(HEAD_LENGTH_MIN, HEAD_LENGTH_MAX))
+    val bookHeadLength = MutableStateFlow(prefs.getInt("kepala_panjang_buku", 0).coerceIn(HEAD_LENGTH_MIN, HEAD_LENGTH_MAX))
+
+    fun setHeadLength(v: Int) {
+        val x = v.coerceIn(HEAD_LENGTH_MIN, HEAD_LENGTH_MAX)
+        if (x == 0) prefs.edit().remove("kepala_panjang").apply() else prefs.edit().putInt("kepala_panjang", x).apply()
+        headLength.value = x
+    }
+
+    fun setBookHeadLength(v: Int) {
+        val x = v.coerceIn(HEAD_LENGTH_MIN, HEAD_LENGTH_MAX)
+        if (x == 0) prefs.edit().remove("kepala_panjang_buku").apply() else prefs.edit().putInt("kepala_panjang_buku", x).apply()
+        bookHeadLength.value = x
     }
 
     /** Label kaca di bawah sampul catatan di dalam buku (terpisah dari label buku di beranda). */
@@ -797,6 +817,8 @@ class Repository private constructor(context: Context) {
         editorGlass.value = loadEditorGlass()
         bookGlass.value = loadLevelGlass("buku_kaca")
         bookLabels.value = prefs.getBoolean("label_kaca_buku", prefs.getBoolean("label_kaca", true))
+        headLength.value = prefs.getInt("kepala_panjang", 0).coerceIn(HEAD_LENGTH_MIN, HEAD_LENGTH_MAX)
+        bookHeadLength.value = prefs.getInt("kepala_panjang_buku", 0).coerceIn(HEAD_LENGTH_MIN, HEAD_LENGTH_MAX)
         _stickerThemes.value = loadStickerThemes()
         designVersion.value = designVersion.value + 1
     }
@@ -2502,6 +2524,9 @@ class Repository private constructor(context: Context) {
         const val DESIGN_STAMP = "tampilan_diubah"
         /** Waktu ubah tiap pengaturan tampilan (JSON kunci → ms): sinkron digabung per pengaturan. */
         const val DESIGN_KEY_STAMPS = "tampilan_waktu"
+        /** Batas panjang foto kepala (persen dari ukuran biasanya). */
+        const val HEAD_LENGTH_MIN = -40
+        const val HEAD_LENGTH_MAX = 150
         /** Latar yang sedang dipakai sudah dimasukkan ke latar tersimpan (sekali per perangkat). */
         private const val SAVED_BACKDROPS_SEEDED = "galeri_latar_awal"
 

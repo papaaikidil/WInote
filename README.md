@@ -2168,6 +2168,11 @@ Mengacu ke fitur DeckCraft (storytold/deckcraft, sumber terbuka MIT/Apache), dit
 
 - **Isi gelembung bisa transparan**: penggeser "Isi terlihat" (0–100%) di panel ketebalan kuas Gelembung. Di 0% isinya bening dan hanya garis luarnya yang tampak; bagian dalam benar-benar berlubang, jadi kertas dan tulisan di bawahnya terlihat. Warna isi bisa dipilih tanpa mengubah tingkat keterlihatannya.
 
+## Perubahan 0.1.252
+
+- **Unggah gambar/berkas di Asisten AI**: tombol unggah/lampiran di halaman AI (mis. "Unggah" di Claude, lampiran di ChatGPT/Gemini) sekarang membuka pemilih berkas Android; sebelumnya tidak terjadi apa-apa.
+- **Panjang foto kepala** bisa diatur, terpisah untuk beranda (Tampilan beranda) dan daftar catatan (titik tiga › Tampilan daftar catatan): geser ke kanan supaya foto kepala memanjang ke bawah, ke kiri supaya lebih pendek. Ikut sinkron antarperangkat.
+
 ## Perubahan 0.1.251
 
 Penyebab gerak patah-patah ditemukan dan diperbaiki (dari rekaman layar di Realme: buka/tutup catatan turun ke sekitar 30 bingkai per detik):

@@ -141,6 +141,8 @@ internal fun BookLookPanel(
         PanelButton(Icons.Filled.AddPhotoAlternate, "Ganti foto kepala…", onPickHead)
         onAdjustHead?.let { PanelButton(Icons.Filled.Crop, "Atur posisi foto kepala", it) }
         onResetHead?.let { PanelButton(Icons.Filled.Restore, "Foto kepala bawaan", it) }
+        val headLen by repo.bookHeadLength.collectAsState()
+        HeadLengthSlider(headLen, ink, soft) { repo.setBookHeadLength(it) }
         PanelHeading("Tulisan", ink)
         PanelButton(Icons.Filled.FormatColorText, "Gaya tulisan daftar catatan (warna, huruf, ukuran)…", onEditText)
         if (lq) {

@@ -926,6 +926,7 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
         }
     }
     var headAspect by remember { mutableStateOf(1.6f) }
+    val headLen by repo.headLength.collectAsState()
     var cropSrc by remember { mutableStateOf<java.io.File?>(null) }
     // Foto asli disimpan supaya posisinya bisa diatur ulang tanpa memilih foto lagi.
     val headOriginal = remember { java.io.File(ctx.filesDir, "kepala_asli.jpg") }
@@ -1141,6 +1142,7 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
                         subtitleFont = LocalTextColors.current.family("warna_sapaan_bawah"),
                         onMeasured = { w, h -> if (h > 0) headAspect = w.toFloat() / h },
                         scroll = { if (gridState.firstVisibleItemIndex == 0) gridState.firstVisibleItemScrollOffset else 6000 },
+                        length = headLen,
                         trailing = {
                             if (wide) {
                                 val lq = LocalGlass.current.liquid
@@ -1322,6 +1324,7 @@ private fun BookScreen(
     val bookPhoto = rememberCover(repo, book.head.ifBlank { book.cover })
     val headPhoto = bookPhoto ?: homePhoto
     var headAspect by remember { mutableStateOf(2.4f) }
+    val bookHeadLen by repo.bookHeadLength.collectAsState()
     var headCropSrc by remember { mutableStateOf<java.io.File?>(null) }
     val headScope = rememberCoroutineScope()
     var headPicker by remember { mutableStateOf(false) }
@@ -1398,6 +1401,7 @@ private fun BookScreen(
             editDescription = "Judul dan keterangan buku, tahan lama untuk mengubah keterangan",
             onMeasured = { w, h -> if (h > 0) headAspect = w.toFloat() / h },
             scroll = { if (notesGrid.firstVisibleItemIndex == 0) notesGrid.firstVisibleItemScrollOffset else 6000 },
+            length = bookHeadLen,
             trailing = {
                 HeadButton(actions.search, "Cari catatan", Icons.Filled.Search)
                 AddMenu(
@@ -3000,6 +3004,37 @@ private fun LookButton(icon: androidx.compose.ui.graphics.vector.ImageVector, la
     }
 }
 
+/** Penggeser panjang foto kepala: ke kanan memanjang ke bawah, ke kiri memendek ke atas. */
+@Composable
+internal fun HeadLengthSlider(value: Int, color: Color = Color.Unspecified, soft: Color = Color.Unspecified, onChange: (Int) -> Unit) {
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Panjang foto kepala", style = MaterialTheme.typography.labelLarge, color = color, modifier = Modifier.weight(1f))
+            Text(
+                when {
+                    value == 0 -> "Bawaan"
+                    value > 0 -> "+$value%"
+                    else -> "−${-value}%"
+                },
+                style = MaterialTheme.typography.labelLarge,
+                color = if (soft == Color.Unspecified) MaterialTheme.colorScheme.onSurfaceVariant else soft,
+            )
+        }
+        Slider(
+            value = value.toFloat(),
+            onValueChange = { onChange((it / 10f).roundToInt() * 10) },
+            valueRange = Repository.HEAD_LENGTH_MIN.toFloat()..Repository.HEAD_LENGTH_MAX.toFloat(),
+            steps = (Repository.HEAD_LENGTH_MAX - Repository.HEAD_LENGTH_MIN) / 10 - 1,
+            modifier = Modifier.semantics { contentDescription = "Panjang foto kepala" },
+        )
+        Text(
+            "Geser ke kanan supaya foto kepala memanjang ke bawah, ke kiri supaya lebih pendek.",
+            style = MaterialTheme.typography.bodySmall,
+            color = if (soft == Color.Unspecified) MaterialTheme.colorScheme.onSurfaceVariant else soft,
+        )
+    }
+}
+
 @Composable
 private fun LookSection(title: String) {
     Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
@@ -3066,6 +3101,8 @@ private fun ThemeDialog(repo: Repository, onDismiss: () -> Unit, home: HomeLook?
                     LookButton(Icons.Filled.AddPhotoAlternate, "Ganti foto kepala…", home.pickHead)
                     home.adjustHead?.let { LookButton(Icons.Filled.Crop, "Atur posisi foto kepala", it) }
                     home.resetHead?.let { LookButton(Icons.Filled.Restore, "Foto kepala bawaan", it) }
+                    val headLen by repo.headLength.collectAsState()
+                    HeadLengthSlider(headLen) { repo.setHeadLength(it) }
                     LookButton(Icons.Filled.EditNote, "Ubah sapaan…", home.editGreet)
                     Text("Tulisan", style = MaterialTheme.typography.labelLarge)
                     LookButton(Icons.Filled.FormatColorText, "Gaya tulisan beranda (warna, huruf, ukuran, label)…", home.editText)

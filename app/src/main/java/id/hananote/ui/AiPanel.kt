@@ -140,6 +140,29 @@ fun AiPanelHost() {
     var err by remember { mutableStateOf("") }
     var popup by remember { mutableStateOf<WebView?>(null) }
     var info by remember { mutableStateOf("") }
+    // Tombol unggah/lampiran di halaman AI (mis. "Unggah" di Claude): buka pemilih berkas Android, hasilnya dikirim ke halaman.
+    val uploadPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
+    ) { res ->
+        val cb = WebUpload.callback
+        WebUpload.callback = null
+        val data = res.data
+        val uris: Array<Uri>? = if (res.resultCode == android.app.Activity.RESULT_OK && data != null) {
+            data.clipData?.let { c -> Array(c.itemCount) { i -> c.getItemAt(i).uri } }?.takeIf { it.isNotEmpty() }
+                ?: data.data?.let { arrayOf(it) }
+        } else null
+        cb?.onReceiveValue(uris)
+    }
+    androidx.compose.runtime.DisposableEffect(uploadPicker) {
+        val launch: (Intent) -> Boolean = { i -> runCatching { uploadPicker.launch(i) }.isSuccess }
+        WebUpload.launch = launch
+        onDispose {
+            if (WebUpload.launch === launch) WebUpload.launch = null
+            // Panel ditutup saat pemilih berkas terbuka: halaman diberi jawaban kosong supaya tombolnya tidak macet.
+            WebUpload.callback?.onReceiveValue(null)
+            WebUpload.callback = null
+        }
+    }
 
     BackHandler {
         val pw = popup
@@ -351,5 +374,53 @@ private fun setupWeb(wv: WebView, ctx: Context, onErr: (String) -> Unit, onPopup
             onPopup(null)
             window?.destroy()
         }
+
+        // Tombol "Unggah"/lampiran di halaman (gambar, PDF, dll.): tanpa ini WebView tidak melakukan apa-apa.
+        override fun onShowFileChooser(
+            webView: WebView?,
+            filePathCallback: android.webkit.ValueCallback<Array<Uri>>?,
+            fileChooserParams: FileChooserParams?,
+        ): Boolean {
+            val launch = WebUpload.launch ?: return false
+            // Permintaan sebelumnya belum dijawab: dijawab kosong dulu.
+            WebUpload.callback?.onReceiveValue(null)
+            WebUpload.callback = filePathCallback
+            val intent = Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE)
+            val mimes = WebUpload.mimeTypes(fileChooserParams?.acceptTypes)
+            when (mimes.size) {
+                0 -> intent.type = "*/*"
+                1 -> intent.type = mimes[0]
+                else -> { intent.type = "*/*"; intent.putExtra(Intent.EXTRA_MIME_TYPES, mimes.toTypedArray()) }
+            }
+            if (fileChooserParams?.mode == FileChooserParams.MODE_OPEN_MULTIPLE) intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            if (!launch(Intent.createChooser(intent, "Pilih berkas untuk diunggah"))) {
+                WebUpload.callback = null
+                filePathCallback?.onReceiveValue(null)
+            }
+            return true
+        }
+    }
+}
+
+/** Unggah berkas dari halaman web di Asisten AI lewat pemilih berkas Android. */
+internal object WebUpload {
+    var callback: android.webkit.ValueCallback<Array<Uri>>? = null
+    var launch: ((Intent) -> Boolean)? = null
+
+    /** Jenis berkas dari atribut accept halaman (jenis MIME atau akhiran seperti ".pdf"). */
+    fun mimeTypes(accept: Array<String>?): List<String> {
+        val out = LinkedHashSet<String>()
+        var unknown = false
+        accept.orEmpty().flatMap { it.split(',') }.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.forEach { a ->
+            when {
+                a.contains('/') -> out.add(a)
+                a.startsWith('.') -> android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(a.drop(1))
+                    ?.let { out.add(it) } ?: run { unknown = true }
+                else -> unknown = true
+            }
+        }
+        // Semua jenis diizinkan, atau ada jenis yang tidak dikenal Android: jangan dibatasi (supaya berkasnya tetap bisa dipilih).
+        if (unknown || out.any { it == "*/*" }) return emptyList()
+        return out.toList()
     }
 }
