@@ -2384,3 +2384,9 @@ Tidak ada lagi dua tombol dengan fungsi yang sama di layar yang sama:
   Pindai, Agenda) dan **gerigi** (Sinkron, Cadangan, Sampah, Tampilan beranda). Menu samping tablet tinggal Beranda
   dan daftar buku.
 - Catatan, gambar, dan pindaian dari beranda memilih buku tujuan, dengan pilihan **Buku baru** di daftar itu.
+
+## Perubahan 0.1.254
+- **Alpha Lock di mode mencatat:** goresan baru hanya mewarnai tulisan tangan yang sudah ada (pena, pensil, kuas, spidol, qalam, stabilo, cat air). Sakelarnya ada di bilah alat, mati lagi tiap aplikasi dibuka.
+- **25 kuas khat baru** di Gambar baru, dari Hijazi sampai Bihari termasuk varian Kufi dan Maghribi. Semua kuas Khat Arab bisa sampai 5000.
+- Kuas **Kaligrafi** dan **Kaligrafi Basah** dihapus.
+- Tombol **+** dan **gerigi** di beranda pindah ke kanan bawah.
