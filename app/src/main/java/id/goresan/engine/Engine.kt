@@ -805,7 +805,11 @@ class Engine(private val ctx: Context, private val listener: Listener) {
         G.glDisable(G.GL_DITHER)
     }
 
-    private fun tipTex(t: TipShape): Int = tips.getOrPut(t) { uploadR8(Procedural.tip(t), 256, false) }
+    private fun tipTex(t: TipShape): Int = tips.getOrPut(t) {
+        // Ujung qalam bisa dipakai sampai ribuan piksel: teksturnya lebih rapat supaya tepinya tetap tegas.
+        val n = if (t == TipShape.QALAM) 512 else 256
+        uploadR8(Procedural.tip(t, n), n, false)
+    }
 
     /** Ujung kuas: gambar kuas impor bila ada, selain itu bentuk bawaan. */
     private fun tipTexFor(b: Brush): Int = customR8(b.tipFile, false) ?: tipTex(b.tip)

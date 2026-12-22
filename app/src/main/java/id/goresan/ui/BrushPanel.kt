@@ -664,6 +664,7 @@ private fun BrushStudio(state: AppState, main: Brush) {
                     "Runcing" -> {
                         LabeledSlider("Runcing di awal", b.taperStart, { up(b.copy(taperStart = it)) }, display = pctNone)
                         LabeledSlider("Runcing di akhir", b.taperEnd, { up(b.copy(taperEnd = it)) }, display = pctNone)
+                        SwitchRow("Ekor hanya saat disapu", "Diangkat pelan = ujung tetap tegas", b.taperFlick) { up(b.copy(taperFlick = it)) }
                         LabeledSlider("Opasitas runcing", b.taperOpacity, { up(b.copy(taperOpacity = it)) }, display = pctNone)
                         LabeledSlider("Ujung", b.taperTip, { up(b.copy(taperTip = it)) }, display = { if (it < 0.3f) "Lancip ${(it * 100).roundToInt()}%" else "Tumpul ${(it * 100).roundToInt()}%" })
                         Hint("Berlaku juga untuk jari (tanpa tekanan). Ujung kecil = lancip halus seperti pena runcing, besar = ujung tumpul.")
@@ -671,7 +672,8 @@ private fun BrushStudio(state: AppState, main: Brush) {
                     "Bentuk" -> {
                         Choice("Ujung kuas", b.tip, TipShape.entries.toList(), { it.label }) { up(b.copy(tip = it)) }
                         Choice("Arah ujung", b.angleMode, AngleMode.entries.toList(), { it.label }) { up(b.copy(angleMode = it)) }
-                        LabeledSlider("Sudut", b.angle, { up(b.copy(angle = it)) }, 0f..180f, { "${it.roundToInt()}°" })
+                        // Sudut kuas khat bernilai negatif (tepi condong ke kanan atas); tampilkan tanpa mengubah arahnya.
+                        LabeledSlider("Sudut", if (b.angle < 0f) b.angle + 180f else b.angle, { up(b.copy(angle = it)) }, 0f..180f, { "${it.roundToInt()}°" })
                         LabeledSlider("Variasi sudut", b.angleJitter, { up(b.copy(angleJitter = it)) }, display = pctNone)
                         LabeledSlider("Sebaran", b.scatter, { up(b.copy(scatter = it)) }, display = pctNone)
                         LabeledSlider("Jumlah cap", b.count.toFloat(), { up(b.copy(count = it.roundToInt().coerceIn(1, 16))) }, 1f..16f, { "${it.roundToInt()}" })
@@ -886,7 +888,7 @@ private fun BrushStudio(state: AppState, main: Brush) {
                             // Ukuran kuas kedua mengikuti ukuran kuas utama (penggeser ukuran di kanvas).
                             LabeledSlider("Ukuran dibanding kuas utama", main.dualSize, { upMain(main.copy(dualSize = it)) }, 0.1f..4f, { "×${"%.2f".format(it)}" })
                         } else {
-                            LabeledSlider("Ukuran maksimum", b.sizeMax, { up(b.copy(sizeMax = it)) }, 2f..1000f, { "${it.roundToInt()} px" })
+                            LabeledSlider("Ukuran maksimum", b.sizeMax, { up(b.copy(sizeMax = it)) }, 2f..(if (b.category == "Khat Arab") 5000f else 1000f), { "${it.roundToInt()} px" })
                             LabeledSlider("Ukuran minimum", b.sizeMin, { up(b.copy(sizeMin = it)) }, 0.5f..50f, { "${"%.1f".format(it)} px" })
                         }
                         LabeledSlider("Opasitas maksimum", b.opacityMax, { up(b.copy(opacityMax = it)) })

@@ -14,6 +14,8 @@ enum class TipShape(val label: String) {
     SPLATTER("Percikan"),
     CHALK("Kapur"),
     WC_BLOB("Bercak cat air"),
+    /** Ujung pipih bersudut tegas seperti qalam khat (dipipihkan dengan Kebulatan). */
+    QALAM("Qalam pipih"),
 }
 
 enum class Grain(val label: String) {
@@ -64,6 +66,8 @@ data class Brush(
     val taperStart: Float = 0f,
     /** Runcing di akhir goresan (ujung terakhir menipis seperti Taper di Procreate). */
     val taperEnd: Float = 0f,
+    /** Ekor hanya meruncing bila pena disapu cepat saat diangkat; diangkat pelan = ujung tetap tegas. */
+    val taperFlick: Boolean = false,
     val sizeJitter: Float = 0f,
     val scatter: Float = 0f,
     val angleJitter: Float = 0f,
@@ -282,7 +286,7 @@ data class Brush(
         put("id", id); put("name", name); put("category", category)
         put("tip", tip.name); put("grain", grain.name)
         put("grainScale", grainScale.toDouble()); put("grainStrength", grainStrength.toDouble())
-        put("sizeMax", sizeMax.toDouble()); put("sizeMin", sizeMin.toDouble())
+        put("sizeMax", sizeMax.toDouble()); put("taperFlick", taperFlick); put("sizeMin", sizeMin.toDouble())
         put("spacing", spacing.toDouble()); put("opacityMax", opacityMax.toDouble()); put("flow", flow.toDouble())
         put("streamline", streamline.toDouble()); put("stabilization", stabilization.toDouble())
         put("streamlinePressure", streamlinePressure.toDouble())
@@ -356,6 +360,7 @@ data class Brush(
                 grainScale = f("grainScale", base.grainScale),
                 grainStrength = f("grainStrength", base.grainStrength),
                 sizeMax = f("sizeMax", base.sizeMax),
+                taperFlick = o.optBoolean("taperFlick", base.taperFlick),
                 sizeMin = f("sizeMin", base.sizeMin),
                 spacing = f("spacing", base.spacing),
                 opacityMax = f("opacityMax", base.opacityMax),
@@ -680,15 +685,27 @@ object Brushes {
         // atas): tarikan mendatar paling tebal, alif lebih ramping, dan tarikan miring ke kiri bawah menipis,
         // seperti khat Naskhi dan Tsuluts. Sudut -70° di kanvas (sumbu y ke bawah).
         Brush(
-            id = "qalamnaskhi", name = "Qalam Naskhi", category = "Khat Arab",
-            tip = TipShape.HARD_ROUND, roundness = 0.16f, angle = -70f,
-            sizeMax = 40f, sizeMin = 2f, spacing = 0.02f, pressureSize = 0.3f, streamline = 0.35f, defaultSize = 0.45f,
+            id = "qalamtsuluts", name = "Khat Tsuluts", category = "Khat Arab",
+            tip = TipShape.QALAM, roundness = 0.14f, angle = -70f,
+            sizeMax = 5000f, sizeMin = 2f, spacing = 0.012f, pressureSize = 0.12f, streamline = 0.55f,
+            stabilization = 0.2f, taperEnd = 0.3f, taperTip = 0f, taperFlick = true, defaultSize = 0.43f,
         ),
         Brush(
-            id = "qalamtsuluts", name = "Qalam Tsuluts", category = "Khat Arab",
-            tip = TipShape.HARD_ROUND, roundness = 0.13f, angle = -70f,
-            sizeMax = 90f, sizeMin = 4f, spacing = 0.015f, pressureSize = 0.35f, streamline = 0.45f,
-            taperEnd = 0.08f, defaultSize = 0.45f,
+            id = "qalamnaskhi", name = "Khat Naskhi", category = "Khat Arab",
+            tip = TipShape.QALAM, roundness = 0.17f, angle = -68f,
+            sizeMax = 5000f, sizeMin = 2f, spacing = 0.012f, pressureSize = 0.15f, streamline = 0.4f,
+            stabilization = 0.1f, taperEnd = 0.18f, taperTip = 0f, taperFlick = true, defaultSize = 0.37f,
+        ),
+        Brush(
+            id = "qalamriqah", name = "Khat Riq'ah", category = "Khat Arab",
+            tip = TipShape.QALAM, roundness = 0.22f, angle = -62f,
+            sizeMax = 5000f, sizeMin = 2f, spacing = 0.012f, pressureSize = 0.18f, streamline = 0.3f,
+            taperEnd = 0.14f, taperTip = 0f, taperFlick = true, defaultSize = 0.39f,
+        ),
+        Brush(
+            id = "qalamrata", name = "Qalam Rata (tanpa ekor)", category = "Khat Arab",
+            tip = TipShape.QALAM, roundness = 0.14f, angle = -70f,
+            sizeMax = 5000f, sizeMin = 2f, spacing = 0.012f, streamline = 0.45f, pressureSize = 0f, defaultSize = 0.43f,
         ),
         Brush(
             id = "qalambasah", name = "Qalam Tinta Basah", category = "Khat Arab",

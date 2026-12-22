@@ -388,8 +388,53 @@ class StrokeProcessor {
                 if (out.size >= DabList.MAX_DABS) break
             }
         }
+        if (b.tip == TipShape.QALAM && isTap()) {
+            held.clear()
+            rhombus(out)
+            return
+        }
         if (nPts >= 2) line(cur, p1, out)
-        releaseHeld(out, taper = true)
+        releaseHeld(out, taper = true, strength = if (b.taperFlick) flick() else 1f)
+    }
+
+    /** Pena hanya diketuk: semua titik mentah tetap di sekitar titik pertama. */
+    private fun isTap(): Boolean {
+        if (rawCount > RAW_N) return false
+        val a = rawRing[0]
+        val lim = max(6f * canvasPerDp, base * 0.12f)
+        for (i in 1 until rawCount) if (hypot(rawRing[i][0] - a[0], rawRing[i][1] - a[1]) > lim) return false
+        return true
+    }
+
+    /**
+     * Ketukan qalam menjadi titik belah ketupat seperti titik huruf: ujung pipih digeser pendek ke kanan bawah
+     * sejauh hampir selebar qalam.
+     */
+    private fun rhombus(out: DabList) {
+        val a = rawRing[0]
+        val size = min(base, maxSize)
+        val angle = Math.toRadians(b.angle.toDouble()).toFloat()
+        val len = size * 0.85f
+        val dx = cos(Math.toRadians(40.0)).toFloat() * len
+        val dy = sin(Math.toRadians(40.0)).toFloat() * len
+        val n = max(2, (len / max(0.5f, size * 0.015f)).toInt())
+        for (i in 0..n) {
+            val f = i / n.toFloat() - 0.5f
+            out.add(a[0] + dx * f, a[1] + dy * f, size, angle, b.roundness, b.flow.coerceIn(0f, 1f), sr, sg, sb, 0f)
+        }
+    }
+
+    /** 0 = pena diangkat pelan (tanpa ekor) .. 1 = disapu cepat, dari kecepatan 70 ms terakhir. */
+    private fun flick(): Float {
+        if (rawCount < 2) return 0f
+        val e = endIndex()
+        val oldest = max(0, rawCount - RAW_N)
+        var i = e
+        while (i > oldest && rt(e) - rt(i) < 70L) i--
+        val dt = (rt(e) - rt(i)).coerceAtLeast(1L).toFloat()
+        val v = hypot(rr(e)[0] - rr(i)[0], rr(e)[1] - rr(i)[1]) / canvasPerDp / dt
+        val t = ((v - 0.12f) / 0.5f).coerceIn(0f, 1f)
+        return t * t * (3f - 2f * t)
     }
 
     private fun rr(i: Int) = rawRing[i % RAW_N]
@@ -754,13 +799,14 @@ class StrokeProcessor {
     }
 
     /** Lepas semua dab yang ditahan; bila [taper], ujung terakhir diruncingkan. */
-    private fun releaseHeld(out: DabList, taper: Boolean) {
+    private fun releaseHeld(out: DabList, taper: Boolean, strength: Float = 1f) {
         if (held.count == 0) return
         val end = held.lastDist()
         for (i in 0 until held.count) {
             held.get(i, dv)
-            if (taper && taperLen > 0f) {
-                val f = ((end - held.distAt(i)) / taperLen).coerceIn(0f, 1f)
+            val len = taperLen * strength
+            if (taper && len > 0.5f) {
+                val f = ((end - held.distAt(i)) / len).coerceIn(0f, 1f)
                 var size = dv[2] * (tipMin + (1f - tipMin) * f)
                 var a = dv[5] * (1f - b.taperOpacity * (1f - f))
                 if (size < 1f) {

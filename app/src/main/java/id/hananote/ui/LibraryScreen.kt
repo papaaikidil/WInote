@@ -50,6 +50,7 @@ import androidx.compose.material.icons.filled.DocumentScanner
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.material.icons.filled.Brush
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.unit.Dp
@@ -81,6 +82,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -228,13 +230,20 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 import androidx.compose.foundation.layout.fillMaxHeight
 
+/** Apa yang akan disimpan di buku pilihan. */
+private enum class Pick(val title: String) {
+    NOTE("Simpan catatan di buku mana?"),
+    SCAN("Pindai ke buku mana?"),
+    DRAW("Simpan gambar di buku mana?"),
+}
+
 private sealed interface LibDialog {
     data object Theme : LibDialog
     data object Backup : LibDialog
     data object Sync : LibDialog
     data class Crash(val fresh: Boolean) : LibDialog
-    /** Buku baru; [parent] tidak kosong = sub-buku di dalam buku itu. */
-    data class NewBook(val parent: String = "") : LibDialog
+    /** Buku baru; [parent] tidak kosong = sub-buku. [then] = lanjutan setelah bukunya jadi (catatan, pindai, gambar). */
+    data class NewBook(val parent: String = "", val then: Pick? = null) : LibDialog
     data class MoveBook(val book: Book) : LibDialog
     data class EditBook(val book: Book) : LibDialog
     data class DeleteBook(val book: Book, val count: Int) : LibDialog
@@ -250,8 +259,8 @@ private sealed interface LibDialog {
     data object ScreenLock : LibDialog
     /** Semua tugas bertenggat yang belum selesai. */
     data object Deadlines : LibDialog
-    /** Pilih buku tujuan untuk catatan baru ([scan] = pindai dokumen) dari tombol pintas beranda. */
-    data class PickBook(val scan: Boolean) : LibDialog
+    /** Pilih buku tujuan untuk catatan baru, pindaian, atau gambar dari tombol tambah di beranda. */
+    data class PickBook(val pick: Pick) : LibDialog
     /** Latar di dalam buku ini. */
     data class BookBackdrop(val book: Book) : LibDialog
 }
@@ -1041,8 +1050,9 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
         else -> "Sinkron Google Drive"
     }
     val newBook = { actions.show(LibDialog.NewBook()) }
-    val newNote = { actions.show(LibDialog.PickBook(false)) }
-    val scan = { actions.show(LibDialog.PickBook(true)) }
+    val newNote = { actions.show(LibDialog.PickBook(Pick.NOTE)) }
+    val scan = { actions.show(LibDialog.PickBook(Pick.SCAN)) }
+    val newDrawing = { actions.show(LibDialog.PickBook(Pick.DRAW)) }
     val agenda = { actions.show(LibDialog.Deadlines) }
     // Menu "Lainnya": semua fitur beranda yang tidak punya tombol sendiri (Cari sudah ada di kepala). Saat menu
     // samping tablet terbuka, tombol Lainnya disembunyikan karena semua isinya sudah ada di menu samping.
@@ -1069,22 +1079,19 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
             onClick = { dismiss(); homeLook = true },
         )
     }
+    // Isi tombol tambah (+) di pojok kiri bawah beranda.
     val addItems: @Composable ColumnScope.(() -> Unit) -> Unit = { dismiss ->
-        DropdownMenuItem(
-            text = { Text("Catatan baru") },
-            leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
-            onClick = { dismiss(); newNote() },
+        @Composable
+        fun item(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) = DropdownMenuItem(
+            text = { Text(label) },
+            leadingIcon = { Icon(icon, contentDescription = null) },
+            onClick = { dismiss(); onClick() },
         )
-        DropdownMenuItem(
-            text = { Text("Buku baru") },
-            leadingIcon = { Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null) },
-            onClick = { dismiss(); newBook() },
-        )
-        DropdownMenuItem(
-            text = { Text("Pindai dokumen") },
-            leadingIcon = { Icon(Icons.Filled.DocumentScanner, contentDescription = null) },
-            onClick = { dismiss(); scan() },
-        )
+        item("Catatan baru", Icons.Filled.Edit) { newNote() }
+        item("Buku baru", Icons.AutoMirrored.Filled.MenuBook) { newBook() }
+        item("Gambar baru", Icons.Filled.Brush) { newDrawing() }
+        item("Pindai dokumen", Icons.Filled.DocumentScanner) { scan() }
+        item(if (late > 0) "Agenda ($late telat)" else "Agenda", Icons.Filled.Alarm) { agenda() }
     }
     // Menu samping tablet bisa disembunyikan (tersimpan di perangkat ini saja).
     var sideOpen by remember { mutableStateOf(repo.prefs.getBoolean("rak_samping", true)) }
@@ -1101,11 +1108,6 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
                 books = shelf,
                 items = listOf(
                     SideEntry(if (liquidOn) Icons.Outlined.Home else Icons.Filled.Home, "Beranda", selected = true) {},
-                    SideEntry(if (liquidOn) Icons.Outlined.Alarm else Icons.Filled.Alarm, "Agenda", badge = late) { agenda() },
-                    SideEntry(if (liquidOn) Icons.Outlined.CloudSync else Icons.Filled.CloudSync, syncText) { actions.show(LibDialog.Sync) },
-                    SideEntry(if (liquidOn) Icons.Outlined.Backup else Icons.Filled.Backup, "Cadangan") { actions.show(LibDialog.Backup) },
-                    SideEntry(if (liquidOn) Icons.Outlined.Delete else Icons.Filled.Delete, "Sampah", badge = trashN) { actions.show(LibDialog.Trash) },
-                    SideEntry(if (liquidOn) Icons.Outlined.Palette else Icons.Filled.Palette, "Tampilan beranda") { homeLook = true },
                 ),
                 onBook = { actions.selectBook(it.id) },
             )
@@ -1122,7 +1124,7 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
                 state = gridState,
                 modifier = Modifier.fillMaxSize().onGloballyPositioned { reorder.listBounds = rectInRoot(it) },
                 // Kepala bergambar naik sampai tepi atas layar (di belakang status bar).
-                contentPadding = PaddingValues(top = if (actions.sel.active) pad.calculateTopPadding() else 0.dp, bottom = pad.calculateBottomPadding() + 32.dp),
+                contentPadding = PaddingValues(top = if (actions.sel.active) pad.calculateTopPadding() else 0.dp, bottom = pad.calculateBottomPadding() + 104.dp),
                 horizontalArrangement = Arrangement.spacedBy(0.dp),
                 verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else if (wide) 30.dp else 22.dp),
             ) {
@@ -1167,35 +1169,7 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
                             }
                         },
                         bottom = {
-                            var more by remember { mutableStateOf(false) }
-                            if (wide) {
-                                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    ShelfQuick(if (liquidOn) Icons.Outlined.Edit else Icons.Filled.Edit, "Catatan Baru", { newNote() }, primary = true, pill = true)
-                                    ShelfQuick(if (liquidOn) Icons.AutoMirrored.Outlined.MenuBook else Icons.AutoMirrored.Filled.MenuBook, "Buku Baru", { newBook() }, pill = true)
-                                    ShelfQuick(if (liquidOn) Icons.Outlined.DocumentScanner else Icons.Filled.DocumentScanner, "Pindai", { scan() }, pill = true)
-                                    // Menu samping terbuka: Agenda dan semua isi Lainnya sudah ada di sana, jadi tidak diulang.
-                                    if (!sideOpen) {
-                                        ShelfQuick(if (liquidOn) Icons.Outlined.Alarm else Icons.Filled.Alarm, "Agenda", { agenda() }, badge = late, pill = true)
-                                        Box {
-                                            ShelfQuick(if (liquidOn) Icons.Outlined.Apps else Icons.Filled.Apps, "Lainnya", { more = true }, pill = true)
-                                            DropdownMenu(expanded = more, onDismissRequest = { more = false }) { moreItems(this) { more = false } }
-                                        }
-                                    }
-                                }
-                            } else {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    ShelfQuick(if (liquidOn) Icons.Outlined.Edit else Icons.Filled.Edit, "Catatan Baru", { newNote() }, Modifier.weight(1f), primary = true)
-                                    ShelfQuick(if (liquidOn) Icons.AutoMirrored.Outlined.MenuBook else Icons.AutoMirrored.Filled.MenuBook, "Buku Baru", { newBook() }, Modifier.weight(1f))
-                                    ShelfQuick(if (liquidOn) Icons.Outlined.DocumentScanner else Icons.Filled.DocumentScanner, "Pindai", { scan() }, Modifier.weight(1f))
-                                    ShelfQuick(if (liquidOn) Icons.Outlined.Alarm else Icons.Filled.Alarm, "Agenda", { agenda() }, Modifier.weight(1f), badge = late)
-                                    Box(Modifier.weight(1f)) {
-                                        ShelfQuick(if (liquidOn) Icons.Outlined.Apps else Icons.Filled.Apps, "Lainnya", { more = true }, Modifier.fillMaxWidth())
-                                        DropdownMenu(expanded = more, onDismissRequest = { more = false }) { moreItems(this) { more = false } }
-                                    }
-                                }
-                            }
                             // Judul Koleksi Buku ikut di dalam kepala supaya gradasi foto turun halus di belakangnya.
-                            Spacer(Modifier.height(if (wide) 18.dp else 14.dp))
                             ShelfSectionBar(shelf.size, compact, inset = 2.dp) { c ->
                                 compact = c
                                 repo.prefs.edit().putBoolean("rak_daftar", c).apply()
@@ -1215,6 +1189,27 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
                 }
             }
             if (!actions.sel.active) HeaderStatusBar(gridState)
+            // Dua tombol melayang di pojok kiri bawah: tambah (+) dan pengaturan (gerigi).
+            if (!actions.sel.active) {
+                Box(Modifier.fillMaxSize()) {
+                    Row(
+                        Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 18.dp, bottom = 18.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        var adding by remember { mutableStateOf(false) }
+                        var more by remember { mutableStateOf(false) }
+                        val corner = androidx.compose.ui.graphics.TransformOrigin(0f, 1f)
+                        Box {
+                            ShelfFab(Icons.Filled.Add, "Tambah", primary = true, badge = late) { adding = true }
+                            DropdownMenu(expanded = adding, onDismissRequest = { adding = false }, popFrom = corner) { addItems(this) { adding = false } }
+                        }
+                        Box {
+                            ShelfFab(Icons.Filled.Settings, "Pengaturan beranda") { more = true }
+                            DropdownMenu(expanded = more, onDismissRequest = { more = false }, popFrom = corner) { moreItems(this) { more = false } }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -2164,6 +2159,7 @@ private fun LibraryDialogs(
     onDismiss: () -> Unit,
     actions: LibActions,
 ) {
+    val ctx = LocalContext.current
     when (dialog) {
         null -> Unit
         LibDialog.Theme -> ThemeDialog(repo, onDismiss)
@@ -2181,7 +2177,12 @@ private fun LibraryDialogs(
         ) { title, color, cover ->
             val b = repo.createBook(title, color, cover, parent = dialog.parent)
             onDismiss()
-            actions.selectBook(b.id)
+            when (dialog.then) {
+                null -> actions.selectBook(b.id)
+                Pick.NOTE -> actions.show(LibDialog.NewNote(b.id))
+                Pick.SCAN -> actions.scanDoc(b.id)
+                Pick.DRAW -> { repo.markDrawingBook(b.id); startDrawing(ctx) }
+            }
         }
         is LibDialog.MoveBook -> {
             val all = repo.books.value
@@ -2257,17 +2258,25 @@ private fun LibraryDialogs(
         }
         is LibDialog.PickBook -> AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text(if (dialog.scan) "Pindai ke buku mana?" else "Simpan di buku mana?") },
+            title = { Text(dialog.pick.title) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     val tree = bookTree(repo.books.value)
                     for ((b, depth) in tree) {
                         BookPickRow(title = b.title, color = b.color, depth = depth) {
                             onDismiss()
-                            if (dialog.scan) actions.scanDoc(b.id) else actions.show(LibDialog.NewNote(b.id))
+                            when (dialog.pick) {
+                                Pick.NOTE -> actions.show(LibDialog.NewNote(b.id))
+                                Pick.SCAN -> actions.scanDoc(b.id)
+                                Pick.DRAW -> { repo.markDrawingBook(b.id); startDrawing(ctx) }
+                            }
                         }
                     }
-                    if (tree.isEmpty()) Text("Belum ada buku. Buat buku baru dulu.")
+                    TextButton(onClick = { onDismiss(); actions.show(LibDialog.NewBook(then = dialog.pick)) }) {
+                        Icon(Icons.Filled.CreateNewFolder, contentDescription = null)
+                        Spacer(Modifier.width(10.dp))
+                        Text("Buku baru")
+                    }
                 }
             },
             confirmButton = { TextButton(onClick = onDismiss) { Text("Tutup") } },

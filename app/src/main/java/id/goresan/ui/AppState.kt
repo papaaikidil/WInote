@@ -1809,6 +1809,11 @@ class AppState(val app: Context) : Engine.Listener {
     fun sizePx(t: Int = tool): Float {
         val b = brushes.get(brushIdFor(t))
         val s = sizeSlider(t)
+        // Rentang sangat lebar (kuas khat sampai 5000 px): naik berlipat, supaya ukuran kecil tetap mudah dipilih.
+        if (b.sizeMax >= 2000f) {
+            val lo = b.sizeMin.coerceAtLeast(1f)
+            return lo * (b.sizeMax / lo).pow(s)
+        }
         return b.sizeMin + (b.sizeMax - b.sizeMin) * s.pow(1.8f)
     }
 

@@ -481,6 +481,31 @@ internal fun ShelfQuick(
     }
 }
 
+/** Tombol bulat melayang di beranda, mengikuti gaya kaca bila Liquid Glass aktif. */
+@Composable
+internal fun ShelfFab(icon: ImageVector, label: String, primary: Boolean = false, badge: Int = 0, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val g = LocalGlass.current
+    val tint = glassTint()
+    val glassColor = if (tint == Color.Unspecified) (if (primary) cs.primary else Color.Unspecified)
+        else if (primary) lerp(tint, Color.White, 0.16f) else tint
+    val fg = if (!g.liquid) (if (primary) cs.onPrimary else cs.onSurface)
+        else if (glassColor == Color.Unspecified) (if (g.dark) Color.White else Color(0xFF1C2A1E)) else Color.White
+    BadgedBox(badge = { if (badge > 0) Badge { Text("$badge") } }) {
+        Surface(
+            onClick = onClick,
+            modifier = Modifier.size(58.dp)
+                .then(if (g.liquid) Modifier.liquid(CircleShape, slice = false, tint = glassColor, float = true, button = true) else Modifier),
+            shape = CircleShape,
+            color = if (g.liquid) Color.Transparent else if (primary) cs.primary else cs.surface.copy(alpha = 0.95f),
+            contentColor = fg,
+            shadowElevation = if (g.liquid) 0.dp else 6.dp,
+        ) {
+            Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = label, modifier = Modifier.size(28.dp)) }
+        }
+    }
+}
+
 /** "Koleksi Buku · n buku" dan pilihan kisi besar / kecil. */
 @Composable
 internal fun ShelfSectionBar(count: Int, compact: Boolean, inset: androidx.compose.ui.unit.Dp = 18.dp, onCompact: (Boolean) -> Unit) {

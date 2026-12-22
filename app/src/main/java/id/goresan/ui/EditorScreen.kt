@@ -214,6 +214,12 @@ fun EditorScreen(state: AppState) {
             Panel.NONE -> Unit
         }
 
+        // Kuas khat: sudut qalam bisa diatur langsung dari kanvas.
+        if (!state.uiHidden && !state.paperEditing && !state.fillActive && !state.xfActive && !state.selTool &&
+            state.adjustKind < 0 && state.tool == ToolKind.PAINT && state.currentBrush().tip == id.goresan.engine.TipShape.QALAM
+        ) {
+            QalamAngle(state, Modifier.align(Alignment.BottomCenter).padding(bottom = (if (narrow) 72.dp else 16.dp) + bottomLift))
+        }
         if (state.fillActive) FillBar(state, Modifier.align(Alignment.TopCenter).padding(top = 58.dp + top))
         if (state.xfActive) TransformBar(state, Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp + bottomLift))
         if (state.selTool) SelectBar(state, Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp + bottomLift))
@@ -511,6 +517,32 @@ private fun SideBar(state: AppState, modifier: Modifier, onHint: (Int) -> Unit, 
                 Icons.Filled.LayersClear, "Bersihkan layer",
                 tint = if (pen) Color(0x55FFFFFF) else Color(0xFFEDEDF2), modifier = Modifier.size(22.dp),
             )
+        }
+    }
+}
+
+/** Pil "Qalam 70°": diketuk membuka penggeser sudut tepi ujung qalam terhadap garis tulis. */
+@Composable
+private fun QalamAngle(state: AppState, modifier: Modifier) {
+    val b = state.currentBrush()
+    var open by remember { mutableStateOf(false) }
+    // Sudut kanvas negatif = tepi condong ke kanan atas; yang ditampilkan kemiringannya dari garis tulis.
+    val deg = (if (b.angle < 0f) -b.angle else 180f - b.angle).coerceIn(0f, 180f)
+    Surface(color = BarBg, shape = RoundedCornerShape(22.dp), modifier = modifier) {
+        Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Sudut qalam ${deg.roundToInt()}°", color = Color.White, fontSize = 13.sp,
+                modifier = Modifier.clickable { open = !open }.padding(vertical = 12.dp),
+            )
+            if (open) {
+                Spacer(Modifier.width(10.dp))
+                androidx.compose.material3.Slider(
+                    value = deg.coerceIn(20f, 90f),
+                    onValueChange = { state.updateBrush(b.copy(angle = -it.roundToInt().toFloat())) },
+                    valueRange = 20f..90f,
+                    modifier = Modifier.width(220.dp).height(40.dp),
+                )
+            }
         }
     }
 }

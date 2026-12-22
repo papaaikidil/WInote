@@ -6,6 +6,7 @@ import kotlin.math.atan2
 import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -84,6 +85,7 @@ object Procedural {
             val dy = (y - c) / r
             val d = sqrt(dx * dx + dy * dy)
             val a: Float = when (shape) {
+                TipShape.QALAM -> (min(1f - abs(dx), 1f - abs(dy)) * r + 0.5f).coerceIn(0f, 1f)
                 TipShape.HARD_ROUND -> (r - d * r + 0.5f).coerceIn(0f, 1f)
                 TipShape.SOFT_ROUND -> 1f - smooth(0.45f, 1f, d)
                 TipShape.AIRBRUSH -> if (d >= 1f) 0f else exp(-d * d * 4.5f) * (1f - smooth(0.8f, 1f, d))
