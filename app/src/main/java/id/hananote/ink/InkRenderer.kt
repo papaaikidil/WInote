@@ -160,6 +160,9 @@ object InkRenderer {
         drawPoints(canvas, s.tool, s.color, s.width, s.xs, s.ys, s.ps, s.size, paint, path, s.fill, s.edge, s.dash, s.gap)
     }
 
+    /** Alat yang bisa dikunci alfanya (mewarnai di atas tulisan). */
+    fun clippable(tool: Tool): Boolean = dashable(tool) && tool != Tool.BUBBLE || tool == Tool.HIGHLIGHTER || tool == Tool.WATERCOLOR
+
     /** Kuas yang bisa dibuat putus-putus (kuas tulis; bukan stabilo, cat air, penghapus, atau bentuk). */
     fun dashable(tool: Tool): Boolean =
         tool == Tool.PEN || tool == Tool.PENCIL || tool == Tool.BRUSH || tool == Tool.MARKER || tool == Tool.QALAM || tool == Tool.BUBBLE
@@ -221,6 +224,32 @@ object InkRenderer {
         if (n == 1) { path.lineTo(xs[0] + 0.01f, ys[0]); return }
         for (i in 1 until n - 1) path.quadTo(xs[i], ys[i], (xs[i] + xs[i + 1]) / 2f, (ys[i] + ys[i + 1]) / 2f)
         path.lineTo(xs[n - 1], ys[n - 1])
+    }
+
+    private val clipPaint = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN) }
+
+    /** Goresan yang jadi alas Alpha Lock untuk daerah [area]: tinta biasa (bukan penghapus atau goresan terkunci alfa). */
+    fun isClipBase(s: Stroke, area: RectF): Boolean = !s.clip && s.tool != Tool.ERASER && RectF.intersects(s.bounds, area)
+
+    /**
+     * Alpha Lock: apa pun yang digambar [content] hanya tampil di tempat yang sudah bertinta oleh [base].
+     * Alas digambar di lapisan sendiri, lalu isinya diganti isi [content] sebatas alfa alas itu.
+     */
+    fun drawClipped(canvas: Canvas, area: RectF, base: List<Stroke>, paint: Paint, path: Path, content: () -> Unit) {
+        if (base.isEmpty()) return
+        val outer = canvas.saveLayer(area, null)
+        for (s in base) {
+            val soft = s.masks
+            if (soft.isNullOrEmpty() || vectorSafe.get() == true) drawStroke(canvas, s, paint, path) else {
+                val save = canvas.saveLayer(RectF(s.bounds), null)
+                drawStroke(canvas, s, paint, path)
+                drawMasks(canvas, soft, paint)
+                canvas.restoreToCount(save)
+            }
+        }
+        canvas.saveLayer(area, clipPaint)
+        content()
+        canvas.restoreToCount(outer)
     }
 
     /** Satu lapis gelembung: garis luar ([outline] true) atau isinya. */
@@ -1654,6 +1683,36 @@ object InkRenderer {
         var skipTo = -1
         for ((oi, o) in all.withIndex()) {
             if (oi < skipTo) continue
+            if (o is Stroke && o.clip) {
+                // Goresan Alpha Lock yang berurutan berbagi satu alas, jadi alasnya cukup digambar sekali.
+                var e = oi
+                val run = ArrayList<Stroke>()
+                val area = RectF()
+                while (e < all.size) {
+                    val x = all[e]
+                    if (x is Stroke && x.clip) {
+                        if (vis == null || RectF.intersects(x.bounds, vis)) { run.add(x); area.union(x.bounds) }
+                        e++
+                    } else break
+                }
+                skipTo = e
+                if (run.isNotEmpty()) {
+                    val base = ArrayList<Stroke>()
+                    for (k in 0 until oi) { val x = all[k]; if (x is Stroke && isClipBase(x, area)) base.add(x) }
+                    drawClipped(c, area, base, strokePaint, path) {
+                        for (x in run) {
+                            val soft = if (useMasks) x.masks else null
+                            if (soft.isNullOrEmpty()) drawStroke(c, x, strokePaint, path) else {
+                                val save = c.saveLayer(RectF(x.bounds), null)
+                                drawStroke(c, x, strokePaint, path)
+                                drawMasks(c, soft, strokePaint)
+                                c.restoreToCount(save)
+                            }
+                        }
+                    }
+                }
+                continue
+            }
             if (o is Stroke && o.tool == Tool.BUBBLE) {
                 // Gelembung yang berurutan menyatu: satu putaran garis luar, lalu satu putaran isi.
                 var e = oi

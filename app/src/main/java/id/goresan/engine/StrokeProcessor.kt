@@ -597,7 +597,7 @@ class StrokeProcessor {
         if (b.speedSpacing > 0f) s *= 1f + b.speedSpacing * speedN() * 3f
         if (b.spacingJitter > 0f) s *= 1f + b.spacingJitter * rnd.nextFloat() * 2f
         // Kuas qalam sangat besar: jarak cap dibatasi supaya tepinya tidak bergerigi.
-        if (b.tip == TipShape.QALAM) s = min(s, 30f)
+        if (b.tip == TipShape.QALAM || b.category == "Khat Arab") s = min(s, 30f)
         return if (s.isNaN() || s < 0.3f) 0.3f else s
     }
 

@@ -2724,6 +2724,7 @@ object PageIO {
             writeBubbles(out, content)
             writeDashes(out, content)
             writeWrapGaps(out, content)
+            writeClips(out, content)
         }
         if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
     }
@@ -2827,6 +2828,23 @@ object PageIO {
         }
     }
 
+    /** Goresan Alpha Lock ("CLP1"): nomor goresan. Paling akhir; versi lama mengabaikannya. */
+    private const val CLIPS = 0x434C5031
+
+    private fun writeClips(out: DataOutputStream, content: PageContent) {
+        val n = content.strokes.count { it.clip }
+        if (n == 0) return
+        out.writeInt(CLIPS)
+        out.writeInt(n)
+        content.strokes.forEachIndexed { i, s -> if (s.clip) out.writeInt(i) }
+    }
+
+    private fun readClipsBody(inp: DataInputStream, strokes: List<Stroke>) {
+        val n = inp.readInt()
+        if (n < 0 || n > 10_000_000) return
+        repeat(n) { strokes.getOrNull(inp.readInt())?.clip = true }
+    }
+
     private fun writeWraps(out: DataOutputStream, content: PageContent) {
         val n = content.items.count { it.wrap }
         if (n == 0) return
@@ -2904,6 +2922,7 @@ object PageIO {
                 BUBBLES -> if (runCatching { readBubblesBody(inp, strokes) }.isFailure) return
                 DASHES -> if (runCatching { readDashesBody(inp, strokes) }.isFailure) return
                 WRAP_GAPS -> if (runCatching { readWrapGapsBody(inp, items) }.isFailure) return
+                CLIPS -> if (runCatching { readClipsBody(inp, strokes) }.isFailure) return
                 else -> return
             }
             marker = try { inp.readInt() } catch (_: java.io.EOFException) { return }

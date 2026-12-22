@@ -1189,23 +1189,23 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
                 }
             }
             if (!actions.sel.active) HeaderStatusBar(gridState)
-            // Dua tombol melayang di pojok kiri bawah: tambah (+) dan pengaturan (gerigi).
+            // Dua tombol melayang di pojok kanan bawah: tambah (+) dan pengaturan (gerigi).
             if (!actions.sel.active) {
                 Box(Modifier.fillMaxSize()) {
                     Row(
-                        Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 18.dp, bottom = 18.dp),
+                        Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 18.dp, bottom = 18.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         var adding by remember { mutableStateOf(false) }
                         var more by remember { mutableStateOf(false) }
-                        val corner = androidx.compose.ui.graphics.TransformOrigin(0f, 1f)
-                        Box {
-                            ShelfFab(Icons.Filled.Add, "Tambah", primary = true, badge = late) { adding = true }
-                            DropdownMenu(expanded = adding, onDismissRequest = { adding = false }, popFrom = corner) { addItems(this) { adding = false } }
-                        }
+                        val corner = androidx.compose.ui.graphics.TransformOrigin(1f, 1f)
                         Box {
                             ShelfFab(Icons.Filled.Settings, "Pengaturan beranda") { more = true }
                             DropdownMenu(expanded = more, onDismissRequest = { more = false }, popFrom = corner) { moreItems(this) { more = false } }
+                        }
+                        Box {
+                            ShelfFab(Icons.Filled.Add, "Tambah", primary = true, badge = late) { adding = true }
+                            DropdownMenu(expanded = adding, onDismissRequest = { adding = false }, popFrom = corner) { addItems(this) { adding = false } }
                         }
                     }
                 }

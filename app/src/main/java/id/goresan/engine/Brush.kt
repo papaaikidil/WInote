@@ -480,7 +480,7 @@ data class Brush(
 object Brushes {
     val categories = listOf(
         "Sketsa", "Tinta", "Pena", "Spidol", "Melukis", "Cat Air", "Pastel & Arang", "Airbrush", "Tekstur",
-        "Kaligrafi", "Khat Arab", "Lettering", "Komik", "Desain", "Grunge", "Kreatif",
+        "Khat Arab", "Lettering", "Komik", "Desain", "Grunge", "Kreatif",
     )
 
     val builtIn: List<Brush> = listOf(
@@ -668,17 +668,6 @@ object Brushes {
             sizeMax = 300f, spacing = 0.06f, flow = 0.3f, pressureSize = 0.1f, pressureOpacity = 0.6f,
             defaultSize = 0.3f,
         ),
-        Brush(
-            id = "kaligrafi", name = "Kaligrafi", category = "Kaligrafi",
-            tip = TipShape.HARD_ROUND, roundness = 0.2f, angle = 45f,
-            sizeMax = 50f, spacing = 0.03f, pressureSize = 0.5f, streamline = 0.3f, defaultSize = 0.4f,
-        ),
-        Brush(
-            id = "kaligrafibasah", name = "Kaligrafi Basah", category = "Kaligrafi",
-            tip = TipShape.INK_ROUGH, roundness = 0.25f, angle = 40f,
-            sizeMax = 60f, spacing = 0.03f, flow = 0.9f, pressureSize = 0.7f, streamline = 0.3f,
-            taperStart = 0.2f, taperEnd = 0.2f, defaultSize = 0.4f,
-        ),
 
         // ---- Khat Arab ----
         // Ujung qalam pipih yang dipotong miring, dipegang ±70° terhadap garis tulis (tepinya condong ke kanan
@@ -708,15 +697,165 @@ object Brushes {
             sizeMax = 5000f, sizeMin = 2f, spacing = 0.012f, streamline = 0.45f, pressureSize = 0f, defaultSize = 0.43f,
         ),
         Brush(
+            id = "khat_hijazi", name = "Khat Hijazi", category = "Khat Arab",
+            tip = TipShape.QALAM, roundness = 0.24f, angle = -55f,
+            sizeMax = 5000f, sizeMin = 2f, spacing = 0.012f, pressureSize = 0.15f, streamline = 0.25f,
+            taperEnd = 0.08f, taperTip = 0f, taperFlick = true, defaultSize = 0.36f,
+        ),
+        Brush(
+            id = "khat_kufi", name = "Khat Kufi", category = "Khat Arab",
+            tip = TipShape.QALAM, roundness = 0.45f, angle = -80f,
+            sizeMax = 5000f, sizeMin = 2f, spacing = 0.012f, pressureSize = 0f, streamline = 0.55f,
+            defaultSize = 0.34f,
+        ),
+        Brush(
+            id = "khat_kufimushafi", name = "Khat Kufi Mushafi", category = "Khat Arab",
+            tip = TipShape.QALAM, roundness = 0.5f, angle = -75f,
+            sizeMax = 5000f, sizeMin = 2f, spacing = 0.012f, pressureSize = 0.05f, streamline = 0.55f,
+            defaultSize = 0.38f,
+        ),
+        Brush(
+            id = "khat_kufidaun", name = "Khat Kufi Berdaun", category = "Khat Arab",
+            tip = TipShape.QALAM, roundness = 0.3f, angle = -75f,
+            sizeMax = 5000f, sizeMin = 2f, spacing = 0.012f, pressureSize = 0.1f, streamline = 0.5f,
+            taperEnd = 0.12f, taperTip = 0f, taperFlick = true, defaultSize = 0.34f,
+        ),
+        Brush(
+            id = "khat_kufibunga", name = "Khat Kufi Berbunga", category = "Khat Arab",
+            tip = TipShape.QALAM, roundness = 0.26f, angle = -75f,
+            sizeMax = 5000f, sizeMin = 2f, spacing = 0.012f, pressureSize = 0.12f, streamline = 0.5f,
+            taperEnd = 0.14f, taperTip = 0f, taperFlick = true, defaultSize = 0.34f,
+        ),
+        Brush(
+            id = "khat_kufikotak", name = "Khat Kufi Geometris", category = "Khat Arab",
+            tip = TipShape.QALAM, roundness = 1.0f, angle = 0f,
+            sizeMax = 5000f, sizeMin = 2f, spacing = 0.012f, pressureSize = 0f, streamline = 0.6f,
+            defaultSize = 0.34f,
+        ),
+        Brush(
+            id = "khat_jalil", name = "Khat Jalil", category = "Khat Arab",
+            tip = TipShape.QALAM, roundness = 0.2f, angle = -70f,
+            sizeMax = 5000f, sizeMin = 2f, spacing = 0.012f, pressureSize = 0.1f, streamline = 0.55f,
+            taperEnd = 0.2f, taperTip = 0f, taperFlick = true, defaultSize = 0.6f,
+        ),
+        Brush(
+            id = "khat_muhaqqaq", name = "Khat Muhaqqaq", category = "Khat Arab",
+            tip = TipShape.QALAM, roundness = 0.15f, angle = -68f,
+            sizeMax = 5000f, sizeMin = 2f, spacing = 0.012f, pressureSize = 0.1f, streamline = 0.55f,
+            taperEnd = 0.26f, taperTip = 0f, taperFlick = true, defaultSize = 0.45f,
+        ),
+        Brush(
+            id = "khat_raihani", name = "Khat Raihani", category = "Khat Arab",
+            tip = TipShape.QALAM, roundness = 0.13f, angle = -68f,
+            sizeMax = 5000f, sizeMin = 2f, spacing = 0.012f, pressureSize = 0.12f, streamline = 0.45f,
+            taperEnd = 0.24f, taperTip = 0f, taperFlick = true, defaultSize = 0.28f,
+        ),
+        Brush(
+            id = "khat_tauqi", name = "Khat Tauqi'", category = "Khat Arab",
+            tip = TipShape.QALAM, roundness = 0.2f, angle = -60f,
+            sizeMax = 5000f, sizeMin = 2f, spacing = 0.012f, pressureSize = 0.25f, streamline = 0.35f,
+            taperEnd = 0.24f, taperTip = 0f, taperFlick = true, defaultSize = 0.36f,
+        ),
+        Brush(
+            id = "khat_riqa", name = "Khat Riqa'", category = "Khat Arab",
+            tip = TipShape.QALAM, roundness = 0.19f, angle = -62f,
+            sizeMax = 5000f, sizeMin = 2f, spacing = 0.012f, pressureSize = 0.22f, streamline = 0.3f,
+            taperEnd = 0.2f, taperTip = 0f, taperFlick = true, defaultSize = 0.3f,
+        ),
+        Brush(
+            id = "khat_maghribi", name = "Khat Maghribi", category = "Khat Arab",
+            tip = TipShape.HARD_ROUND, roundness = 0.7f, angle = -45f,
+            sizeMax = 5000f, sizeMin = 2f, spacing = 0.012f, pressureSize = 0.2f, streamline = 0.45f,
+            taperEnd = 0.2f, taperTip = 0f, taperFlick = true, defaultSize = 0.3f,
+        ),
+        Brush(
+            id = "khat_mabsuth", name = "Khat Maghribi Mabsuth", category = "Khat Arab",
+            tip = TipShape.HARD_ROUND, roundness = 0.7f, angle = -45f,
+            sizeMax = 5000f, sizeMin = 2f, spacing = 0.012f, pressureSize = 0.1f, streamline = 0.55f,
+            taperEnd = 0.08f, taperTip = 0f, taperFlick = true, defaultSize = 0.34f,
+        ),
+        Brush(
+            id = "khat_mujawhar", name = "Khat Maghribi Mujawhar", category = "Khat Arab",
+            tip = TipShape.HARD_ROUND, roundness = 0.6f, angle = -45f,
+            sizeMax = 5000f, sizeMin = 2f, spacing = 0.012f, pressureSize = 0.3f, streamline = 0.4f,
+            taperEnd = 0.25f, taperTip = 0f, taperFlick = true, defaultSize = 0.26f,
+        ),
+        Brush(
+            id = "khat_musnad", name = "Khat Maghribi Musnad", category = "Khat Arab",
+            tip = TipShape.HARD_ROUND, roundness = 0.6f, angle = -55f,
+            sizeMax = 5000f, sizeMin = 2f, spacing = 0.012f, pressureSize = 0.3f, streamline = 0.25f,
+            taperEnd = 0.22f, taperTip = 0f, taperFlick = true, defaultSize = 0.28f,
+        ),
+        Brush(
+            id = "khat_sudani", name = "Khat Maghribi Sudani", category = "Khat Arab",
+            tip = TipShape.HARD_ROUND, roundness = 0.8f, angle = -45f,
+            sizeMax = 5000f, sizeMin = 2f, spacing = 0.012f, pressureSize = 0.1f, streamline = 0.3f,
+            taperEnd = 0.05f, taperTip = 0f, taperFlick = true, defaultSize = 0.38f,
+        ),
+        Brush(
+            id = "khat_andalusi", name = "Khat Andalusi", category = "Khat Arab",
+            tip = TipShape.HARD_ROUND, roundness = 0.55f, angle = -50f,
+            sizeMax = 5000f, sizeMin = 2f, spacing = 0.012f, pressureSize = 0.3f, streamline = 0.45f,
+            taperEnd = 0.24f, taperTip = 0f, taperFlick = true, defaultSize = 0.26f,
+        ),
+        Brush(
+            id = "khat_taliq", name = "Khat Ta'liq", category = "Khat Arab",
+            tip = TipShape.QALAM, roundness = 0.2f, angle = -55f,
+            sizeMax = 5000f, sizeMin = 2f, spacing = 0.012f, pressureSize = 0.4f, streamline = 0.45f,
+            taperEnd = 0.28f, taperTip = 0f, taperFlick = true, defaultSize = 0.36f,
+        ),
+        Brush(
+            id = "khat_nastaliq", name = "Khat Nasta'liq", category = "Khat Arab",
+            tip = TipShape.QALAM, roundness = 0.18f, angle = -55f,
+            sizeMax = 5000f, sizeMin = 2f, spacing = 0.012f, pressureSize = 0.35f, streamline = 0.5f,
+            taperEnd = 0.3f, taperTip = 0f, taperFlick = true, defaultSize = 0.4f,
+        ),
+        Brush(
+            id = "khat_syikasteh", name = "Khat Syikasteh", category = "Khat Arab",
+            tip = TipShape.QALAM, roundness = 0.17f, angle = -55f,
+            sizeMax = 5000f, sizeMin = 2f, spacing = 0.012f, pressureSize = 0.45f, streamline = 0.25f,
+            taperEnd = 0.35f, taperTip = 0f, taperFlick = true, defaultSize = 0.34f,
+        ),
+        Brush(
+            id = "khat_diwani", name = "Khat Diwani", category = "Khat Arab",
+            tip = TipShape.QALAM, roundness = 0.19f, angle = -62f,
+            sizeMax = 5000f, sizeMin = 2f, spacing = 0.012f, pressureSize = 0.3f, streamline = 0.55f,
+            taperEnd = 0.34f, taperTip = 0f, taperFlick = true, defaultSize = 0.36f,
+        ),
+        Brush(
+            id = "khat_diwanijali", name = "Khat Diwani Jali", category = "Khat Arab",
+            tip = TipShape.QALAM, roundness = 0.15f, angle = -65f,
+            sizeMax = 5000f, sizeMin = 2f, spacing = 0.012f, pressureSize = 0.25f, streamline = 0.55f,
+            taperEnd = 0.3f, taperTip = 0f, taperFlick = true, defaultSize = 0.45f,
+        ),
+        Brush(
+            id = "khat_ijaza", name = "Khat Ijaza", category = "Khat Arab",
+            tip = TipShape.QALAM, roundness = 0.16f, angle = -69f,
+            sizeMax = 5000f, sizeMin = 2f, spacing = 0.012f, pressureSize = 0.15f, streamline = 0.5f,
+            taperEnd = 0.24f, taperTip = 0f, taperFlick = true, defaultSize = 0.4f,
+        ),
+        Brush(
+            id = "khat_sini", name = "Khat Sini", category = "Khat Arab",
+            tip = TipShape.HARD_ROUND, roundness = 0.45f, angle = -45f,
+            sizeMax = 5000f, sizeMin = 2f, spacing = 0.012f, pressureSize = 0.85f, streamline = 0.35f,
+            taperEnd = 0.35f, taperTip = 0f, taperFlick = true, defaultSize = 0.38f,
+        ),
+        Brush(
+            id = "khat_bihari", name = "Khat Bihari", category = "Khat Arab",
+            tip = TipShape.QALAM, roundness = 0.3f, angle = -30f,
+            sizeMax = 5000f, sizeMin = 2f, spacing = 0.012f, pressureSize = 0.35f, streamline = 0.4f,
+            taperEnd = 0.22f, taperTip = 0f, taperFlick = true, defaultSize = 0.38f,
+        ),
+        Brush(
             id = "qalambasah", name = "Qalam Tinta Basah", category = "Khat Arab",
             tip = TipShape.INK_ROUGH, roundness = 0.2f, angle = -70f,
-            sizeMax = 60f, sizeMin = 3f, spacing = 0.02f, flow = 0.95f, pressureSize = 0.45f, pressureOpacity = 0.15f,
+            sizeMax = 5000f, sizeMin = 3f, spacing = 0.02f, flow = 0.95f, pressureSize = 0.45f, pressureOpacity = 0.15f,
             streamline = 0.35f, taperStart = 0.05f, taperEnd = 0.12f, defaultSize = 0.45f,
         ),
         Brush(
             id = "spidolkhat", name = "Spidol Khat", category = "Khat Arab",
             tip = TipShape.HARD_ROUND, roundness = 0.25f, angle = -70f,
-            sizeMax = 30f, sizeMin = 2f, spacing = 0.02f, streamline = 0.3f, defaultSize = 0.5f,
+            sizeMax = 5000f, sizeMin = 2f, spacing = 0.02f, streamline = 0.3f, defaultSize = 0.5f,
         ),
 
         // ---- Pena ----

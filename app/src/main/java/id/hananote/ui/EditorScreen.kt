@@ -889,6 +889,15 @@ class EditorController(private val repo: Repository, val noteId: String) {
         if (dash <= 0f || gap <= 0f) dashes.remove(t) else dashes[t] = dash to gap
         prefs.edit().putFloat("dash_${t.name}", dash.coerceAtLeast(0f)).putFloat("gap_${t.name}", gap.coerceAtLeast(0f)).apply()
     }
+    /** Alpha Lock. Sengaja tidak disimpan: setiap membuka catatan mulai mati supaya pena tidak tampak macet. */
+    var alphaLock by mutableStateOf(false)
+        private set
+    fun toggleAlphaLock() {
+        alphaLock = !alphaLock
+        view?.alphaLock = alphaLock
+        notice = if (alphaLock) "Alpha Lock aktif: goresan baru hanya mewarnai tulisan yang sudah ada." else "Alpha Lock mati."
+    }
+
     fun setStab(t: Tool, v: Int) {
         val n = v.coerceIn(0, 10)
         stabLevels[t] = n
@@ -916,6 +925,8 @@ class EditorController(private val repo: Repository, val noteId: String) {
         v.onReadLongPress = { x, y -> startMarkAt(x, y) }
         v.stabilizeOf = { t -> stabOf(t) }
         v.dashOf = { t -> dashOf(t) }
+        v.alphaLock = alphaLock
+        v.onClipMiss = { notice = "Alpha Lock aktif: goreskan di atas tulisan yang sudah ada." }
         v.onLockedTouch = {
             notice = "Terkunci, jadi tidak bergeser. Ketuk “Buka kunci” di bilah pilihan untuk menggeser atau mengubah ukurannya."
         }
@@ -7592,7 +7603,7 @@ private fun TabletEditor(
                         }
                         Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
                             WidthChoices(c, withSlider = true)
-                            StabilizerChoice(c); LineStyleChoice(c)
+                            StabilizerChoice(c); LineStyleChoice(c); AlphaLockChoice(c)
                         }
                     }
                 }
@@ -8698,7 +8709,7 @@ private fun ToolOptions(c: EditorController, onCustom: () -> Unit, onCustomFill:
             Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) { EraserModeChoices(c) }
         }
         Text("Ketebalan · ${mmLabel(c.widthOf(c.styleTool))}", style = MaterialTheme.typography.labelLarge)
-        Row(verticalAlignment = Alignment.CenterVertically) { WidthChoices(c, withSlider = false); StabilizerChoice(c); LineStyleChoice(c) }
+        Row(verticalAlignment = Alignment.CenterVertically) { WidthChoices(c, withSlider = false); StabilizerChoice(c); LineStyleChoice(c); AlphaLockChoice(c) }
         Slider(
             value = c.widthOf(c.styleTool),
             onValueChange = { c.setWidth(it) },
@@ -8837,7 +8848,7 @@ private fun FocusToolbar(c: EditorController, onDialog: (EditorDialog) -> Unit, 
                             } else {
                                 Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) { EraserModeChoices(c) }
                             }
-                            Row(verticalAlignment = Alignment.CenterVertically) { WidthChoices(c, withSlider = true); StabilizerChoice(c); LineStyleChoice(c) }
+                            Row(verticalAlignment = Alignment.CenterVertically) { WidthChoices(c, withSlider = true); StabilizerChoice(c); LineStyleChoice(c); AlphaLockChoice(c) }
                         }
                     }
                 }
@@ -9153,10 +9164,20 @@ private fun ToolSettingsPicker(c: EditorController, onDialog: (EditorDialog) -> 
                     TraySection("Gaya garis")
                     Column(Modifier.padding(horizontal = 12.dp)) { LineStyleSection(c, t) }
                 }
+                if (id.hananote.ink.InkRenderer.clippable(t) && c.mode != InputMode.TAPE && c.mode != InputMode.SHAPE) {
+                    Box(Modifier.padding(horizontal = 12.dp)) { AlphaLockChoice(c) }
+                }
                 Spacer(Modifier.height(6.dp))
             }
         }
     }
+}
+
+/** Sakelar Alpha Lock untuk alat tulis dan pewarna. */
+@Composable
+private fun AlphaLockChoice(c: EditorController) {
+    if (!id.hananote.ink.InkRenderer.clippable(c.styleTool)) return
+    ToolChip(selected = c.alphaLock, onClick = { c.toggleAlphaLock() }, label = { Text("Alpha Lock", maxLines = 1, softWrap = false) })
 }
 
 @Composable

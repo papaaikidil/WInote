@@ -1790,6 +1790,8 @@ class Stroke(
      */
     var dash: Float = 0f
     var gap: Float = 0f
+    /** Alpha Lock: goresan hanya tampil di atas tinta yang sudah ada sebelumnya. */
+    var clip: Boolean = false
 
     /** Salinan dengan titik yang sama, lengkap dengan kelompok, lapisan, bekas penghapus, animasi, dan kuncinya. */
     fun copyAll(): Stroke = Stroke(tool, color, width, xs, ys, ps).also {
@@ -1797,6 +1799,7 @@ class Stroke(
         it.edge = edge
         it.dash = dash
         it.gap = gap
+        it.clip = clip
         it.group = group
         it.z = z
         it.times = times
@@ -1986,6 +1989,7 @@ class StrokeBuilder(val tool: Tool, val color: Int, val width: Float) {
     /** Garis putus-putus (lihat [Stroke.dash]). */
     var dash: Float = 0f
     var gap: Float = 0f
+    var clip = false
     var xs = FloatArray(256); private set
     var ys = FloatArray(256); private set
     var ps = FloatArray(256); private set
@@ -2009,6 +2013,7 @@ class StrokeBuilder(val tool: Tool, val color: Int, val width: Float) {
         it.edge = edge
         it.dash = dash
         it.gap = gap
+        it.clip = clip
         if (size > 0 && ts[0] > 0L) it.times = ts.copyOf(size)
     }
 }

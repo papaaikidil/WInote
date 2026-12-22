@@ -758,7 +758,7 @@ class InkView(context: Context) : View(context) {
     }
 
     /** Goresan tulisan (tanpa stabilo dan bentuk) untuk dibaca jadi teks, sesuai urutan menulis. */
-    fun inkStrokes(): List<Stroke> = strokes.filter { it.tool.isWriting && it.size > 0 }
+    fun inkStrokes(): List<Stroke> = strokes.filter { it.tool.isWriting && !it.clip && it.size > 0 }
 
     /** Goresan tulisan yang sedang dipilih, sesuai urutan menulis. */
     fun selectedInkStrokes(): List<Stroke> {
@@ -2877,7 +2877,7 @@ class InkView(context: Context) : View(context) {
             settleNow()
             invalidateCache(); return
         }
-        if (s.tool == Tool.BUBBLE) {
+        if (s.tool == Tool.BUBBLE || s.clip) {
             // Gelembung menyatu dengan goresan di dekatnya: gambar ulang daerahnya, bukan hanya goresan barunya.
             val r = RectF()
             objBounds(s, r)
@@ -2911,7 +2911,7 @@ class InkView(context: Context) : View(context) {
      */
     private fun drawPrediction(canvas: Canvas, b: StrokeBuilder) {
         if (mode != Mode.DRAW || activeIsFinger || rulerEdge != null || b.size < 2) return
-        if (b.tool != Tool.PEN && b.tool != Tool.BRUSH && b.tool != Tool.QALAM) return
+        if (b.clip || (b.tool != Tool.PEN && b.tool != Tool.BRUSH && b.tool != Tool.QALAM)) return
         val pr = predictor ?: return
         // Pena berhenti (tidak ada gerakan baru): jangan tinggalkan ekor yang menjorok ke depan.
         if (SystemClock.uptimeMillis() - lastInkMove > 30) return
@@ -3014,6 +3014,13 @@ class InkView(context: Context) : View(context) {
             if (b.tool == Tool.ERASER) {
                 // Pratinjau kuas penghapus: sapuan berwarna kertas; hasil sebenarnya tampil saat diangkat.
                 InkRenderer.drawSoftErase(canvas, Color.alpha(b.color) / 255f, b.width, b.xs, b.ys, b.ps, b.size, livePaint, p.paperColor)
+            } else if (b.clip) {
+                val area = RectF(b.xs[0], b.ys[0], b.xs[0], b.ys[0])
+                for (i in 1 until b.size) area.union(b.xs[i], b.ys[i])
+                area.inset(-b.width * 1.2f - 1f, -b.width * 1.2f - 1f)
+                InkRenderer.drawClipped(canvas, area, strokes.filter { InkRenderer.isClipBase(it, area) }, livePaint, livePath) {
+                    InkRenderer.drawPoints(canvas, b.tool, b.color, b.width, b.xs, b.ys, b.ps, b.size, livePaint, livePath, b.fill, b.edge, b.dash, b.gap)
+                }
             } else {
                 InkRenderer.drawPoints(canvas, b.tool, b.color, b.width, b.xs, b.ys, b.ps, b.size, livePaint, livePath, b.fill, b.edge, b.dash, b.gap)
                 drawPrediction(canvas, b)
@@ -6213,7 +6220,7 @@ class InkView(context: Context) : View(context) {
         for (k in 0 until b.size) sum += b.ps[k]
         val p = if (b.size > 0) (sum / b.size).coerceIn(0.2f, 1f) else 0.5f
         val pts = shape.path(max(1.5f / scale, 0.6f))
-        val nb = StrokeBuilder(b.tool, b.color, b.width).also { it.fill = b.fill; it.edge = b.edge; it.dash = b.dash; it.gap = b.gap }
+        val nb = StrokeBuilder(b.tool, b.color, b.width).also { it.fill = b.fill; it.edge = b.edge; it.dash = b.dash; it.gap = b.gap; it.clip = b.clip }
         var k = 0
         while (k + 1 < pts.size) { nb.add(pts[k], pts[k + 1], p); k += 2 }
         if (nb.size > 0) builder = nb
@@ -6236,7 +6243,12 @@ class InkView(context: Context) : View(context) {
     /** Garis putus-putus per kuas: (panjang potongan, jarak), kelipatan tebal; (0, 0) = utuh. */
     var dashOf: ((Tool) -> Pair<Float, Float>)? = null
 
+    /** Alpha Lock: goresan baru hanya tampil di atas tinta yang sudah ada. */
+    var alphaLock = false
+    var onClipMiss: (() -> Unit)? = null
+
     private fun dashInto(b: StrokeBuilder) {
+        b.clip = alphaLock && InkRenderer.clippable(b.tool)
         if (!InkRenderer.dashable(b.tool)) return
         val d = dashOf?.invoke(b.tool) ?: return
         b.dash = d.first; b.gap = d.second
@@ -6412,6 +6424,12 @@ class InkView(context: Context) : View(context) {
             }
         }
         val s = b.build()
+        // Alpha Lock di kertas kosong tidak menampilkan apa pun: jangan disimpan, beri tahu saja.
+        if (s.clip && strokes.none { InkRenderer.isClipBase(it, s.bounds) }) {
+            invalidate()
+            onClipMiss?.invoke()
+            return
+        }
         // Sedang merekam rapat: catat detik rekaman saat goresan ini mulai ditulis.
         recordingMark?.invoke()?.let { m ->
             val t = s.times
@@ -7254,7 +7272,7 @@ class InkView(context: Context) : View(context) {
             // Potongan dari sapuan ini yang terpotong lagi cukup dibuang; goresan asli dicatat untuk urungkan.
             if (erasePieceSet.remove(s)) erasePieces.remove(s) else erased.add(idx to s)
             val made = pieces.map { p ->
-                Stroke(s.tool, s.color, s.width, p.xs, p.ys, p.ps).also { it.fill = s.fill; it.edge = s.edge; it.dash = s.dash; it.gap = s.gap; it.group = s.group; it.z = s.z; it.masks = s.masks; it.anim = s.anim; it.locked = s.locked; it.audio = s.audio }
+                Stroke(s.tool, s.color, s.width, p.xs, p.ys, p.ps).also { it.fill = s.fill; it.edge = s.edge; it.dash = s.dash; it.gap = s.gap; it.clip = s.clip; it.group = s.group; it.z = s.z; it.masks = s.masks; it.anim = s.anim; it.locked = s.locked; it.audio = s.audio }
             }
             if (made.isNotEmpty()) strokes.addAll(idx, made)
             erasePieces.addAll(made)
@@ -8173,7 +8191,7 @@ class InkView(context: Context) : View(context) {
         for (i in strokes.indices.reversed()) {
             val s = strokes[i]
             if (s !in sSet || s.color == color || s.tool == Tool.ERASER) continue
-            val n = Stroke(s.tool, color, s.width, s.xs, s.ys, s.ps).also { it.fill = s.fill; it.edge = s.edge; it.dash = s.dash; it.gap = s.gap; it.group = s.group; it.z = s.z; it.masks = s.masks; it.anim = s.anim; it.locked = s.locked; it.audio = s.audio }
+            val n = Stroke(s.tool, color, s.width, s.xs, s.ys, s.ps).also { it.fill = s.fill; it.edge = s.edge; it.dash = s.dash; it.gap = s.gap; it.clip = s.clip; it.group = s.group; it.z = s.z; it.masks = s.masks; it.anim = s.anim; it.locked = s.locked; it.audio = s.audio }
             strokes[i] = n
             rs.add(i to s); ns.add(n); nsAt.add(i)
         }
@@ -8257,6 +8275,7 @@ class InkView(context: Context) : View(context) {
             it.fill = s.fill
             it.edge = s.edge * widthScale
             it.dash = s.dash
+            it.clip = s.clip
             it.gap = s.gap
             it.group = s.group
             it.z = s.z

@@ -78,7 +78,7 @@ object Exporter {
                     i + 1,
                 ).create()
                 val page = doc.startPage(info)
-                val softErased = content.strokes.any { it.tool == id.hananote.data.Tool.ERASER || !it.masks.isNullOrEmpty() } ||
+                val softErased = content.strokes.any { it.tool == id.hananote.data.Tool.ERASER || it.clip || !it.masks.isNullOrEmpty() } ||
                     content.texts.any { !it.masks.isNullOrEmpty() } || content.items.any { !it.masks.isNullOrEmpty() }
                 if (softErased) {
                     // Bekas kuas penghapus lembut tidak bisa ditulis sebagai vektor PDF: halaman ini jadi gambar.
