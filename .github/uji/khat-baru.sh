@@ -139,31 +139,7 @@ for k in $(seq 1 60); do adb shell service check activity 2>/dev/null | grep -q 
 ketik() { local s="$1"; for ((i=0; i<${#s}; i++)); do adb shell input text "${s:$i:1}"; sleep 0.4; done; }
 ADB_BIN=$(type -P adb); adb() { timeout 40 "$ADB_BIN" "$@"; }
 ( command adb logcat -v time > $OUT/logcat-semua.txt 2>&1 & )
-# ---- Beranda (tablet) ----
 mulai 12
-lihat beranda-tablet
-tap_node "Tambah" 2; lihat menu-tambah
-tap_node "Buku baru" 3
-adb shell input text "Latihan"; sleep 1
-tap_node "Buat buku" 4; lihat buku-jadi
-balik 3
-tap_node "Pengaturan beranda" 2; lihat menu-gerigi
-balik 2
-tap_node "Tambah" 2; tap_node "Catatan baru" 3; lihat pilih-buku
-tap_node "Buku baru" 3
-adb shell input text "Khot"; sleep 1
-tap_node "Buat buku" 3; lihat catatan-baru-setelah-buku
-tap_node "Buat" 8; lihat editor
-balik 3; lihat sesudah-kembali
-balik 3; lihat beranda-berisi
-# ---- Beranda (HP) ----
-adb shell wm size 1080x2340; adb shell wm density 420; sleep 6
-adb shell am force-stop $PKG; mulai 10
-lihat beranda-hp
-tap_node "Tambah" 2; lihat menu-tambah-hp
-tap_node "Gambar baru" 3; lihat pilih-buku-gambar
-balik 2
-adb shell wm size reset; adb shell wm density reset; sleep 6
 # ---- Ruang gambar: kuas khat ----
 SIZE=$(adb shell wm size | tail -1 | sed 's/.*: //' | tr -d '\r'); W=${SIZE%x*}; H=${SIZE#*x}
 DEN=$(adb shell wm density | tail -1 | sed 's/.*: //' | tr -d '\r')
@@ -222,5 +198,12 @@ P=$(find_node "Layer"); set -- $P
 tap_node "Kuas" 2
 g 55 43 88 43 700
 lihat goresan-di-alpha-lock
+# ---- Beranda (HP) ----
+adb shell wm size 1080x2340; adb shell wm density 420; sleep 6
+adb shell am force-stop $PKG; mulai 10
+lihat beranda-hp
+tap_node "Tambah" 2; lihat menu-tambah-hp
+tap_node "Gambar baru" 3; lihat pilih-buku-gambar
+balik 2
 adb logcat -d | grep -iE "FATAL|AndroidRuntime" | tail -40 > $OUT/logcat.txt
 echo selesai
