@@ -2374,3 +2374,13 @@ Tidak ada lagi dua tombol dengan fungsi yang sama di layar yang sama:
 ## Perubahan 0.1.219
 
 - **Perbaikan kuas Gelembung**: goresan baru langsung menyatu dengan goresan di dekatnya begitu pena diangkat. Sebelumnya baru menyatu setelah layar digambar ulang (zoom atau geser). Penyebab: goresan baru hanya ditambahkan ke gambar sementara, tidak digambar ulang bersama goresan tetangganya.
+
+## Perubahan 0.1.253: Kuas khat dan dua tombol melayang
+
+- **Kuas khat baru** di ruang gambar (kategori Khat Arab): Khat Tsuluts, Khat Naskhi, Khat Riq'ah, dan Qalam Rata.
+  Ujung pipih bersudut tegas, ukuran sampai **5000 px**, ekor meruncing bila disapu cepat, sekali ketuk menjadi titik
+  belah ketupat, dan sudut qalam bisa diatur dari pil di bawah kanvas.
+- **Beranda:** lima tombol diganti dua tombol melayang di kiri bawah. **+** (Catatan baru, Buku baru, Gambar baru,
+  Pindai, Agenda) dan **gerigi** (Sinkron, Cadangan, Sampah, Tampilan beranda). Menu samping tablet tinggal Beranda
+  dan daftar buku.
+- Catatan, gambar, dan pindaian dari beranda memilih buku tujuan, dengan pilihan **Buku baru** di daftar itu.
