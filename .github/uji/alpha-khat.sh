@@ -145,7 +145,7 @@ tap_node "Tambah" 2; lihat menu-tambah
 tap_node "Catatan baru" 3; lihat pilih-buku
 tap_node "Buku baru" 3; lihat buku-baru
 ketik Uji; sleep 1
-tap_node "Buat buku" 4
+tap_node "Buat buku" 4; tap_node "Buat" 5
 sleep 6; lihat catatan
 g() { adb shell input swipe $((W*$1/100)) $((H*$2/100)) $((W*$3/100)) $((H*$4/100)) $5; sleep 1.5; }
 # Alas: tiga goresan tinta gelap
