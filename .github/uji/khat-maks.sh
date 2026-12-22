@@ -154,12 +154,14 @@ cari_kuas Khat "Khat Tsuluts"
 lihat sebelum
 # Penggeser ukuran di kiri: ditarik sampai puncak, nilainya terlihat selama ditahan.
 ( adb shell input swipe 64 600 64 250 5000 ) & sleep 4; lihat ukuran-maks; wait; sleep 2
-g 35 50 65 50 900; sleep 4
-lihat goresan-maks
-titik 50 30; sleep 4
-lihat titik-maks
+g 35 50 65 50 900; sleep 3
+lihat goresan-maks-3dtk
+sleep 25
+lihat goresan-maks-30dtk
+tap_node "Urungkan" 8; lihat sesudah-urung
 adb shell input swipe 64 420 64 560 900; sleep 3
 ( adb shell input swipe 64 560 64 558 3000 ) & sleep 2; lihat ukuran-sedang; wait
+sleep 2; g 35 50 65 50 900; sleep 8; lihat goresan-sedang
 adb shell dumpsys meminfo $PKG | head -30 > $OUT/memori.txt
 adb logcat -d | grep -iE "FATAL|OutOfMemory" | tail -20 > $OUT/logcat.txt
 echo selesai
