@@ -7544,6 +7544,7 @@ private fun TabletEditor(
                     ) {
                         BrushPicker(c)
                         if (c.mode != InputMode.SELECT && c.mode != InputMode.PDF) ToolSettingsPicker(c, onDialog)
+                        if (c.mode == InputMode.INK) AlphaLockChoice(c)
                     }
                     when (c.mode) {
                         InputMode.PDF -> {
@@ -9163,9 +9164,6 @@ private fun ToolSettingsPicker(c: EditorController, onDialog: (EditorDialog) -> 
                 if (id.hananote.ink.InkRenderer.dashable(t) && c.mode != InputMode.TAPE && c.mode != InputMode.SHAPE) {
                     TraySection("Gaya garis")
                     Column(Modifier.padding(horizontal = 12.dp)) { LineStyleSection(c, t) }
-                }
-                if (id.hananote.ink.InkRenderer.clippable(t) && c.mode != InputMode.TAPE && c.mode != InputMode.SHAPE) {
-                    Box(Modifier.padding(horizontal = 12.dp)) { AlphaLockChoice(c) }
                 }
                 Spacer(Modifier.height(6.dp))
             }

@@ -153,7 +153,8 @@ g 30 40 70 40 900; g 30 50 70 50 900; g 45 33 55 60 900
 lihat alas
 tap_node "Alpha Lock" 2; lihat alpha-nyala
 # Ganti warna lalu gores menyilang: warna hanya boleh tampil di atas tinta alas.
-ketuk_re "^Warna" 2 2; lihat ganti-warna
+ketuk_re ".*mm$" awal 2; lihat menu-warna
+ketuk_re "^Warna$" 2 2; balik 2; lihat ganti-warna
 g 25 36 75 56 900
 g 25 56 75 36 900
 lihat alpha-gores
