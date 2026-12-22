@@ -596,6 +596,8 @@ class StrokeProcessor {
         var s = spacingFrac * min(sizeAt(p, tilt), maxSize)
         if (b.speedSpacing > 0f) s *= 1f + b.speedSpacing * speedN() * 3f
         if (b.spacingJitter > 0f) s *= 1f + b.spacingJitter * rnd.nextFloat() * 2f
+        // Kuas qalam sangat besar: jarak cap dibatasi supaya tepinya tidak bergerigi.
+        if (b.tip == TipShape.QALAM) s = min(s, 30f)
         return if (s.isNaN() || s < 0.3f) 0.3f else s
     }
 
@@ -804,7 +806,10 @@ class StrokeProcessor {
         val end = held.lastDist()
         for (i in 0 until held.count) {
             held.get(i, dv)
-            val len = taperLen * strength
+            var len = taperLen * strength
+            // Ekor kuas khat dibatasi: paling panjang 1,5 kali ukuran kuas dan 40% panjang goresan, supaya goresan
+            // pendek tidak menyusut seluruhnya.
+            if (b.taperFlick) len = min(len, min(base * 1.5f, end * 0.4f))
             if (taper && len > 0.5f) {
                 val f = ((end - held.distAt(i)) / len).coerceIn(0f, 1f)
                 var size = dv[2] * (tipMin + (1f - tipMin) * f)
@@ -813,6 +818,8 @@ class StrokeProcessor {
                     a *= max(size, 0.08f)
                     size = 1f
                 }
+                // Ujung pipih yang mengecil ditebalkan seperlunya supaya capnya tetap menyambung (tidak bergaris-garis).
+                if (b.tip == TipShape.QALAM) dv[4] = max(dv[4], min(1f, spacingAt(1f, 0f) * 1.4f / size))
                 dv[2] = size
                 dv[5] = a
             }
