@@ -141,7 +141,9 @@ class MainActivity : ComponentActivity() {
                         repo.createNoteFromPdf(applicationContext, quick.bookId, android.net.Uri.fromFile(java.io.File(filesDir, pdf)))
                     }.getOrNull()
                 } else {
-                    runCatching { repo.createQuickNote() }.getOrNull()
+                    // Catatan cepat: buka dulu jendela "Catatan baru"; belum masuk buku mana pun.
+                    id.hananote.ui.QuickNote.ask.value = true
+                    null
                 }
                 // Uji (APK debug): beri nama catatan barunya.
                 val name = intent.getStringExtra("uji_nama")

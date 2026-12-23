@@ -271,6 +271,14 @@ class Repository private constructor(context: Context) {
      */
     fun restoreNote(id: String): String? = synchronized(lock) {
         val t = _trashNotes.value.firstOrNull { it.note.id == id } ?: return@synchronized null
+        if (t.note.bookId.isEmpty()) {
+            _trashNotes.value = _trashNotes.value.filter { it.note.id != id }
+            _notes.value = _notes.value + t.note.copy(order = topNoteOrder(""), pinned = false)
+            saveNotes()
+            saveTrash()
+            widgetsChanged()
+            return@synchronized ""
+        }
         val target = _books.value.firstOrNull { it.id == t.note.bookId }
             ?: shelfOrder(_books.value).firstOrNull()
             ?: createBook("Catatan", BookColors[0])
@@ -971,9 +979,11 @@ class Repository private constructor(context: Context) {
      * dipakai (atau buku pertama di rak; bila belum ada buku, dibuatkan).
      */
     fun createQuickNote(bookId: String? = null, titlePrefix: String = "Catatan "): Note {
-        val book = _books.value.firstOrNull { it.id == bookId } ?: _notes.value.maxByOrNull { it.updated }?.bookId?.let { id -> _books.value.firstOrNull { it.id == id } }
+        // [bookId] kosong = catatan cepat yang belum dimasukkan ke buku.
+        val book = if (bookId == "") null else (_books.value.firstOrNull { it.id == bookId } ?: _notes.value.maxByOrNull { it.updated }?.bookId?.let { id -> _books.value.firstOrNull { it.id == id } }
             ?: shelfOrder(_books.value).firstOrNull()
-            ?: createBook("Catatan", BookColors[0])
+            ?: createBook("Catatan", BookColors[0]))
+        val target = if (bookId == "") "" else book!!.id
         val size = runCatching { PaperSize.valueOf(prefs.getString("paper_size", "A4") ?: "A4") }.getOrNull()
         val land = prefs.getBoolean("paper_land", false)
         fun mm(key: String) = (prefs.getString(key, "200") ?: "200").trim().replace(',', '.').toFloatOrNull()
@@ -983,7 +993,7 @@ class Repository private constructor(context: Context) {
         val tpl = runCatching { PaperTemplate.valueOf(prefs.getString("paper_tpl", "LINED") ?: "LINED") }.getOrDefault(PaperTemplate.LINED)
         val color = prefs.getInt("paper_color", PaperColors[0].second)
         val title = titlePrefix + java.text.SimpleDateFormat("d MMM", java.util.Locale.forLanguageTag("id-ID")).format(System.currentTimeMillis())
-        return createNote(book.id, title, w, h, tpl, color)
+        return createNote(target, title, w, h, tpl, color)
     }
 
     /**
@@ -1526,6 +1536,26 @@ class Repository private constructor(context: Context) {
         if (!audio.renameTo(dest)) audio.copyTo(dest, overwrite = true).also { audio.delete() }
         val item = AudioItem((page.width - 210f) / 2f, 72f, 210f, 40f, dest.name, durationMs)
         saveContent(note.id, page.id, PageContent(items = mutableListOf(item)))
+        return note
+    }
+
+    /** Foto dari kamera beranda menjadi catatan cepat (belum masuk buku) berisi gambar itu. */
+    fun createPhotoNote(context: Context, photo: File): Note? {
+        val note = createQuickNote("", "Foto ")
+        val page = loadPages(note.id).firstOrNull() ?: return null
+        val res = runCatching { importImage(context, note.id, Uri.fromFile(photo)) }.getOrNull()
+        if (res == null) {
+            deleteNote(note.id)
+            deleteNoteForever(note.id)
+            return null
+        }
+        val (name, iw, ih) = res
+        var w = page.width * 0.8f
+        var h = w * ih / iw.coerceAtLeast(1)
+        if (h > page.height * 0.7f) { w *= page.height * 0.7f / h; h = page.height * 0.7f }
+        val item = ImageItem((page.width - w) / 2f, 56f, w, h, name).also { it.wrap = true }
+        saveContent(note.id, page.id, PageContent(items = mutableListOf(item)))
+        photo.delete()
         return note
     }
 
@@ -2225,7 +2255,7 @@ class Repository private constructor(context: Context) {
                         if (!src.renameTo(target)) { src.copyRecursively(target, overwrite = true) }
                     }
                     if (local == null) { notes.add(bn); added++ } else { notes[i] = bn; updated++ }
-                    if (books.none { it.id == bn.bookId }) {
+                    if (bn.bookId.isNotEmpty() && books.none { it.id == bn.bookId }) {
                         val b = backupBooks.firstOrNull { it.id == bn.bookId }
                             ?: Book(bn.bookId, "Buku pulihan", BookColors[books.size % BookColors.size], bn.created, bn.updated)
                         books.add(b)

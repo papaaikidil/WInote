@@ -2,6 +2,7 @@
 
 package id.hananote.ui
 
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Mic
 import java.io.File
 import id.hananote.ui.theme.Glass
@@ -242,6 +243,10 @@ private enum class Pick(val title: String) {
 private sealed interface LibDialog {
     /** Rekam suara dari beranda, lalu pilih bukunya. */
     data object Record : LibDialog
+    /** Ambil foto dari beranda. */
+    data object Camera : LibDialog
+    /** Pindahkan catatan cepat ke sebuah buku. */
+    data class MoveQuick(val note: Note) : LibDialog
     data object Theme : LibDialog
     data object Backup : LibDialog
     data object Sync : LibDialog
@@ -1095,6 +1100,7 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
         item("Buku baru", Icons.AutoMirrored.Filled.MenuBook) { newBook() }
         item("Gambar baru", Icons.Filled.Brush) { newDrawing() }
         item("Rekam suara", Icons.Filled.Mic) { actions.show(LibDialog.Record) }
+        item("Kamera", Icons.Filled.PhotoCamera) { actions.show(LibDialog.Camera) }
         item("Pindai dokumen", Icons.Filled.DocumentScanner) { scan() }
         item(if (late > 0) "Agenda ($late telat)" else "Agenda", Icons.Filled.Alarm) { agenda() }
     }
@@ -1175,9 +1181,13 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
                         },
                         bottom = {
                             // Judul Koleksi Buku ikut di dalam kepala supaya gradasi foto turun halus di belakangnya.
-                            ShelfSectionBar(shelf.size, compact, inset = 2.dp) { c ->
-                                compact = c
-                                repo.prefs.edit().putBoolean("rak_daftar", c).apply()
+                            Column {
+                                val loose = notes.filter { it.bookId.isEmpty() && it.art.isEmpty() }.sortedByDescending { it.updated }
+                                if (loose.isNotEmpty()) QuickNotesRow(repo, loose, actions)
+                                ShelfSectionBar(shelf.size, compact, inset = 2.dp) { c ->
+                                    compact = c
+                                    repo.prefs.edit().putBoolean("rak_daftar", c).apply()
+                                }
                             }
                         },
                     )
@@ -2243,6 +2253,11 @@ private fun LibraryDialogs(
             onDismiss()
             actions.openNote(n)
         }
+        LibDialog.Camera -> HomeCameraDialog(repo, onDismiss) { n ->
+            onDismiss()
+            actions.openNote(n)
+        }
+        is LibDialog.MoveQuick -> MoveQuickDialog(repo, dialog.note, onDismiss) { actions.show(LibDialog.DeleteNote(dialog.note)) }
         is LibDialog.NewNote -> NewNoteDialog(
             repo.prefs, onDismiss,
             onPdf = { actions.importPdf(dialog.bookId); onDismiss() },
@@ -3450,5 +3465,149 @@ private fun HomeRecordDialog(repo: Repository, onDismiss: () -> Unit, onDone: (N
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(if (length < 0) "Batal" else "Buang") } },
+    )
+}
+
+/** Permintaan dari pintasan ikon aplikasi untuk membuka jendela catatan cepat. */
+object QuickNote {
+    val ask = kotlinx.coroutines.flow.MutableStateFlow(false)
+}
+
+@Composable
+internal fun QuickNoteDialog(repo: Repository, onDismiss: () -> Unit, onCreated: (Note) -> Unit) {
+    val context = LocalContext.current
+    // Impor berkas dari jendela ini memakai pintu yang sama dengan di dalam buku, jadi tidak ditawarkan di sini.
+    val later = { android.widget.Toast.makeText(context, "Untuk impor berkas, buka bukunya lalu ketuk Catatan baru.", android.widget.Toast.LENGTH_LONG).show() }
+    NewNoteDialog(repo.prefs, onDismiss, onPdf = later, onWord = later, onSheet = later, onPptx = later, onScan = later) { title, w, h, template, color ->
+        onCreated(repo.createNote("", title, w, h, template, color))
+    }
+}
+
+/** Catatan cepat yang belum dimasukkan ke buku: ketuk untuk membuka, tahan lama untuk memindahkan. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun QuickNotesRow(repo: Repository, notes: List<Note>, actions: LibActions) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+        Text("Catatan cepat · belum masuk buku", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text("Tahan lama untuk memindahkan ke buku.", style = MaterialTheme.typography.bodySmall)
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()).padding(top = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            notes.forEach { note ->
+                val bmp by produceState(initialValue = if (note.locked) null else NoteThumbCache.peek(note.id), note.id, note.updated, note.locked) {
+                    value = if (note.locked) null else withContext(Dispatchers.IO) { runCatching { NoteThumbCache.load(note.id, repo.thumbFile(note.id)) }.getOrNull() }
+                }
+                Column(
+                    Modifier
+                        .width(92.dp)
+                        .combinedClickable(
+                            onClickLabel = "Buka catatan cepat",
+                            onLongClickLabel = "Pindahkan ke buku",
+                            onLongClick = { actions.show(LibDialog.MoveQuick(note)) },
+                        ) { actions.openNote(note) },
+                ) {
+                    Box(Modifier.fillMaxWidth().height(116.dp).clip(RoundedCornerShape(8.dp)).background(Color.White)) {
+                        bmp?.let { androidx.compose.foundation.Image(it.asImageBitmap(), contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+                    }
+                    Text(note.title, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MoveQuickDialog(repo: Repository, note: Note, onDismiss: () -> Unit, onDelete: () -> Unit) {
+    var newBook by remember { mutableStateOf("") }
+    fun move(bookId: String) {
+        repo.moveNote(note.id, bookId)
+        onDismiss()
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Pindahkan ke buku mana?") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                for ((b, depth) in bookTree(repo.books.value)) {
+                    BookPickRow(title = b.title, color = b.color, depth = depth) { move(b.id) }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(value = newBook, onValueChange = { newBook = it }, label = { Text("Atau buku baru") }, singleLine = true, modifier = Modifier.weight(1f))
+                    TextButton(
+                        enabled = newBook.isNotBlank(),
+                        onClick = { move(repo.createBook(newBook.trim(), BookColors[repo.books.value.size % BookColors.size]).id) },
+                    ) { Text("Pindah") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Tutup") } },
+        dismissButton = { TextButton(onClick = onDelete) { Text("Hapus catatan") } },
+    )
+}
+
+/** Foto dari beranda: buka kamera, lalu pilih jadikan catatan atau buang. */
+@Composable
+private fun HomeCameraDialog(repo: Repository, onDismiss: () -> Unit, onDone: (Note) -> Unit) {
+    val context = LocalContext.current
+    val file = remember {
+        val dir = File(context.cacheDir, "foto").apply { mkdirs() }
+        File(dir, "beranda-${System.currentTimeMillis()}.jpg")
+    }
+    var preview by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var problem by remember { mutableStateOf("") }
+    val take = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.TakePicture(),
+    ) { ok ->
+        if (!ok || file.length() == 0L) { file.delete(); onDismiss() }
+        else {
+            val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = 4 }
+            val raw = android.graphics.BitmapFactory.decodeFile(file.path, opts)
+            val turn = runCatching {
+                when (android.media.ExifInterface(file.path).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1)) {
+                    6 -> 90f
+                    3 -> 180f
+                    8 -> 270f
+                    else -> 0f
+                }
+            }.getOrDefault(0f)
+            preview = if (raw != null && turn != 0f) {
+                android.graphics.Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, android.graphics.Matrix().apply { postRotate(turn) }, true)
+            } else raw
+            if (preview == null) problem = "Fotonya tidak bisa dibuka."
+        }
+    }
+    fun shoot() {
+        val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", file)
+        if (runCatching { take.launch(uri) }.isFailure) problem = "Aplikasi kamera tidak ditemukan."
+    }
+    val ask = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { ok -> if (ok) shoot() else problem = "Izinkan kamera dulu untuk memotret." }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        val granted = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.CAMERA) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (granted) shoot() else ask.launch(android.Manifest.permission.CAMERA)
+    }
+    val shown = preview
+    if (shown == null && problem.isEmpty()) return
+    AlertDialog(
+        onDismissRequest = {},
+        title = { Text("Foto") },
+        text = {
+            Column {
+                if (problem.isNotEmpty()) Text(problem, color = MaterialTheme.colorScheme.error)
+                shown?.let {
+                    androidx.compose.foundation.Image(it.asImageBitmap(), contentDescription = "Hasil foto", modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp))
+                }
+            }
+        },
+        confirmButton = {
+            if (shown != null) Button(onClick = {
+                val n = repo.createPhotoNote(context, file)
+                if (n != null) onDone(n) else problem = "Catatan belum bisa dibuat. Coba lagi."
+            }) { Text("Buat catatan") }
+        },
+        dismissButton = { TextButton(onClick = { file.delete(); onDismiss() }) { Text("Buang") } },
     )
 }

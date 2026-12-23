@@ -42,10 +42,18 @@ fun HanaApp(repo: Repository, openRequest: MutableStateFlow<String?> = MutableSt
     LaunchedEffect(request) {
         val id = request ?: return@LaunchedEffect
         repo.note(id)?.let { n ->
-            openBook = n.bookId
+            openBook = n.bookId.ifEmpty { null }
             if (n.art.isNotEmpty()) openDrawingLocked(repo, appCtx, n) else openNote = n.id
         }
         openRequest.value = null
+    }
+
+    // Pintasan "Catatan cepat" (tekan lama ikon aplikasi).
+    val quick by QuickNote.ask.collectAsState()
+    if (quick) QuickNoteDialog(repo, onDismiss = { QuickNote.ask.value = false }) { n ->
+        QuickNote.ask.value = false
+        openBook = null
+        openNote = n.id
     }
 
     // Catatan terkunci terkunci lagi begitu ditutup atau berganti ke catatan lain.
@@ -133,7 +141,7 @@ fun HanaApp(repo: Repository, openRequest: MutableStateFlow<String?> = MutableSt
                 selectedBookId = openBook,
                 onSelectBook = { openBook = it },
                 onOpenNote = { n ->
-                    openBook = n.bookId
+                    openBook = n.bookId.ifEmpty { null }
                     if (n.art.isNotEmpty()) openDrawingLocked(repo, appCtx, n) else openNote = n.id
                 },
             )
@@ -175,7 +183,7 @@ fun HanaApp(repo: Repository, openRequest: MutableStateFlow<String?> = MutableSt
                             repo.prefs.edit().putInt("page_$id", page).apply()
                             repo.pageJump.value = id to page
                         }
-                        repo.note(id)?.let { openBook = it.bookId }
+                        repo.note(id)?.let { openBook = it.bookId.ifEmpty { null } }
                         openNote = id
                     },
                 )

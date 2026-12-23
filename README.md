@@ -2414,3 +2414,5 @@ Tidak ada lagi dua tombol dengan fungsi yang sama di layar yang sama:
 ## Perubahan 0.1.259
 
 - Rekam suara dari beranda tidak langsung merekam: ada tombol Mulai, lalu Jeda dan Selesai.
+- Pintasan "Catatan cepat" membuka jendela Catatan baru; hasilnya tidak masuk buku dan tampil di "Catatan cepat" di atas daftar buku (tahan lama untuk memindahkan).
+- Tombol "+" beranda punya "Kamera": foto lalu Buat catatan atau Buang.
