@@ -145,9 +145,7 @@ tap_node "Tambah" 2; tap_node "Catatan baru" 3; tap_node "Buku Pertama" 3; tap_n
 tap_node "Suara" 2; tap_node "Rekam" 3
 ketuk_re "^Mulai rekam$" awal 6
 tap_node "Selesai" 5; lihat rekaman
-adb shell input tap $((W*19/100)) $((H*25/100)); sleep 3; lihat alat-pilih
-P=$(cari_re "Rekaman suara" awal); [ -n "$P" ] && adb shell input tap $P; sleep 4; lihat terpilih
-find_node "Kirim ke Asisten AI" | grep -q . || tap_node "Tampilkan bilah seleksi" 2
+tap_node "Tampilkan bilah seleksi" 2
 lihat bilah
 tap_node "Kirim ke Asisten AI" 10; lihat panel-ai
 tap_node "Kirim sebagai teks" 10; lihat transkrip
