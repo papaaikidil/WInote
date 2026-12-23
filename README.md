@@ -2420,3 +2420,8 @@ Tidak ada lagi dua tombol dengan fungsi yang sama di layar yang sama:
 ## Perubahan 0.1.261
 
 - Rekaman suara tetap berjalan saat layar mati atau aplikasi ditinggalkan, dengan notifikasi "WInote sedang merekam".
+
+## Perubahan 0.1.262
+
+- Bar kemajuan baca gaya Liquid Glass dengan balon persen. Warna gradasi, warna tulisan halaman, transparansi, dan kilap kaca bisa diatur di "Tampilan daftar catatan".
+- Pilihan gaya "Kaca" dihapus; tinggal Liquid Glass dan Tampilan lama.

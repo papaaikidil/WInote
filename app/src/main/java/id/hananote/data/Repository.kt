@@ -105,11 +105,13 @@ class Repository private constructor(context: Context) {
         glassClear = prefs.getInt("theme_glass_clear", 30),
         customAccent = prefs.getInt("theme_custom_accent", 0),
         textScale = prefs.getInt("theme_text_scale", 100).coerceIn(80, 140),
-        liquid = prefs.getBoolean("theme_liquid", false),
+        // Gaya "Kaca" (kaca tanpa Liquid) sudah dihapus: yang dulu memakainya pindah ke Liquid Glass.
+        liquid = prefs.getBoolean("theme_liquid", false) || prefs.getBoolean("theme_glass", true),
         liquidBlur = prefs.getInt("theme_liquid_blur", 24).coerceIn(0, 40),
         liquidShine = prefs.getInt("theme_liquid_shine", 80).coerceIn(0, 100),
         reduceClear = prefs.getBoolean("theme_reduce_clear", false),
-        liquidTint = prefs.getString("theme_liquid_tint", "DAUN") ?: "DAUN",
+        // Pindahan dari "Kaca": kaca bening, supaya warna templat tidak tiba-tiba muncul.
+        liquidTint = prefs.getString("theme_liquid_tint", null) ?: if (prefs.getBoolean("theme_liquid", false)) "DAUN" else "BENING",
         liquidRefract = prefs.getInt("theme_liquid_refract", 2).coerceIn(0, 5),
         liquidSaver = prefs.getBoolean("theme_liquid_saver", true),
         liquidSee = prefs.getInt("theme_liquid_see", 70).coerceIn(0, 100),
@@ -546,7 +548,7 @@ class Repository private constructor(context: Context) {
         "kertas_sudut", "kertas_ring", "kertas_pita", "kertas_bening",
         "paper_tpl", "paper_size", "paper_land", "paper_color", "paper_custom_w", "paper_custom_h",
         "latar_rak", "latar_tulis", "kepala_beranda", "kepala_potong", "sapaan", "sapaan_bawah", "rak_daftar", STICKER_THEMES,
-        "kepala_panjang", "kepala_panjang_buku",
+        "kepala_panjang", "kepala_panjang_buku", "bar_baca_bening", "bar_baca_kilau",
     ) + TEXT_COLOR_KEYS + TEXT_FONT_KEYS + TEXT_SIZE_KEYS
 
     /** Warna tulisan di beranda dan daftar catatan (kunci → ARGB; tidak ada atau 0 = bawaan tema). */
@@ -647,6 +649,18 @@ class Repository private constructor(context: Context) {
      * minus = lebih pendek (memudar lebih cepat). Beranda dan daftar catatan masing-masing sendiri.
      */
     val headLength = MutableStateFlow(prefs.getInt("kepala_panjang", 0).coerceIn(HEAD_LENGTH_MIN, HEAD_LENGTH_MAX))
+    /** Bar kemajuan membaca: beningnya tabung kaca dan kuatnya kilap (0..100). */
+    val readBarClear = MutableStateFlow(prefs.getInt("bar_baca_bening", 70).coerceIn(0, 100))
+    val readBarShine = MutableStateFlow(prefs.getInt("bar_baca_kilau", 80).coerceIn(0, 100))
+
+    fun setReadBarGlass(clear: Int, shine: Int) {
+        val c = clear.coerceIn(0, 100)
+        val k = shine.coerceIn(0, 100)
+        prefs.edit().putInt("bar_baca_bening", c).putInt("bar_baca_kilau", k).apply()
+        readBarClear.value = c
+        readBarShine.value = k
+    }
+
     val bookHeadLength = MutableStateFlow(prefs.getInt("kepala_panjang_buku", 0).coerceIn(HEAD_LENGTH_MIN, HEAD_LENGTH_MAX))
 
     fun setHeadLength(v: Int) {
@@ -827,6 +841,8 @@ class Repository private constructor(context: Context) {
         bookLabels.value = prefs.getBoolean("label_kaca_buku", prefs.getBoolean("label_kaca", true))
         headLength.value = prefs.getInt("kepala_panjang", 0).coerceIn(HEAD_LENGTH_MIN, HEAD_LENGTH_MAX)
         bookHeadLength.value = prefs.getInt("kepala_panjang_buku", 0).coerceIn(HEAD_LENGTH_MIN, HEAD_LENGTH_MAX)
+        readBarClear.value = prefs.getInt("bar_baca_bening", 70).coerceIn(0, 100)
+        readBarShine.value = prefs.getInt("bar_baca_kilau", 80).coerceIn(0, 100)
         _stickerThemes.value = loadStickerThemes()
         designVersion.value = designVersion.value + 1
     }
@@ -2578,6 +2594,8 @@ class Repository private constructor(context: Context) {
             "warna_judul_cepat", "warna_ket_cepat", "warna_nama_cepat",
             // Layar menulis dan Mode baca (hanya warna; tanpa huruf dan ukuran).
             "warna_bilah_editor", "warna_aktif_editor",
+            // Bar kemajuan membaca: gradasi dan tulisan halaman.
+            "warna_bar_awal", "warna_bar_akhir", "warna_ket_baca",
         )
 
         /** Kunci huruf tulisan, sejajar dengan [TEXT_COLOR_KEYS]. */

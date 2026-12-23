@@ -2137,22 +2137,21 @@ private fun NoteCard(
             val total = note.pageCount.coerceAtLeast(1)
             val frac = if (pos < 0) 0f else ((pos + 1).toFloat() / total).coerceIn(0f, 1f)
             val pct = (frac * 100).toInt()
-            val label = if (pos < 0) "Belum mulai dibaca" else if (pos + 1 >= total) "Selesai dibaca" else "Dibaca $pct% · hal. ${pos + 1}/$total"
+            val label = if (pos < 0) "Belum mulai dibaca" else if (pos + 1 >= total) "Selesai dibaca" else "hal. ${pos + 1}/$total"
+            val colors = LocalTextColors.current
+            val clear by repo.readBarClear.collectAsState()
+            val shine by repo.readBarShine.collectAsState()
             Spacer(Modifier.height(6.dp))
-            Box(
-                Modifier
-                    .fillMaxWidth(0.82f)
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))
-                    .semantics { contentDescription = "Kemajuan membaca: $label" },
-            ) {
-                Box(Modifier.fillMaxHeight().fillMaxWidth(frac).background(MaterialTheme.colorScheme.primary))
-            }
+            ReadBar(
+                frac, pos >= 0,
+                colors.pick("warna_bar_awal", Color(READ_BAR_START)), colors.pick("warna_bar_akhir", Color(READ_BAR_END)),
+                clear, shine,
+                Modifier.fillMaxWidth(0.9f).semantics { contentDescription = "Kemajuan membaca: $pct%, $label" },
+            )
             Text(
                 label,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary,
+                color = colors.pick("warna_ket_baca", MaterialTheme.colorScheme.primary),
                 maxLines = 1,
                 modifier = Modifier.padding(top = 2.dp),
             )
@@ -3215,27 +3214,9 @@ private fun ThemeDialog(repo: Repository, onDismiss: () -> Unit, home: HomeLook?
                         },
                         label = { Text("Liquid Glass") },
                     )
-                    FilterChip(selected = t.glass && !t.liquid, onClick = { repo.setTheme(t.copy(glass = true, liquid = false)) }, label = { Text("Kaca") })
                     FilterChip(selected = !t.glass && !t.liquid, onClick = { repo.setTheme(t.copy(glass = false, liquid = false)) }, label = { Text("Tampilan lama") })
                 }
                 // Gaya kaca beranda ada di bagian Beranda di atas.
-                if (t.glass && !t.liquid) {
-                    Text(
-                        "Transparansi kaca: ${t.glassClear}%",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Slider(
-                        value = t.glassClear.toFloat(),
-                        onValueChange = { repo.setTheme(t.copy(glassClear = (it / 5f).roundToInt() * 5)) },
-                        valueRange = 0f..Glass.MAX_CLEAR.toFloat(),
-                        steps = Glass.MAX_CLEAR / 5 - 1,
-                    )
-                    Text(
-                        "0% = padat dan paling mudah dibaca. Gaya kaca ini tanpa efek blur, jadi tetap ringan dan tidak memperlambat pena.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
                 Text("Ukuran tulisan aplikasi: ${t.textScale}%", style = MaterialTheme.typography.labelLarge)
                 Slider(
                     value = t.textScale.toFloat(),

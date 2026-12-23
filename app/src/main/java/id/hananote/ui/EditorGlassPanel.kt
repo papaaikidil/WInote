@@ -145,6 +145,7 @@ internal fun BookLookPanel(
         HeadLengthSlider(headLen, ink, soft) { repo.setBookHeadLength(it) }
         PanelHeading("Tulisan", ink)
         PanelButton(Icons.Filled.FormatColorText, "Gaya tulisan daftar catatan (warna, huruf, ukuran)…", onEditText)
+        ReadBarSection(repo, pick, setPick, ink, soft)
         if (lq) {
             Row(
                 Modifier
@@ -169,6 +170,56 @@ internal fun BookLookPanel(
                 what = "tombol bulat di atas, label jumlah catatan, label judul catatan, menu, dan jendela",
             )
         }
+    }
+}
+
+/** Tampilan bar kemajuan pada catatan yang ditandai buku bacaan: pratinjau, gradasi, dan kacanya. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ReadBarSection(repo: Repository, pick: String?, setPick: (String?) -> Unit, ink: Color, soft: Color) {
+    val colors by repo.textColors.collectAsState()
+    val clear by repo.readBarClear.collectAsState()
+    val shine by repo.readBarShine.collectAsState()
+    val start = colors["warna_bar_awal"] ?: 0
+    val end = colors["warna_bar_akhir"] ?: 0
+    PanelHeading("Bar kemajuan baca", ink)
+    ReadBar(
+        0.72f, true,
+        Color(if (start != 0) start else READ_BAR_START), Color(if (end != 0) end else READ_BAR_END),
+        clear, shine,
+    )
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for ((name, a, z) in READ_BAR_PRESETS) {
+            Box(
+                Modifier
+                    .size(width = 64.dp, height = 30.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Brush.horizontalGradient(listOf(Color(a), Color(z))))
+                    .clickable(onClickLabel = "Gradasi $name") {
+                        setPick(null)
+                        repo.setTextColor("warna_bar_awal", a)
+                        repo.setTextColor("warna_bar_akhir", z)
+                    }
+                    .semantics { contentDescription = "Gradasi $name" },
+            )
+        }
+    }
+    for ((key, title, help) in listOf(
+        Triple("warna_bar_awal", "Warna awal bar", "Ujung kiri gradasi. \"A\" = bawaan."),
+        Triple("warna_bar_akhir", "Warna akhir bar", "Ujung kanan gradasi. \"A\" = bawaan."),
+        Triple("warna_ket_baca", "Warna tulisan halaman", "Tulisan \"hal. 8/20\" di bawah bar. \"A\" = warna tema."),
+    )) {
+        ColorChoice(
+            title, help, colors[key] ?: 0, ink, soft,
+            picking = pick == key,
+            onTogglePick = { setPick(if (pick == key) null else key) },
+        ) { setPick(null); repo.setTextColor(key, it) }
+    }
+    PanelSlider("Transparansi kaca bar", "$clear%", clear.toFloat(), 0f..100f, ink, soft) { v ->
+        repo.setReadBarGlass((v / 5f).roundToInt() * 5, shine)
+    }
+    PanelSlider("Kilap kaca bar", "$shine%", shine.toFloat(), 0f..100f, ink, soft) { v ->
+        repo.setReadBarGlass(clear, (v / 5f).roundToInt() * 5)
     }
 }
 
