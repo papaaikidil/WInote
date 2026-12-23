@@ -2398,3 +2398,10 @@ Tidak ada lagi dua tombol dengan fungsi yang sama di layar yang sama:
 ## Perubahan 0.1.256
 
 - Mode mencatat: seret bulatan warna ke dalam bentuk tertutup untuk mengisinya. Isi berada di bawah tulisan, bisa diurungkan, dan warnanya bisa diganti dengan menyeret warna lain.
+
+## Perubahan 0.1.257
+
+- Seret-warna: garis tepi bentuk ikut berganti warna dan menyatu dengan isinya.
+- Bentuk berwarna yang dipilih bisa dijadikan bingkai foto ("Jadikan bingkai"), lalu gambar diseret ke dalamnya.
+- Menu pembuatan bingkai lama dihapus; bingkai yang sudah ada tetap bisa dipakai.
+- Rekaman suara yang dipilih bisa dikirim ke Asisten AI: dilampirkan, dikirim sebagai teks, atau dibagikan ke aplikasi AI.
