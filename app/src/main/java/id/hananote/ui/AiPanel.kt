@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 
 /**
  * Jendela kecil melayang berisi situs chat AI (ChatGPT, Claude, Gemini, Grok, dll). Tanpa kunci API dan tanpa biaya
@@ -82,6 +83,13 @@ object AiPanel {
     )
 
     val visible = MutableStateFlow(false)
+
+    /** Rekaman dari catatan yang menunggu dilampirkan ke chat. */
+    class Recording(val file: java.io.File, val language: String, val durationMs: Long)
+
+    val recording = MutableStateFlow<Recording?>(null)
+
+    fun uriOf(c: Context, f: java.io.File): Uri = androidx.core.content.FileProvider.getUriForFile(c, c.packageName + ".files", f)
 
     /** Diisi editor yang sedang terbuka: teks terpilih (atau teks halaman) untuk dikirim ke AI. */
     @Volatile var textSource: (() -> String)? = null
@@ -219,6 +227,59 @@ fun AiPanelHost() {
                 ) {
                     AiPanel.sites.forEachIndexed { i, s ->
                         FilterChip(selected = i == site, onClick = { site = i; AiPanel.saveSite(ctx, i) }, label = { Text(s.name) })
+                    }
+                }
+                val rec by AiPanel.recording.collectAsState()
+                val scope = androidx.compose.runtime.rememberCoroutineScope()
+                var reading by remember { mutableStateOf(false) }
+                rec?.let { r ->
+                    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer).padding(horizontal = 12.dp, vertical = 4.dp)) {
+                        val secs = r.durationMs / 1000
+                        Text(
+                            "Rekaman ${secs / 60}:${(secs % 60).toString().padStart(2, '0')} siap. Ketuk tombol lampiran di chat, rekamannya terpasang sendiri.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            AssistChip(
+                                enabled = !reading,
+                                onClick = {
+                                    reading = true
+                                    info = "Mengubah rekaman jadi teks…"
+                                    scope.launch {
+                                        val res = id.hananote.voice.FileTranscriber.transcribe(ctx.applicationContext, r.file, r.language) {}
+                                        reading = false
+                                        val said = res.text
+                                        if (said == null) info = res.problem ?: "Rekaman tidak bisa dibaca."
+                                        else {
+                                            val text = "Olah transkrip rekaman berikut:\n\n" + said
+                                            runCatching {
+                                                val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                                cm.setPrimaryClip(android.content.ClipData.newPlainText("Transkrip", text))
+                                            }
+                                            val w = web
+                                            if (w == null) info = "Transkrip disalin. Tempel di kolom chat."
+                                            else w.evaluateJavascript(AiPanel.insertScript(text)) { out ->
+                                                info = if (out != null && out.contains("ok")) "Transkrip dimasukkan ke kolom chat. Tekan kirim."
+                                                else "Transkrip disalin. Ketuk kolom chat lalu tempel."
+                                            }
+                                        }
+                                    }
+                                },
+                                label = { Text("Kirim sebagai teks") },
+                            )
+                            AssistChip(
+                                onClick = {
+                                    val send = Intent(Intent.ACTION_SEND).setType("audio/*")
+                                        .putExtra(Intent.EXTRA_STREAM, AiPanel.uriOf(ctx, r.file))
+                                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    send.clipData = android.content.ClipData.newRawUri("Rekaman", AiPanel.uriOf(ctx, r.file))
+                                    runCatching { ctx.startActivity(Intent.createChooser(send, "Kirim rekaman ke").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                                },
+                                label = { Text("Bagikan ke aplikasi AI") },
+                            )
+                            AssistChip(onClick = { AiPanel.recording.value = null; info = "" }, label = { Text("Batal") })
+                        }
                     }
                 }
                 // Kirim teks terpilih dari catatan ke kolom chat (juga disalin ke papan klip).
@@ -381,6 +442,11 @@ private fun setupWeb(wv: WebView, ctx: Context, onErr: (String) -> Unit, onPopup
             filePathCallback: android.webkit.ValueCallback<Array<Uri>>?,
             fileChooserParams: FileChooserParams?,
         ): Boolean {
+            AiPanel.recording.value?.let { r ->
+                filePathCallback?.onReceiveValue(arrayOf(AiPanel.uriOf(ctx, r.file)))
+                AiPanel.recording.value = null
+                return true
+            }
             val launch = WebUpload.launch ?: return false
             // Permintaan sebelumnya belum dijawab: dijawab kosong dulu.
             WebUpload.callback?.onReceiveValue(null)

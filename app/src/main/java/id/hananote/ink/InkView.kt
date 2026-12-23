@@ -1,5 +1,6 @@
 package id.hananote.ink
 
+import id.hananote.data.FrameShape
 import id.goresan.engine.QuickShape
 
 import android.annotation.SuppressLint
@@ -105,6 +106,8 @@ data class SelectionInfo(
     /** Satu bingkai foto dipilih; [frameFilled] bila sudah berisi gambar. */
     val frame: Boolean = false,
     val frameFilled: Boolean = false,
+    /** Ada bentuk berwarna terpilih yang bisa dijadikan bingkai. */
+    val toFrame: Boolean = false,
     /** Bentuk dan lebar tepi pudar bingkai yang dipilih. */
     val frameShape: id.hananote.data.FrameShape? = null,
     val frameFeather: Float = 0f,
@@ -1741,7 +1744,13 @@ class InkView(context: Context) : View(context) {
         val base = selectionInfoBase(item, text, grouped, arrangeable, ink)
         val lk = selectionLocked()
         val mark = selStrokes.mapNotNull { it.audio }.minByOrNull { it.at }
-        return base.copy(anim = an, hasAnim = hasAn, locked = lk, rotatable = base.rotatable && !lk, audioMark = mark)
+        val inGroup = frameOfSelection()
+        return base.copy(
+            anim = an, hasAnim = hasAn, locked = lk, rotatable = base.rotatable && !lk, audioMark = mark,
+            frame = inGroup != null, frameFilled = inGroup?.filled == true,
+            frameShape = inGroup?.shape, frameFeather = inGroup?.feather ?: 0f,
+            toFrame = !lk && selItems.isEmpty() && selStrokes.any { it.area },
+        )
     }
 
     private fun selectionInfoBase(item: PageItem?, text: TextItem?, grouped: Boolean, arrangeable: Boolean, ink: Boolean): SelectionInfo {
@@ -7773,7 +7782,7 @@ class InkView(context: Context) : View(context) {
 
     /** Mulai mengatur foto di dalam bingkai terpilih: geser untuk memindah, cubit (atau [setFrameZoom]) untuk memperbesar. */
     fun startFrameFit(): Boolean {
-        val f = selItem as? FrameItem ?: return false
+        val f = frameOfSelection() ?: return false
         if (!f.filled || readOnly) return false
         val dir = imageDir ?: return false
         val bmp = ImageCache.getNow(File(dir, f.file), 512) ?: return false
@@ -8183,6 +8192,88 @@ class InkView(context: Context) : View(context) {
 
     var onFillMessage: ((String) -> Unit)? = null
 
+    private fun tinted(s: Stroke, color: Int, group: Long): Stroke =
+        Stroke(s.tool, color, s.width, s.xs, s.ys, s.ps).also {
+            it.fill = s.fill; it.edge = s.edge; it.dash = s.dash; it.gap = s.gap; it.clip = s.clip; it.area = s.area
+            it.group = group; it.z = s.z; it.masks = s.masks; it.anim = s.anim; it.locked = s.locked; it.audio = s.audio
+        }
+
+    /** Sebagian besar coretan berada di tepi luar daerah isian: dianggap garis bentuknya (bukan tulisan di dalam). */
+    private fun isOutline(s: Stroke, k: Float, w: Int, h: Int, region: BooleanArray, outside: BooleanArray): Boolean {
+        val reach = kotlin.math.ceil(s.width * k / 2f).toInt() + 3
+        var total = 0
+        var near = 0
+        for (i in 0 until maxOf(1, s.size - 1)) {
+            val j = minOf(i + 1, s.size - 1)
+            val len = kotlin.math.hypot(s.xs[j] - s.xs[i], s.ys[j] - s.ys[i]) * k
+            val steps = (len / 3f).toInt() + 1
+            for (t in 0 until steps) {
+                val f = t.toFloat() / steps
+                val x = ((s.xs[i] + (s.xs[j] - s.xs[i]) * f) * k).toInt()
+                val y = ((s.ys[i] + (s.ys[j] - s.ys[i]) * f) * k).toInt()
+                var inner = false
+                var outer = false
+                for (dy in -1..1) for (dx in -1..1) {
+                    val px = x + dx * reach
+                    val py = y + dy * reach
+                    if (px !in 0 until w || py !in 0 until h) continue
+                    if (region[py * w + px]) inner = true
+                    if (outside[py * w + px]) outer = true
+                }
+                total++
+                if (inner && outer) near++
+            }
+        }
+        return total > 0 && near >= total * 0.6f
+    }
+
+    /** Satu-satunya bingkai dalam pilihan (boleh bersama garis tepinya). */
+    fun frameOfSelection(): FrameItem? =
+        selItem as? FrameItem ?: selItems.singleOrNull()?.takeIf { selTexts.isEmpty() } as? FrameItem
+
+    /** Bentuk berwarna yang dipilih jadi bingkai foto: warnanya dilepas, garis tepinya tetap dan ikut menyatu. */
+    fun frameFromSelection() {
+        if (readOnly || mode != Mode.NONE) return
+        val a = selStrokes.firstOrNull { it.area && !it.locked } ?: return
+        var from = 0
+        var to = 0
+        var best = -1f
+        var start = 0
+        for (i in 1..a.size) {
+            if (i < a.size && a.ps[i] < 0.5f) continue
+            var sum = 0f
+            var j = i - 1
+            for (n in start until i) { sum += a.xs[j] * a.ys[n] - a.xs[n] * a.ys[j]; j = n }
+            if (kotlin.math.abs(sum) > best) { best = kotlin.math.abs(sum); from = start; to = i }
+            start = i
+        }
+        if (to - from < 3) return
+        var l = a.xs[from]; var r = l
+        var t = a.ys[from]; var b = t
+        for (i in from until to) {
+            l = minOf(l, a.xs[i]); r = maxOf(r, a.xs[i])
+            t = minOf(t, a.ys[i]); b = maxOf(b, a.ys[i])
+        }
+        if (r - l < 4f || b - t < 4f) return
+        finishTextAnim()
+        val step = (to - from) / 4000 + 1
+        val pts = FloatArray((to - from + step - 1) / step * 2)
+        var m = 0
+        for (i in from until to step step) { pts[m++] = (a.xs[i] - l) / (r - l); pts[m++] = (a.ys[i] - t) / (b - t) }
+        val frame = FrameItem(l, t, r - l, b - t, FrameShape.CUSTOM, custom = pts)
+        frame.group = a.group
+        frame.z = a.z
+        val idx = strokes.indexOf(a)
+        if (idx < 0) return
+        clearSelection()
+        strokes.removeAt(idx)
+        items.add(frame)
+        sortLayers()
+        pushUndo(Change(removedStrokes = listOf(idx to a), addedItems = listOf(frame)))
+        contentChanged()
+        select(frame)
+    }
+
     /** Titik halaman di dalam isi warna [s] (aturan ganjil-genap atas semua konturnya). */
     private fun insideArea(s: Stroke, px: Float, py: Float): Boolean {
         var inside = false
@@ -8212,9 +8303,13 @@ class InkView(context: Context) : View(context) {
         if (old >= 0) {
             val s = strokes[old]
             if (s.color == color) return
-            val n = s.copyAll().let { c -> Stroke(c.tool, color, c.width, c.xs, c.ys, c.ps).also { it.area = true; it.z = c.z; it.group = c.group; it.masks = c.masks; it.anim = c.anim; it.audio = c.audio } }
-            strokes[old] = n
-            pushUndo(Change(removedStrokes = listOf(old to s), addedStrokes = listOf(n), addedStrokesAt = listOf(old)))
+            val same = strokes.indices.filter { i ->
+                i == old || (s.group != 0L && strokes[i].group == s.group && strokes[i].color == s.color && !strokes[i].locked && strokes[i].tool != Tool.ERASER)
+            }
+            val before = same.map { strokes[it] }
+            val after = before.map { tinted(it, color, it.group) }
+            same.forEachIndexed { k, i -> strokes[i] = after[k] }
+            pushUndo(Change(removedStrokes = same.indices.reversed().map { same[it] to before[it] }, addedStrokes = after, addedStrokesAt = same))
             contentChanged()
             return
         }
@@ -8252,9 +8347,20 @@ class InkView(context: Context) : View(context) {
                 // Isi warna diletakkan di bawah garis yang membatasinya, supaya tulisannya tetap tegas.
                 val lowest = base.filter { RectF.intersects(it.bounds, s.bounds) }.minOfOrNull { it.z }
                 s.z = if (lowest != null) lowest - 1 else nextZ()
+                // Garis tepi luar ikut berwarna isinya dan dikelompokkan, supaya jadi satu benda.
+                val edge = strokes.indices.filter { i ->
+                    val b = strokes[i]
+                    !b.locked && base.contains(b) && isOutline(b, k, w, h, r.region, r.outside)
+                }
+                val before = edge.map { strokes[it] }
+                val group = before.firstOrNull { it.group != 0L }?.group ?: if (edge.isEmpty()) 0L else PageItem.newId()
+                val after = before.map { tinted(it, color, group) }
+                s.group = group
+                edge.forEachIndexed { n, i -> strokes[i] = after[n] }
+                val end = strokes.size
                 strokes.add(s)
                 sortLayers()
-                pushUndo(Change(addedStrokes = listOf(s)))
+                pushUndo(Change(removedStrokes = edge.indices.reversed().map { edge[it] to before[it] }, addedStrokes = after + s, addedStrokesAt = edge + end))
                 contentChanged()
             }
         }

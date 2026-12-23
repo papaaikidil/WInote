@@ -1785,7 +1785,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
     var frameFitting by mutableStateOf(false)
     var frameZoom by mutableFloatStateOf(1f)
 
-    fun selectedFrame(): FrameItem? = view?.selectedItem() as? FrameItem
+    fun selectedFrame(): FrameItem? = view?.frameOfSelection()
 
     /** Bentuk baru (Sisipkan → Bentuk) di tengah layar, langsung terpilih. */
     fun insertShape(name: String) {
@@ -1880,6 +1880,25 @@ class EditorController(private val repo: Repository, val noteId: String) {
         notice = "Bingkai siap. Seret gambar ke dalamnya, atau ketuk “Isi gambar”."
     }
 
+    fun frameFromSelection() {
+        view?.frameFromSelection()
+        notice = "Bingkai siap. Seret gambar ke dalamnya, atau ketuk \u201cIsi gambar\u201d."
+    }
+
+    /** Lampirkan rekaman terpilih di Asisten AI. */
+    fun sendAudioToAi(context: Context) {
+        val a = view?.selectedItem() as? AudioItem ?: return
+        stopPlayback()
+        val src = File(repo.noteDir(noteId), a.file)
+        val copy = runCatching {
+            val dir = File(context.cacheDir, "export").apply { mkdirs() }
+            src.copyTo(File(dir, "rekaman-winote." + src.extension.ifEmpty { "m4a" }), overwrite = true)
+        }.getOrNull()
+        if (copy == null) { notice = "Rekamannya tidak bisa dibuka."; return }
+        AiPanel.recording.value = AiPanel.Recording(copy, voiceLanguage(), a.durationMs)
+        AiPanel.open()
+    }
+
     /** Isi (atau ganti) foto bingkai terpilih dengan gambar dari galeri. */
     fun fillFrame(context: Context, uri: Uri) {
         val target = selectedFrame()
@@ -1904,13 +1923,13 @@ class EditorController(private val repo: Repository, val noteId: String) {
     fun setFrameShape(s: FrameShape) {
         val f = selectedFrame() ?: return
         if (f.shape == s) return
-        view?.replaceSelectedItem(f.withShape(s), moveInk = false)
+        view?.replaceItem(f, f.withShape(s))
     }
 
     fun setFrameFeather(x: Float) {
         val f = selectedFrame() ?: return
         if (f.feather == x) return
-        view?.replaceSelectedItem(f.withFeather(x), moveInk = false)
+        view?.replaceItem(f, f.withFeather(x))
     }
 
     fun detachFrameImage() {
@@ -7787,7 +7806,6 @@ private fun FeatureGroupButtons(c: EditorController, group: String?, insert: Ins
             FeatureButton(Icons.Filled.CheckBox, "Centang", onClick = { c.newText(TextLists.BOX) })
             FeatureButton(Icons.Filled.Image, "Gambar", onClick = insert.image)
             FeatureButton(Icons.Filled.PhotoCamera, "Kamera", onClick = insert.camera)
-            FeatureButton(Icons.Filled.FilterFrames, "Bingkai", onClick = insert.frame)
             FeatureButton(Icons.Filled.Category, "Bentuk", onClick = insert.shape)
             FeatureButton(Icons.Filled.DocumentScanner, "Pindai", onClick = insert.scan)
             FeatureButton(Icons.Filled.TextSnippet, "Pindai teks", onClick = insert.scanText)
@@ -9926,6 +9944,9 @@ private fun SelectionBar(c: EditorController, onDialog: (EditorDialog) -> Unit, 
                 )
                 if (!sel.multi) WrapButtons(c)
             }
+            if (sel.toFrame) {
+                TextButton(onClick = { c.frameFromSelection() }) { Text("Jadikan bingkai") }
+            }
             if (sel.frame) {
                 TextButton(onClick = insert.frameImage) { Text(if (sel.frameFilled) "Ganti gambar" else "Isi gambar") }
                 if (sel.frameFilled) {
@@ -10005,6 +10026,7 @@ private fun SelectionBar(c: EditorController, onDialog: (EditorDialog) -> Unit, 
                 val playing = c.selectedAudio()?.file == c.playingFile && c.playingFile != null
                 TextButton(onClick = { c.playSelectedAudio() }) { Text(if (playing) "Hentikan" else "Putar") }
                 TextButton(onClick = insert.transcribe) { Text("Ubah jadi teks") }
+                TextButton(onClick = { c.sendAudioToAi(context) }) { Text("Kirim ke Asisten AI") }
             }
             if (sel.rotatable) {
                 TextButton(onClick = { c.rotateSelection() }) { Text(if (sel.multi) "Putar 90°" else "Putar") }
@@ -10127,11 +10149,6 @@ private fun InsertMenu(insert: InsertActions, labeled: Boolean) {
                 text = { Text("Gambar") },
                 leadingIcon = { Icon(Icons.Filled.Image, null) },
                 onClick = { open = false; insert.image() },
-            )
-            DropdownMenuItem(
-                text = { Text("Bingkai foto") },
-                leadingIcon = { Icon(Icons.Filled.FilterFrames, null) },
-                onClick = { open = false; insert.frame() },
             )
             DropdownMenuItem(
                 text = { Text("Bentuk") },

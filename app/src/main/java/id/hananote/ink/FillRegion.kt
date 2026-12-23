@@ -4,7 +4,8 @@ package id.hananote.ink
 object FillRegion {
     sealed class Result {
         /** Daftar kontur tertutup (x0, y0, x1, y1, …) dalam piksel topeng; diisi dengan aturan ganjil-genap. */
-        class Found(val contours: List<FloatArray>) : Result()
+        /** [region] piksel yang terisi, [outside] piksel di luar bentuk (lubang di dalamnya tidak termasuk). */
+        class Found(val contours: List<FloatArray>, val region: BooleanArray, val outside: BooleanArray) : Result()
         object OnLine : Result()
         object Open : Result()
     }
@@ -33,7 +34,31 @@ object FillRegion {
             push(i - 1); push(i + 1); push(i - w); push(i + w)
         }
         // Lebarkan lagi sampai di bawah garisnya, supaya tidak ada celah putih di tepi.
-        return Result.Found(trace(grow(area, w, h, gap + 1), w, h))
+        val region = grow(area, w, h, gap + 1)
+        return Result.Found(trace(region, w, h), region, outsideOf(region, w, h))
+    }
+
+    private fun outsideOf(region: BooleanArray, w: Int, h: Int): BooleanArray {
+        val out = BooleanArray(w * h)
+        var stack = IntArray(1 shl 14)
+        var n = 0
+        fun push(i: Int) {
+            if (region[i] || out[i]) return
+            out[i] = true
+            if (n == stack.size) stack = stack.copyOf(n * 2)
+            stack[n++] = i
+        }
+        for (x in 0 until w) { push(x); push((h - 1) * w + x) }
+        for (y in 0 until h) { push(y * w); push(y * w + w - 1) }
+        while (n > 0) {
+            val i = stack[--n]
+            val x = i % w
+            if (x > 0) push(i - 1)
+            if (x < w - 1) push(i + 1)
+            if (i >= w) push(i - w)
+            if (i < w * (h - 1)) push(i + w)
+        }
+        return out
     }
 
     private fun grow(src: BooleanArray, w: Int, h: Int, r: Int): BooleanArray {
