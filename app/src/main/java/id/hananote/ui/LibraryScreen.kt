@@ -3509,7 +3509,7 @@ private fun QuickNotesRow(repo: Repository, notes: List<Note>, actions: LibActio
                         ) { actions.openNote(note) },
                 ) {
                     Box(Modifier.fillMaxWidth().height(116.dp).clip(RoundedCornerShape(8.dp)).background(Color.White)) {
-                        bmp?.let { androidx.compose.foundation.Image(it.asImageBitmap(), contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+                        bmp?.let { androidx.compose.foundation.Image(it, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
                     }
                     Text(note.title, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
