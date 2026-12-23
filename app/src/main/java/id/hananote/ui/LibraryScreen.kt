@@ -2841,6 +2841,7 @@ private fun NewNoteDialog(
     onSheet: () -> Unit,
     onPptx: () -> Unit,
     onScan: () -> Unit,
+    imports: Boolean = true,
     onCreate: (String, Float, Float, PaperTemplate, Int) -> Unit,
 ) {
     val defaultTitle = remember { "Catatan " + SimpleDateFormat("d MMM", Locale.forLanguageTag("id-ID")).format(System.currentTimeMillis()) }
@@ -2874,6 +2875,7 @@ private fun NewNoteDialog(
                     paper = paper, template = template, color = color,
                     onPaper = { paper = it }, onTemplate = { template = it }, onColor = { color = it },
                 )
+                if (imports) {
                 OutlinedButton(onClick = onPdf, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Filled.PictureAsPdf, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
@@ -2898,6 +2900,7 @@ private fun NewNoteDialog(
                     Icon(Icons.Filled.DocumentScanner, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
                     Text("Pindai dokumen dengan kamera…")
+                }
                 }
             }
         },
@@ -3476,10 +3479,7 @@ object QuickNote {
 
 @Composable
 internal fun QuickNoteDialog(repo: Repository, onDismiss: () -> Unit, onCreated: (Note) -> Unit) {
-    val context = LocalContext.current
-    // Impor berkas dari jendela ini memakai pintu yang sama dengan di dalam buku, jadi tidak ditawarkan di sini.
-    val later = { android.widget.Toast.makeText(context, "Untuk impor berkas, buka bukunya lalu ketuk Catatan baru.", android.widget.Toast.LENGTH_LONG).show() }
-    NewNoteDialog(repo.prefs, onDismiss, onPdf = later, onWord = later, onSheet = later, onPptx = later, onScan = later) { title, w, h, template, color ->
+    NewNoteDialog(repo.prefs, onDismiss, onPdf = {}, onWord = {}, onSheet = {}, onPptx = {}, onScan = {}, imports = false) { title, w, h, template, color ->
         onCreated(repo.createNote("", title, w, h, template, color))
     }
 }
@@ -3488,6 +3488,8 @@ internal fun QuickNoteDialog(repo: Repository, onDismiss: () -> Unit, onCreated:
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun QuickNotesRow(repo: Repository, notes: List<Note>, actions: LibActions) {
+    // Gambar kecil ditulis sesudah catatan ditutup: muat ulang begitu versinya naik.
+    val thumbs by repo.thumbsVersion.collectAsState()
     Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
         Text("Catatan cepat · belum masuk buku", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Text("Tahan lama untuk memindahkan ke buku.", style = MaterialTheme.typography.bodySmall)
@@ -3496,7 +3498,7 @@ private fun QuickNotesRow(repo: Repository, notes: List<Note>, actions: LibActio
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             notes.forEach { note ->
-                val bmp by produceState(initialValue = if (note.locked) null else NoteThumbCache.peek(note.id), note.id, note.updated, note.locked) {
+                val bmp by produceState(initialValue = if (note.locked) null else NoteThumbCache.peek(note.id), note.id, note.updated, thumbs, note.locked) {
                     value = if (note.locked) null else withContext(Dispatchers.IO) { runCatching { NoteThumbCache.load(note.id, repo.thumbFile(note.id)) }.getOrNull() }
                 }
                 Column(
