@@ -2390,3 +2390,7 @@ Tidak ada lagi dua tombol dengan fungsi yang sama di layar yang sama:
 - **25 kuas khat baru** di Gambar baru, dari Hijazi sampai Bihari termasuk varian Kufi dan Maghribi. Semua kuas Khat Arab bisa sampai 5000.
 - Kuas **Kaligrafi** dan **Kaligrafi Basah** dihapus.
 - Tombol **+** dan **gerigi** di beranda pindah ke kanan bawah.
+
+## Perubahan 0.1.255
+- **Panjang foto kepala** (beranda dan daftar catatan) tidak lagi menggeser buku atau catatan; fotonya memanjang di belakang isi.
+- **Mode baca:** halaman yang dibalik dengan jari tidak lagi dianimasikan dua kali.
