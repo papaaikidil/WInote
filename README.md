@@ -2410,3 +2410,7 @@ Tidak ada lagi dua tombol dengan fungsi yang sama di layar yang sama:
 
 - Beranda: tombol "+" punya pilihan "Rekam suara". Selesai merekam, pilih buku, lalu catatan baru berisi rekaman dibuat dan dibuka.
 - Lisensi dimatikan sementara.
+
+## Perubahan 0.1.259
+
+- Rekam suara dari beranda tidak langsung merekam: ada tombol Mulai, lalu Jeda dan Selesai.

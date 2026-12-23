@@ -3386,7 +3386,7 @@ private fun HomeRecordDialog(repo: Repository, onDismiss: () -> Unit, onDone: (N
     val ask = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
     ) { ok -> if (ok) start() else problem = "Izinkan mikrofon dulu untuk merekam." }
-    androidx.compose.runtime.LaunchedEffect(Unit) {
+    fun begin() {
         val granted = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED
         if (granted) start() else ask.launch(android.Manifest.permission.RECORD_AUDIO)
@@ -3412,7 +3412,7 @@ private fun HomeRecordDialog(repo: Repository, onDismiss: () -> Unit, onDone: (N
                 if (problem.isNotEmpty()) Text(problem, color = MaterialTheme.colorScheme.error)
                 if (length < 0) {
                     Text(clock(elapsed), style = MaterialTheme.typography.displaySmall, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                    if (started) Text(if (paused) "Dijeda." else "Merekam… Ketuk Selesai bila sudah.", modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    Text(if (!started) "Ketuk Mulai saat siap merekam." else if (paused) "Dijeda." else "Merekam… Ketuk Selesai bila sudah.", modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 } else {
                     Text("Rekaman ${clock(length)}")
                     for ((b, depth) in bookTree(repo.books.value)) {
@@ -3435,7 +3435,9 @@ private fun HomeRecordDialog(repo: Repository, onDismiss: () -> Unit, onDone: (N
             }
         },
         confirmButton = {
-            if (length < 0 && started) {
+            if (length < 0 && !started) {
+                Button(onClick = { begin() }) { Text("Mulai") }
+            } else if (length < 0) {
                 TextButton(onClick = {
                     if (recorder.paused) recorder.resume() else recorder.pause()
                     paused = recorder.paused

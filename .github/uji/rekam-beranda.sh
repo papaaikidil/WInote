@@ -142,7 +142,10 @@ ADB_BIN=$(type -P adb); adb() { timeout 40 "$ADB_BIN" "$@"; }
 mulai 12
 adb shell pm grant $PKG android.permission.RECORD_AUDIO
 tap_node "Tambah" 2; lihat menu-plus
-tap_node "Rekam suara" 6; lihat merekam
+tap_node "Rekam suara" 4; lihat siap
+tap_node "Mulai" 4; lihat merekam
+tap_node "Jeda" 3; lihat jeda
+tap_node "Lanjut" 3
 tap_node "Selesai" 3; lihat pilih-buku
 tap_node "Buku Pertama" 8; lihat catatan-baru
 balik 3; lihat beranda
