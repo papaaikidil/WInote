@@ -160,6 +160,7 @@ P=$(cari_re "^Warna$" 4); adb shell input swipe $P $((W*33/100)) $((H*42/100)) 1
 tap_node "Urungkan" 3; lihat urung
 tap_node "Ulangi" 3; lihat ulang
 tap_node "Pilih" 2; adb shell input tap $((W*33/100)) $((H*42/100)); sleep 3; lihat dipilih
+tap_node "Tampilkan bilah seleksi" 2; lihat bilah-seleksi
 tap_node "Jadikan bingkai" 4; lihat jadi-bingkai
 adb shell input tap $((W*75/100)) $((H*70/100)); sleep 2
 adb shell "am start -n $PKG/id.hananote.MainActivity --es uji_perintah foto-uji:../cache/foto/foto-uji.jpg" >/dev/null 2>&1; sleep 6; lihat foto
@@ -169,9 +170,9 @@ tap_node "Pensil" 2
 tap_node "Sisipkan" 2; tap_node "Sisipkan" 2; lihat menu-sisipkan
 tap_node "Suara" 2; lihat menu-suara
 tap_node "Rekam" 3; lihat jendela-rekam
-ketuk_re "^(Mulai merekam|Mulai)$" awal 6; lihat merekam
+ketuk_re "^(Mulai rekam|Mulai merekam)$" awal 6; lihat merekam
 tap_node "Selesai" 4; lihat rekaman
-tap_node "Pilih" 2; P=$(cari_re "Rekaman suara" awal); [ -n "$P" ] && adb shell input tap $P; sleep 3; lihat pilih-rekaman
+tap_node "Pilih" 2; P=$(cari_re "Rekaman suara" awal); [ -n "$P" ] && adb shell input tap $P; sleep 3; tap_node "Tampilkan bilah seleksi" 2; lihat pilih-rekaman
 tap_node "Kirim ke Asisten AI" 8; lihat panel-ai
 tap_node "Kirim sebagai teks" 8; lihat transkrip
 adb logcat -d | grep -iE "FATAL|AndroidRuntime: java" | tail -40 > $OUT/logcat.txt
