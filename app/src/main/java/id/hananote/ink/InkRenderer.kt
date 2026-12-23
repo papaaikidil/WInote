@@ -157,6 +157,19 @@ object InkRenderer {
         tool == Tool.MARKER || tool == Tool.HIGHLIGHTER || tool == Tool.PENCIL || tool == Tool.LINE
 
     fun drawStroke(canvas: Canvas, s: Stroke, paint: Paint, path: Path) {
+        if (s.area) {
+            path.rewind()
+            path.fillType = Path.FillType.EVEN_ODD
+            for (i in 0 until s.size) if (i == 0 || s.ps[i] > 0.5f) path.moveTo(s.xs[i], s.ys[i]) else path.lineTo(s.xs[i], s.ys[i])
+            paint.reset()
+            paint.isAntiAlias = true
+            paint.style = Paint.Style.FILL
+            paint.color = s.color
+            canvas.drawPath(path, paint)
+            path.rewind()
+            path.fillType = Path.FillType.WINDING
+            return
+        }
         drawPoints(canvas, s.tool, s.color, s.width, s.xs, s.ys, s.ps, s.size, paint, path, s.fill, s.edge, s.dash, s.gap)
     }
 

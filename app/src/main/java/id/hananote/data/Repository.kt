@@ -2725,6 +2725,7 @@ object PageIO {
             writeDashes(out, content)
             writeWrapGaps(out, content)
             writeClips(out, content)
+            writeAreas(out, content)
         }
         if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
     }
@@ -2845,6 +2846,23 @@ object PageIO {
         repeat(n) { strokes.getOrNull(inp.readInt())?.clip = true }
     }
 
+    /** Isi warna seret-warna ("FIL1"): nomor goresan. Versi lama hanya menampilkan garis tepinya. */
+    private const val AREAS = 0x46494C31
+
+    private fun writeAreas(out: DataOutputStream, content: PageContent) {
+        val n = content.strokes.count { it.area }
+        if (n == 0) return
+        out.writeInt(AREAS)
+        out.writeInt(n)
+        content.strokes.forEachIndexed { i, s -> if (s.area) out.writeInt(i) }
+    }
+
+    private fun readAreasBody(inp: DataInputStream, strokes: List<Stroke>) {
+        val n = inp.readInt()
+        if (n < 0 || n > 10_000_000) return
+        repeat(n) { strokes.getOrNull(inp.readInt())?.area = true }
+    }
+
     private fun writeWraps(out: DataOutputStream, content: PageContent) {
         val n = content.items.count { it.wrap }
         if (n == 0) return
@@ -2923,6 +2941,7 @@ object PageIO {
                 DASHES -> if (runCatching { readDashesBody(inp, strokes) }.isFailure) return
                 WRAP_GAPS -> if (runCatching { readWrapGapsBody(inp, items) }.isFailure) return
                 CLIPS -> if (runCatching { readClipsBody(inp, strokes) }.isFailure) return
+                AREAS -> if (runCatching { readAreasBody(inp, strokes) }.isFailure) return
                 else -> return
             }
             marker = try { inp.readInt() } catch (_: java.io.EOFException) { return }

@@ -758,7 +758,7 @@ class InkView(context: Context) : View(context) {
     }
 
     /** Goresan tulisan (tanpa stabilo dan bentuk) untuk dibaca jadi teks, sesuai urutan menulis. */
-    fun inkStrokes(): List<Stroke> = strokes.filter { it.tool.isWriting && !it.clip && it.size > 0 }
+    fun inkStrokes(): List<Stroke> = strokes.filter { it.tool.isWriting && !it.clip && !it.area && it.size > 0 }
 
     /** Goresan tulisan yang sedang dipilih, sesuai urutan menulis. */
     fun selectedInkStrokes(): List<Stroke> {
@@ -7230,6 +7230,8 @@ class InkView(context: Context) : View(context) {
     }
 
     private fun hits(s: Stroke, px: Float, py: Float, r: Float): Boolean {
+        // Isi warna: terhapus bila penghapus berada di dalamnya.
+        if (s.area) return insideArea(s, px, py)
         val tol = r + s.width * 0.6f
         if (s.size == 1) return hypot(px - s.xs[0], py - s.ys[0]) <= tol
         for (i in 1 until s.size) {
@@ -7262,7 +7264,8 @@ class InkView(context: Context) : View(context) {
         var idx = strokes.size - 1
         while (idx >= 0) {
             val s = strokes[idx]
-            if (s.tool == Tool.ERASER || s.locked) { idx--; continue }
+            // Isi warna tidak dipotong-potong; hapus dengan penghapus utuh atau Urungkan.
+            if (s.tool == Tool.ERASER || s.locked || s.area) { idx--; continue }
             val reach = r + s.width * 0.4f
             val b = s.bounds
             if (b.right < minX - reach || b.left > maxX + reach || b.bottom < minY - reach || b.top > maxY + reach) { idx--; continue }
@@ -7272,7 +7275,7 @@ class InkView(context: Context) : View(context) {
             // Potongan dari sapuan ini yang terpotong lagi cukup dibuang; goresan asli dicatat untuk urungkan.
             if (erasePieceSet.remove(s)) erasePieces.remove(s) else erased.add(idx to s)
             val made = pieces.map { p ->
-                Stroke(s.tool, s.color, s.width, p.xs, p.ys, p.ps).also { it.fill = s.fill; it.edge = s.edge; it.dash = s.dash; it.gap = s.gap; it.clip = s.clip; it.group = s.group; it.z = s.z; it.masks = s.masks; it.anim = s.anim; it.locked = s.locked; it.audio = s.audio }
+                Stroke(s.tool, s.color, s.width, p.xs, p.ys, p.ps).also { it.fill = s.fill; it.edge = s.edge; it.dash = s.dash; it.gap = s.gap; it.clip = s.clip; it.area = s.area; it.group = s.group; it.z = s.z; it.masks = s.masks; it.anim = s.anim; it.locked = s.locked; it.audio = s.audio }
             }
             if (made.isNotEmpty()) strokes.addAll(idx, made)
             erasePieces.addAll(made)
@@ -8178,6 +8181,85 @@ class InkView(context: Context) : View(context) {
         selectObjects(newItems, newTexts, newStrokes, expand = false)
     }
 
+    var onFillMessage: ((String) -> Unit)? = null
+
+    /** Titik halaman di dalam isi warna [s] (aturan ganjil-genap atas semua konturnya). */
+    private fun insideArea(s: Stroke, px: Float, py: Float): Boolean {
+        var inside = false
+        var start = 0
+        for (i in 1..s.size) {
+            if (i < s.size && s.ps[i] < 0.5f) continue
+            var j = i - 1
+            for (k in start until i) {
+                if ((s.ys[k] > py) != (s.ys[j] > py) && px < (s.xs[j] - s.xs[k]) * (py - s.ys[k]) / (s.ys[j] - s.ys[k]) + s.xs[k]) inside = !inside
+                j = k
+            }
+            start = i
+        }
+        return inside
+    }
+
+    /** Seret-warna dilepas di titik layar ([vx], [vy]): isi bentuk tertutup di situ, atau ganti warna isinya. */
+    fun fillAt(vx: Float, vy: Float, color: Int) {
+        val p = page ?: return
+        if (readOnly || mode != Mode.NONE) return
+        if (vx < 0f || vy < 0f || vx > width || vy > height) return
+        val at = toPage(vx, vy)
+        if (at.x < 0f || at.y < 0f || at.x > p.width || at.y > p.height) return
+        finishTextAnim()
+        clearSelection()
+        val old = strokes.indexOfLast { it.area && !it.locked && insideArea(it, at.x, at.y) }
+        if (old >= 0) {
+            val s = strokes[old]
+            if (s.color == color) return
+            val n = s.copyAll().let { c -> Stroke(c.tool, color, c.width, c.xs, c.ys, c.ps).also { it.area = true; it.z = c.z; it.group = c.group; it.masks = c.masks; it.anim = c.anim; it.audio = c.audio } }
+            strokes[old] = n
+            pushUndo(Change(removedStrokes = listOf(old to s), addedStrokes = listOf(n), addedStrokesAt = listOf(old)))
+            contentChanged()
+            return
+        }
+        val k = 1400f / maxOf(p.width, p.height)
+        val w = (p.width * k).toInt().coerceAtLeast(1)
+        val h = (p.height * k).toInt().coerceAtLeast(1)
+        val base = strokes.filter {
+            !it.area && !it.clip && it.tool != Tool.ERASER && it.tool != Tool.HIGHLIGHTER && it.tool != Tool.WATERCOLOR
+        }
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        canvas.scale(k, k)
+        val paint = Paint()
+        val path = Path()
+        for (s in base) InkRenderer.drawStroke(canvas, s, paint, path)
+        val px = IntArray(w * h)
+        bmp.getPixels(px, 0, w, 0, 0, w, h)
+        bmp.recycle()
+        val ink = BooleanArray(w * h) { (px[it] ushr 24) > 40 }
+        when (val r = FillRegion.find(ink, w, h, (at.x * k).toInt(), (at.y * k).toInt(), 3)) {
+            FillRegion.Result.OnLine -> onFillMessage?.invoke("Lepaskan warnanya di dalam bentuk, bukan di garisnya.")
+            FillRegion.Result.Open -> onFillMessage?.invoke("Bentuknya belum tertutup. Sambungkan garisnya dulu, lalu seret warnanya lagi.")
+            is FillRegion.Result.Found -> {
+                val total = r.contours.sumOf { it.size / 2 }
+                if (total == 0) return
+                val xs = FloatArray(total)
+                val ys = FloatArray(total)
+                val ps = FloatArray(total)
+                var i = 0
+                for (c in r.contours) {
+                    ps[i] = 1f
+                    for (j in 0 until c.size / 2) { xs[i] = c[j * 2] / k; ys[i] = c[j * 2 + 1] / k; i++ }
+                }
+                val s = Stroke(Tool.PEN, color, 0.3f, xs, ys, ps).also { it.area = true }
+                // Isi warna diletakkan di bawah garis yang membatasinya, supaya tulisannya tetap tegas.
+                val lowest = base.filter { RectF.intersects(it.bounds, s.bounds) }.minOfOrNull { it.z }
+                s.z = if (lowest != null) lowest - 1 else nextZ()
+                strokes.add(s)
+                sortLayers()
+                pushUndo(Change(addedStrokes = listOf(s)))
+                contentChanged()
+            }
+        }
+    }
+
     /** Ganti warna coretan dan teks yang dipilih (bisa diurungkan). */
     fun recolorSelection(color: Int) {
         val selTapes = selItems.filterIsInstance<TapeItem>().toHashSet()
@@ -8191,7 +8273,7 @@ class InkView(context: Context) : View(context) {
         for (i in strokes.indices.reversed()) {
             val s = strokes[i]
             if (s !in sSet || s.color == color || s.tool == Tool.ERASER) continue
-            val n = Stroke(s.tool, color, s.width, s.xs, s.ys, s.ps).also { it.fill = s.fill; it.edge = s.edge; it.dash = s.dash; it.gap = s.gap; it.clip = s.clip; it.group = s.group; it.z = s.z; it.masks = s.masks; it.anim = s.anim; it.locked = s.locked; it.audio = s.audio }
+            val n = Stroke(s.tool, color, s.width, s.xs, s.ys, s.ps).also { it.fill = s.fill; it.edge = s.edge; it.dash = s.dash; it.gap = s.gap; it.clip = s.clip; it.area = s.area; it.group = s.group; it.z = s.z; it.masks = s.masks; it.anim = s.anim; it.locked = s.locked; it.audio = s.audio }
             strokes[i] = n
             rs.add(i to s); ns.add(n); nsAt.add(i)
         }
@@ -8276,6 +8358,7 @@ class InkView(context: Context) : View(context) {
             it.edge = s.edge * widthScale
             it.dash = s.dash
             it.clip = s.clip
+            it.area = s.area
             it.gap = s.gap
             it.group = s.group
             it.z = s.z

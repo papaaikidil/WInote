@@ -1792,6 +1792,8 @@ class Stroke(
     var gap: Float = 0f
     /** Alpha Lock: goresan hanya tampil di atas tinta yang sudah ada sebelumnya. */
     var clip: Boolean = false
+    /** Isi warna hasil seret-warna: titik-titiknya kontur daerah ([ps] 1 = awal kontur baru). */
+    var area: Boolean = false
 
     /** Salinan dengan titik yang sama, lengkap dengan kelompok, lapisan, bekas penghapus, animasi, dan kuncinya. */
     fun copyAll(): Stroke = Stroke(tool, color, width, xs, ys, ps).also {
@@ -1800,6 +1802,7 @@ class Stroke(
         it.dash = dash
         it.gap = gap
         it.clip = clip
+        it.area = area
         it.group = group
         it.z = z
         it.times = times

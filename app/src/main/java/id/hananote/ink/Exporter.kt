@@ -122,7 +122,7 @@ object Exporter {
                 else -> Unit
             }
         }
-        val ink = content.strokes.filter { it.tool.isWriting && it.size > 0 }
+        val ink = content.strokes.filter { it.tool.isWriting && !it.clip && !it.area && it.size > 0 }
         var complete = ink.isEmpty()
         if (ink.isNotEmpty() && readHandwriting) {
             complete = true

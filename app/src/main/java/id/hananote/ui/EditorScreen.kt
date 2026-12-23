@@ -2,6 +2,7 @@
 
 package id.hananote.ui
 
+import androidx.compose.ui.composed
 import id.hananote.ui.theme.LocalGlass
 import id.hananote.ui.theme.effective
 import androidx.compose.ui.semantics.stateDescription
@@ -898,6 +899,23 @@ class EditorController(private val repo: Repository, val noteId: String) {
         notice = if (alphaLock) "Alpha Lock aktif: goresan baru hanya mewarnai tulisan yang sudah ada." else "Alpha Lock mati."
     }
 
+    /** Seret-warna yang sedang berjalan: warna dan posisi jari di jendela. */
+    var fillDragAt by mutableStateOf<Pair<Int, androidx.compose.ui.geometry.Offset>?>(null)
+        private set
+    fun moveFill(color: Int, at: androidx.compose.ui.geometry.Offset) {
+        if (readMode || styleTool == Tool.ERASER || styleTool == Tool.TAPE) return
+        fillDragAt = color to at
+    }
+    fun cancelFill() { fillDragAt = null }
+    fun dropFill() {
+        val (color, at) = fillDragAt ?: return
+        fillDragAt = null
+        val v = view ?: return
+        val loc = IntArray(2)
+        v.getLocationInWindow(loc)
+        v.fillAt(at.x - loc[0], at.y - loc[1], color)
+    }
+
     fun setStab(t: Tool, v: Int) {
         val n = v.coerceIn(0, 10)
         stabLevels[t] = n
@@ -926,6 +944,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
         v.stabilizeOf = { t -> stabOf(t) }
         v.dashOf = { t -> dashOf(t) }
         v.alphaLock = alphaLock
+        v.onFillMessage = { notice = it }
         v.onClipMiss = { notice = "Alpha Lock aktif: goreskan di atas tulisan yang sudah ada." }
         v.onLockedTouch = {
             notice = "Terkunci, jadi tidak bergeser. Ketuk “Buka kunci” di bilah pilihan untuk menggeser atau mengubah ukurannya."
@@ -6797,6 +6816,7 @@ private fun EditorScreenBody(
     onOpenNote: (String, Int) -> Unit,
 ) {
     val c = remember(noteId) { EditorController(repo, noteId) }
+    FillDragDot(c)
     // Link ke catatan lain: buka catatan itu (di halaman tujuannya).
     val jump = c.noteToOpen
     LaunchedEffect(jump) {
@@ -8607,6 +8627,7 @@ private fun PhoneDock(c: EditorController, onOptions: () -> Unit) {
                 Modifier
                     .weight(1f)
                     .height(56.dp)
+                    .fillDrag(c, c.colorOf(c.styleTool))
                     .toolClick("Warna dan ketebalan", onOptions)
                     .semantics { contentDescription = "Warna dan ketebalan" },
                 contentAlignment = Alignment.Center,
@@ -9049,7 +9070,7 @@ private fun ToolSettingsPicker(c: EditorController, onDialog: (EditorDialog) -> 
     var open by remember { mutableStateOf(false) }
     val t = c.styleTool
     val eraser = t == Tool.ERASER
-    Box {
+    Box(Modifier.fillDrag(c, c.colorOf(t))) {
         TrayDropButton("Pengaturan ${currentToolLabel(c)}", onClick = { open = true }) {
             when {
                 eraser -> {
@@ -9168,6 +9189,39 @@ private fun ToolSettingsPicker(c: EditorController, onDialog: (EditorDialog) -> 
                 Spacer(Modifier.height(6.dp))
             }
         }
+    }
+}
+
+/** Seret dari tombol warna ke halaman untuk mengisi bentuk tertutup; ketukan biasa tetap seperti semula. */
+private fun Modifier.fillDrag(c: EditorController, color: Int): Modifier = composed {
+    val at = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
+    onGloballyPositioned { at[0] = it }.pointerInput(color) {
+        detectDragGestures(
+            onDragEnd = { c.dropFill() },
+            onDragCancel = { c.cancelFill() },
+        ) { change, _ ->
+            change.consume()
+            at[0]?.takeIf { it.isAttached }?.let { c.moveFill(color, it.localToWindow(change.position)) }
+        }
+    }
+}
+
+/** Bulatan warna yang ikut jari selama diseret. */
+@Composable
+private fun FillDragDot(c: EditorController) {
+    val (color, at) = c.fillDragAt ?: return
+    val provider = remember(at) {
+        object : androidx.compose.ui.window.PopupPositionProvider {
+            override fun calculatePosition(
+                anchorBounds: androidx.compose.ui.unit.IntRect,
+                windowSize: androidx.compose.ui.unit.IntSize,
+                layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+                popupContentSize: androidx.compose.ui.unit.IntSize,
+            ) = androidx.compose.ui.unit.IntOffset(at.x.toInt() - popupContentSize.width / 2, at.y.toInt() - popupContentSize.height / 2)
+        }
+    }
+    androidx.compose.ui.window.Popup(popupPositionProvider = provider, properties = androidx.compose.ui.window.PopupProperties(focusable = false, clippingEnabled = false)) {
+        Box(Modifier.size(44.dp).clip(CircleShape).background(Color(color)).border(3.dp, Color.White, CircleShape))
     }
 }
 
@@ -9311,8 +9365,8 @@ private fun ColorChoices(c: EditorController, dot: Int, onCustom: () -> Unit) {
         else -> InkColors
     }
     val current = c.colorOf(t)
-    palette.forEach { col -> ColorDot(Color(col), col == current, { c.setColor(col) }, size = dot.dp) }
-    if (current !in palette) ColorDot(Color(current), true, {}, size = dot.dp, description = "Warna sendiri")
+    palette.forEach { col -> Box(Modifier.fillDrag(c, col)) { ColorDot(Color(col), col == current, { c.setColor(col) }, size = dot.dp) } }
+    if (current !in palette) Box(Modifier.fillDrag(c, current)) { ColorDot(Color(current), true, {}, size = dot.dp, description = "Warna sendiri") }
     CustomColorDot(onCustom, size = dot.dp)
 }
 

@@ -24,7 +24,7 @@ object PageIndexer {
 
     private suspend fun indexLocked(repo: Repository, noteId: String, page: PageMeta, content: PageContent) {
         val typed = PageText.typed(content)
-        val ink = content.strokes.filter { it.tool.isWriting && !it.clip && it.size > 0 }
+        val ink = content.strokes.filter { it.tool.isWriting && !it.clip && !it.area && it.size > 0 }
         var complete = true
         var hand = ""
         val lines = StringBuilder()
