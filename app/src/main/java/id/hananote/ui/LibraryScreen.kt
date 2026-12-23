@@ -1182,7 +1182,8 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
                         bottom = {
                             // Judul Koleksi Buku ikut di dalam kepala supaya gradasi foto turun halus di belakangnya.
                             Column {
-                                val loose = notes.filter { it.bookId.isEmpty() && it.art.isEmpty() }.sortedByDescending { it.updated }
+                                val everyNote by repo.notes.collectAsState()
+                                val loose = everyNote.filter { it.bookId.isEmpty() && it.art.isEmpty() }.sortedByDescending { it.updated }
                                 if (loose.isNotEmpty()) QuickNotesRow(repo, loose, actions)
                                 ShelfSectionBar(shelf.size, compact, inset = 2.dp) { c ->
                                     compact = c
