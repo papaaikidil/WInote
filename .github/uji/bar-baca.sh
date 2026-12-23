@@ -152,13 +152,14 @@ ketuk_re "^Buku Pertama$" awal 4; lihat di-buku
 set -- $(cari_re "^Catatan [0-9]+ .*" awal)
 [ -n "$1" ] && adb shell input swipe $1 $2 $1 $2 1200; sleep 3; lihat menu-catatan
 tap_node "Tandai sebagai buku bacaan" 4; lihat belum-dibaca
-set -- $(cari_re "^Catatan [0-9]+ .*" awal); [ -n "$1" ] && adb shell input tap $1 $2; sleep 6; balik 4; lihat sudah-dibaca
+P=$(cari_re "^Catatan [0-9]+ [A-Za-z]+$" awal); adb shell input tap $P; sleep 7; [ -z "$(find_node 'Mode baca (hanya membaca)')" ] && { set -- $(cari_re "^Catatan [0-9]+ .*" awal); adb shell input tap $1 $2; sleep 7; }
+lihat buka; tap_node "Mode baca (hanya membaca)" 5; lihat baca; balik 3; balik 4; [ -z "$(find_node 'Pilihan buku')" ] && balik 3; lihat sudah-dibaca
 tap_node "Pilihan buku" 3; tap_node "Tampilan daftar catatan" 4; lihat panel
 adb shell input swipe $((W/2)) $((H*85/100)) $((W/2)) $((H*65/100)) 600; sleep 2; lihat panel-geser
 tap_node "Gradasi Laut" 3; lihat laut
 adb shell input swipe $((W/2)) $((H*85/100)) $((W/2)) $((H*55/100)) 600; sleep 2; lihat panel-bawah
 tap_node "Selesai" 3; balik 4
-P=$(cari_re "^(Pengaturan|Pengaturan beranda|Tampilan beranda|Pengaturan tampilan)$" akhir); [ -n "$P" ] && adb shell input tap $P; sleep 4; lihat pengaturan
+P=$(cari_re "^(Pengaturan|Pengaturan beranda|Tampilan beranda|Pengaturan tampilan)$" akhir); [ -n "$P" ] && adb shell input tap $P; sleep 3; tap_node "Tampilan beranda" 4; lihat pengaturan
 for i in 1 2 3; do adb shell input swipe $((W/2)) $((H*75/100)) $((W/2)) $((H*35/100)) 600; sleep 1; lihat gulir$i; [ -n "$(find_node 'Tampilan lama')" ] && break; done
 adb logcat -d | grep -iE "FATAL|AndroidRuntime: java" | tail -40 > $OUT/logcat.txt
 echo selesai
