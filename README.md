@@ -2416,3 +2416,7 @@ Tidak ada lagi dua tombol dengan fungsi yang sama di layar yang sama:
 - Rekam suara dari beranda tidak langsung merekam: ada tombol Mulai, lalu Jeda dan Selesai.
 - Pintasan "Catatan cepat" membuka jendela Catatan baru; hasilnya tidak masuk buku dan tampil di "Catatan cepat" di atas daftar buku (tahan lama untuk memindahkan).
 - Tombol "+" beranda punya "Kamera": foto lalu Buat catatan atau Buang.
+
+## Perubahan 0.1.261
+
+- Rekaman suara tetap berjalan saat layar mati atau aplikasi ditinggalkan, dengan notifikasi "WInote sedang merekam".

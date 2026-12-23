@@ -32,6 +32,7 @@ class VoiceRecorder(private val context: Context) {
         startedAt = SystemClock.elapsedRealtime()
         pausedTotal = 0L
         paused = false
+        RecordService.start(context)
     }
 
     /** Lama rekaman sejauh ini (tanpa waktu jeda). */
@@ -67,6 +68,7 @@ class VoiceRecorder(private val context: Context) {
         val r = rec ?: return -1
         val ms = elapsedMs()
         rec = null
+        RecordService.stop(context)
         val ok = runCatching { r.stop() }.isSuccess
         runCatching { r.release() }
         return if (ok && ms >= 400) ms else -1
@@ -75,6 +77,7 @@ class VoiceRecorder(private val context: Context) {
     fun cancel() {
         val r = rec ?: return
         rec = null
+        RecordService.stop(context)
         runCatching { r.stop() }
         runCatching { r.release() }
     }
