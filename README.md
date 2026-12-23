@@ -2394,3 +2394,7 @@ Tidak ada lagi dua tombol dengan fungsi yang sama di layar yang sama:
 ## Perubahan 0.1.255
 - **Panjang foto kepala** (beranda dan daftar catatan) tidak lagi menggeser buku atau catatan; fotonya memanjang di belakang isi.
 - **Mode baca:** halaman yang dibalik dengan jari tidak lagi dianimasikan dua kali.
+
+## Perubahan 0.1.256
+
+- Mode mencatat: seret bulatan warna ke dalam bentuk tertutup untuk mengisinya. Isi berada di bawah tulisan, bisa diurungkan, dan warnanya bisa diganti dengan menyeret warna lain.
