@@ -14,5 +14,9 @@
     <string name="widget_sample_date">Hari ini</string>
     <string name="shortcut_quick_short">Catatan cepat</string>
     <string name="shortcut_quick_long">Catatan cepat baru</string>
+    <string name="shortcut_record_short">Rekam suara</string>
+    <string name="shortcut_record_long">Rekam suara</string>
+    <string name="shortcut_camera_short">Kamera</string>
+    <string name="shortcut_camera_long">Kamera</string>
     <string name="widget_note_pick">Ketuk untuk memilih catatan</string>
 </resources>

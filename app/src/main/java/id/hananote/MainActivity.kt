@@ -111,6 +111,9 @@ class MainActivity : ComponentActivity() {
                 }
                 openRequest.value = id
             }
+            // Pintasan tekan lama ikon aplikasi.
+            HanaWidgets.ACTION_RECORD -> id.hananote.ui.QuickNote.record.value = true
+            HanaWidgets.ACTION_CAMERA -> id.hananote.ui.QuickNote.camera.value = true
             HanaWidgets.ACTION_NEW -> {
                 val repo = Repository.get(applicationContext)
                 // Uji: catatan baru dari berkas PDF di folder data aplikasi (seperti "Buka PDF untuk ditulisi…").

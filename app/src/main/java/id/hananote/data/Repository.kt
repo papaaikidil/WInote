@@ -2575,6 +2575,7 @@ class Repository private constructor(context: Context) {
         val TEXT_COLOR_KEYS = listOf(
             "sapaan_warna", "warna_sapaan_bawah", "warna_judul_bagian", "warna_nama_buku", "warna_info_buku",
             "warna_judul_isi", "warna_ket_isi", "warna_judul_catatan", "warna_info_catatan", "warna_menu_samping",
+            "warna_judul_cepat", "warna_ket_cepat", "warna_nama_cepat",
             // Layar menulis dan Mode baca (hanya warna; tanpa huruf dan ukuran).
             "warna_bilah_editor", "warna_aktif_editor",
         )
@@ -2583,6 +2584,7 @@ class Repository private constructor(context: Context) {
         val TEXT_FONT_KEYS = listOf(
             "huruf_sapaan", "huruf_sapaan_bawah", "huruf_judul_bagian", "huruf_nama_buku", "huruf_info_buku",
             "huruf_judul_isi", "huruf_ket_isi", "huruf_judul_catatan", "huruf_info_catatan", "huruf_menu_samping",
+            "huruf_judul_cepat", "huruf_ket_cepat", "huruf_nama_cepat",
         )
 
         /** Kunci ukuran tulisan (persen), sejajar dengan [TEXT_COLOR_KEYS]. */
@@ -2593,6 +2595,7 @@ class Repository private constructor(context: Context) {
         val TEXT_SIZE_KEYS = listOf(
             "ukuran_sapaan", "ukuran_sapaan_bawah", "ukuran_judul_bagian", "ukuran_nama_buku", "ukuran_info_buku",
             "ukuran_judul_isi", "ukuran_ket_isi", "ukuran_judul_catatan", "ukuran_info_catatan", "ukuran_menu_samping",
+            "ukuran_judul_cepat", "ukuran_ket_cepat", "ukuran_nama_cepat",
         )
 
         fun sizeKeyFor(colorKey: String): String = TEXT_SIZE_KEYS.getOrElse(TEXT_COLOR_KEYS.indexOf(colorKey)) { "" }

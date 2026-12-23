@@ -147,7 +147,7 @@ balik 4; lihat beranda-cepat
 set -- $(find_node "Buka catatan cepat"); [ -z "$1" ] && set -- $(cari_re "^Catatan [0-9]+ .*" awal)
 [ -n "$1" ] && adb shell input swipe $1 $2 $1 $2 1200; sleep 3; lihat pilih-buku
 ketuk_re "^Buku Pertama$" akhir 5; lihat sesudah-pindah
-tap_node "Tambah" 2; tap_node "Kamera" 8; lihat kamera
+adb shell am start -W -n $PKG/id.hananote.MainActivity -a id.hananote.action.CAMERA >/dev/null 2>&1; sleep 8; lihat kamera
 P=$(cari_re "^(Shutter|Take photo|Capture)$" awal); if [ -n "$P" ]; then adb shell input tap $P; else adb shell input keyevent 27; fi; sleep 6; lihat jepret
 P=$(cari_re "^(Done|OK|Selesai)$" awal); [ -n "$P" ] && adb shell input tap $P; sleep 6; lihat hasil-foto
 tap_node "Buat catatan" 8; lihat catatan-foto

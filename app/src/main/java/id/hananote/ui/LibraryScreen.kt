@@ -241,10 +241,6 @@ private enum class Pick(val title: String) {
 }
 
 private sealed interface LibDialog {
-    /** Rekam suara dari beranda, lalu pilih bukunya. */
-    data object Record : LibDialog
-    /** Ambil foto dari beranda. */
-    data object Camera : LibDialog
     /** Pindahkan catatan cepat ke sebuah buku. */
     data class MoveQuick(val note: Note) : LibDialog
     data object Theme : LibDialog
@@ -1099,8 +1095,6 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
         item("Catatan baru", Icons.Filled.Edit) { newNote() }
         item("Buku baru", Icons.AutoMirrored.Filled.MenuBook) { newBook() }
         item("Gambar baru", Icons.Filled.Brush) { newDrawing() }
-        item("Rekam suara", Icons.Filled.Mic) { actions.show(LibDialog.Record) }
-        item("Kamera", Icons.Filled.PhotoCamera) { actions.show(LibDialog.Camera) }
         item("Pindai dokumen", Icons.Filled.DocumentScanner) { scan() }
         item(if (late > 0) "Agenda ($late telat)" else "Agenda", Icons.Filled.Alarm) { agenda() }
     }
@@ -2250,14 +2244,6 @@ private fun LibraryDialogs(
             // Sub-buku dihapus: kembali ke buku induknya.
             actions.selectBook(dialog.book.parent.ifEmpty { null })
         }
-        LibDialog.Record -> HomeRecordDialog(repo, onDismiss) { n ->
-            onDismiss()
-            actions.openNote(n)
-        }
-        LibDialog.Camera -> HomeCameraDialog(repo, onDismiss) { n ->
-            onDismiss()
-            actions.openNote(n)
-        }
         is LibDialog.MoveQuick -> MoveQuickDialog(repo, dialog.note, onDismiss) { actions.show(LibDialog.DeleteNote(dialog.note)) }
         is LibDialog.NewNote -> NewNoteDialog(
             repo.prefs, onDismiss,
@@ -3383,9 +3369,9 @@ internal fun rememberLibraryGlass(repo: Repository, spec: String, size: androidx
     return rememberWriteGlass(repo, b, g.dark, size, enabled = g.liquid && own)
 }
 
-/** Rekam suara langsung dari beranda: merekam, pilih buku, lalu catatan baru berisi rekamannya dibuat. */
+/** Rekam suara dari pintasan ikon aplikasi: merekam, pilih buku, lalu catatan baru berisi rekamannya dibuat. */
 @Composable
-private fun HomeRecordDialog(repo: Repository, onDismiss: () -> Unit, onDone: (Note) -> Unit) {
+internal fun HomeRecordDialog(repo: Repository, onDismiss: () -> Unit, onDone: (Note) -> Unit) {
     val context = LocalContext.current
     val recorder = remember { id.hananote.voice.VoiceRecorder(context.applicationContext) }
     val file = remember { File(File(context.cacheDir, "rekam").apply { mkdirs() }, "beranda.m4a") }
@@ -3475,6 +3461,9 @@ private fun HomeRecordDialog(repo: Repository, onDismiss: () -> Unit, onDone: (N
 /** Permintaan dari pintasan ikon aplikasi untuk membuka jendela catatan cepat. */
 object QuickNote {
     val ask = kotlinx.coroutines.flow.MutableStateFlow(false)
+    /** Pintasan "Rekam suara" dan "Kamera". */
+    val record = kotlinx.coroutines.flow.MutableStateFlow(false)
+    val camera = kotlinx.coroutines.flow.MutableStateFlow(false)
 }
 
 @Composable
@@ -3491,8 +3480,17 @@ private fun QuickNotesRow(repo: Repository, notes: List<Note>, actions: LibActio
     // Gambar kecil ditulis sesudah catatan ditutup: muat ulang begitu versinya naik.
     val thumbs by repo.thumbsVersion.collectAsState()
     Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
-        Text("Catatan cepat · belum masuk buku", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Text("Tahan lama untuk memindahkan ke buku.", style = MaterialTheme.typography.bodySmall)
+        // Bawaan ketiga tulisan ini mengikuti warna judul Koleksi Buku.
+        val tc = LocalTextColors.current
+        val base = tc.pick("warna_judul_bagian", LocalContentColor.current)
+        Text(
+            "Catatan cepat · belum masuk buku", style = tc.style("warna_judul_cepat", MaterialTheme.typography.titleMedium), fontWeight = FontWeight.Bold,
+            color = tc.pick("warna_judul_cepat", base), fontFamily = tc.family("warna_judul_cepat"),
+        )
+        Text(
+            "Tahan lama untuk memindahkan ke buku.", style = tc.style("warna_ket_cepat", MaterialTheme.typography.bodySmall),
+            color = tc.pick("warna_ket_cepat", base), fontFamily = tc.family("warna_ket_cepat"),
+        )
         Row(
             Modifier.horizontalScroll(rememberScrollState()).padding(top = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -3513,7 +3511,10 @@ private fun QuickNotesRow(repo: Repository, notes: List<Note>, actions: LibActio
                     Box(Modifier.fillMaxWidth().height(116.dp).clip(RoundedCornerShape(8.dp)).background(Color.White)) {
                         bmp?.let { androidx.compose.foundation.Image(it, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
                     }
-                    Text(note.title, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text(
+                        note.title, style = tc.style("warna_nama_cepat", MaterialTheme.typography.bodySmall), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        color = tc.pick("warna_nama_cepat", base), fontFamily = tc.family("warna_nama_cepat"),
+                    )
                 }
             }
         }
@@ -3549,9 +3550,9 @@ private fun MoveQuickDialog(repo: Repository, note: Note, onDismiss: () -> Unit,
     )
 }
 
-/** Foto dari beranda: buka kamera, lalu pilih jadikan catatan atau buang. */
+/** Foto dari pintasan ikon aplikasi: buka kamera, lalu pilih jadikan catatan atau buang. */
 @Composable
-private fun HomeCameraDialog(repo: Repository, onDismiss: () -> Unit, onDone: (Note) -> Unit) {
+internal fun HomeCameraDialog(repo: Repository, onDismiss: () -> Unit, onDone: (Note) -> Unit) {
     val context = LocalContext.current
     val file = remember {
         val dir = File(context.cacheDir, "foto").apply { mkdirs() }

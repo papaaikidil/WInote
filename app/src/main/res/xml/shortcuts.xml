@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Tekan lama ikon WInote: "Catatan cepat" langsung membuat catatan baru di buku yang terakhir dipakai. -->
-<!-- Pintasan ini juga bisa diseret ke layar utama menjadi ikon sendiri. -->
+<!-- "Rekam suara" dan "Kamera" ada di menu yang sama. Pintasan ini juga bisa diseret ke layar utama menjadi ikon sendiri. -->
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut
         android:shortcutId="catatan_cepat"
@@ -10,6 +10,28 @@
         android:shortcutLongLabel="@string/shortcut_quick_long">
         <intent
             android:action="id.hananote.action.NEW_NOTE"
+            android:targetPackage="id.hananote.app"
+            android:targetClass="id.hananote.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="rekam_suara"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_record"
+        android:shortcutShortLabel="@string/shortcut_record_short"
+        android:shortcutLongLabel="@string/shortcut_record_long">
+        <intent
+            android:action="id.hananote.action.RECORD"
+            android:targetPackage="id.hananote.app"
+            android:targetClass="id.hananote.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="kamera"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_camera"
+        android:shortcutShortLabel="@string/shortcut_camera_short"
+        android:shortcutLongLabel="@string/shortcut_camera_long">
+        <intent
+            android:action="id.hananote.action.CAMERA"
             android:targetPackage="id.hananote.app"
             android:targetClass="id.hananote.MainActivity" />
     </shortcut>

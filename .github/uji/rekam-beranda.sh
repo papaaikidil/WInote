@@ -141,8 +141,8 @@ ADB_BIN=$(type -P adb); adb() { timeout 40 "$ADB_BIN" "$@"; }
 ( command adb logcat -v time > $OUT/logcat-semua.txt 2>&1 & )
 mulai 12
 adb shell pm grant $PKG android.permission.RECORD_AUDIO
-tap_node "Tambah" 2; lihat menu-plus
-tap_node "Rekam suara" 4; lihat siap
+tap_node "Tambah" 2; lihat menu-plus; balik 2
+adb shell am start -W -n $PKG/id.hananote.MainActivity -a id.hananote.action.RECORD >/dev/null 2>&1; sleep 5; lihat siap
 tap_node "Mulai" 4; lihat merekam
 tap_node "Jeda" 3; lihat jeda
 tap_node "Lanjut" 3

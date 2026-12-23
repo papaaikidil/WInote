@@ -56,6 +56,20 @@ fun HanaApp(repo: Repository, openRequest: MutableStateFlow<String?> = MutableSt
         openNote = n.id
     }
 
+    // Pintasan "Rekam suara" dan "Kamera".
+    val record by QuickNote.record.collectAsState()
+    if (record) HomeRecordDialog(repo, onDismiss = { QuickNote.record.value = false }) { n ->
+        QuickNote.record.value = false
+        openBook = n.bookId.ifEmpty { null }
+        openNote = n.id
+    }
+    val camera by QuickNote.camera.collectAsState()
+    if (camera) HomeCameraDialog(repo, onDismiss = { QuickNote.camera.value = false }) { n ->
+        QuickNote.camera.value = false
+        openBook = null
+        openNote = n.id
+    }
+
     // Catatan terkunci terkunci lagi begitu ditutup atau berganti ke catatan lain.
     LaunchedEffect(openNote) { NoteLock.keepOnly(openNote) }
     // Dibaca langsung di pemeriksaan kunci, supaya layar berganti begitu sidik jari/PIN berhasil.

@@ -873,6 +873,9 @@ internal val BOOK_TEXT_GROUPS = setOf("Di dalam buku")
 private val TEXT_COLOR_ROWS = listOf(
     Triple("Beranda", "sapaan_warna", "Sapaan (Selamat pagi…)"),
     Triple("Beranda", "warna_sapaan_bawah", "Kalimat di bawah sapaan"),
+    Triple("Beranda", "warna_judul_cepat", "Judul catatan cepat"),
+    Triple("Beranda", "warna_ket_cepat", "Keterangan catatan cepat"),
+    Triple("Beranda", "warna_nama_cepat", "Nama di bawah catatan cepat"),
     Triple("Beranda", "warna_judul_bagian", "Judul Koleksi Buku"),
     Triple("Beranda", "warna_nama_buku", "Nama buku"),
     Triple("Beranda", "warna_info_buku", "Jumlah catatan di bawah nama buku"),

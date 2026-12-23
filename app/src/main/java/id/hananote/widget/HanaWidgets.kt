@@ -51,6 +51,8 @@ import kotlin.math.min
 object HanaWidgets {
     const val ACTION_OPEN = "id.hananote.action.OPEN_NOTE"
     const val ACTION_NEW = "id.hananote.action.NEW_NOTE"
+    const val ACTION_RECORD = "id.hananote.action.RECORD"
+    const val ACTION_CAMERA = "id.hananote.action.CAMERA"
     const val ACTION_TOGGLE = "id.hananote.action.TOGGLE_CHECK"
     const val ACTION_ITEM = "id.hananote.action.WIDGET_ITEM"
     const val EXTRA_NOTE = "note_id"
