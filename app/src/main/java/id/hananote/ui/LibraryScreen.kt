@@ -2,6 +2,8 @@
 
 package id.hananote.ui
 
+import androidx.compose.material.icons.filled.Mic
+import java.io.File
 import id.hananote.ui.theme.Glass
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -238,6 +240,8 @@ private enum class Pick(val title: String) {
 }
 
 private sealed interface LibDialog {
+    /** Rekam suara dari beranda, lalu pilih bukunya. */
+    data object Record : LibDialog
     data object Theme : LibDialog
     data object Backup : LibDialog
     data object Sync : LibDialog
@@ -1090,6 +1094,7 @@ private fun ShelfScreen(repo: Repository, shelf: List<Book>, counts: Map<String,
         item("Catatan baru", Icons.Filled.Edit) { newNote() }
         item("Buku baru", Icons.AutoMirrored.Filled.MenuBook) { newBook() }
         item("Gambar baru", Icons.Filled.Brush) { newDrawing() }
+        item("Rekam suara", Icons.Filled.Mic) { actions.show(LibDialog.Record) }
         item("Pindai dokumen", Icons.Filled.DocumentScanner) { scan() }
         item(if (late > 0) "Agenda ($late telat)" else "Agenda", Icons.Filled.Alarm) { agenda() }
     }
@@ -2234,6 +2239,10 @@ private fun LibraryDialogs(
             // Sub-buku dihapus: kembali ke buku induknya.
             actions.selectBook(dialog.book.parent.ifEmpty { null })
         }
+        LibDialog.Record -> HomeRecordDialog(repo, onDismiss) { n ->
+            onDismiss()
+            actions.openNote(n)
+        }
         is LibDialog.NewNote -> NewNoteDialog(
             repo.prefs, onDismiss,
             onPdf = { actions.importPdf(dialog.bookId); onDismiss() },
@@ -3353,4 +3362,91 @@ internal fun rememberLibraryGlass(repo: Repository, spec: String, size: androidx
     val b = remember(spec) { Backdrop.parse(spec) }
     val own = b.kind == Backdrop.Kind.IMAGE || b.kind == Backdrop.Kind.COLOR || b.kind == Backdrop.Kind.GRADIENT
     return rememberWriteGlass(repo, b, g.dark, size, enabled = g.liquid && own)
+}
+
+/** Rekam suara langsung dari beranda: merekam, pilih buku, lalu catatan baru berisi rekamannya dibuat. */
+@Composable
+private fun HomeRecordDialog(repo: Repository, onDismiss: () -> Unit, onDone: (Note) -> Unit) {
+    val context = LocalContext.current
+    val recorder = remember { id.hananote.voice.VoiceRecorder(context.applicationContext) }
+    val file = remember { File(File(context.cacheDir, "rekam").apply { mkdirs() }, "beranda.m4a") }
+    var started by remember { mutableStateOf(false) }
+    var paused by remember { mutableStateOf(false) }
+    var elapsed by remember { mutableStateOf(0L) }
+    // -1: masih merekam; selain itu lama rekaman yang siap disimpan.
+    var length by remember { mutableStateOf(-1L) }
+    var problem by remember { mutableStateOf("") }
+    var newBook by remember { mutableStateOf("") }
+    fun start() {
+        file.delete()
+        runCatching { recorder.start(file) }
+            .onSuccess { started = true; problem = "" }
+            .onFailure { problem = "Mikrofon tidak bisa dipakai. Tutup aplikasi lain yang sedang merekam, lalu coba lagi." }
+    }
+    val ask = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { ok -> if (ok) start() else problem = "Izinkan mikrofon dulu untuk merekam." }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        val granted = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (granted) start() else ask.launch(android.Manifest.permission.RECORD_AUDIO)
+    }
+    androidx.compose.runtime.LaunchedEffect(started) {
+        while (started && length < 0) {
+            elapsed = recorder.elapsedMs()
+            kotlinx.coroutines.delay(200)
+        }
+    }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { recorder.cancel(); file.delete() } }
+    val clock = { ms: Long -> "${ms / 60000}:${(ms / 1000 % 60).toString().padStart(2, '0')}" }
+    fun save(bookId: String) {
+        val n = repo.createAudioNote(bookId, file, length)
+        if (n != null) onDone(n) else problem = "Rekaman belum bisa disimpan. Coba lagi."
+    }
+    AlertDialog(
+        // Ketukan di luar jendela tidak menutupnya, supaya rekaman tidak hilang tak sengaja.
+        onDismissRequest = {},
+        title = { Text(if (length < 0) "Rekam suara" else "Simpan di buku mana?") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (problem.isNotEmpty()) Text(problem, color = MaterialTheme.colorScheme.error)
+                if (length < 0) {
+                    Text(clock(elapsed), style = MaterialTheme.typography.displaySmall, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    if (started) Text(if (paused) "Dijeda." else "Merekam… Ketuk Selesai bila sudah.", modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                } else {
+                    Text("Rekaman ${clock(length)}")
+                    for ((b, depth) in bookTree(repo.books.value)) {
+                        BookPickRow(title = b.title, color = b.color, depth = depth) { save(b.id) }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = newBook,
+                            onValueChange = { newBook = it },
+                            label = { Text("Atau buku baru") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(
+                            enabled = newBook.isNotBlank(),
+                            onClick = { save(repo.createBook(newBook.trim(), BookColors[repo.books.value.size % BookColors.size]).id) },
+                        ) { Text("Simpan") }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (length < 0 && started) {
+                TextButton(onClick = {
+                    if (recorder.paused) recorder.resume() else recorder.pause()
+                    paused = recorder.paused
+                }) { Text(if (paused) "Lanjut" else "Jeda") }
+                Button(onClick = {
+                    val ms = recorder.stop()
+                    started = false
+                    if (ms < 0) problem = "Rekaman terlalu pendek. Ketuk Batal lalu ulangi." else length = ms
+                }) { Text("Selesai") }
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(if (length < 0) "Batal" else "Buang") } },
+    )
 }

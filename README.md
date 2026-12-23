@@ -2405,3 +2405,8 @@ Tidak ada lagi dua tombol dengan fungsi yang sama di layar yang sama:
 - Bentuk berwarna yang dipilih bisa dijadikan bingkai foto ("Jadikan bingkai"), lalu gambar diseret ke dalamnya.
 - Menu pembuatan bingkai lama dihapus; bingkai yang sudah ada tetap bisa dipakai.
 - Rekaman suara yang dipilih bisa dikirim ke Asisten AI: dilampirkan, dikirim sebagai teks, atau dibagikan ke aplikasi AI.
+
+## Perubahan 0.1.258
+
+- Beranda: tombol "+" punya pilihan "Rekam suara". Selesai merekam, pilih buku, lalu catatan baru berisi rekaman dibuat dan dibuka.
+- Lisensi dimatikan sementara.

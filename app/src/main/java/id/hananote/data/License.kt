@@ -38,6 +38,9 @@ object License {
 
     private const val RENEW_WARN_DAYS = 14
 
+    /** Sementara dimatikan (permintaan pemilik aplikasi). Ubah jadi false untuk menyalakan lagi. */
+    private const val DIMATIKAN = true
+
     private val _state = MutableStateFlow<State>(State.Off)
     val state = _state.asStateFlow()
     private val _busy = MutableStateFlow(false)
@@ -60,7 +63,7 @@ object License {
             a.getString(R.string.license_buy_url).trim(),
             a.getString(R.string.license_trial_days).trim().toIntOrNull() ?: 0,
         )
-        if (c.url.isEmpty() || c.webClientId.isEmpty() || c.publicKey.isEmpty() || debuggable) {
+        if (c.url.isEmpty() || c.webClientId.isEmpty() || c.publicKey.isEmpty() || debuggable || DIMATIKAN) {
             cfg = null
             _state.value = State.Off
             return

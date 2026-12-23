@@ -970,8 +970,8 @@ class Repository private constructor(context: Context) {
      * Catatan baru dari widget: kertas seperti pilihan terakhir saat membuat catatan, di buku yang terakhir
      * dipakai (atau buku pertama di rak; bila belum ada buku, dibuatkan).
      */
-    fun createQuickNote(): Note {
-        val book = _notes.value.maxByOrNull { it.updated }?.bookId?.let { id -> _books.value.firstOrNull { it.id == id } }
+    fun createQuickNote(bookId: String? = null, titlePrefix: String = "Catatan "): Note {
+        val book = _books.value.firstOrNull { it.id == bookId } ?: _notes.value.maxByOrNull { it.updated }?.bookId?.let { id -> _books.value.firstOrNull { it.id == id } }
             ?: shelfOrder(_books.value).firstOrNull()
             ?: createBook("Catatan", BookColors[0])
         val size = runCatching { PaperSize.valueOf(prefs.getString("paper_size", "A4") ?: "A4") }.getOrNull()
@@ -982,7 +982,7 @@ class Repository private constructor(context: Context) {
         val h = size?.heightPt(land) ?: mm("paper_custom_h")?.let { PaperSize.mmToPt(it) } ?: PaperSize.A4.heightPt(false)
         val tpl = runCatching { PaperTemplate.valueOf(prefs.getString("paper_tpl", "LINED") ?: "LINED") }.getOrDefault(PaperTemplate.LINED)
         val color = prefs.getInt("paper_color", PaperColors[0].second)
-        val title = "Catatan " + java.text.SimpleDateFormat("d MMM", java.util.Locale.forLanguageTag("id-ID")).format(System.currentTimeMillis())
+        val title = titlePrefix + java.text.SimpleDateFormat("d MMM", java.util.Locale.forLanguageTag("id-ID")).format(System.currentTimeMillis())
         return createNote(book.id, title, w, h, tpl, color)
     }
 
@@ -1517,6 +1517,17 @@ class Repository private constructor(context: Context) {
 
     fun loadContent(noteId: String, pageId: String): PageContent =
         PageIO.read(File(File(notesRoot, noteId), "$pageId.bin"))
+
+    /** Catatan baru di buku [bookId] berisi satu rekaman suara [audio] (berkasnya dipindah ke folder catatan). */
+    fun createAudioNote(bookId: String, audio: File, durationMs: Long): Note? {
+        val note = createQuickNote(bookId, "Rekaman ")
+        val page = loadPages(note.id).firstOrNull() ?: return null
+        val dest = File(noteDir(note.id), "aud_" + UUID.randomUUID().toString() + ".m4a")
+        if (!audio.renameTo(dest)) audio.copyTo(dest, overwrite = true).also { audio.delete() }
+        val item = AudioItem((page.width - 210f) / 2f, 72f, 210f, 40f, dest.name, durationMs)
+        saveContent(note.id, page.id, PageContent(items = mutableListOf(item)))
+        return note
+    }
 
     fun saveContent(noteId: String, pageId: String, content: PageContent) {
         val dir = File(notesRoot, noteId).apply { mkdirs() }
