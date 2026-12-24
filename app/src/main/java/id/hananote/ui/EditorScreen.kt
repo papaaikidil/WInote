@@ -9907,6 +9907,11 @@ private fun MindShowAskDialog(c: EditorController) {
     var latar by remember {
         mutableStateOf(ctx.getSharedPreferences("mind_show", Context.MODE_PRIVATE).getInt("latar", MindBackdrop.NONE))
     }
+    var alas by remember { mutableStateOf(MindAlas.read(ctx.getSharedPreferences("mind_show", Context.MODE_PRIVATE))) }
+    var palet by remember { mutableStateOf(false) }
+    if (palet) {
+        ColorPickerDialog(initial = alas.color, onDismiss = { palet = false }, title = "Warna alas") { alas = alas.copy(color = it) }
+    }
     var ada by remember { mutableStateOf(MindBackdrop.customFile(ctx).exists()) }
     var menyalin by remember { mutableStateOf(false) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -9962,11 +9967,66 @@ private fun MindShowAskDialog(c: EditorController) {
                     )
                     Slider(value = dim, onValueChange = { dim = it }, valueRange = 0f..0.9f)
                 }
+                if (c.mindShowNotes || latar != MindBackdrop.NONE) {
+                    Spacer(Modifier.height(10.dp))
+                    Text("Alas di belakang ide", style = MaterialTheme.typography.titleSmall)
+                    MindAlasPreview(alas)
+                    Text("Gradasi tepi: ${(alas.soft * 100).toInt()}%", style = MaterialTheme.typography.labelLarge)
+                    Slider(value = alas.soft, onValueChange = { alas = alas.copy(soft = it) })
+                    Text("Kepekatan: ${(alas.strength * 100).toInt()}%", style = MaterialTheme.typography.labelLarge)
+                    Slider(value = alas.strength, onValueChange = { alas = alas.copy(strength = it) })
+                    Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                        listOf(MindAlas.DEFAULT_COLOR, 0xFF14161C.toInt(), 0xFFFFE9A8.toInt(), 0xFFCDE8FF.toInt(), 0xFFFFD3DC.toInt()).forEach { warna ->
+                            Box(
+                                Modifier
+                                    .padding(end = 10.dp)
+                                    .size(34.dp)
+                                    .background(androidx.compose.ui.graphics.Color(warna), RoundedCornerShape(50))
+                                    .border(
+                                        if (alas.color == warna) 3.dp else 1.dp,
+                                        if (alas.color == warna) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                                        RoundedCornerShape(50),
+                                    )
+                                    .clickable { alas = alas.copy(color = warna) },
+                            )
+                        }
+                        TextButton(onClick = { palet = true }) { Text("Palet warna") }
+                    }
+                }
             }
         },
-        confirmButton = { TextButton(enabled = !menyalin, onClick = { c.answerMindShow(ctx, mode, dim, latar) }) { Text("Mulai") } },
+        confirmButton = { TextButton(enabled = !menyalin, onClick = {
+            alas.save(ctx.getSharedPreferences("mind_show", Context.MODE_PRIVATE).edit()).apply()
+            c.answerMindShow(ctx, mode, dim, latar)
+        }) { Text("Mulai") } },
         dismissButton = { TextButton(onClick = { c.answerMindShow(ctx, null) }) { Text("Batal") } },
     )
+}
+
+/** Contoh sebuah ide di atas latar gelap dengan alas [alas]. */
+@Composable
+private fun MindAlasPreview(alas: MindAlas) {
+    val paint = remember { android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG) }
+    val text = remember {
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textAlign = android.graphics.Paint.Align.CENTER }
+    }
+    androidx.compose.foundation.Canvas(
+        Modifier.fillMaxWidth().padding(vertical = 6.dp).height(84.dp)
+            .background(androidx.compose.ui.graphics.Color(0xFF2B3550), RoundedCornerShape(12.dp)),
+    ) {
+        drawIntoCanvas { canvas ->
+            val c = canvas.nativeCanvas
+            val d = density
+            c.save()
+            c.translate(size.width / 2f, size.height / 2f)
+            c.scale(d, d)
+            alas.draw(c, android.graphics.RectF(-52f, -13f, 52f, 13f), 1f, paint)
+            text.textSize = 15f
+            text.color = if (alas.lightText) android.graphics.Color.WHITE else 0xFF262A33.toInt()
+            c.drawText("Contoh ide", 0f, 5f, text)
+            c.restore()
+        }
+    }
 }
 
 @Composable

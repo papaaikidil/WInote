@@ -127,6 +127,8 @@ object MindMapRenderer {
         editing: Boolean = false,
         grow: ((Int) -> Float)? = null,
         halo: Int = 0,
+        haloSoft: Float = 0f,
+        lightText: Boolean = false,
     ) {
         if (nodes.isEmpty()) return
         val depths = MindMaps.depths(nodes)
@@ -173,8 +175,13 @@ object MindMapRenderer {
                 // Alas tipis di belakang garis supaya terlihat di atas latar ramai.
                 val color = line.color
                 val width = line.strokeWidth
-                line.color = halo
-                line.strokeWidth = width + 4.5f
+                // Dua lapis: yang luar lebih lebar dan tipis, supaya tepinya memudar.
+                val a = halo ushr 24
+                line.color = (halo and 0x00FFFFFF) or ((a * (1f - 0.6f * haloSoft)).toInt() shl 24)
+                line.strokeWidth = width + 4.5f + haloSoft * 9f
+                c.drawPath(shown, line)
+                line.color = (halo and 0x00FFFFFF) or ((a * 0.7f * haloSoft).toInt() shl 24)
+                line.strokeWidth = width + 3f
                 c.drawPath(shown, line)
                 line.color = color
                 line.strokeWidth = width
@@ -233,7 +240,11 @@ object MindMapRenderer {
                 val st = style(d)
                 c.save()
                 c.translate(n.x - st.maxW / 2f, n.y - lay.height / 2f - if (d >= 2) 1.5f else 0f)
+                // Ide tanpa kotak isi memakai huruf terang bila alasnya gelap atau tipis.
+                val old = lay.paint.color
+                if (lightText && d >= 2 && n.text.isNotBlank()) lay.paint.color = 0xFFFFFFFF.toInt()
                 lay.draw(c)
+                lay.paint.color = old
                 c.restore()
             }
             if (n.id == selected) {

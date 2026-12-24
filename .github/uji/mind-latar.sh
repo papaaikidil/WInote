@@ -115,23 +115,25 @@ perintah "kartu:2:gambar=foto1.png\;model=CIRCLE\;bingkai=STAR\;bentuk=STICKY\;l
 perintah "kartu:4:gambar=foto1.png\;model=SIDE\;warnateks=#4FC3F7\;rata=CENTER\;bentuk=NONE\;teks=Kebun_jeruk_purut_dipanen_tiap_tiga_bulan_lalu_daunnya_disuling_menjadi_minyak_atsiri_untuk_dikirim_ke_pabrik_dan_sebagian_dijual_eceran_dengan_merek_sendiri_supaya_untungnya_lebih_besar_serta_dikenal_pembeli_di_kota_sekitar_dan_pelanggan_lama_yang_rutin_memesan_setiap_bulan_tanpa_perlu_ditawari_lagi" 3
 perintah pilih-mindmap 3
 taruh $A/uji-video.mp4 latar_presentasi
-jalan() { # nama-latar kode
+sentuh_geser() { for i in 1 2 3 4 5; do p=$(find_node "$1"); [ -n "$p" ] && return; adb shell input swipe $((W / 2)) $((H * 68 / 100)) $((W / 2)) $((H * 38 / 100)) 400; sleep 1.5; done; }
+jalan() { # latar nama [warna-alas]
   tap_node "Tampilkan bilah seleksi" 2
   tap_node "Presentasikan" 3
-  lihat $2-jendela
-  for i in 1 2; do p=$(find_node "$1"); [ -n "$p" ] && break; adb shell input swipe $((W / 2)) $((H * 65 / 100)) $((W / 2)) $((H * 35 / 100)) 300; sleep 1.5; done
   tap_node "$1" 1
+  if [ -n "$3" ]; then
+    sentuh_geser "Palet warna"; lihat $2-alas
+    tap_node "Palet warna" 2; lihat $2-palet; balik 2
+    set -- "$1" "$2" "$3" $(find_node "Palet warna")
+    adb shell input tap $(( $4 - $(dp 236) + $3 * $(dp 44) )) $5; sleep 2; lihat $2-warna
+  fi
   tap_node "Mulai" 6
   shot $2-a
   adb shell input tap $((W * 80 / 100)) $((H / 2)); sleep 4; shot $2-b
-  cepat "input tap $((W * 80 / 100)) $((H / 2))" 0.45 $2-pindah
-  sleep 3; adb shell input tap $((W * 80 / 100)) $((H / 2)); sleep 4; shot $2-c
+  sleep 1; adb shell input tap $((W * 80 / 100)) $((H / 2)); sleep 4; adb shell input tap $((W * 80 / 100)) $((H / 2)); sleep 4; shot $2-c
   balik 3
 }
-jalan "Langit malam" malam
-jalan "Langit sore" sore
-jalan "Hutan berkabut" hutan
-jalan "Foto atau video sendiri" video
-jalan "Polos" polos
+jalan "Langit sore" sore-putih 0
+jalan "Langit malam" malam-gelap 1
+jalan "Polos" polos-biru 3
 adb logcat -d | grep -iE "FATAL|AndroidRuntime: java" | tail -40 > $OUT/logcat.txt
 echo selesai
