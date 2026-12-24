@@ -120,6 +120,7 @@ perintah penjelasan:4 6
 lihat dialog-samping
 tap_node "Batal" 2
 perintah pilih-mindmap 3
+tap_node "Tampilkan bilah seleksi" 2
 tap_node "Presentasikan" 1
 sleep 5
 X=$((W * 82 / 100)); Y=$((H * 55 / 100))
