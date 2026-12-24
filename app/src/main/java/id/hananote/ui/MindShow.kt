@@ -100,7 +100,6 @@ import kotlin.math.hypot
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -276,6 +275,14 @@ class MindShowController(val plan: MindPlan) {
 
     /** Alas di belakang ide: warna, kelembutan gradasi tepi (0..1), dan kepekatan (0..1). */
     var alas = MindAlas()
+
+    private val auras = HashMap<String, MindAura?>()
+
+    /** Lapisan gradasi (disimpan supaya tidak dibuat ulang tiap bingkai; dipakai semua layar). */
+    fun aura(key: String, make: () -> MindAura?): MindAura? {
+        if (auras.size > 24) auras.clear()
+        return auras.getOrPut(key, make)
+    }
 
     /** Latar bergerak; null = polos. */
     var backdrop: MindBackdrop? = null
@@ -470,27 +477,31 @@ class MindShowView(
         val prev = plan.steps[ctl.from]
         val el = ctl.elapsed()
         back?.draw(canvas, width.toFloat(), height.toFloat(), cx, cy, cs)
-        val onDark = ctl.dim >= 0.35f || (back != null && back.kind != MindBackdrop.CUSTOM)
+        val onDark = if (ctl.alas.on) ctl.alas.lightText
+        else ctl.dim >= 0.35f || (back != null && back.kind != MindBackdrop.CUSTOM)
         canvas.save()
         canvas.translate(width / 2f, height / 2f)
         canvas.scale(cs, cs)
         canvas.translate(-cx, -cy)
         if (back != null) backing(canvas)
         val alas = ctl.alas
-        MindMapRenderer.draw(
-            canvas, plan.nodes, grow = ::grow,
-            halo = if (back != null) alas.argb(alas.strength * 0.8f) else 0,
-            haloSoft = alas.soft, lightText = back != null && alas.lightText,
-        )
+        // Huruf terang untuk ide tanpa kotak: ikut warna lapisan; tanpa lapisan, ikut gelap latarnya.
+        val litMap = back != null && (if (alas.on) alas.lightText else back.kind != MindBackdrop.CUSTOM)
+        if (alas.on && back != null) mapAura(canvas, prev, cur, el)
+        MindMapRenderer.draw(canvas, plan.nodes, grow = ::grow, lightText = litMap)
         // Sorot: selain ide yang dibahas menggelap pelan; antar kartu tetap gelap, di luar kartu terang lagi.
         val t = SlideMotion.easeInOut(((el - 120L).toFloat() / MindShowController.DIM_MS).coerceIn(0f, 1f))
         val was = if (prev.card >= 0 && ctl.from != ctl.step) 1f else 0f
         val level = was + ((if (cur.card >= 0) 1f else 0f) - was) * t
-        if (level > 0f && ctl.dim > 0f) {
+        val veiled = level > 0f && ctl.dim > 0f
+        if (veiled) {
             veil.color = Color.argb((level * ctl.dim * 255f).roundToInt().coerceIn(0, 255), 14, 16, 22)
             val hw = width / 2f / cs
             val hh = height / 2f / cs
             canvas.drawRect(cx - hw, cy - hh, cx + hw, cy + hh, veil)
+        }
+        if (alas.on) focusAura(canvas, prev, cur, el)
+        if (veiled) {
             if (prev.card >= 0 && prev.card != cur.card) spotlight(canvas, prev.card, 1f - t)
             if (cur.card >= 0) spotlight(canvas, cur.card, if (prev.card == cur.card) 1f else t)
         }
@@ -519,23 +530,48 @@ class MindShowView(
         if (laser.visible()) postInvalidateOnAnimation()
     }
 
-    /** Alas bergradasi di belakang tiap ide yang tampil, supaya terbaca di atas latar. */
-    private fun backing(c: Canvas) {
-        for (n in ctl.plan.nodes) {
-            val a = ((grow(n.id) - 0.4f) / 0.6f).coerceIn(0f, 1f)
-            if (a <= 0f) continue
-            ctl.alas.draw(c, ctl.plan.box(n.id), a, veil)
+    /** Lapisan gradasi mengikuti bentuk seluruh ide dan cabang yang sudah tampil. */
+    private fun mapAura(c: Canvas, prev: MindPlan.Step, cur: MindPlan.Step, el: Long) {
+        val alas = ctl.alas
+        fun of(shown: Set<Int>) = ctl.aura("peta ${shown.sorted()}") {
+            MindAura.make(shown.map { ctl.plan.box(it) }, MindMapRenderer.branches(ctl.plan.nodes, shown), alas.soft)
         }
+        val b = of(cur.shown)
+        val a = if (ctl.from == ctl.step) b else of(prev.shown)
+        val t = if (ctl.forward) SlideMotion.easeInOut(((el - 250L) / 700f).coerceIn(0f, 1f)) else 1f
+        MindAura.blend(c, a, b, t, alas.color, alas.strength)
     }
 
-    /** Ide [id] tetap terang di atas lapisan gelap, dengan alas terang supaya tulisannya terbaca. */
+    /** Lapisan gradasi yang menyelimuti ide yang disorot beserta kartu penjelasannya (tidak ikut digelapkan). */
+    private fun focusAura(c: Canvas, prev: MindPlan.Step, cur: MindPlan.Step, el: Long) {
+        val alas = ctl.alas
+        fun of(id: Int, card: RectF?): MindAura? {
+            if (id < 0) return null
+            val r = card ?: ctl.plan.cardRect(id) ?: return null
+            return ctl.aura("kartu $id ${r.left.roundToInt()} ${r.top.roundToInt()} ${r.right.roundToInt()} ${r.bottom.roundToInt()}") {
+                MindAura.make(listOf(ctl.plan.box(id), RectF(r)), emptyList(), alas.soft)
+            }
+        }
+        val since = SystemClock.uptimeMillis() - ctl.textStart
+        val turning = ctl.textStart > 0L && since < MindShowController.TEXT_MS
+        val b = of(cur.card, null)
+        val a = when {
+            turning -> of(cur.card, ctl.textFrom)
+            ctl.from != ctl.step -> of(prev.card, null)
+            else -> null
+        }
+        val t = if (turning) SlideMotion.easeInOut(since.toFloat() / MindShowController.TEXT_MS)
+        else SlideMotion.easeInOut(((el - 300L) / 600f).coerceIn(0f, 1f))
+        MindAura.blend(c, a, b, t, alas.color, alas.strength)
+    }
+
+    /** Ide [id] tetap terang di atas lapisan gelap. */
     private fun spotlight(c: Canvas, id: Int, alpha: Float) {
         if (alpha <= 0f || id !in ctl.plan.byId) return
         val hw = width / 2f / cs
         val hh = height / 2f / cs
         val save = if (alpha < 1f) c.saveLayerAlpha(cx - hw, cy - hh, cx + hw, cy + hh, (alpha * 255f).roundToInt()) else c.save()
-        ctl.alas.draw(c, ctl.plan.box(id), 1f, veil)
-        MindMapRenderer.draw(c, ctl.plan.nodes, grow = { if (it == id) 1f else 0f }, lightText = ctl.alas.lightText)
+        MindMapRenderer.draw(c, ctl.plan.nodes, grow = { if (it == id) 1f else 0f }, lightText = !ctl.alas.on || ctl.alas.lightText)
         c.restoreToCount(save)
     }
 
@@ -861,46 +897,5 @@ class MindShowActivity : ComponentActivity() {
         runCatching { presentation?.dismiss() }
         presentation = null
         super.onDestroy()
-    }
-}
-
-/** Alas di belakang ide saat presentasi. [soft]: seberapa lebar tepinya memudar; [strength]: kepekatan. */
-data class MindAlas(val color: Int = DEFAULT_COLOR, val soft: Float = 0.6f, val strength: Float = 0.88f) {
-    fun argb(a: Float): Int = (color and 0x00FFFFFF) or ((a.coerceIn(0f, 1f) * 255f).roundToInt() shl 24)
-
-    /** Alasnya gelap atau sangat tipis: tulisan gelap tidak akan terbaca. */
-    val lightText: Boolean
-        get() = strength < 0.4f || (Color.red(color) * 0.299f + Color.green(color) * 0.587f + Color.blue(color) * 0.114f) < 130f
-
-    /** Gambar alas untuk kotak ide [box]; gradasi dibuat dari lapisan tipis bertumpuk. */
-    fun draw(c: Canvas, box: RectF, alpha: Float, paint: Paint) {
-        val total = (strength * alpha).coerceIn(0f, 0.996f)
-        if (total <= 0f) return
-        val steps = if (soft < 0.02f) 1 else 18
-        paint.color = argb(1f - (1f - total).toDouble().pow(1.0 / steps).toFloat())
-        val r = RectF()
-        for (i in 0 until steps) {
-            val t = if (steps == 1) 0f else i / (steps - 1f)
-            // Dari lapisan terluar ke terdalam.
-            val x = 9f + soft * (26f * (1f - t) - 8f * t)
-            val y = 7f + soft * (20f * (1f - t) - 6f * t)
-            r.set(box)
-            r.inset(-x, -y)
-            val corner = min(r.height() / 2f, 14f + soft * 22f * (1f - t))
-            c.drawRoundRect(r, corner, corner, paint)
-        }
-    }
-
-    fun save(e: android.content.SharedPreferences.Editor): android.content.SharedPreferences.Editor =
-        e.putInt("alas_warna", color).putFloat("alas_gradasi", soft).putFloat("alas_pekat", strength)
-
-    companion object {
-        const val DEFAULT_COLOR = 0xFFF6F3EC.toInt()
-
-        fun read(p: android.content.SharedPreferences) = MindAlas(
-            p.getInt("alas_warna", DEFAULT_COLOR),
-            p.getFloat("alas_gradasi", 0.6f).coerceIn(0f, 1f),
-            p.getFloat("alas_pekat", 0.88f).coerceIn(0f, 1f),
-        )
     }
 }

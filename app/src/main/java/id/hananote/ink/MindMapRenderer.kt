@@ -112,6 +112,31 @@ object MindMapRenderer {
         return -1
     }
 
+    private fun branch(path: Path, p: MindNode, pd: Int, ps: FloatArray, n: MindNode, d: Int, ns: FloatArray) {
+        val dir = if (n.x >= p.x) 1f else -1f
+        val sx = p.x + dir * ps[0] / 2f
+        val sy = anchorY(p, pd, ps[1])
+        val ex = n.x - dir * ns[0] / 2f
+        val ey = anchorY(n, d, ns[1])
+        val dx = (ex - sx) * 0.5f
+        path.rewind()
+        path.moveTo(sx, sy)
+        path.cubicTo(sx + dx, sy, ex - dx, ey, ex, ey)
+    }
+
+    /** Garis cabang antar ide yang sama-sama ada di [shown]. */
+    fun branches(nodes: List<MindNode>, shown: Set<Int>): List<Path> {
+        val depths = MindMaps.depths(nodes)
+        val byId = nodes.associateBy { it.id }
+        return nodes.mapNotNull { n ->
+            val p = byId[n.parent] ?: return@mapNotNull null
+            if (n.id !in shown || p.id !in shown) return@mapNotNull null
+            val d = depths[n.id] ?: 1
+            val pd = depths[p.id] ?: 0
+            Path().also { branch(it, p, pd, size(p, pd), n, d, size(n, d)) }
+        }
+    }
+
     private fun anchorY(n: MindNode, depth: Int, h: Float) = if (depth >= 2) n.y + h / 2f - 1f else n.y
 
     /**
@@ -126,8 +151,6 @@ object MindMapRenderer {
         accent: Int = 0,
         editing: Boolean = false,
         grow: ((Int) -> Float)? = null,
-        halo: Int = 0,
-        haloSoft: Float = 0f,
         lightText: Boolean = false,
     ) {
         if (nodes.isEmpty()) return
@@ -149,17 +172,7 @@ object MindMapRenderer {
             if (g <= 0f || (grow?.invoke(p.id) ?: 1f) <= 0f) continue
             val d = depths[n.id] ?: 1
             val pd = depths[p.id] ?: 0
-            val ps = sizes[p.id]!!
-            val ns = sizes[n.id]!!
-            val dir = if (n.x >= p.x) 1f else -1f
-            val sx = p.x + dir * ps[0] / 2f
-            val sy = anchorY(p, pd, ps[1])
-            val ex = n.x - dir * ns[0] / 2f
-            val ey = anchorY(n, d, ns[1])
-            val dx = (ex - sx) * 0.5f
-            path.rewind()
-            path.moveTo(sx, sy)
-            path.cubicTo(sx + dx, sy, ex - dx, ey, ex, ey)
+            branch(path, p, pd, sizes[p.id]!!, n, d, sizes[n.id]!!)
             line.color = InkRenderer.withAlpha(n.color, 0.9f)
             line.strokeWidth = when (d) { 1 -> 3.4f; 2 -> 2.2f; else -> 1.6f }
             val lineT = (g / 0.6f).coerceAtMost(1f)
@@ -170,21 +183,6 @@ object MindMapRenderer {
                 part
             } else {
                 path
-            }
-            if (halo != 0) {
-                // Alas tipis di belakang garis supaya terlihat di atas latar ramai.
-                val color = line.color
-                val width = line.strokeWidth
-                // Dua lapis: yang luar lebih lebar dan tipis, supaya tepinya memudar.
-                val a = halo ushr 24
-                line.color = (halo and 0x00FFFFFF) or ((a * (1f - 0.6f * haloSoft)).toInt() shl 24)
-                line.strokeWidth = width + 4.5f + haloSoft * 9f
-                c.drawPath(shown, line)
-                line.color = (halo and 0x00FFFFFF) or ((a * 0.7f * haloSoft).toInt() shl 24)
-                line.strokeWidth = width + 3f
-                c.drawPath(shown, line)
-                line.color = color
-                line.strokeWidth = width
             }
             c.drawPath(shown, line)
         }

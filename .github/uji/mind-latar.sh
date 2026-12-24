@@ -116,24 +116,30 @@ perintah "kartu:4:gambar=foto1.png\;model=SIDE\;warnateks=#4FC3F7\;rata=CENTER\;
 perintah pilih-mindmap 3
 taruh $A/uji-video.mp4 latar_presentasi
 sentuh_geser() { for i in 1 2 3 4 5; do p=$(find_node "$1"); [ -n "$p" ] && return; adb shell input swipe $((W / 2)) $((H * 68 / 100)) $((W / 2)) $((H * 38 / 100)) 400; sleep 1.5; done; }
-jalan() { # latar nama [warna-alas]
+jalan() { # latar nama mode
   tap_node "Tampilkan bilah seleksi" 2
   tap_node "Presentasikan" 3
   tap_node "$1" 1
   if [ -n "$3" ]; then
     sentuh_geser "Palet warna"; lihat $2-alas
-    tap_node "Palet warna" 2; lihat $2-palet; balik 2
-    set -- "$1" "$2" "$3" $(find_node "Palet warna")
-    adb shell input tap $(( $4 - $(dp 236) + $3 * $(dp 44) )) $5; sleep 2; lihat $2-warna
+    if [ "$3" = maks ]; then
+      p=$(find_node "Palet warna"); set -- "$1" "$2" "$3" $p
+      # geser kelembutan ke ujung kanan
+      t=$(find_bounds "Alas di belakang ide")
+      s=$(find_node "Kelembutan baur: 70%"); [ -n "$s" ] && { set -- "$1" "$2" "$3" $s; adb shell input tap $((W * 62 / 100)) $(($5 + $(dp 30))); sleep 2; lihat $2-lembut; }
+    fi
+    if [ "$3" = mati ]; then tap_node "Lapisan gradasi aktif" 2; lihat $2-mati; fi
   fi
   tap_node "Mulai" 6
   shot $2-a
   adb shell input tap $((W * 80 / 100)) $((H / 2)); sleep 4; shot $2-b
-  sleep 1; adb shell input tap $((W * 80 / 100)) $((H / 2)); sleep 4; adb shell input tap $((W * 80 / 100)) $((H / 2)); sleep 4; shot $2-c
+  cepat "input tap $((W * 80 / 100)) $((H / 2))" 0.6 $2-pindah
+  sleep 4; shot $2-c
+  adb shell input tap $((W * 80 / 100)) $((H / 2)); sleep 4; shot $2-d
   balik 3
 }
-jalan "Langit sore" sore-putih 0
-jalan "Langit malam" malam-gelap 1
-jalan "Polos" polos-biru 3
+jalan "Langit sore" sore-baku lihat
+jalan "Langit malam" malam-maks maks
+jalan "Hutan berkabut" hutan-mati mati
 adb logcat -d | grep -iE "FATAL|AndroidRuntime: java" | tail -40 > $OUT/logcat.txt
 echo selesai

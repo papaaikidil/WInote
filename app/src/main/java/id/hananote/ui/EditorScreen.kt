@@ -9970,13 +9970,18 @@ private fun MindShowAskDialog(c: EditorController) {
                 if (c.mindShowNotes || latar != MindBackdrop.NONE) {
                     Spacer(Modifier.height(10.dp))
                     Text("Alas di belakang ide", style = MaterialTheme.typography.titleSmall)
+                    Row(Modifier.fillMaxWidth().clickable { alas = alas.copy(on = !alas.on) }, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Lapisan gradasi " + if (alas.on) "aktif" else "nonaktif", Modifier.weight(1f))
+                        androidx.compose.material3.Switch(checked = alas.on, onCheckedChange = { alas = alas.copy(on = it) })
+                    }
+                    if (alas.on) {
                     MindAlasPreview(alas)
-                    Text("Gradasi tepi: ${(alas.soft * 100).toInt()}%", style = MaterialTheme.typography.labelLarge)
+                    Text("Kelembutan baur: ${(alas.soft * 100).toInt()}%", style = MaterialTheme.typography.labelLarge)
                     Slider(value = alas.soft, onValueChange = { alas = alas.copy(soft = it) })
                     Text("Kepekatan: ${(alas.strength * 100).toInt()}%", style = MaterialTheme.typography.labelLarge)
                     Slider(value = alas.strength, onValueChange = { alas = alas.copy(strength = it) })
                     Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                        listOf(MindAlas.DEFAULT_COLOR, 0xFF14161C.toInt(), 0xFFFFE9A8.toInt(), 0xFFCDE8FF.toInt(), 0xFFFFD3DC.toInt()).forEach { warna ->
+                        listOf(MindAlas.WHITE, 0xFF14161C.toInt(), 0xFFFFE9A8.toInt(), 0xFFCDE8FF.toInt(), 0xFFFFD3DC.toInt()).forEach { warna ->
                             Box(
                                 Modifier
                                     .padding(end = 10.dp)
@@ -9992,6 +9997,7 @@ private fun MindShowAskDialog(c: EditorController) {
                         }
                         TextButton(onClick = { palet = true }) { Text("Palet warna") }
                     }
+                    }
                 }
             }
         },
@@ -10003,27 +10009,45 @@ private fun MindShowAskDialog(c: EditorController) {
     )
 }
 
-/** Contoh sebuah ide di atas latar gelap dengan alas [alas]. */
+/** Contoh sebuah ide dan cabangnya di atas latar gelap dengan lapisan [alas]. */
 @Composable
 private fun MindAlasPreview(alas: MindAlas) {
-    val paint = remember { android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG) }
     val text = remember {
         android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textAlign = android.graphics.Paint.Align.CENTER }
     }
+    val boxes = remember { listOf(android.graphics.RectF(-96f, -15f, 4f, 15f), android.graphics.RectF(48f, -34f, 108f, -10f)) }
+    val line = remember {
+        android.graphics.Path().apply {
+            moveTo(4f, 0f)
+            cubicTo(26f, 0f, 26f, -22f, 48f, -22f)
+        }
+    }
+    val aura = remember(alas.soft) { MindAura.make(boxes, listOf(line), alas.soft) }
     androidx.compose.foundation.Canvas(
-        Modifier.fillMaxWidth().padding(vertical = 6.dp).height(84.dp)
-            .background(androidx.compose.ui.graphics.Color(0xFF2B3550), RoundedCornerShape(12.dp)),
+        Modifier.fillMaxWidth().padding(vertical = 6.dp).height(110.dp)
+            .background(androidx.compose.ui.graphics.Color(0xFF2B3550), RoundedCornerShape(12.dp))
+            .clipToBounds(),
     ) {
         drawIntoCanvas { canvas ->
             val c = canvas.nativeCanvas
             val d = density
             c.save()
-            c.translate(size.width / 2f, size.height / 2f)
+            c.translate(size.width / 2f, size.height / 2f + 8f * d)
             c.scale(d, d)
-            alas.draw(c, android.graphics.RectF(-52f, -13f, 52f, 13f), 1f, paint)
-            text.textSize = 15f
+            MindAura.blend(c, null, aura, 1f, alas.color, alas.strength)
+            val stroke = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                style = android.graphics.Paint.Style.STROKE
+                strokeWidth = 3f
+                color = 0xFF5B9A6F.toInt()
+            }
+            c.drawPath(line, stroke)
+            val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF6D3A5D.toInt() }
+            c.drawRoundRect(boxes[0], 15f, 15f, fill)
+            text.textSize = 13f
+            text.color = android.graphics.Color.WHITE
+            c.drawText("Contoh ide", boxes[0].centerX(), 5f, text)
             text.color = if (alas.lightText) android.graphics.Color.WHITE else 0xFF262A33.toInt()
-            c.drawText("Contoh ide", 0f, 5f, text)
+            c.drawText("Cabang", boxes[1].centerX(), boxes[1].centerY() + 5f, text)
             c.restore()
         }
     }
