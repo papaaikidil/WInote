@@ -528,7 +528,9 @@ class MindShowView(
     private fun mapAura(c: Canvas, prev: MindPlan.Step, cur: MindPlan.Step, el: Long) {
         val alas = ctl.alas
         fun of(shown: Set<Int>) = ctl.aura("peta ${shown.sorted()}") {
-            MindAura.make(shown.map { ctl.plan.box(it) }, MindMapRenderer.branches(ctl.plan.nodes, shown), alas.soft)
+            val bounds = RectF()
+            for (id in shown) bounds.union(ctl.plan.box(id))
+            MindAura.make(bounds, alas.soft) { MindMapRenderer.draw(it, ctl.plan.nodes, grow = { id -> if (id in shown) 1f else 0f }) }
         }
         val b = of(cur.shown)
         val a = if (ctl.from == ctl.step) b else of(prev.shown)
@@ -542,8 +544,21 @@ class MindShowView(
         fun of(id: Int, card: RectF?): MindAura? {
             if (id < 0) return null
             val r = card ?: ctl.plan.cardRect(id) ?: return null
-            return ctl.aura("kartu $id ${r.left.roundToInt()} ${r.top.roundToInt()} ${r.right.roundToInt()} ${r.bottom.roundToInt()}") {
-                MindAura.make(listOf(ctl.plan.box(id), RectF(r)), emptyList(), alas.soft)
+            return ctl.aura("kartu $id ${if (card == null) ctl.part else 0} ${r.left.roundToInt()} ${r.top.roundToInt()} ${r.right.roundToInt()} ${r.bottom.roundToInt()}") {
+                val rect = RectF(r)
+                val bounds = RectF(ctl.plan.box(id))
+                bounds.union(rect)
+                // Sedikit ruang untuk ekor balon kata dan bingkai yang keluar dari kotak kartu.
+                bounds.inset(-20f, -20f)
+                MindAura.make(bounds, alas.soft) { c2 ->
+                    MindMapRenderer.draw(c2, ctl.plan.nodes, grow = { if (it == id) 1f else 0f })
+                    ctl.plan.cards[id]?.let { card ->
+                        card.photoIn = 1f
+                        card.titleIn = 1f
+                        card.textIn = 1f
+                        card.draw(c2, rect, 1f, 1f, live = null, muted = true, audioOn = false)
+                    }
+                }
             }
         }
         val since = SystemClock.uptimeMillis() - ctl.textStart

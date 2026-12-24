@@ -10037,7 +10037,16 @@ private fun MindAlasPreview(alas: MindAlas) {
             cubicTo(26f, 0f, 26f, -22f, 48f, -22f)
         }
     }
-    val aura = remember(alas.soft) { MindAura.make(boxes, listOf(line), alas.soft) }
+    val aura = remember(alas.soft) {
+        MindAura.make(android.graphics.RectF(-96f, -34f, 108f, 15f), alas.soft) { c ->
+            val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            c.drawRoundRect(boxes[0], 15f, 15f, p)
+            c.drawRoundRect(boxes[1], 8f, 8f, p)
+            p.style = android.graphics.Paint.Style.STROKE
+            p.strokeWidth = 3f
+            c.drawPath(line, p)
+        }
+    }
     androidx.compose.foundation.Canvas(
         Modifier.fillMaxWidth().padding(vertical = 6.dp).height(110.dp)
             .background(androidx.compose.ui.graphics.Color(0xFF2B3550), RoundedCornerShape(12.dp))

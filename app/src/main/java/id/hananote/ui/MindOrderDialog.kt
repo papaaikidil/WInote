@@ -147,7 +147,8 @@ fun MindOrderDialog(start: List<MindNode>, onCancel: () -> Unit, onDone: (List<M
         Surface(
             modifier = Modifier.fillMaxWidth(0.94f).widthIn(max = 560.dp).fillMaxHeight(0.86f),
             shape = RoundedCornerShape(24.dp),
-            tonalElevation = 6.dp,
+            // Pekat: isi halaman di belakangnya tidak boleh tembus.
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 1f),
         ) {
             Column(Modifier.padding(16.dp)) {
                 Text("Atur Urutan", style = MaterialTheme.typography.titleLarge)

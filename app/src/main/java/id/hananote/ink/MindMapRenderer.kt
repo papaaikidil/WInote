@@ -124,19 +124,6 @@ object MindMapRenderer {
         path.cubicTo(sx + dx, sy, ex - dx, ey, ex, ey)
     }
 
-    /** Garis cabang antar ide yang sama-sama ada di [shown]. */
-    fun branches(nodes: List<MindNode>, shown: Set<Int>): List<Path> {
-        val depths = MindMaps.depths(nodes)
-        val byId = nodes.associateBy { it.id }
-        return nodes.mapNotNull { n ->
-            val p = byId[n.parent] ?: return@mapNotNull null
-            if (n.id !in shown || p.id !in shown) return@mapNotNull null
-            val d = depths[n.id] ?: 1
-            val pd = depths[p.id] ?: 0
-            Path().also { branch(it, p, pd, size(p, pd), n, d, size(n, d)) }
-        }
-    }
-
     private val badge = Paint(Paint.ANTI_ALIAS_FLAG)
 
     /** Nomor urut presentasi di pojok kiri atas ide (hanya saat menyunting). */

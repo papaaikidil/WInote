@@ -129,13 +129,15 @@ tap_node "Urungkan" 2; lihat sesudah-urungkan
 tap_node "Selesai" 3; lihat sesudah-selesai
 adb shell am force-stop $PKG; sleep 2
 adb shell am start -W -n $PKG/id.hananote.MainActivity >/dev/null 2>&1; sleep 8
+tap_node "Catatan $(adb shell date +%-d | tr -d '\r') Des" 7
 lihat mulai-ulang
 perintah pilih-mindmap 3
 buka; lihat daftar-tersimpan
 tap_node "Batal" 2
-tap_node "Presentasikan" 3; tap_node "Mulai" 6
+tap_node "Presentasikan" 3; tap_node "Langit malam" 1; lihat jendela; tap_node "Mulai" 6
 for i in 1 2 3 4 5 6; do adb shell input tap $((W * 80 / 100)) $((H / 2)); sleep 3; shot presentasi-$i; done
 balik 3
+perintah penjelasan:1 6; balik 3; lihat nomor-di-peta
 perintah pilih-mindmap 3
 buka; tap_node "Kembalikan urutan awal" 2; lihat urutan-awal; tap_node "Selesai" 3
 adb shell wm size 1080x2340; adb shell wm density 420; sleep 6

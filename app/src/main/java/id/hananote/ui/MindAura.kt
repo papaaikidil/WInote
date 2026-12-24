@@ -6,11 +6,12 @@ import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import kotlin.math.ceil
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -40,40 +41,43 @@ data class MindAlas(val on: Boolean = true, val color: Int = WHITE, val soft: Fl
 }
 
 /**
- * Satu bayangan lembut gabungan dari kotak-kotak dan garis-garis, mengikuti bentuknya. Semua bentuk digambar
+ * Satu bayangan lembut yang mengikuti bentuk ide, garis cabang, dan kartu. Semua bentuk digambar
  * dulu ke gambar kecil lalu dikaburkan sekaligus, sehingga menyatu tanpa sambungan. [dst] dalam satuan peta.
  */
 class MindAura private constructor(private val bitmap: Bitmap, private val dst: RectF) {
     companion object {
-        fun make(boxes: List<RectF>, lines: List<Path>, soft: Float): MindAura? {
-            if (boxes.isEmpty()) return null
-            val pad = 6f + soft * 26f
-            val blur = soft * 60f
-            val area = RectF(boxes[0])
-            for (b in boxes) area.union(b)
-            area.inset(-pad - 4f, -pad - 4f)
-            // Makin kabur, makin kecil gambarnya boleh dibuat.
-            val q = min(0.6f, 800f / (max(area.width(), area.height()) + blur * 2f))
-            val bmp = Bitmap.createBitmap(
-                ceil(area.width() * q).toInt().coerceAtLeast(1), ceil(area.height() * q).toInt().coerceAtLeast(1), Bitmap.Config.ALPHA_8,
-            )
+        /**
+         * [content] menggambar isi yang mau diselimuti (dalam satuan peta, di dalam [bounds]). Siluetnya persis
+         * yang digambar, lalu dilebarkan sedikit mengikuti bentuk itu dan dikaburkan.
+         */
+        fun make(bounds: RectF, soft: Float, content: (Canvas) -> Unit): MindAura? {
+            if (bounds.isEmpty) return null
+            val pad = 6f + soft * 18f
+            val blur = 3f + soft * 52f
+            val area = RectF(bounds)
+            area.inset(-pad - 6f, -pad - 6f)
+            val q = min(1f, 900f / (max(area.width(), area.height()) + blur * 2f))
+            val w = ceil(area.width() * q).toInt().coerceAtLeast(1)
+            val h = ceil(area.height() * q).toInt().coerceAtLeast(1)
+            val shape = Bitmap.createBitmap(w, h, Bitmap.Config.ALPHA_8)
+            val sc = Canvas(shape)
+            sc.scale(q, q)
+            sc.translate(-area.left, -area.top)
+            content(sc)
+            // Lebarkan: siluet ditimpakan melingkar pada dua jarak.
+            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ALPHA_8)
             val c = Canvas(bmp)
-            c.scale(q, q)
-            c.translate(-area.left, -area.top)
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-            val r = RectF()
-            for (b in boxes) {
-                r.set(b)
-                r.inset(-pad, -pad)
-                val corner = min(r.height() / 2f, 16f + soft * 60f)
-                c.drawRoundRect(r, corner, corner, paint)
+            val stamp = Paint(Paint.FILTER_BITMAP_FLAG)
+            c.drawBitmap(shape, 0f, 0f, stamp)
+            for ((r, count) in listOf(pad * q to 24, pad * q * 0.55f to 12, pad * q * 0.2f to 8)) {
+                for (k in 0 until count) {
+                    val angle = k * 2.0 * Math.PI / count
+                    c.drawBitmap(shape, (cos(angle) * r).toFloat(), (sin(angle) * r).toFloat(), stamp)
+                }
             }
-            paint.style = Paint.Style.STROKE
-            paint.strokeCap = Paint.Cap.ROUND
-            paint.strokeWidth = 8f + pad * 1.3f
-            for (p in lines) c.drawPath(p, paint)
+            shape.recycle()
             val radius = blur * q
-            if (radius < 1f) return MindAura(bmp, RectF(area.left, area.top, area.left + bmp.width / q, area.top + bmp.height / q))
+            if (radius < 1f) return MindAura(bmp, RectF(area.left, area.top, area.left + w / q, area.top + h / q))
             val offset = IntArray(2)
             val soften = Paint().apply { maskFilter = BlurMaskFilter(radius, BlurMaskFilter.Blur.NORMAL) }
             val out = bmp.extractAlpha(soften, offset)
