@@ -2461,3 +2461,9 @@ Tidak ada lagi dua tombol dengan fungsi yang sama di layar yang sama:
 
 - Presentasi mind map: alas di belakang ide kini bergradasi. Di jendela "Sebelum presentasi" bisa diatur gradasi tepi, kepekatan, dan warnanya (pilihan cepat atau palet), dengan contoh langsung.
 - Alas gelap atau tipis: tulisan ide tanpa kotak otomatis jadi putih.
+
+## Perubahan 0.1.271
+
+- Presentasi mind map: lapisan gradasi kini baur lebar, menyatu mengikuti bentuk ide, garis cabang, dan kartu penjelasan.
+- Lapisan gradasi bisa diaktifkan atau dinonaktifkan.
+- Warna putih lapisan diganti putih murni.
