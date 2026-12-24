@@ -483,7 +483,6 @@ class MindShowView(
         canvas.translate(width / 2f, height / 2f)
         canvas.scale(cs, cs)
         canvas.translate(-cx, -cy)
-        if (back != null) backing(canvas)
         val alas = ctl.alas
         // Huruf terang untuk ide tanpa kotak: ikut warna lapisan; tanpa lapisan, ikut gelap latarnya.
         val litMap = back != null && (if (alas.on) alas.lightText else back.kind != MindBackdrop.CUSTOM)
