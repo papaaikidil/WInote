@@ -20,12 +20,14 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.view.Surface
 import android.view.TextureView
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import id.hananote.data.CardLayout
 import id.hananote.data.CardLook
 import id.hananote.data.CardShape
 import id.hananote.data.FrameItem
@@ -106,12 +108,13 @@ object CardFiles {
  * Kartu penjelasan sebuah ide: judul, media (gambar, GIF, atau video, boleh berbingkai), dan teks penjelasan,
  * dalam satuan peta. Bentuk, warna, dan gambar latarnya mengikuti [MindNode.look].
  */
-class MindCard(val node: MindNode, imageDir: File) {
+class MindCard(val node: MindNode, imageDir: File, private val bodySize: Float = 14.5f) {
+    private val dir = imageDir
     enum class Kind { NONE, IMAGE, GIF, VIDEO }
 
     val look: CardLook = node.look
     val shape: CardShape = look.cardShape
-    val width = 330f
+    val width = if (look.wide > 0f) look.wide.coerceIn(240f, 460f) else 330f
     private val pad = 18f
     private val inner = width - pad * 2f - 6f
     val kind: Kind
@@ -119,14 +122,40 @@ class MindCard(val node: MindNode, imageDir: File) {
     val poster: Bitmap?
     private val bg: Bitmap?
     val title: StaticLayout
-    val body: StaticLayout?
+    /** Seluruh teks penjelasan selebar kartu, atau null. */
+    private val body: StaticLayout?
+    private val bodyPaint: TextPaint
+    /** Model kartu foto; tanpa foto/video selalu [CardLayout.PLAIN]. */
+    val layout: CardLayout
+    /** Teks yang sedang tampil: di samping foto (model foto samping) dan selebar kartu. */
+    private var beside: StaticLayout? = null
+    private var below: StaticLayout? = null
+    private val chunks: List<String>
+    /** Banyaknya potongan teks (tiap potongan paling banyak [CHUNK_LINES] baris). */
+    val parts: Int get() = chunks.size
+    /** Potongan yang ditampilkan: -1 seluruh teks, 0 tanpa teks, 1.. potongan ke sekian. */
+    var part = -1
+        set(value) {
+            field = value
+            relayout()
+        }
     val hasAudio = look.audio.isNotEmpty()
     /** Kotak media relatif terhadap pojok kiri atas kartu (kosong bila tanpa media). */
     private val media = RectF()
     private val frame: FrameShape? = look.frameShape
     val fill: Int
     val dark: Boolean
-    val height: Float
+    /** Judul di samping foto (model foto samping): lebih sempit. */
+    private val titleBeside: StaticLayout by lazy {
+        StaticLayout.Builder.obtain(title.text, 0, title.text.length, title.paint, (width - 118f - 40f - if (hasAudio) 36f else 0f).toInt())
+            .setIncludePad(false).setLineSpacing(0f, 1.05f).build()
+    }
+
+    /** Judul rata tengah (polaroid, foto bulat, foto penuh). */
+    private val titleMid: StaticLayout by lazy { centered(title) }
+
+    var height: Float = 0f
+        private set
 
     init {
         val video = look.video
@@ -159,32 +188,195 @@ class MindCard(val node: MindNode, imageDir: File) {
         val t = node.text.ifBlank { "Ide" }
         title = StaticLayout.Builder.obtain(t, 0, t.length, tp, inner.toInt())
             .setIncludePad(false).setLineSpacing(0f, 1.05f).build()
-        val bp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = 14.5f
+        bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = bodySize
             color = if (dark) 0xFFE8EAF0.toInt() else 0xFF3A404C.toInt()
             if (shadow) setShadowLayer(3f, 0f, 1f, if (dark) 0xAA000000.toInt() else 0xCCFFFFFF.toInt())
         }
+        layout = if (kind == Kind.NONE) CardLayout.PLAIN else look.cardLayout
         val n = node.note.trim()
-        body = if (n.isEmpty()) null else StaticLayout.Builder.obtain(n, 0, n.length, bp, inner.toInt())
-            .setIncludePad(false).setLineSpacing(2f, 1.12f).build()
-        var h = pad + title.height
-        if (kind != Kind.NONE) {
-            val srcAspect = poster?.let { it.height.toFloat() / it.width.coerceAtLeast(1) }
-                ?: if (kind == Kind.VIDEO) CardFiles.videoSize(File(imageDir, video))?.let { (w, hh) -> hh.toFloat() / w.coerceAtLeast(1) } ?: 0.5625f
-                else 0.75f
-            val aspect = when (val f = frame) {
-                null, FrameShape.RECT, FrameShape.ROUNDED -> srcAspect
-                else -> Frames.aspect(f)
-            }
-            var bw = inner
-            var bh = inner * aspect
-            if (bh > 230f) { bh = 230f; bw = bh / aspect }
-            val l = pad + 6f + (inner - bw) / 2f
-            media.set(l, h + 12f, l + bw, h + 12f + bh)
-            h += 12f + bh
+        body = if (n.isEmpty()) null else text(n, inner.toInt())
+        chunks = body?.let { b ->
+            (0 until b.lineCount step CHUNK_LINES).map { k ->
+                n.substring(b.getLineStart(k), b.getLineEnd(min(k + CHUNK_LINES, b.lineCount) - 1)).trim()
+            }.filter { it.isNotEmpty() }
+        }.orEmpty()
+        relayout()
+    }
+
+    private fun text(s: String, w: Int): StaticLayout = StaticLayout.Builder.obtain(s, 0, s.length, bodyPaint, w.coerceAtLeast(40))
+        .setIncludePad(false).setLineSpacing(2f, 1.12f).build()
+
+    private fun centered(s: StaticLayout): StaticLayout =
+        StaticLayout.Builder.obtain(s.text, 0, s.text.length, s.paint, s.width)
+            .setIncludePad(false).setLineSpacing(s.spacingAdd, s.spacingMultiplier)
+            .setAlignment(Layout.Alignment.ALIGN_CENTER).build()
+
+    private fun mediaAspect(): Float {
+        val src = poster?.let { it.height.toFloat() / it.width.coerceAtLeast(1) }
+            ?: if (kind == Kind.VIDEO) CardFiles.videoSize(File(dir, look.video))?.let { (w, h) -> h.toFloat() / w.coerceAtLeast(1) } ?: 0.5625f
+            else 0.75f
+        return when (val f = frame) {
+            null, FrameShape.RECT, FrameShape.ROUNDED -> src
+            else -> Frames.aspect(f)
         }
-        if (body != null) h += 10f + body.height
-        height = h + pad + if (hasAudio && body == null && kind == Kind.NONE) 26f else 0f
+    }
+
+    /** Hitung ulang letak foto, teks, dan tinggi kartu untuk potongan yang sedang tampil. */
+    private fun relayout() {
+        val shownText = when {
+            part < 0 -> node.note.trim()
+            part == 0 -> ""
+            else -> chunks.getOrNull(part - 1).orEmpty()
+        }
+        beside = null
+        below = if (shownText.isEmpty()) null else text(shownText, inner.toInt())
+        when (layout) {
+            CardLayout.PLAIN -> {
+                var h = pad + title.height
+                if (kind != Kind.NONE) {
+                    val aspect = mediaAspect()
+                    var bw = inner
+                    var bh = inner * aspect
+                    if (bh > 230f) { bh = 230f; bw = bh / aspect }
+                    val l = pad + 6f + (inner - bw) / 2f
+                    media.set(l, h + 12f, l + bw, h + 12f + bh)
+                    h += 12f + bh
+                }
+                below?.let { h += 10f + it.height }
+                height = h + pad + if (hasAudio && body == null && kind == Kind.NONE) 26f else 0f
+            }
+            CardLayout.POLAROID -> {
+                val w = width - 24f
+                media.set(12f, 12f, 12f + w, 12f + (w * mediaAspect()).coerceIn(w * 0.6f, w * 0.9f))
+                below = below?.let { centered(text(shownText, inner.toInt())) }
+                var h = media.bottom + 12f + title.height
+                below?.let { h += 8f + it.height }
+                height = h + pad
+            }
+            CardLayout.FULL -> {
+                media.set(0f, 0f, width, (width * mediaAspect()).coerceIn(width * 0.65f, width))
+                height = media.bottom + (below?.let { it.height + pad * 2f } ?: 0f)
+            }
+            CardLayout.CIRCLE -> {
+                val d = min(190f, width - 80f)
+                media.set((width - d) / 2f, pad, (width + d) / 2f, pad + d)
+                below = below?.let { centered(it) }
+                var h = media.bottom + 14f + title.height + 12f
+                below?.let { h += 8f + it.height }
+                height = h + pad
+            }
+            CardLayout.SIDE -> {
+                val side = 118f
+                media.set(14f, 14f, 14f + side, 14f + side)
+                var rest = shownText
+                if (rest.isNotEmpty()) {
+                    val narrow = text(rest, (width - side - 40f).toInt())
+                    val room = side - titleBeside.height - 6f
+                    var lines = 0
+                    while (lines < narrow.lineCount && narrow.getLineBottom(lines) <= room) lines++
+                    if (lines > 0) {
+                        val end = narrow.getLineEnd(lines - 1)
+                        beside = text(rest.substring(0, end).trimEnd(), (width - side - 40f).toInt())
+                        rest = rest.substring(end).trim()
+                    }
+                }
+                below = if (rest.isEmpty()) null else text(rest, (width - 28f).toInt())
+                val top = max(media.bottom, 14f + titleBeside.height + (beside?.let { 6f + it.height } ?: 0f))
+                height = top + (below?.let { 8f + it.height } ?: 0f) + 14f
+            }
+        }
+    }
+
+    /** Foto mengisi kotak [m] tanpa gepeng; bagian yang terlihat mengikuti [CardLook.focusX]/[CardLook.focusY]. */
+    private fun drawPhoto(c: Canvas, m: RectF, bmp: Bitmap?, clip: Path) {
+        val usable = bmp?.takeIf { !it.isRecycled }
+        c.save()
+        c.clipPath(clip)
+        if (usable == null) {
+            paint.color = 0xFFE3E7EF.toInt()
+            c.drawRect(m, paint)
+        } else {
+            val k = max(m.width() / usable.width, m.height() / usable.height)
+            val w = usable.width * k
+            val h = usable.height * k
+            val l = m.left - (w - m.width()) * look.focusX.coerceIn(0f, 1f)
+            val t = m.top - (h - m.height()) * look.focusY.coerceIn(0f, 1f)
+            tmp.set(l, t, l + w, t + h)
+            c.drawBitmap(usable, null, tmp, paint)
+        }
+        c.restore()
+    }
+
+    private fun drawAt(c: Canvas, lay: StaticLayout, x: Float, y: Float) {
+        c.save()
+        c.translate(x, y)
+        lay.draw(c)
+        c.restore()
+    }
+
+    /** Isi kartu model foto di kotak [r]; [path] sudah berisi bentuk kartu. */
+    private fun drawPhotoLayout(c: Canvas, r: RectF, bmp: Bitmap?, muted: Boolean) {
+        val m = mediaRect(r, mrect)
+        val clip = Path()
+        val x = r.left + pad + 6f
+        when (layout) {
+            CardLayout.FULL -> {
+                clip.addRect(m, Path.Direction.CW)
+                clip.op(path, Path.Op.INTERSECT)
+                drawPhoto(c, m, bmp, clip)
+                // Label kaca berisi judul di bagian bawah foto.
+                val lh = titleMid.height + 18f
+                tmp.set(r.left + 12f, m.bottom - lh - 12f, r.right - 12f, m.bottom - 12f)
+                paint.color = fill
+                paint.alpha = 200
+                c.drawRoundRect(tmp, 16f, 16f, paint)
+                paint.alpha = 255
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = 1.5f
+                paint.color = 0xCCFFFFFF.toInt()
+                c.drawRoundRect(tmp, 16f, 16f, paint)
+                paint.style = Paint.Style.FILL
+                drawAt(c, titleMid, r.centerX() - titleMid.width / 2f, tmp.top + 9f)
+                below?.let { drawAt(c, it, x, m.bottom + pad) }
+            }
+            CardLayout.POLAROID -> {
+                clip.addRoundRect(m, 4f, 4f, Path.Direction.CW)
+                drawPhoto(c, m, bmp, clip)
+                drawAt(c, titleMid, r.centerX() - titleMid.width / 2f, m.bottom + 12f)
+                below?.let { drawAt(c, it, r.centerX() - it.width / 2f, m.bottom + 20f + title.height) }
+            }
+            CardLayout.CIRCLE -> {
+                clip.addOval(m, Path.Direction.CW)
+                drawPhoto(c, m, bmp, clip)
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = 5f
+                paint.color = node.color
+                c.drawOval(m, paint)
+                paint.style = Paint.Style.FILL
+                var wide = 0f
+                for (i in 0 until titleMid.lineCount) wide = max(wide, titleMid.getLineWidth(i))
+                val ty = m.bottom + 14f
+                tmp.set(r.centerX() - wide / 2f - 16f, ty - 6f, r.centerX() + wide / 2f + 16f, ty + title.height + 6f)
+                paint.color = node.color
+                paint.alpha = 40
+                c.drawRoundRect(tmp, 18f, 18f, paint)
+                paint.alpha = 255
+                drawAt(c, titleMid, r.centerX() - titleMid.width / 2f, ty)
+                below?.let { drawAt(c, it, r.centerX() - it.width / 2f, ty + title.height + 20f) }
+            }
+            CardLayout.SIDE -> {
+                clip.addRoundRect(m, 12f, 12f, Path.Direction.CW)
+                drawPhoto(c, m, bmp, clip)
+                val tx = m.right + 12f
+                drawAt(c, titleBeside, tx, r.top + 14f)
+                beside?.let { drawAt(c, it, tx, r.top + 14f + titleBeside.height + 6f) }
+                val top = max(m.bottom, r.top + 14f + titleBeside.height + (beside?.let { 6f + it.height } ?: 0f))
+                below?.let { drawAt(c, it, r.left + 14f, top + 8f) }
+            }
+            CardLayout.PLAIN -> Unit
+        }
+        if (kind == Kind.VIDEO) videoButton(r, btn)?.let { drawSoundButton(c, it, on = !muted, waves = !muted) }
     }
 
     /** Letak kartu di samping idenya: di kanan untuk cabang kanan (dan ide utama), di kiri untuk cabang kiri. */
@@ -257,7 +449,9 @@ class MindCard(val node: MindNode, imageDir: File) {
         if (kind != Kind.VIDEO) return null
         mediaRect(r, out)
         val s = 34f
-        out.set(out.right - s - 8f, out.bottom - s - 8f, out.right - 8f, out.bottom - 8f)
+        // Model foto penuh: label judul ada di bawah foto, jadi tombolnya di pojok kiri atas.
+        if (layout == CardLayout.FULL) out.set(out.left + 8f, out.top + 8f, out.left + 8f + s, out.top + 8f + s)
+        else out.set(out.right - s - 8f, out.bottom - s - 8f, out.right - 8f, out.bottom - 8f)
         return out
     }
 
@@ -302,7 +496,7 @@ class MindCard(val node: MindNode, imageDir: File) {
             paint.alpha = 255
             c.restore()
         }
-        if (shape == CardShape.ROUNDED || shape == CardShape.RECT || shape == CardShape.ROUND) {
+        if (layout == CardLayout.PLAIN && (shape == CardShape.ROUNDED || shape == CardShape.RECT || shape == CardShape.ROUND)) {
             c.save()
             c.clipPath(path)
             paint.color = node.color
@@ -319,13 +513,19 @@ class MindCard(val node: MindNode, imageDir: File) {
             paint.color = shade(fill, 0.82f)
             c.drawPath(flap, paint)
         }
+        if (layout != CardLayout.PLAIN) {
+            drawPhotoLayout(c, r, live ?: poster, muted)
+            if (hasAudio) audioButton(r, btn)?.let { drawSoundButton(c, it, on = audioOn, waves = audioOn) }
+            c.restoreToCount(save)
+            return
+        }
         val x = r.left + pad + 6f
         // Gambar latar yang jelas: tulisan diberi alas tembus pandang supaya tetap terbaca.
         val plates = b != null && !b.isRecycled && look.bgFade < 0.5f
         if (plates) plate(c, x, r.top + pad, title)
         c.save(); c.translate(x, r.top + pad); title.draw(c); c.restore()
         if (kind != Kind.NONE) drawMedia(c, r, live ?: poster, muted)
-        body?.let {
+        below?.let {
             val y = if (kind != Kind.NONE) mediaRect(r, mrect).bottom + 10f else r.top + pad + title.height + 10f
             if (plates) plate(c, x, y, it)
             c.save(); c.translate(x, y); it.draw(c); c.restore()
@@ -426,6 +626,9 @@ class MindCard(val node: MindNode, imageDir: File) {
     }
 
     companion object {
+        /** Baris teks paling banyak untuk satu potongan saat presentasi. */
+        const val CHUNK_LINES = 4
+
         fun luminance(color: Int): Float =
             (0.2126f * Color.red(color) + 0.7152f * Color.green(color) + 0.0722f * Color.blue(color)) / 255f
 

@@ -1272,6 +1272,15 @@ enum class CardShape(val label: String) {
     }
 }
 
+/** Cara foto ditata di kartu penjelasan. */
+enum class CardLayout(val label: String) {
+    PLAIN("Biasa"),
+    POLAROID("Polaroid"),
+    FULL("Foto penuh"),
+    CIRCLE("Foto bulat"),
+    SIDE("Foto samping"),
+}
+
 /**
  * Tampilan dan media tambahan kartu penjelasan ide mind map. [video] dan [audio] nama berkas di folder catatan;
  * [frame] bingkai gambar/GIF/video di kartu (nama [FrameShape], kosong = tanpa bingkai) dengan tepi pudar
@@ -1287,7 +1296,13 @@ data class CardLook(
     val color: Int = 0,
     val bg: String = "",
     val bgFade: Float = 0.55f,
+    /** Model kartu foto (nama [CardLayout], kosong = biasa), titik foto yang ditampilkan (0..1), dan lebar kartu (0 = bawaan). */
+    val layout: String = "",
+    val focusX: Float = 0.5f,
+    val focusY: Float = 0.5f,
+    val wide: Float = 0f,
 ) {
+    val cardLayout: CardLayout get() = CardLayout.entries.firstOrNull { it.name == layout } ?: CardLayout.PLAIN
     val cardShape: CardShape get() = CardShape.of(shape)
     val frameShape: FrameShape? get() = FrameShape.entries.firstOrNull { it.name == frame }
 

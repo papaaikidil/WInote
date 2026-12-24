@@ -3156,6 +3156,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
                         "bingkai" -> look = look.copy(frame = value)
                         "pudar" -> look = look.copy(feather = value.toFloatOrNull() ?: 0f)
                         "bentuk" -> look = look.copy(shape = value)
+                        "model" -> look = look.copy(layout = value)
                         "warna" -> look = look.copy(color = runCatching { android.graphics.Color.parseColor(value) }.getOrDefault(0))
                         "jelas" -> look = look.copy(bgFade = value.toFloatOrNull() ?: 0.55f)
                         "teks" -> note = value.replace('_', ' ')

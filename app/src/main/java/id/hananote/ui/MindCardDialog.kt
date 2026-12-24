@@ -54,6 +54,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import id.hananote.data.CardLayout
 import id.hananote.data.CardLook
 import id.hananote.data.CardShape
 import id.hananote.data.FrameShape
@@ -136,6 +137,26 @@ internal fun MapNoteDialog(c: EditorController) {
             busy = "Menyiapkan gambar latar…"
             c.importBackground(ctx, uri) { name -> busy = null; look = look.copy(bg = name) }
         }
+    }
+
+    // Foto langsung dari kamera.
+    var shot by remember { mutableStateOf<File?>(null) }
+    val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val f = shot
+        shot = null
+        if (f != null && ok) {
+            busy = "Menyiapkan foto…"
+            c.importCardImage(ctx, androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)) { name, msg -> f.delete(); result(name, msg) { image = it; look = look.copy(video = "") } }
+        } else f?.delete()
+    }
+    fun launchCamera() {
+        val f = File(File(ctx.cacheDir, "foto").apply { mkdirs() }, "kartu-${System.currentTimeMillis()}.jpg")
+        shot = f
+        val uri = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
+        if (runCatching { takePhoto.launch(uri) }.isFailure) { shot = null; error = "Aplikasi kamera tidak ditemukan." }
+    }
+    val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) launchCamera() else error = "Izin kamera belum diberikan."
     }
 
     // Rekam suara langsung di kartu.
@@ -278,6 +299,10 @@ internal fun MapNoteDialog(c: EditorController) {
                     TextButton(onClick = { pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
                         Text(if (image.isEmpty()) "+ Gambar/GIF" else "Ganti gambar")
                     }
+                    TextButton(onClick = {
+                        if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) launchCamera()
+                        else cameraPermission.launch(Manifest.permission.CAMERA)
+                    }) { Text("+ Kamera") }
                     TextButton(onClick = { pickVideo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) }) {
                         Text(if (look.video.isEmpty()) "+ Video" else "Ganti video")
                     }
@@ -289,6 +314,25 @@ internal fun MapNoteDialog(c: EditorController) {
                 }
 
                 if (hasVisual) {
+                    Section("Model kartu foto")
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        CardLayout.entries.forEach { l ->
+                            FilterChip(
+                                selected = look.cardLayout == l,
+                                onClick = { look = look.copy(layout = if (l == CardLayout.PLAIN) "" else l.name) },
+                                label = { Text(l.label) },
+                            )
+                        }
+                    }
+                    if (look.cardLayout != CardLayout.PLAIN) {
+                        Text("Geser foto ke samping", style = MaterialTheme.typography.labelLarge)
+                        androidx.compose.material3.Slider(value = look.focusX, onValueChange = { look = look.copy(focusX = it) })
+                        Text("Geser foto naik-turun", style = MaterialTheme.typography.labelLarge)
+                        androidx.compose.material3.Slider(value = look.focusY, onValueChange = { look = look.copy(focusY = it) })
+                    }
+                }
+
+                if (hasVisual && look.cardLayout == CardLayout.PLAIN) {
                     Section("Bingkai")
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         FrameShape.entries.filter { it != FrameShape.CUSTOM }.forEach { s ->
@@ -371,6 +415,13 @@ internal fun MapNoteDialog(c: EditorController) {
                             onClick = { look = look.copy(shape = if (s == CardShape.ROUNDED) "" else s.name) },
                             label = { Text(s.label) },
                         )
+                    }
+                }
+
+                Section("Lebar kartu")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("Ramping" to 270f, "Sedang" to 0f, "Lebar" to 420f).forEach { (label, w) ->
+                        FilterChip(selected = look.wide == w, onClick = { look = look.copy(wide = w) }, label = { Text(label) })
                     }
                 }
 

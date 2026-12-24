@@ -140,6 +140,14 @@ class MindPlan(val nodes: List<MindNode>, imageDir: File) {
 
     fun cardRect(id: Int): RectF? = cardRects[id]
 
+    /** Tampilkan potongan teks [part] di kartu ide [id], lalu atur ulang letaknya. */
+    fun setPart(id: Int, part: Int) {
+        val card = cards[id] ?: return
+        val n = byId[id] ?: return
+        card.part = part
+        cardRects[id] = card.place(box(id), right(n), RectF())
+    }
+
     private fun right(n: MindNode): Boolean = n.parent < 0 || MindMaps.side(nodes, n.id) >= 0
 
     private fun kids(n: MindNode): List<MindNode> {
@@ -163,7 +171,8 @@ class MindPlan(val nodes: List<MindNode>, imageDir: File) {
         val rt = root
         if (rt != null) {
             for (n in nodes) if (n.hasNote) {
-                val card = MindCard(n, imageDir)
+                // Huruf penjelasan lebih besar supaya terbaca penonton.
+                val card = MindCard(n, imageDir, 17f)
                 cards[n.id] = card
                 cardRects[n.id] = card.place(box(n.id), right(n), RectF())
             }
@@ -171,6 +180,8 @@ class MindPlan(val nodes: List<MindNode>, imageDir: File) {
             shown.add(rt.id)
             steps.add(Step(Kind.START, rt.id, shown.toSet(), listOf(rt.id), -1, cam(box(rt.id), 60f, 760f, 470f)))
             fun visit(n: MindNode) {
+                // Kamera dihitung dari ukuran potongan pertama, supaya tidak bergeser saat teks dibuka.
+                if (n.hasNote) setPart(n.id, 1.coerceAtMost(cards.getValue(n.id).parts))
                 val b = box(n.id)
                 if (n.hasNote) {
                     val u = RectF(b)
@@ -216,6 +227,26 @@ class MindShowController(val plan: MindPlan) {
     var ended = false
         private set
 
+    /** Cara penjelasan tampil: [TEXT_SHOWN], [TEXT_TAP] (muncul saat diketuk), atau [TEXT_HIDDEN]. */
+    var textMode = TEXT_TAP
+        set(value) {
+            field = value
+            applyPart(if (value == TEXT_SHOWN) 1 else 0)
+            changed()
+        }
+
+    /** Potongan teks yang sedang tampil di kartu langkah ini (0 = belum ada). */
+    var part = 0
+        private set
+
+    val parts: Int get() = cardNode()?.let { plan.cards[it.id]?.parts } ?: 0
+
+    private fun applyPart(p: Int) {
+        val node = cardNode()
+        part = if (node == null) 0 else p.coerceIn(0, parts)
+        if (node != null) plan.setPart(node.id, part)
+    }
+
     private val views = ArrayList<MindShowView>()
     var onChanged: (() -> Unit)? = null
     var onExit: (() -> Unit)? = null
@@ -249,6 +280,11 @@ class MindShowController(val plan: MindPlan) {
 
     fun next() {
         if (ended) { onExit?.invoke(); return }
+        if (textMode != TEXT_HIDDEN && part < parts) {
+            applyPart(part + 1)
+            changed()
+            return
+        }
         if (step >= count - 1) {
             ended = true
             changed()
@@ -259,6 +295,11 @@ class MindShowController(val plan: MindPlan) {
 
     fun prev() {
         if (ended) { ended = false; changed(); return }
+        if (textMode != TEXT_HIDDEN && part > (if (textMode == TEXT_SHOWN) 1 else 0)) {
+            applyPart(part - 1)
+            changed()
+            return
+        }
         if (step > 0) go(step - 1, fwd = false)
     }
 
@@ -274,6 +315,7 @@ class MindShowController(val plan: MindPlan) {
         this.from = from
         step = to
         forward = fwd && to == from + 1 || (to == 0 && from == 0)
+        applyPart(if (textMode == TEXT_SHOWN) 1 else 0)
         val s = plan.steps[to]
         val growTotal = if (forward && s.growing.isNotEmpty()) GROW_DELAY + (s.growing.size - 1) * GROW_STAGGER + GROW_MS + 150L else 0L
         duration = max(CAMERA_MS, growTotal)
@@ -295,6 +337,9 @@ class MindShowController(val plan: MindPlan) {
     }
 
     companion object {
+        const val TEXT_SHOWN = 0
+        const val TEXT_TAP = 1
+        const val TEXT_HIDDEN = 2
         const val CAMERA_MS = 1100L
         const val GROW_DELAY = 250L
         const val GROW_STAGGER = 140L
@@ -530,6 +575,8 @@ class MindShowActivity : ComponentActivity() {
     private var hint by mutableStateOf(true)
     private var counter by mutableStateOf("")
     private var fingerLaser by mutableStateOf(false)
+    private var textMode by mutableStateOf(MindShowController.TEXT_TAP)
+    private val showPrefs by lazy { getSharedPreferences("mind_show", Context.MODE_PRIVATE) }
 
     private val displayWatch = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) { if (presentation == null) showOnScreen() }
@@ -563,6 +610,8 @@ class MindShowActivity : ComponentActivity() {
             val plan = withContext(kotlinx.coroutines.Dispatchers.Default) { MindPlan(map.nodes, dir) }
             if (plan.steps.isEmpty()) { finish(); return@launch }
             val c = MindShowController(plan)
+            textMode = showPrefs.getInt("keterangan", MindShowController.TEXT_TAP).coerceIn(0, 2)
+            c.textMode = textMode
             ctl = c
             c.onChanged = {
                 updateCounter()
@@ -602,7 +651,7 @@ class MindShowActivity : ComponentActivity() {
 
     private fun updateCounter() {
         val c = ctl ?: return
-        counter = if (c.ended) "Selesai" else "Langkah ${c.step + 1} dari ${c.count}"
+        counter = if (c.ended) "Selesai" else "Langkah ${c.step + 1} dari ${c.count}" + if (c.parts > 1 && c.part > 0) " · teks ${c.part}/${c.parts}" else ""
     }
 
     @Composable
@@ -620,6 +669,16 @@ class MindShowActivity : ComponentActivity() {
                         IconButton(onClick = { finish() }) { Icon(Icons.Filled.Close, contentDescription = "Keluar", tint = ComposeColor.White) }
                         Text(counter, color = ComposeColor.White, style = MaterialTheme.typography.titleSmall)
                         Spacer(Modifier.weight(1f))
+                        FilterChip(
+                            selected = textMode != MindShowController.TEXT_HIDDEN,
+                            onClick = {
+                                textMode = (textMode + 1) % 3
+                                showPrefs.edit().putInt("keterangan", textMode).apply()
+                                ctl?.textMode = textMode
+                            },
+                            label = { Text("Keterangan: " + listOf("tampil", "saat diketuk", "sembunyi")[textMode]) },
+                        )
+                        Spacer(Modifier.width(8.dp))
                         FilterChip(
                             selected = fingerLaser,
                             onClick = {

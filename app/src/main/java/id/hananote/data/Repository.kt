@@ -3047,6 +3047,9 @@ object PageIO {
     /** Penanda tampilan dan media kartu penjelasan ("MMC1", sejak 0.1.156), sesudah "MMN1". */
     private const val MIND_LOOKS = 0x4D4D4331
 
+    /** Penanda model kartu foto ("MMF1", sejak 0.1.263), sesudah "MMC1". */
+    private const val MIND_LAYOUTS = 0x4D4D4631
+
     private fun writeMindNotes(out: DataOutputStream, m: MindMapItem) {
         val ns = m.nodes.filter { it.hasNote }
         if (ns.isEmpty()) return
@@ -3073,6 +3076,18 @@ object PageIO {
             out.writeInt(l.color)
             out.writeStr(l.bg)
             out.writeFloat(l.bgFade)
+        }
+        // Versi lama berhenti di atas dan melewati bagian ini.
+        val photo = looks.filter { it.look.layout.isNotEmpty() || it.look.wide != 0f }
+        if (photo.isEmpty()) return
+        out.writeInt(MIND_LAYOUTS)
+        out.writeInt(photo.size)
+        for (n in photo) {
+            out.writeInt(n.id)
+            out.writeStr(n.look.layout)
+            out.writeFloat(n.look.focusX)
+            out.writeFloat(n.look.focusY)
+            out.writeFloat(n.look.wide)
         }
     }
 
@@ -3104,6 +3119,18 @@ object PageIO {
                         bg = d.readStr(),
                         bgFade = d.readFloat(),
                     )
+                }
+                val pm = try { d.readInt() } catch (_: java.io.EOFException) { 0 }
+                if (pm == MIND_LAYOUTS) {
+                    val p = d.readInt()
+                    if (p in 0..10_000) repeat(p) {
+                        val id = d.readInt()
+                        val layout = d.readStr()
+                        val fx = d.readFloat()
+                        val fy = d.readFloat()
+                        val wide = d.readFloat()
+                        looks[id]?.let { looks[id] = it.copy(layout = layout, focusX = fx, focusY = fy, wide = wide) }
+                    }
                 }
             }
         }

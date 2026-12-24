@@ -2425,3 +2425,8 @@ Tidak ada lagi dua tombol dengan fungsi yang sama di layar yang sama:
 
 - Bar kemajuan baca gaya Liquid Glass dengan balon persen. Warna gradasi, warna tulisan halaman, transparansi, dan kilap kaca bisa diatur di "Tampilan daftar catatan".
 - Pilihan gaya "Kaca" dihapus; tinggal Liquid Glass dan Tampilan lama.
+
+## Perubahan 0.1.263
+
+- Kartu penjelasan mind map: model foto Polaroid, Foto penuh, Foto bulat, dan Foto samping; geser foto; lebar kartu; ambil foto dari kamera.
+- Presentasi mind map: keterangan bisa tampil, muncul saat diketuk, atau disembunyikan; teks panjang dibagi per 4 baris.
