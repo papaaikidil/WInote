@@ -5210,6 +5210,7 @@ class InkView(context: Context) : View(context) {
             mapRecord(old)
             notifyMap()
         } else {
+            next.locked = old.locked
             replaceSelected(next, null)
         }
     }
