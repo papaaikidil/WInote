@@ -253,6 +253,63 @@ class MindCard(val node: MindNode, imageDir: File, private val bodySize: Float =
         if (part > 0 && tallest > 0f && chunks.size > 1) height += DOTS
     }
 
+    /** Tanpa kartu: hanya gambar dan penjelasan. */
+    val bare: Boolean get() = shape == CardShape.NONE
+
+    /** Tulisan tanpa kartu di atas latar gelap: putih berbayang. */
+    var onDark = false
+        set(value) {
+            field = value
+            if (!bare) return
+            bodyPaint.color = if (value) Color.WHITE else 0xFF2A2F3A.toInt()
+            bodyPaint.setShadowLayer(if (value) 4f else 0f, 0f, 1f, 0xCC000000.toInt())
+        }
+
+    /** Letak tanpa kartu: gambar di atas penjelasan (foto samping: gambar di kiri). */
+    private fun measureBare(shownText: String) {
+        media.setEmpty()
+        below = null
+        val side = if (kind != Kind.NONE && layout == CardLayout.SIDE) 150f else 0f
+        if (side > 0f) {
+            media.set(0f, 0f, side, side)
+            below = if (shownText.isEmpty()) null else text(shownText, (width - side - 14f).toInt())
+            height = max(side, below?.height?.toFloat() ?: 0f)
+            return
+        }
+        var h = 0f
+        if (kind != Kind.NONE) {
+            var bw = if (layout == CardLayout.CIRCLE) min(190f, width - 80f) else width
+            var bh = if (layout == CardLayout.CIRCLE) bw else bw * mediaAspect()
+            val most = if (layout == CardLayout.PLAIN) 230f else width
+            if (bh > most) { bw *= most / bh; bh = most }
+            media.set((width - bw) / 2f, 0f, (width + bw) / 2f, bh)
+            h = bh
+        }
+        if (shownText.isNotEmpty()) {
+            var t = text(shownText, width.toInt())
+            if (layout == CardLayout.CIRCLE || layout == CardLayout.POLAROID) t = centered(t)
+            below = t
+            h += (if (h > 0f) 12f else 0f) + t.height
+        }
+        height = max(h, 40f)
+    }
+
+    private fun drawBare(c: Canvas, r: RectF, bmp: Bitmap?, muted: Boolean) {
+        if (kind != Kind.NONE) {
+            val m = mediaRect(r, mrect)
+            val clip = Path()
+            if (layout == CardLayout.CIRCLE) clip.addOval(m, Path.Direction.CW) else clip.addRoundRect(m, 14f, 14f, Path.Direction.CW)
+            reveal(c, r, photoIn) { drawPicture(c, m, bmp, clip) }
+            if (kind == Kind.VIDEO) videoButton(r, btn)?.let { drawSoundButton(c, it, on = !muted, waves = !muted) }
+        }
+        below?.let { t ->
+            val beside = kind != Kind.NONE && layout == CardLayout.SIDE
+            val x = if (beside) r.left + media.right + 14f else r.left
+            val y = if (beside || kind == Kind.NONE) r.top else r.top + media.bottom + 12f
+            reveal(c, r, textIn) { drawAt(c, t, x, y) }
+        }
+    }
+
     private fun measure() {
         val shownText = when {
             part < 0 -> node.note.trim()
@@ -260,6 +317,7 @@ class MindCard(val node: MindNode, imageDir: File, private val bodySize: Float =
             else -> chunks.getOrNull(part - 1).orEmpty()
         }
         beside = null
+        if (bare) { measureBare(shownText); return }
         below = if (shownText.isEmpty()) null else text(shownText, inner.toInt())
         when (layout) {
             CardLayout.PLAIN -> {
@@ -456,6 +514,7 @@ class MindCard(val node: MindNode, imageDir: File, private val bodySize: Float =
     fun shapePath(r: RectF, out: Path): Path {
         out.reset()
         when (shape) {
+            CardShape.NONE -> out.addRect(r, Path.Direction.CW)
             CardShape.ROUNDED -> out.addRoundRect(r, 18f, 18f, Path.Direction.CW)
             CardShape.RECT -> out.addRoundRect(r, 3f, 3f, Path.Direction.CW)
             CardShape.ROUND -> {
@@ -533,6 +592,14 @@ class MindCard(val node: MindNode, imageDir: File, private val bodySize: Float =
         paint.isAntiAlias = true
         paint.isFilterBitmap = true
         paint.style = Paint.Style.FILL
+        if (bare) {
+            shapePath(r, path)
+            drawBare(c, r, live ?: poster, muted)
+            if (hasAudio) audioButton(r, btn)?.let { drawSoundButton(c, it, on = audioOn, waves = audioOn) }
+            drawDots(c, r)
+            c.restoreToCount(save)
+            return
+        }
         // Bayangan.
         tmp.set(r)
         tmp.offset(2f, 6f)

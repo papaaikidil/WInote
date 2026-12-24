@@ -1265,7 +1265,9 @@ enum class CardShape(val label: String) {
     ROUND("Bulat"),
     BUBBLE("Balon kata"),
     STICKY("Kertas tempel"),
-    TICKET("Tiket");
+    TICKET("Tiket"),
+    /** Tanpa latar kartu: hanya gambar dan penjelasan. */
+    NONE("Tanpa kartu");
 
     companion object {
         fun of(name: String): CardShape = entries.firstOrNull { it.name == name } ?: ROUNDED

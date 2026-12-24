@@ -470,7 +470,7 @@ class MindShowView(
         }
         // Kartu langkah sebelumnya memudar keluar.
         if (prev.card >= 0 && prev.card != cur.card && el < 320L) {
-            plan.cards[prev.card]?.let { it.photoIn = 1f; it.titleIn = 1f; it.textIn = 1f }
+            plan.cards[prev.card]?.let { it.onDark = ctl.dim >= 0.35f; it.photoIn = 1f; it.titleIn = 1f; it.textIn = 1f }
             drawCard(canvas, prev.card, 1f - el / 320f, 1f)
         }
         if (cur.card >= 0) {
@@ -479,6 +479,7 @@ class MindShowView(
             val since = SystemClock.uptimeMillis() - ctl.textStart
             val turning = ctl.textStart > 0L && since < MindShowController.TEXT_MS
             plan.cards[cur.card]?.let {
+                it.onDark = ctl.dim >= 0.35f
                 it.photoIn = stage(520L)
                 it.titleIn = stage(650L)
                 it.textIn = if (turning) SlideMotion.easeOut(((since - 90f) / 270f).coerceIn(0f, 1f)) else stage(800L)

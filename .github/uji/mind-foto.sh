@@ -110,10 +110,10 @@ tap_node "Buat" 7
 NID=$(idbaru 0)
 echo "catatan: $NID" | tee -a $OUT/hasil.txt
 perintah mindmap 5
-perintah "kartu:0:gambar=foto1.png\;model=POLAROID\;bingkai=HEART\;bentuk=TICKET\;teks=Foto_kebun_utama." 3
-perintah "kartu:1:gambar=foto1.png\;model=FULL\;bingkai=CLOUD\;bentuk=BUBBLE\;teks=Kebun_jeruk_purut_dipanen_tiap_tiga_bulan_lalu_daunnya_disuling_menjadi_minyak_atsiri_untuk_dikirim_ke_pabrik_dan_sebagian_dijual_eceran_dengan_merek_sendiri_supaya_untungnya_lebih_besar_serta_dikenal_pembeli_di_kota_sekitar_dan_pelanggan_lama_yang_rutin_memesan_setiap_bulan_tanpa_perlu_ditawari_lagi" 3
+perintah "kartu:0:gambar=foto1.png\;model=POLAROID\;bingkai=HEART\;bentuk=NONE\;teks=Foto_kebun_utama." 3
+perintah "kartu:1:gambar=foto1.png\;model=FULL\;bingkai=CLOUD\;bentuk=NONE\;teks=Kebun_jeruk_purut_dipanen_tiap_tiga_bulan_lalu_daunnya_disuling_menjadi_minyak_atsiri_untuk_dikirim_ke_pabrik_dan_sebagian_dijual_eceran_dengan_merek_sendiri_supaya_untungnya_lebih_besar_serta_dikenal_pembeli_di_kota_sekitar_dan_pelanggan_lama_yang_rutin_memesan_setiap_bulan_tanpa_perlu_ditawari_lagi" 3
 perintah "kartu:2:gambar=foto1.png\;model=CIRCLE\;bingkai=STAR\;bentuk=STICKY\;latar=latar.png\;jelas=0.2\;teks=Panen_bulan_Maret." 3
-perintah "kartu:4:gambar=foto1.png\;model=SIDE\;latar=latar.png\;jelas=0.2\;warna=#27324A\;teks=Kebun_jeruk_purut_dipanen_tiap_tiga_bulan_lalu_daunnya_disuling_menjadi_minyak_atsiri_untuk_dikirim_ke_pabrik_dan_sebagian_dijual_eceran_dengan_merek_sendiri_supaya_untungnya_lebih_besar_serta_dikenal_pembeli_di_kota_sekitar_dan_pelanggan_lama_yang_rutin_memesan_setiap_bulan_tanpa_perlu_ditawari_lagi" 3
+perintah "kartu:4:gambar=foto1.png\;model=SIDE\;bentuk=NONE\;teks=Kebun_jeruk_purut_dipanen_tiap_tiga_bulan_lalu_daunnya_disuling_menjadi_minyak_atsiri_untuk_dikirim_ke_pabrik_dan_sebagian_dijual_eceran_dengan_merek_sendiri_supaya_untungnya_lebih_besar_serta_dikenal_pembeli_di_kota_sekitar_dan_pelanggan_lama_yang_rutin_memesan_setiap_bulan_tanpa_perlu_ditawari_lagi" 3
 lihat mindmap
 perintah pilih-mindmap 3
 perintah penjelasan:4 6

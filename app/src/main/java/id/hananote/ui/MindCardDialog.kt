@@ -422,6 +422,14 @@ internal fun MapNoteDialog(c: EditorController) {
                     }
                 }
 
+                if (look.cardShape == CardShape.NONE) {
+                    Text(
+                        "Tanpa kartu: hanya gambar dan penjelasan. Judul, warna, dan gambar latar kartu tidak ditampilkan.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
+
                 Section("Lebar kartu")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("Ramping" to 270f, "Sedang" to 0f, "Lebar" to 420f).forEach { (label, w) ->
