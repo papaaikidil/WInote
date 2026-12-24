@@ -116,7 +116,11 @@ perintah "kartu:2:gambar=foto1.png\;model=CIRCLE\;bingkai=STAR\;bentuk=STICKY\;l
 perintah "kartu:4:gambar=foto1.png\;model=SIDE\;warnateks=#4FC3F7\;rata=CENTER\;bentuk=NONE\;teks=Kebun_jeruk_purut_dipanen_tiap_tiga_bulan_lalu_daunnya_disuling_menjadi_minyak_atsiri_untuk_dikirim_ke_pabrik_dan_sebagian_dijual_eceran_dengan_merek_sendiri_supaya_untungnya_lebih_besar_serta_dikenal_pembeli_di_kota_sekitar_dan_pelanggan_lama_yang_rutin_memesan_setiap_bulan_tanpa_perlu_ditawari_lagi" 3
 perintah pilih-mindmap 3
 perintah penjelasan:4 6
-for i in 1 2 3; do adb shell input swipe $((W / 2)) $((H * 72 / 100)) $((W / 2)) $((H * 28 / 100)) 400; sleep 1.5; done
+for i in $(seq 1 12); do
+  adb shell input swipe $((W / 2)) $((H * 72 / 100)) $((W / 2)) $((H * 40 / 100)) 400; sleep 1.5
+  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1
+  adb shell cat /sdcard/u.xml | grep -q "Kanan-kiri" && break
+done
 lihat dialog-teks
 tap_node "Palet warna teks" 2
 lihat palet
