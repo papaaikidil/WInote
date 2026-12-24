@@ -197,8 +197,12 @@ class MindCard(val node: MindNode, imageDir: File, private val bodySize: Float =
         val n = node.note.trim()
         body = if (n.isEmpty()) null else text(n, inner.toInt())
         chunks = body?.let { b ->
-            (0 until b.lineCount step CHUNK_LINES).map { k ->
-                n.substring(b.getLineStart(k), b.getLineEnd(min(k + CHUNK_LINES, b.lineCount) - 1)).trim()
+            val starts = (0 until b.lineCount step CHUNK_LINES).toMutableList()
+            // Satu baris sisa digabung ke potongan sebelumnya, supaya tidak muncul sendirian.
+            if (starts.size > 1 && b.lineCount - starts.last() == 1) starts.removeAt(starts.lastIndex)
+            starts.mapIndexed { i, k ->
+                val akhir = if (i + 1 < starts.size) starts[i + 1] else b.lineCount
+                n.substring(b.getLineStart(k), b.getLineEnd(akhir - 1)).trim()
             }.filter { it.isNotEmpty() }
         }.orEmpty()
         relayout()
