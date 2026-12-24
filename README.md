@@ -2456,3 +2456,8 @@ Tidak ada lagi dua tombol dengan fungsi yang sama di layar yang sama:
 - Presentasi mind map: latar bergerak — Langit malam, Langit sore, Hutan berkabut, atau foto/video sendiri. Lapisan latar bergeser dengan kecepatan berbeda saat sorotan berpindah.
 - Jendela "Sebelum presentasi" kini selalu muncul (pilihan latar; keterangan kartu bila ada kartu).
 - Di atas latar, tiap ide dan garis cabang diberi alas tipis supaya terbaca.
+
+## Perubahan 0.1.270
+
+- Presentasi mind map: alas di belakang ide kini bergradasi. Di jendela "Sebelum presentasi" bisa diatur gradasi tepi, kepekatan, dan warnanya (pilihan cepat atau palet), dengan contoh langsung.
+- Alas gelap atau tipis: tulisan ide tanpa kotak otomatis jadi putih.

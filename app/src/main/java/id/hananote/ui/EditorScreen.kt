@@ -9910,7 +9910,7 @@ private fun MindShowAskDialog(c: EditorController) {
     var alas by remember { mutableStateOf(MindAlas.read(ctx.getSharedPreferences("mind_show", Context.MODE_PRIVATE))) }
     var palet by remember { mutableStateOf(false) }
     if (palet) {
-        ColorPickerDialog(initial = alas.color, onDismiss = { palet = false }, title = "Warna alas") { alas = alas.copy(color = it) }
+        ColorPickerDialog(initial = alas.color, onDismiss = { palet = false }, title = "Warna alas") { alas = alas.copy(color = it); palet = false }
     }
     var ada by remember { mutableStateOf(MindBackdrop.customFile(ctx).exists()) }
     var menyalin by remember { mutableStateOf(false) }
