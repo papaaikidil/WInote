@@ -151,13 +151,8 @@ class MindPlan(val nodes: List<MindNode>, imageDir: File) {
 
     private fun right(n: MindNode): Boolean = n.parent < 0 || MindMaps.side(nodes, n.id) >= 0
 
-    private fun kids(n: MindNode): List<MindNode> {
-        val ks = nodes.filter { it.parent == n.id }
-        if (n.parent >= 0) return ks.sortedBy { it.y }
-        val r = ks.filter { it.x >= n.x }.sortedBy { it.y }
-        val l = ks.filter { it.x < n.x }.sortedByDescending { it.y }
-        return r + l
-    }
+    /** Urutan cabang mengikuti "Atur Urutan". */
+    private fun kids(n: MindNode): List<MindNode> = MindMaps.ordered(nodes, n.id)
 
     /** Kotak kamera dengan ukuran paling kecil [mw] x [mh] (satuan peta), supaya ide kecil tidak terlalu besar. */
     private fun cam(r: RectF, pad: Float, mw: Float, mh: Float): RectF {

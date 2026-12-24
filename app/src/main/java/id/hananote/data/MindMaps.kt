@@ -38,6 +38,50 @@ object MindMaps {
 
     fun children(nodes: List<MindNode>, id: Int): List<MindNode> = nodes.filter { it.parent == id }.sortedBy { it.id }
 
+    /**
+     * Anak-anak ide [id] menurut urutan presentasi. Yang sudah diberi nomor didahulukan, ide baru tanpa nomor
+     * di belakang. Belum ada nomor sama sekali: otomatis dari letak (ide utama: kanan dari atas, lalu kiri
+     * dari bawah, searah jarum jam; ide lain: dari atas).
+     */
+    fun ordered(nodes: List<MindNode>, id: Int): List<MindNode> {
+        val kids = nodes.filter { it.parent == id }
+        if (kids.any { it.order > 0 }) {
+            return kids.sortedWith(compareBy<MindNode> { if (it.order > 0) it.order else Int.MAX_VALUE }.thenBy { it.id })
+        }
+        val p = nodes.firstOrNull { it.id == id } ?: return kids
+        if (p.parent >= 0) return kids.sortedBy { it.y }
+        return kids.filter { it.x >= p.x }.sortedBy { it.y } + kids.filter { it.x < p.x }.sortedByDescending { it.y }
+    }
+
+    /** Beri nomor 1, 2, 3 ... pada ide-ide [ids] sesuai urutannya. */
+    fun setOrder(nodes: List<MindNode>, ids: List<Int>): List<MindNode> {
+        val rank = HashMap<Int, Int>()
+        ids.forEachIndexed { i, id -> rank[id] = i + 1 }
+        return nodes.map { n -> rank[n.id]?.let { n.withOrder(it) } ?: n }
+    }
+
+    /** Kembali ke urutan otomatis. */
+    fun resetOrder(nodes: List<MindNode>): List<MindNode> = nodes.map { if (it.order != 0) it.withOrder(0) else it }
+
+    /** Ide baru [id] di [after] masuk urutan paling akhir; urutan saudaranya di [before] dipertahankan. */
+    fun appendLast(before: List<MindNode>, after: List<MindNode>, parent: Int, id: Int): List<MindNode> =
+        setOrder(after, ordered(before, parent).map { it.id } + id)
+
+    /** Nomor tampil tiap ide, misalnya "2" atau "2.1" (ide utama tanpa nomor). Selalu rapat tanpa ganda. */
+    fun labels(nodes: List<MindNode>): Map<Int, String> {
+        val out = HashMap<Int, String>()
+        fun walk(id: Int, prefix: String) {
+            ordered(nodes, id).forEachIndexed { i, n ->
+                if (n.id in out) return@forEachIndexed
+                val label = prefix + (i + 1)
+                out[n.id] = label
+                walk(n.id, "$label.")
+            }
+        }
+        root(nodes)?.let { walk(it.id, "") }
+        return out
+    }
+
     fun depths(nodes: List<MindNode>): Map<Int, Int> {
         val out = HashMap<Int, Int>()
         val byParent = nodes.groupBy { it.parent }

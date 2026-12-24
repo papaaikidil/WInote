@@ -137,6 +137,23 @@ object MindMapRenderer {
         }
     }
 
+    private val badge = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    /** Nomor urut presentasi di pojok kiri atas ide (hanya saat menyunting). */
+    fun drawOrderBadge(c: Canvas, n: MindNode, depth: Int, label: String) {
+        val s = size(n, depth)
+        badge.textSize = 9f
+        badge.typeface = Typeface.DEFAULT_BOLD
+        badge.textAlign = Paint.Align.CENTER
+        val w = maxOf(13f, badge.measureText(label) + 7f)
+        val x = n.x - s[0] / 2f
+        val y = n.y - s[1] / 2f
+        badge.color = 0xFF262A33.toInt()
+        c.drawRoundRect(x - w / 2f, y - 6.5f, x + w / 2f, y + 6.5f, 6.5f, 6.5f, badge)
+        badge.color = 0xFFFFFFFF.toInt()
+        c.drawText(label, x, y + 3.2f, badge)
+    }
+
     private fun anchorY(n: MindNode, depth: Int, h: Float) = if (depth >= 2) n.y + h / 2f - 1f else n.y
 
     /**

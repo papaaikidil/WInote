@@ -5192,10 +5192,26 @@ class InkView(context: Context) : View(context) {
         val parentId = if (sibling && sel.parent >= 0) sel.parent else sel.id
         val (next, id) = MindMaps.addChild(m.nodes, parentId, MindMapRenderer.sizeOf)
         if (id < 0) return -1
-        mapApply(next, m.tidy)
+        mapApply(MindMaps.appendLast(m.nodes, next, parentId, id), m.tidy)
         mapSel = id
         notifyMap()
         return id
+    }
+
+    /** Mind map yang urutannya bisa diatur: yang sedang disunting, atau yang sedang dipilih. */
+    fun mindMapForOrder(): MindMapItem? = mapItem() ?: (selectedItem() as? MindMapItem)
+
+    /** Simpan urutan presentasi baru (letak dan hubungan ide tidak berubah). Satu langkah urungkan. */
+    fun mapSetOrder(nodes: List<MindNode>) {
+        val old = mindMapForOrder() ?: return
+        val next = MindMapItem(old.x, old.y, old.w, old.h, nodes, old.mapL, old.mapT, old.mapW, old.mapH, old.tidy)
+        if (mapItem() === old) {
+            mapSetLive(next) ?: return
+            mapRecord(old)
+            notifyMap()
+        } else {
+            replaceSelected(next, null)
+        }
     }
 
     /** Hapus ide terpilih beserta cabangnya; ide utama: hapus seluruh mind map. */
@@ -5413,7 +5429,9 @@ class InkView(context: Context) : View(context) {
         canvas.drawRoundRect(mapRect, 8f * density / scale, 8f * density / scale, typePaint)
         canvas.concat(mapM)
         val depths = MindMaps.depths(m.nodes)
+        val numbers = MindMaps.labels(m.nodes)
         for (n in m.nodes) {
+            numbers[n.id]?.let { MindMapRenderer.drawOrderBadge(canvas, n, depths[n.id] ?: 1, it) }
             if (n.text.isBlank() && n.id != mapTyping) MindMapRenderer.drawPlaceholder(canvas, n, depths[n.id] ?: 0)
             if (n.hasNote) MindMapRenderer.drawNoteMark(canvas, n, depths[n.id] ?: 0, accentColor)
         }

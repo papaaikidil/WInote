@@ -3439,6 +3439,20 @@ class EditorController(private val repo: Repository, val noteId: String) {
         }
     }
 
+    /** Ide-ide mind map yang urutannya sedang diatur; null = jendela tertutup. */
+    var mindOrder by mutableStateOf<List<id.hananote.data.MindNode>?>(null)
+        private set
+
+    fun openMindOrder() {
+        mindOrder = view?.mindMapForOrder()?.nodes
+    }
+
+    fun closeMindOrder(nodes: List<id.hananote.data.MindNode>?) {
+        val before = mindOrder ?: return
+        mindOrder = null
+        if (nodes != null && nodes !== before) view?.mapSetOrder(nodes)
+    }
+
     /** Presentasikan mind map yang dipilih (atau yang sedang disunting) ala Prezi. */
     fun startMindShow(context: Context) {
         val v = view ?: return
@@ -7091,6 +7105,7 @@ private fun EditorScreenBody(
         }
         if (c.mapNoteOpen) MapNoteDialog(c)
         if (c.mindShowAsk != null) MindShowAskDialog(c)
+        c.mindOrder?.let { list -> MindOrderDialog(list, onCancel = { c.closeMindOrder(null) }, onDone = { c.closeMindOrder(it) }) }
         if (c.marksOpen) MarksDialog(c)
         c.markDraft?.let { MarkDialog(c, it) }
         if (c.animView && !c.presenting && c.selection == null) {
@@ -10107,6 +10122,7 @@ private fun SelectionBar(c: EditorController, onDialog: (EditorDialog) -> Unit, 
             if (sel.mindMap) {
                 val ctx = LocalContext.current
                 TextButton(onClick = { c.startMindShow(ctx) }) { Text("Presentasikan") }
+                TextButton(onClick = { c.openMindOrder() }) { Text("Atur Urutan") }
             }
             if (c.animView || sel.hasAnim) {
                 TextButton(onClick = { onDialog(EditorDialog.Anim) }) {
@@ -12442,10 +12458,12 @@ private fun MindMapBar(c: EditorController, st: InkView.MapState) {
         if (!st.tidy) TextButton(onClick = { c.mapTidy() }) { Text("Rapikan") }
         val ctx = LocalContext.current
         TextButton(onClick = { c.startMindShow(ctx) }) { Text("Presentasikan") }
+        TextButton(onClick = { c.openMindOrder() }) { Text("Atur Urutan") }
         Button(onClick = { c.endMindMap() }, modifier = Modifier.padding(end = 2.dp)) { Text("Selesai") }
         return
     }
     if (!st.typing) TextButton(onClick = { c.mapTypeSelected() }) { Text("Ketik") }
+    if (!st.typing) TextButton(onClick = { c.openMindOrder() }) { Text("Atur Urutan") }
     TextButton(onClick = { c.mapAdd(sibling = false) }) { Text("+ Cabang") }
     if (!st.isRoot) TextButton(onClick = { c.mapAdd(sibling = true) }) { Text("+ Sejajar") }
     if (st.typing) {

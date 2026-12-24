@@ -1245,11 +1245,14 @@ class MindNode(
     val note: String = "",
     val image: String = "",
     val look: CardLook = CardLook.NONE,
+    /** Nomor urut presentasi di antara saudaranya (0 = ikut urutan otomatis dari letaknya). */
+    val order: Int = 0,
 ) {
-    fun moved(x: Float, y: Float) = MindNode(id, parent, x, y, text, color, note, image, look)
-    fun withText(text: String) = MindNode(id, parent, x, y, text, color, note, image, look)
-    fun withColor(color: Int) = MindNode(id, parent, x, y, text, color, note, image, look)
-    fun withNote(note: String, image: String, look: CardLook = this.look) = MindNode(id, parent, x, y, text, color, note, image, look)
+    fun moved(x: Float, y: Float) = MindNode(id, parent, x, y, text, color, note, image, look, order)
+    fun withText(text: String) = MindNode(id, parent, x, y, text, color, note, image, look, order)
+    fun withColor(color: Int) = MindNode(id, parent, x, y, text, color, note, image, look, order)
+    fun withNote(note: String, image: String, look: CardLook = this.look) = MindNode(id, parent, x, y, text, color, note, image, look, order)
+    fun withOrder(order: Int) = MindNode(id, parent, x, y, text, color, note, image, look, order)
 
     /** Punya kartu penjelasan (teks, gambar/GIF, video, atau suara). */
     val hasNote: Boolean get() = note.isNotBlank() || image.isNotEmpty() || look.video.isNotEmpty() || look.audio.isNotEmpty()

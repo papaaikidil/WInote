@@ -3038,7 +3038,10 @@ object PageIO {
         writeMasks(out, it.masks)
         // Tambahan di ujung data benda: versi lama yang tidak mengenalnya cukup melewatinya.
         if (it is TableItem) writeTableLook(out, it)
-        if (it is MindMapItem) writeMindNotes(out, it)
+        if (it is MindMapItem) {
+            writeMindNotes(out, it)
+            writeMindOrder(out, it)
+        }
     }
 
     /** Penanda kartu penjelasan ide mind map ("MMN1"). */
@@ -3051,6 +3054,20 @@ object PageIO {
     private const val MIND_LAYOUTS = 0x4D4D4631
     /** Warna dan perataan tulisan kartu ("MMT1"). */
     private const val MIND_TEXTS = 0x4D4D5431
+
+    /** Nomor urut presentasi ("MMO1"), sesudah bagian kartu; versi lama melewatinya. */
+    private const val MIND_ORDER = 0x4D4D4F31
+
+    private fun writeMindOrder(out: DataOutputStream, m: MindMapItem) {
+        val ns = m.nodes.filter { it.order > 0 }
+        if (ns.isEmpty()) return
+        out.writeInt(MIND_ORDER)
+        out.writeInt(ns.size)
+        for (n in ns) {
+            out.writeInt(n.id)
+            out.writeInt(n.order)
+        }
+    }
 
     private fun writeMindNotes(out: DataOutputStream, m: MindMapItem) {
         val ns = m.nodes.filter { it.hasNote }
@@ -3104,20 +3121,23 @@ object PageIO {
     }
 
     private fun readMindNotes(d: DataInputStream, m: MindMapItem): MindMapItem {
-        val marker = try { d.readInt() } catch (_: java.io.EOFException) { return m }
-        if (marker != MIND_NOTES) return m
-        val n = d.readInt()
-        if (n < 0 || n > 10_000) return m
+        fun marker(): Int = try { d.readInt() } catch (_: java.io.EOFException) { 0 }
+        var next = marker()
         val notes = HashMap<Int, Pair<String, String>>()
-        repeat(n) {
-            val id = d.readInt()
-            val note = d.readStr()
-            notes[id] = note to d.readStr()
+        if (next == MIND_NOTES) {
+            val n = d.readInt()
+            if (n < 0 || n > 10_000) return m
+            repeat(n) {
+                val id = d.readInt()
+                val note = d.readStr()
+                notes[id] = note to d.readStr()
+            }
+            next = marker()
         }
+        val order = HashMap<Int, Int>()
         val looks = HashMap<Int, CardLook>()
         runCatching {
-            val lm = try { d.readInt() } catch (_: java.io.EOFException) { 0 }
-            if (lm == MIND_LOOKS) {
+            if (next == MIND_LOOKS) {
                 val k = d.readInt()
                 if (k in 0..10_000) repeat(k) {
                     val id = d.readInt()
@@ -3132,8 +3152,8 @@ object PageIO {
                         bgFade = d.readFloat(),
                     )
                 }
-                var pm = try { d.readInt() } catch (_: java.io.EOFException) { 0 }
-                if (pm == MIND_LAYOUTS) {
+                next = marker()
+                if (next == MIND_LAYOUTS) {
                     val p = d.readInt()
                     if (p in 0..10_000) repeat(p) {
                         val id = d.readInt()
@@ -3143,9 +3163,9 @@ object PageIO {
                         val wide = d.readFloat()
                         looks[id]?.let { looks[id] = it.copy(layout = layout, focusX = fx, focusY = fy, wide = wide) }
                     }
-                    pm = try { d.readInt() } catch (_: java.io.EOFException) { 0 }
+                    next = marker()
                 }
-                if (pm == MIND_TEXTS) {
+                if (next == MIND_TEXTS) {
                     val w = d.readInt()
                     if (w in 0..10_000) repeat(w) {
                         val id = d.readInt()
@@ -3153,13 +3173,22 @@ object PageIO {
                         val align = d.readStr()
                         looks[id]?.let { looks[id] = it.copy(textColor = color, align = align) }
                     }
+                    next = marker()
+                }
+            }
+            if (next == MIND_ORDER) {
+                val k = d.readInt()
+                if (k in 0..10_000) repeat(k) {
+                    val id = d.readInt()
+                    order[id] = d.readInt()
                 }
             }
         }
         return m.withNodes(
             m.nodes.map { node ->
-                val note = notes[node.id] ?: return@map node
-                node.withNote(note.first, note.second, looks[node.id] ?: CardLook.NONE)
+                val note = notes[node.id]
+                val full = if (note == null) node else node.withNote(note.first, note.second, looks[node.id] ?: CardLook.NONE)
+                order[node.id]?.let { full.withOrder(it) } ?: full
             },
         )
     }
