@@ -126,6 +126,7 @@ object MindMapRenderer {
         accent: Int = 0,
         editing: Boolean = false,
         grow: ((Int) -> Float)? = null,
+        halo: Int = 0,
     ) {
         if (nodes.isEmpty()) return
         val depths = MindMaps.depths(nodes)
@@ -160,14 +161,25 @@ object MindMapRenderer {
             line.color = InkRenderer.withAlpha(n.color, 0.9f)
             line.strokeWidth = when (d) { 1 -> 3.4f; 2 -> 2.2f; else -> 1.6f }
             val lineT = (g / 0.6f).coerceAtMost(1f)
-            if (lineT < 1f) {
+            val shown = if (lineT < 1f) {
                 measure.setPath(path, false)
                 part.rewind()
                 measure.getSegment(0f, measure.length * SlideMotion.easeOut(lineT), part, true)
-                c.drawPath(part, line)
+                part
             } else {
-                c.drawPath(path, line)
+                path
             }
+            if (halo != 0) {
+                // Alas tipis di belakang garis supaya terlihat di atas latar ramai.
+                val color = line.color
+                val width = line.strokeWidth
+                line.color = halo
+                line.strokeWidth = width + 4.5f
+                c.drawPath(shown, line)
+                line.color = color
+                line.strokeWidth = width
+            }
+            c.drawPath(shown, line)
         }
 
         val fill = Paint(Paint.ANTI_ALIAS_FLAG)

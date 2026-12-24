@@ -3451,19 +3451,24 @@ class EditorController(private val repo: Repository, val noteId: String) {
         finishEditing(commit = true)
         if (presenting) stopPresentation()
         flush()
-        // Ada kartu penjelasan: tanya dulu cara keterangannya tampil.
-        if (item.nodes.any { it.hasNote }) mindShowAsk = item.id else MindShow.start(context, noteId, page.id, item.id)
+        // Tanya dulu: latar presentasi, dan cara keterangan tampil bila ada kartu.
+        mindShowNotes = item.nodes.any { it.hasNote }
+        mindShowAsk = item.id
     }
 
     /** Mind map yang menunggu pilihan cara keterangan tampil sebelum dipresentasikan. */
     var mindShowAsk by mutableStateOf<Long?>(null)
         private set
 
-    fun answerMindShow(context: Context, mode: Int?, dim: Float = 0f) {
+    /** Mind map yang menunggu itu punya kartu penjelasan. */
+    var mindShowNotes = false
+        private set
+
+    fun answerMindShow(context: Context, mode: Int?, dim: Float = 0f, latar: Int = MindBackdrop.NONE) {
         val id = mindShowAsk ?: return
         mindShowAsk = null
         if (mode == null) return
-        context.getSharedPreferences("mind_show", Context.MODE_PRIVATE).edit().putInt("keterangan", mode).putFloat("gelap", dim).apply()
+        context.getSharedPreferences("mind_show", Context.MODE_PRIVATE).edit().putInt("keterangan", mode).putFloat("gelap", dim).putInt("latar", latar).apply()
         MindShow.start(context, noteId, page.id, id)
     }
 
@@ -9899,33 +9904,67 @@ private fun MindShowAskDialog(c: EditorController) {
     var dim by remember {
         mutableStateOf(ctx.getSharedPreferences("mind_show", Context.MODE_PRIVATE).getFloat("gelap", MindShowController.DIM_DEFAULT))
     }
+    var latar by remember {
+        mutableStateOf(ctx.getSharedPreferences("mind_show", Context.MODE_PRIVATE).getInt("latar", MindBackdrop.NONE))
+    }
+    var ada by remember { mutableStateOf(MindBackdrop.customFile(ctx).exists()) }
+    var menyalin by remember { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val pilih = androidx.activity.compose.rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            menyalin = true
+            scope.launch {
+                val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { MindBackdrop.import(ctx.applicationContext, uri) }
+                menyalin = false
+                if (ok) {
+                    ada = true
+                    latar = MindBackdrop.CUSTOM
+                }
+            }
+        }
+    }
+    fun cari() = pilih.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+
+    @Composable
+    fun baris(dipilih: Boolean, label: String, hint: String, onClick: () -> Unit) {
+        Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.RadioButton(selected = dipilih, onClick = onClick)
+            Column(Modifier.padding(start = 6.dp)) {
+                Text(label)
+                Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
     AlertDialog(
         onDismissRequest = { c.answerMindShow(ctx, null) },
-        title = { Text("Keterangan kartu") },
+        title = { Text("Sebelum presentasi") },
         text = {
-            Column {
-                listOf(
-                    Triple(MindShowController.TEXT_SHOWN, "Langsung tampil", "Teks muncul bersama kartunya."),
-                    Triple(MindShowController.TEXT_TAP, "Saat diketuk", "Foto dan judul dulu, teks menyusul."),
-                    Triple(MindShowController.TEXT_HIDDEN, "Sembunyikan", "Hanya foto dan judul."),
-                ).forEach { (value, label, hint) ->
-                    Row(Modifier.fillMaxWidth().clickable { mode = value }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        androidx.compose.material3.RadioButton(selected = mode == value, onClick = { mode = value })
-                        Column(Modifier.padding(start = 6.dp)) {
-                            Text(label)
-                            Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text("Latar presentasi", style = MaterialTheme.typography.titleSmall)
+                baris(latar == MindBackdrop.NONE, "Polos", "Kertas terang seperti biasa.") { latar = MindBackdrop.NONE }
+                baris(latar == MindBackdrop.NIGHT, "Langit malam", "Bintang berkelip dan bintang jatuh.") { latar = MindBackdrop.NIGHT }
+                baris(latar == MindBackdrop.SUNSET, "Langit sore", "Awan berarak dengan semburat merah.") { latar = MindBackdrop.SUNSET }
+                baris(latar == MindBackdrop.FOREST, "Hutan berkabut", "Dilihat dari atas, kabutnya mengalir.") { latar = MindBackdrop.FOREST }
+                baris(latar == MindBackdrop.CUSTOM, "Foto atau video sendiri", if (menyalin) "Menyalin berkas..." else "Video diputar berulang tanpa suara.") {
+                    if (ada) latar = MindBackdrop.CUSTOM else cari()
                 }
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    "Gelapnya latar: " + if (dim < 0.02f) "mati" else "${(dim * 100).toInt()}%",
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                Slider(value = dim, onValueChange = { dim = it }, valueRange = 0f..0.9f)
+                if (latar == MindBackdrop.CUSTOM) TextButton(onClick = { cari() }, modifier = Modifier.padding(start = 40.dp)) { Text("Ganti berkas") }
+                if (c.mindShowNotes) {
+                    Spacer(Modifier.height(10.dp))
+                    Text("Keterangan kartu", style = MaterialTheme.typography.titleSmall)
+                    baris(mode == MindShowController.TEXT_SHOWN, "Langsung tampil", "Teks muncul bersama kartunya.") { mode = MindShowController.TEXT_SHOWN }
+                    baris(mode == MindShowController.TEXT_TAP, "Saat diketuk", "Foto dan judul dulu, teks menyusul.") { mode = MindShowController.TEXT_TAP }
+                    baris(mode == MindShowController.TEXT_HIDDEN, "Sembunyikan", "Hanya foto dan judul.") { mode = MindShowController.TEXT_HIDDEN }
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        "Gelapnya sekitar sorotan: " + if (dim < 0.02f) "mati" else "${(dim * 100).toInt()}%",
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    Slider(value = dim, onValueChange = { dim = it }, valueRange = 0f..0.9f)
+                }
             }
         },
-        confirmButton = { TextButton(onClick = { c.answerMindShow(ctx, mode, dim) }) { Text("Mulai") } },
+        confirmButton = { TextButton(enabled = !menyalin, onClick = { c.answerMindShow(ctx, mode, dim, latar) }) { Text("Mulai") } },
         dismissButton = { TextButton(onClick = { c.answerMindShow(ctx, null) }) { Text("Batal") } },
     )
 }

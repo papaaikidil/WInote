@@ -25,6 +25,7 @@ import android.view.GestureDetector
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
@@ -272,6 +273,16 @@ class MindShowController(val plan: MindPlan) {
     /** Pemutar GIF, video, dan suara kartu yang sedang tampil (dibagi semua layar). */
     var media: MindMedia? = null
 
+    /** Latar bergerak; null = polos. */
+    var backdrop: MindBackdrop? = null
+
+    /** Latar digambar terus-menerus hanya selama layar presentasi terlihat. */
+    var live = true
+        set(value) {
+            field = value
+            if (value) Choreographer.getInstance().postFrameCallback(frame) else Choreographer.getInstance().removeFrameCallback(frame)
+        }
+
     /** Gambar ulang semua layar (misalnya ada bingkai video baru), tanpa mengubah langkah. */
     fun refresh() {
         for (v in views) v.invalidate()
@@ -349,7 +360,7 @@ class MindShowController(val plan: MindPlan) {
     private val frame = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
             for (v in views) v.invalidate()
-            if (animating || SystemClock.uptimeMillis() - textStart < TEXT_MS) {
+            if (animating || SystemClock.uptimeMillis() - textStart < TEXT_MS || (live && backdrop != null)) {
                 Choreographer.getInstance().removeFrameCallback(this)
                 Choreographer.getInstance().postFrameCallback(this)
             }
@@ -439,7 +450,10 @@ class MindShowView(
     override fun onDraw(canvas: Canvas) {
         canvas.drawColor(bg)
         if (width == 0 || height == 0 || ctl.plan.steps.isEmpty()) return
+        val back = ctl.backdrop
         if (ctl.ended) {
+            back?.draw(canvas, width.toFloat(), height.toFloat(), cx, cy, cs)
+            textPaint.color = if (back != null) Color.WHITE else 0xFF6B7080.toInt()
             if (interactive) {
                 textPaint.textSize = 18f * resources.displayMetrics.density
                 canvas.drawText("Akhir presentasi · ketuk untuk keluar", width / 2f, height / 2f, textPaint)
@@ -451,11 +465,14 @@ class MindShowView(
         val cur = plan.steps[ctl.step]
         val prev = plan.steps[ctl.from]
         val el = ctl.elapsed()
+        back?.draw(canvas, width.toFloat(), height.toFloat(), cx, cy, cs)
+        val onDark = ctl.dim >= 0.35f || (back != null && back.kind != MindBackdrop.CUSTOM)
         canvas.save()
         canvas.translate(width / 2f, height / 2f)
         canvas.scale(cs, cs)
         canvas.translate(-cx, -cy)
-        MindMapRenderer.draw(canvas, plan.nodes, grow = ::grow)
+        if (back != null) backing(canvas)
+        MindMapRenderer.draw(canvas, plan.nodes, grow = ::grow, halo = if (back != null) 0xB3F6F3EC.toInt() else 0)
         // Sorot: selain ide yang dibahas menggelap pelan; antar kartu tetap gelap, di luar kartu terang lagi.
         val t = SlideMotion.easeInOut(((el - 120L).toFloat() / MindShowController.DIM_MS).coerceIn(0f, 1f))
         val was = if (prev.card >= 0 && ctl.from != ctl.step) 1f else 0f
@@ -470,7 +487,7 @@ class MindShowView(
         }
         // Kartu langkah sebelumnya memudar keluar.
         if (prev.card >= 0 && prev.card != cur.card && el < 320L) {
-            plan.cards[prev.card]?.let { it.onDark = ctl.dim >= 0.35f; it.photoIn = 1f; it.titleIn = 1f; it.textIn = 1f }
+            plan.cards[prev.card]?.let { it.onDark = onDark; it.photoIn = 1f; it.titleIn = 1f; it.textIn = 1f }
             drawCard(canvas, prev.card, 1f - el / 320f, 1f)
         }
         if (cur.card >= 0) {
@@ -479,7 +496,7 @@ class MindShowView(
             val since = SystemClock.uptimeMillis() - ctl.textStart
             val turning = ctl.textStart > 0L && since < MindShowController.TEXT_MS
             plan.cards[cur.card]?.let {
-                it.onDark = ctl.dim >= 0.35f
+                it.onDark = onDark
                 it.photoIn = stage(520L)
                 it.titleIn = stage(650L)
                 it.textIn = if (turning) SlideMotion.easeOut(((since - 90f) / 270f).coerceIn(0f, 1f)) else stage(800L)
@@ -491,6 +508,19 @@ class MindShowView(
         laser.draw(canvas, px)
         canvas.restore()
         if (laser.visible()) postInvalidateOnAnimation()
+    }
+
+    /** Alas terang tipis di belakang tiap ide yang tampil, supaya terbaca di atas latar. */
+    private fun backing(c: Canvas) {
+        for (n in ctl.plan.nodes) {
+            val a = ((grow(n.id) - 0.4f) / 0.6f).coerceIn(0f, 1f)
+            if (a <= 0f) continue
+            cardRect.set(ctl.plan.box(n.id))
+            cardRect.inset(-7f, -5f)
+            veil.color = bg
+            veil.alpha = (a * 224f).roundToInt()
+            c.drawRoundRect(cardRect, 14f, 14f, veil)
+        }
     }
 
     /** Ide [id] tetap terang di atas lapisan gelap, dengan alas terang supaya tulisannya terbaca. */
@@ -667,6 +697,12 @@ class MindShowActivity : ComponentActivity() {
             val plan = withContext(kotlinx.coroutines.Dispatchers.Default) { MindPlan(map.nodes, dir) }
             if (plan.steps.isEmpty()) { finish(); return@launch }
             val c = MindShowController(plan)
+            val kind = showPrefs.getInt("latar", MindBackdrop.NONE)
+            if (kind != MindBackdrop.NONE) {
+                val back = MindBackdrop(applicationContext, kind)
+                withContext(kotlinx.coroutines.Dispatchers.IO) { back.load() }
+                c.backdrop = back
+            }
             textMode = showPrefs.getInt("keterangan", MindShowController.TEXT_SHOWN).coerceIn(0, 2)
             c.textMode = textMode
             c.dim = showPrefs.getFloat("gelap", MindShowController.DIM_DEFAULT).coerceIn(0f, 0.9f)
@@ -693,6 +729,7 @@ class MindShowActivity : ComponentActivity() {
         setContentView(root)
         recorder.bind(root, noteTitle, { stage }) { MindShowView(this, c, laser, interactive = false) }
         c.media = MindMedia(this, dir, root) { c.refresh() }
+        c.backdrop?.play(root) { c.refresh() }
         displays = getSystemService(DisplayManager::class.java)
         displays?.registerDisplayListener(displayWatch, Handler(Looper.getMainLooper()))
         showOnScreen()
@@ -772,11 +809,17 @@ class MindShowActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        ctl?.let { c -> c.media?.show(c.cardNode()) }
+        ctl?.let { c ->
+            c.media?.show(c.cardNode())
+            (window.decorView.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as? ViewGroup)?.let { root -> c.backdrop?.play(root) { c.refresh() } }
+            c.live = true
+        }
     }
 
     override fun onStop() {
         ctl?.media?.stop()
+        ctl?.backdrop?.stop()
+        ctl?.live = false
         super.onStop()
     }
 
@@ -809,6 +852,8 @@ class MindShowActivity : ComponentActivity() {
         recorder.stop()
         ctl?.media?.stop()
         ctl?.media = null
+        ctl?.backdrop?.stop()
+        ctl?.live = false
         displays?.unregisterDisplayListener(displayWatch)
         runCatching { presentation?.dismiss() }
         presentation = null
