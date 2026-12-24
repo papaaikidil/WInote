@@ -298,7 +298,7 @@ class MindCard(val node: MindNode, imageDir: File, private val bodySize: Float =
         c.save()
         c.clipPath(clip)
         if (usable == null) {
-            paint.color = 0xFFE3E7EF.toInt()
+            paint.color = if (kind == Kind.VIDEO) 0xFF2A2D34.toInt() else 0xFFE3E7EF.toInt()
             c.drawRect(m, paint)
         } else {
             val k = max(m.width() / usable.width, m.height() / usable.height)
@@ -324,11 +324,16 @@ class MindCard(val node: MindNode, imageDir: File, private val bodySize: Float =
         val m = mediaRect(r, mrect)
         val clip = Path()
         val x = r.left + pad + 6f
+        val plates = bg?.isRecycled == false && look.bgFade < 0.5f
+        fun words(lay: StaticLayout, lx: Float, ly: Float) {
+            if (plates) plate(c, lx, ly, lay)
+            drawAt(c, lay, lx, ly)
+        }
         when (layout) {
             CardLayout.FULL -> {
                 clip.addRect(m, Path.Direction.CW)
                 clip.op(path, Path.Op.INTERSECT)
-                drawPhoto(c, m, bmp, clip)
+                drawPicture(c, m, bmp, clip)
                 // Label kaca berisi judul di bagian bawah foto.
                 val lh = titleMid.height + 18f
                 tmp.set(r.left + 12f, m.bottom - lh - 12f, r.right - 12f, m.bottom - 12f)
@@ -342,22 +347,24 @@ class MindCard(val node: MindNode, imageDir: File, private val bodySize: Float =
                 c.drawRoundRect(tmp, 16f, 16f, paint)
                 paint.style = Paint.Style.FILL
                 drawAt(c, titleMid, r.centerX() - titleMid.width / 2f, tmp.top + 9f)
-                below?.let { drawAt(c, it, x, m.bottom + pad) }
+                below?.let { words(it, x, m.bottom + pad) }
             }
             CardLayout.POLAROID -> {
                 clip.addRoundRect(m, 4f, 4f, Path.Direction.CW)
-                drawPhoto(c, m, bmp, clip)
-                drawAt(c, titleMid, r.centerX() - titleMid.width / 2f, m.bottom + 12f)
-                below?.let { drawAt(c, it, r.centerX() - it.width / 2f, m.bottom + 20f + title.height) }
+                drawPicture(c, m, bmp, clip)
+                words(titleMid, r.centerX() - titleMid.width / 2f, m.bottom + 12f)
+                below?.let { words(it, r.centerX() - it.width / 2f, m.bottom + 20f + title.height) }
             }
             CardLayout.CIRCLE -> {
                 clip.addOval(m, Path.Direction.CW)
-                drawPhoto(c, m, bmp, clip)
-                paint.style = Paint.Style.STROKE
-                paint.strokeWidth = 5f
-                paint.color = node.color
-                c.drawOval(m, paint)
-                paint.style = Paint.Style.FILL
+                drawPicture(c, m, bmp, clip)
+                if (!framed) {
+                    paint.style = Paint.Style.STROKE
+                    paint.strokeWidth = 5f
+                    paint.color = node.color
+                    c.drawOval(m, paint)
+                    paint.style = Paint.Style.FILL
+                }
                 var wide = 0f
                 for (i in 0 until titleMid.lineCount) wide = max(wide, titleMid.getLineWidth(i))
                 val ty = m.bottom + 14f
@@ -366,17 +373,18 @@ class MindCard(val node: MindNode, imageDir: File, private val bodySize: Float =
                 paint.alpha = 40
                 c.drawRoundRect(tmp, 18f, 18f, paint)
                 paint.alpha = 255
+                if (plates) plate(c, r.centerX() - titleMid.width / 2f, ty, titleMid)
                 drawAt(c, titleMid, r.centerX() - titleMid.width / 2f, ty)
-                below?.let { drawAt(c, it, r.centerX() - it.width / 2f, ty + title.height + 20f) }
+                below?.let { words(it, r.centerX() - it.width / 2f, ty + title.height + 20f) }
             }
             CardLayout.SIDE -> {
                 clip.addRoundRect(m, 12f, 12f, Path.Direction.CW)
-                drawPhoto(c, m, bmp, clip)
+                drawPicture(c, m, bmp, clip)
                 val tx = m.right + 12f
-                drawAt(c, titleBeside, tx, r.top + 14f)
-                beside?.let { drawAt(c, it, tx, r.top + 14f + titleBeside.height + 6f) }
+                words(titleBeside, tx, r.top + 14f)
+                beside?.let { words(it, tx, r.top + 14f + titleBeside.height + 6f) }
                 val top = max(m.bottom, r.top + 14f + titleBeside.height + (beside?.let { 6f + it.height } ?: 0f))
-                below?.let { drawAt(c, it, r.left + 14f, top + 8f) }
+                below?.let { words(it, r.left + 14f, top + 8f) }
             }
             CardLayout.PLAIN -> Unit
         }
@@ -543,32 +551,52 @@ class MindCard(val node: MindNode, imageDir: File, private val bodySize: Float =
 
     /** Alas tembus pandang berwarna kartu di belakang tulisan [lay] yang mulai di ([x], [y]). */
     private fun plate(c: Canvas, x: Float, y: Float, lay: StaticLayout) {
+        var left = Float.MAX_VALUE
         var right = x
-        for (i in 0 until lay.lineCount) right = max(right, x + lay.getLineRight(i))
+        for (i in 0 until lay.lineCount) {
+            left = min(left, x + lay.getLineLeft(i))
+            right = max(right, x + lay.getLineRight(i))
+        }
         if (right <= x) right = x + inner
+        if (left >= right) left = x
         paint.style = Paint.Style.FILL
         paint.color = fill
         paint.alpha = 215
-        c.drawRoundRect(x - 8f, y - 5f, right + 8f, y + lay.height + 5f, 8f, 8f, paint)
+        c.drawRoundRect(left - 8f, y - 5f, right + 8f, y + lay.height + 5f, 8f, 8f, paint)
         paint.alpha = 255
+    }
+
+    /** Bingkai atau tepi pudar dipilih sendiri: menggantikan bentuk foto bawaan model. */
+    private val framed: Boolean get() = frame != null || look.feather > 0.001f
+
+    /**
+     * Foto/video di kotak [m], sama untuk semua model: bingkai dan tepi pudar pilihan, kalau tidak ada bentuk bawaan
+     * model ([clip]); posisi foto mengikuti geseran.
+     */
+    private fun drawPicture(c: Canvas, m: RectF, bmp: Bitmap?, clip: Path) {
+        val usable = bmp?.takeIf { !it.isRecycled }
+        if (usable == null || !framed) {
+            drawPhoto(c, m, usable, clip)
+            return
+        }
+        val f = frame ?: FrameShape.RECT
+        val item = FrameItem(
+            m.left, m.top, m.width(), m.height(), f, file = "kartu",
+            panX = 1f - 2f * look.focusX.coerceIn(0f, 1f), panY = 1f - 2f * look.focusY.coerceIn(0f, 1f),
+            feather = if (f.decorated) 0f else look.feather,
+        )
+        c.save()
+        c.clipPath(path)
+        Frames.drawWith(c, item, usable, paint)
+        c.restore()
+        paint.reset()
+        paint.isAntiAlias = true
+        paint.isFilterBitmap = true
     }
 
     private fun drawMedia(c: Canvas, r: RectF, bmp: Bitmap?, muted: Boolean) {
         val m = mediaRect(r, mrect)
-        val f = frame
-        val usable = bmp?.takeIf { !it.isRecycled }
-        if (usable == null) {
-            paint.color = if (kind == Kind.VIDEO) 0xFF2A2D34.toInt() else 0xFFE3E7EF.toInt()
-            c.drawRoundRect(m, 10f, 10f, paint)
-        } else if (f == null) {
-            c.drawBitmap(usable, null, m, paint)
-        } else {
-            val item = FrameItem(m.left, m.top, m.width(), m.height(), f, file = "kartu", feather = if (f.decorated) 0f else look.feather)
-            Frames.drawWith(c, item, usable, paint)
-            paint.reset()
-            paint.isAntiAlias = true
-            paint.isFilterBitmap = true
-        }
+        drawPicture(c, m, bmp, Path().apply { addRect(m, Path.Direction.CW) })
         if (kind == Kind.VIDEO) videoButton(r, btn)?.let { drawSoundButton(c, it, on = !muted, waves = !muted) }
     }
 

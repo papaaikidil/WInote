@@ -110,20 +110,22 @@ tap_node "Buat" 7
 NID=$(idbaru 0)
 echo "catatan: $NID" | tee -a $OUT/hasil.txt
 perintah mindmap 5
-perintah "kartu:0:gambar=foto1.png\;model=POLAROID\;teks=Foto_kebun_utama." 3
-perintah "kartu:1:gambar=foto1.png\;model=FULL\;teks=Kebun_jeruk_purut_dipanen_tiap_tiga_bulan_lalu_daunnya_disuling_menjadi_minyak_atsiri_untuk_dikirim_ke_pabrik_dan_sebagian_dijual_eceran_dengan_merek_sendiri_supaya_untungnya_lebih_besar_serta_dikenal_pembeli_di_kota_sekitar_dan_pelanggan_lama_yang_rutin_memesan_setiap_bulan_tanpa_perlu_ditawari_lagi" 3
-perintah "kartu:2:gambar=foto1.png\;model=CIRCLE\;teks=Panen_bulan_Maret." 3
-perintah "kartu:4:gambar=foto1.png\;model=SIDE\;teks=Kebun_jeruk_purut_dipanen_tiap_tiga_bulan_lalu_daunnya_disuling_menjadi_minyak_atsiri_untuk_dikirim_ke_pabrik_dan_sebagian_dijual_eceran_dengan_merek_sendiri_supaya_untungnya_lebih_besar_serta_dikenal_pembeli_di_kota_sekitar_dan_pelanggan_lama_yang_rutin_memesan_setiap_bulan_tanpa_perlu_ditawari_lagi" 3
+perintah "kartu:0:gambar=foto1.png\;model=POLAROID\;bingkai=HEART\;bentuk=TICKET\;teks=Foto_kebun_utama." 3
+perintah "kartu:1:gambar=foto1.png\;model=FULL\;bingkai=CLOUD\;bentuk=BUBBLE\;teks=Kebun_jeruk_purut_dipanen_tiap_tiga_bulan_lalu_daunnya_disuling_menjadi_minyak_atsiri_untuk_dikirim_ke_pabrik_dan_sebagian_dijual_eceran_dengan_merek_sendiri_supaya_untungnya_lebih_besar_serta_dikenal_pembeli_di_kota_sekitar_dan_pelanggan_lama_yang_rutin_memesan_setiap_bulan_tanpa_perlu_ditawari_lagi" 3
+perintah "kartu:2:gambar=foto1.png\;model=CIRCLE\;bingkai=STAR\;bentuk=STICKY\;latar=latar.png\;jelas=0.2\;teks=Panen_bulan_Maret." 3
+perintah "kartu:4:gambar=foto1.png\;model=SIDE\;latar=latar.png\;jelas=0.2\;warna=#27324A\;teks=Kebun_jeruk_purut_dipanen_tiap_tiga_bulan_lalu_daunnya_disuling_menjadi_minyak_atsiri_untuk_dikirim_ke_pabrik_dan_sebagian_dijual_eceran_dengan_merek_sendiri_supaya_untungnya_lebih_besar_serta_dikenal_pembeli_di_kota_sekitar_dan_pelanggan_lama_yang_rutin_memesan_setiap_bulan_tanpa_perlu_ditawari_lagi" 3
 lihat mindmap
 perintah pilih-mindmap 3
 perintah penjelasan:4 6
 lihat dialog-samping
+adb shell input swipe $((W / 2)) $((H * 72 / 100)) $((W / 2)) $((H * 28 / 100)) 500; sleep 1.5
+lihat dialog-samping-bawah
 tap_node "Batal" 2
 perintah pilih-mindmap 3
 tap_node "Tampilkan bilah seleksi" 2
 tap_node "Presentasikan" 1
 sleep 5
 X=$((W * 82 / 100)); Y=$((H * 55 / 100))
-for i in $(seq 1 16); do adb shell input tap $X $Y; sleep 3; lihat langkah$i; done
+for i in $(seq 1 17); do adb shell input tap $X $Y; sleep 3; lihat langkah$i; done
 adb logcat -d | grep -iE "FATAL|AndroidRuntime: java" | tail -40 > $OUT/logcat.txt
 echo selesai

@@ -324,7 +324,8 @@ internal fun MapNoteDialog(c: EditorController) {
                             )
                         }
                     }
-                    if (look.cardLayout != CardLayout.PLAIN) {
+                    run {
+                        Text("Geser foto (terasa bila ada bagian foto yang terpotong)", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                         Text("Geser foto ke samping", style = MaterialTheme.typography.labelLarge)
                         androidx.compose.material3.Slider(value = look.focusX, onValueChange = { look = look.copy(focusX = it) })
                         Text("Geser foto naik-turun", style = MaterialTheme.typography.labelLarge)
@@ -332,13 +333,16 @@ internal fun MapNoteDialog(c: EditorController) {
                     }
                 }
 
-                if (hasVisual && look.cardLayout == CardLayout.PLAIN) {
+                if (hasVisual) {
+                    val plain = look.cardLayout == CardLayout.PLAIN
                     Section("Bingkai")
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        // Model foto punya bentuk bawaan sendiri (mis. bulat), jadi "Bawaan" terpisah dari "Kotak".
+                        if (!plain) FilterChip(selected = look.frame.isEmpty(), onClick = { look = look.copy(frame = "", feather = 0f) }, label = { Text("Bawaan") })
                         FrameShape.entries.filter { it != FrameShape.CUSTOM }.forEach { s ->
-                            val selected = (look.frame.isEmpty() && s == FrameShape.RECT) || look.frame == s.name
+                            val selected = (plain && look.frame.isEmpty() && s == FrameShape.RECT) || look.frame == s.name
                             FrameTile(s.label, s, if (s.decorated) 0f else look.feather, selected = selected) {
-                                look = look.copy(frame = if (s == FrameShape.RECT) "" else s.name, feather = if (s.decorated) 0f else look.feather)
+                                look = look.copy(frame = if (s == FrameShape.RECT && plain) "" else s.name, feather = if (s.decorated) 0f else look.feather)
                             }
                         }
                     }

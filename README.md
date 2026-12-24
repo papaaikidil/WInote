@@ -2430,3 +2430,7 @@ Tidak ada lagi dua tombol dengan fungsi yang sama di layar yang sama:
 
 - Kartu penjelasan mind map: model foto Polaroid, Foto penuh, Foto bulat, dan Foto samping; geser foto; lebar kartu; ambil foto dari kamera.
 - Presentasi mind map: keterangan bisa tampil, muncul saat diketuk, atau disembunyikan; teks panjang dibagi per 4 baris.
+
+## Perubahan 0.1.264
+
+- Kartu penjelasan: semua model punya pengaturan yang sama (bingkai, tepi pudar, geser foto, bentuk, warna, gambar latar, lebar).
