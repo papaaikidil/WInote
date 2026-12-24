@@ -148,7 +148,7 @@ class MindCard(val node: MindNode, imageDir: File, private val bodySize: Float =
     /** Judul di samping foto (model foto samping): lebih sempit. */
     private val titleBeside: StaticLayout by lazy {
         StaticLayout.Builder.obtain(title.text, 0, title.text.length, title.paint, (width - 118f - 40f - if (hasAudio) 36f else 0f).toInt())
-            .setIncludePad(false).setLineSpacing(0f, 1.05f).build()
+            .setIncludePad(false).setLineSpacing(0f, 1.05f).rata().build()
     }
 
     /** Judul rata tengah (polaroid, foto bulat, foto penuh). */
@@ -199,15 +199,15 @@ class MindCard(val node: MindNode, imageDir: File, private val bodySize: Float =
         val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = 19f
             typeface = Typeface.DEFAULT_BOLD
-            color = if (dark) 0xFFFFFFFF.toInt() else 0xFF1F232B.toInt()
+            color = if (look.textColor != 0) look.textColor else if (dark) 0xFFFFFFFF.toInt() else 0xFF1F232B.toInt()
             if (shadow) setShadowLayer(3f, 0f, 1f, if (dark) 0xAA000000.toInt() else 0xCCFFFFFF.toInt())
         }
         val t = node.text.ifBlank { "Ide" }
         title = StaticLayout.Builder.obtain(t, 0, t.length, tp, inner.toInt())
-            .setIncludePad(false).setLineSpacing(0f, 1.05f).build()
+            .setIncludePad(false).setLineSpacing(0f, 1.05f).rata().build()
         bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = bodySize
-            color = if (dark) 0xFFE8EAF0.toInt() else 0xFF3A404C.toInt()
+            color = if (look.textColor != 0) look.textColor else if (dark) 0xFFE8EAF0.toInt() else 0xFF3A404C.toInt()
             if (shadow) setShadowLayer(3f, 0f, 1f, if (dark) 0xAA000000.toInt() else 0xCCFFFFFF.toInt())
         }
         layout = if (kind == Kind.NONE) CardLayout.PLAIN else look.cardLayout
@@ -229,12 +229,26 @@ class MindCard(val node: MindNode, imageDir: File, private val bodySize: Float =
     }
 
     private fun text(s: String, w: Int): StaticLayout = StaticLayout.Builder.obtain(s, 0, s.length, bodyPaint, w.coerceAtLeast(40))
-        .setIncludePad(false).setLineSpacing(2f, 1.12f).build()
+        .setIncludePad(false).setLineSpacing(2f, 1.12f).rata().build()
 
     private fun centered(s: StaticLayout): StaticLayout =
         StaticLayout.Builder.obtain(s.text, 0, s.text.length, s.paint, s.width)
             .setIncludePad(false).setLineSpacing(s.spacingAdd, s.spacingMultiplier)
-            .setAlignment(Layout.Alignment.ALIGN_CENTER).build()
+            .rata(Layout.Alignment.ALIGN_CENTER).build()
+
+    /** Perataan pilihan pemakai; bila otomatis, memakai [natural]. */
+    private fun StaticLayout.Builder.rata(natural: Layout.Alignment = Layout.Alignment.ALIGN_NORMAL): StaticLayout.Builder {
+        setAlignment(
+            when (look.align) {
+                "LEFT", "JUSTIFY" -> Layout.Alignment.ALIGN_NORMAL
+                "CENTER" -> Layout.Alignment.ALIGN_CENTER
+                "RIGHT" -> Layout.Alignment.ALIGN_OPPOSITE
+                else -> natural
+            },
+        )
+        if (look.align == "JUSTIFY") setJustificationMode(Layout.JUSTIFICATION_MODE_INTER_WORD)
+        return this
+    }
 
     private fun mediaAspect(): Float {
         val src = poster?.let { it.height.toFloat() / it.width.coerceAtLeast(1) }
@@ -261,7 +275,7 @@ class MindCard(val node: MindNode, imageDir: File, private val bodySize: Float =
         set(value) {
             field = value
             if (!bare) return
-            bodyPaint.color = if (value) Color.WHITE else 0xFF2A2F3A.toInt()
+            bodyPaint.color = if (look.textColor != 0) look.textColor else if (value) Color.WHITE else 0xFF2A2F3A.toInt()
             bodyPaint.setShadowLayer(if (value) 4f else 0f, 0f, 1f, 0xCC000000.toInt())
         }
 
@@ -675,6 +689,8 @@ class MindCard(val node: MindNode, imageDir: File, private val bodySize: Float =
             left = min(left, x + lay.getLineLeft(i))
             right = max(right, x + lay.getLineRight(i))
         }
+        // Rata kanan-kiri: baris penuh selebar kotaknya.
+        if (look.align == "JUSTIFY" && lay.lineCount > 1) { left = x; right = x + lay.width }
         if (right <= x) right = x + inner
         if (left >= right) left = x
         paint.style = Paint.Style.FILL

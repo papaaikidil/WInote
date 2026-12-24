@@ -1303,6 +1303,9 @@ data class CardLook(
     val focusX: Float = 0.5f,
     val focusY: Float = 0.5f,
     val wide: Float = 0f,
+    /** Warna tulisan (0 = otomatis) dan perataannya ("", "LEFT", "CENTER", "RIGHT", "JUSTIFY"). */
+    val textColor: Int = 0,
+    val align: String = "",
 ) {
     val cardLayout: CardLayout get() = CardLayout.entries.firstOrNull { it.name == layout } ?: CardLayout.PLAIN
     val cardShape: CardShape get() = CardShape.of(shape)

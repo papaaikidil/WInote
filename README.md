@@ -2446,3 +2446,7 @@ Tidak ada lagi dua tombol dengan fungsi yang sama di layar yang sama:
 ## Perubahan 0.1.267
 
 - Kartu penjelasan: pilihan Tanpa kartu (hanya gambar dan penjelasan).
+
+## Perubahan 0.1.268
+
+- Kartu penjelasan: warna teks (preset dan palet bebas) dan perataan (kiri, tengah, kanan, kanan-kiri).

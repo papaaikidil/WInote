@@ -3049,6 +3049,8 @@ object PageIO {
 
     /** Penanda model kartu foto ("MMF1", sejak 0.1.263), sesudah "MMC1". */
     private const val MIND_LAYOUTS = 0x4D4D4631
+    /** Warna dan perataan tulisan kartu ("MMT1"). */
+    private const val MIND_TEXTS = 0x4D4D5431
 
     private fun writeMindNotes(out: DataOutputStream, m: MindMapItem) {
         val ns = m.nodes.filter { it.hasNote }
@@ -3079,15 +3081,25 @@ object PageIO {
         }
         // Versi lama berhenti di atas dan melewati bagian ini.
         val photo = looks.filter { it.look.layout.isNotEmpty() || it.look.wide != 0f }
-        if (photo.isEmpty()) return
-        out.writeInt(MIND_LAYOUTS)
-        out.writeInt(photo.size)
-        for (n in photo) {
+        if (photo.isNotEmpty()) {
+            out.writeInt(MIND_LAYOUTS)
+            out.writeInt(photo.size)
+            for (n in photo) {
+                out.writeInt(n.id)
+                out.writeStr(n.look.layout)
+                out.writeFloat(n.look.focusX)
+                out.writeFloat(n.look.focusY)
+                out.writeFloat(n.look.wide)
+            }
+        }
+        val words = looks.filter { it.look.textColor != 0 || it.look.align.isNotEmpty() }
+        if (words.isEmpty()) return
+        out.writeInt(MIND_TEXTS)
+        out.writeInt(words.size)
+        for (n in words) {
             out.writeInt(n.id)
-            out.writeStr(n.look.layout)
-            out.writeFloat(n.look.focusX)
-            out.writeFloat(n.look.focusY)
-            out.writeFloat(n.look.wide)
+            out.writeInt(n.look.textColor)
+            out.writeStr(n.look.align)
         }
     }
 
@@ -3120,7 +3132,7 @@ object PageIO {
                         bgFade = d.readFloat(),
                     )
                 }
-                val pm = try { d.readInt() } catch (_: java.io.EOFException) { 0 }
+                var pm = try { d.readInt() } catch (_: java.io.EOFException) { 0 }
                 if (pm == MIND_LAYOUTS) {
                     val p = d.readInt()
                     if (p in 0..10_000) repeat(p) {
@@ -3130,6 +3142,16 @@ object PageIO {
                         val fy = d.readFloat()
                         val wide = d.readFloat()
                         looks[id]?.let { looks[id] = it.copy(layout = layout, focusX = fx, focusY = fy, wide = wide) }
+                    }
+                    pm = try { d.readInt() } catch (_: java.io.EOFException) { 0 }
+                }
+                if (pm == MIND_TEXTS) {
+                    val w = d.readInt()
+                    if (w in 0..10_000) repeat(w) {
+                        val id = d.readInt()
+                        val color = d.readInt()
+                        val align = d.readStr()
+                        looks[id]?.let { looks[id] = it.copy(textColor = color, align = align) }
                     }
                 }
             }

@@ -106,6 +106,7 @@ internal fun MapNoteDialog(c: EditorController) {
     var busy by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var colorPick by remember { mutableStateOf(false) }
+    var textPick by remember { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
 
     fun result(name: String?, msg: String?, apply: (String) -> Unit) {
@@ -463,6 +464,41 @@ internal fun MapNoteDialog(c: EditorController) {
                     ) { Text("+", style = MaterialTheme.typography.titleMedium) }
                 }
 
+                Section("Warna teks")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val presets = listOf(0, 0xFFFFFFFF, 0xFF1F232B, 0xFFD32F2F, 0xFFE65100, 0xFFFFD54F, 0xFF2E7D32, 0xFF1565C0, 0xFF7B1FA2).map { it.toInt() }
+                    val custom = look.textColor != 0 && look.textColor !in presets
+                    (if (custom) presets + look.textColor else presets).forEach { col ->
+                        val on = look.textColor == col
+                        Box(
+                            Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(if (col == 0) scheme.surfaceVariant else Color(col))
+                                .border(if (on) 3.dp else 1.dp, if (on) scheme.primary else scheme.outlineVariant, CircleShape)
+                                .clickable { look = look.copy(textColor = col) }
+                                .semantics { contentDescription = if (col == 0) "Warna teks otomatis" else "Warna teks" },
+                            contentAlignment = Alignment.Center,
+                        ) { if (col == 0) Text("A", style = MaterialTheme.typography.titleMedium) }
+                    }
+                    Box(
+                        Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(androidx.compose.ui.graphics.Brush.sweepGradient(listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)))
+                            .border(1.dp, scheme.outline, CircleShape)
+                            .clickable { textPick = true }
+                            .semantics { contentDescription = "Palet warna teks" },
+                    )
+                }
+
+                Section("Perataan teks")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("Otomatis" to "", "Kiri" to "LEFT", "Tengah" to "CENTER", "Kanan" to "RIGHT", "Kanan-kiri" to "JUSTIFY").forEach { (label, v) ->
+                        FilterChip(selected = look.align == v, onClick = { look = look.copy(align = v) }, label = { Text(label) })
+                    }
+                }
+
                 Section("Gambar latar kartu")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     TextButton(onClick = { pickBg.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
@@ -496,6 +532,12 @@ internal fun MapNoteDialog(c: EditorController) {
         },
         dismissButton = { TextButton(onClick = { c.closeMapNote() }) { Text("Batal") } },
     )
+    if (textPick) {
+        ColorPickerDialog(if (look.textColor != 0) look.textColor else 0xFF1565C0.toInt(), onDismiss = { textPick = false }, title = "Warna teks") { col ->
+            textPick = false
+            look = look.copy(textColor = col)
+        }
+    }
     if (colorPick) {
         ColorPickerDialog(if (look.color != 0) look.color else 0xFFDDEBFA.toInt(), onDismiss = { colorPick = false }) { col ->
             colorPick = false
