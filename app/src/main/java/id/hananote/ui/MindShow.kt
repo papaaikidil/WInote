@@ -228,7 +228,7 @@ class MindShowController(val plan: MindPlan) {
         private set
 
     /** Cara penjelasan tampil: [TEXT_SHOWN], [TEXT_TAP] (muncul saat diketuk), atau [TEXT_HIDDEN]. */
-    var textMode = TEXT_TAP
+    var textMode = TEXT_SHOWN
         set(value) {
             field = value
             applyPart(if (value == TEXT_SHOWN) 1 else 0)
@@ -240,6 +240,21 @@ class MindShowController(val plan: MindPlan) {
         private set
 
     val parts: Int get() = cardNode()?.let { plan.cards[it.id]?.parts } ?: 0
+
+    /** Saat potongan teks terakhir diganti dengan ketukan, dan kotak kartu sebelumnya (untuk animasi). */
+    var textStart = 0L
+        private set
+    val textFrom = RectF()
+
+    /** Ganti potongan teks dengan animasi: kartu memanjang pelan, tulisan memudar masuk. */
+    private fun turn(p: Int) {
+        val node = cardNode() ?: return
+        textFrom.set(plan.cardRect(node.id) ?: return)
+        applyPart(p)
+        textStart = SystemClock.uptimeMillis()
+        changed()
+        Choreographer.getInstance().postFrameCallback(frame)
+    }
 
     private fun applyPart(p: Int) {
         val node = cardNode()
@@ -281,8 +296,7 @@ class MindShowController(val plan: MindPlan) {
     fun next() {
         if (ended) { onExit?.invoke(); return }
         if (textMode != TEXT_HIDDEN && part < parts) {
-            applyPart(part + 1)
-            changed()
+            turn(part + 1)
             return
         }
         if (step >= count - 1) {
@@ -296,8 +310,7 @@ class MindShowController(val plan: MindPlan) {
     fun prev() {
         if (ended) { ended = false; changed(); return }
         if (textMode != TEXT_HIDDEN && part > (if (textMode == TEXT_SHOWN) 1 else 0)) {
-            applyPart(part - 1)
-            changed()
+            turn(part - 1)
             return
         }
         if (step > 0) go(step - 1, fwd = false)
@@ -318,7 +331,8 @@ class MindShowController(val plan: MindPlan) {
         applyPart(if (textMode == TEXT_SHOWN) 1 else 0)
         val s = plan.steps[to]
         val growTotal = if (forward && s.growing.isNotEmpty()) GROW_DELAY + (s.growing.size - 1) * GROW_STAGGER + GROW_MS + 150L else 0L
-        duration = max(CAMERA_MS, growTotal)
+        duration = max(max(CAMERA_MS, growTotal), ENTER_MS)
+        textStart = 0L
         start = SystemClock.uptimeMillis()
         changed()
         Choreographer.getInstance().postFrameCallback(frame)
@@ -332,11 +346,17 @@ class MindShowController(val plan: MindPlan) {
     private val frame = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
             for (v in views) v.invalidate()
-            if (animating) Choreographer.getInstance().postFrameCallback(this)
+            if (animating || SystemClock.uptimeMillis() - textStart < TEXT_MS) {
+                Choreographer.getInstance().removeFrameCallback(this)
+                Choreographer.getInstance().postFrameCallback(this)
+            }
         }
     }
 
     companion object {
+        /** Lama kartu masuk (foto, judul, teks menyusul) dan lama pergantian potongan teks. */
+        const val ENTER_MS = 1150L
+        const val TEXT_MS = 360L
         const val TEXT_SHOWN = 0
         const val TEXT_TAP = 1
         const val TEXT_HIDDEN = 2
@@ -433,11 +453,21 @@ class MindShowView(
         MindMapRenderer.draw(canvas, plan.nodes, grow = ::grow)
         // Kartu langkah sebelumnya memudar keluar.
         if (prev.card >= 0 && prev.card != cur.card && el < 320L) {
+            plan.cards[prev.card]?.let { it.photoIn = 1f; it.titleIn = 1f; it.textIn = 1f }
             drawCard(canvas, prev.card, 1f - el / 320f, 1f, veilToo = true)
         }
         if (cur.card >= 0) {
             val cp = ((el - 380L) / 480f).coerceIn(0f, 1f)
-            drawCard(canvas, cur.card, SlideMotion.easeOut(cp), 0.9f + 0.1f * SlideMotion.easeOutBack(cp), veilToo = true)
+            fun stage(at: Long) = SlideMotion.easeOut(((el - at) / 340f).coerceIn(0f, 1f))
+            val since = SystemClock.uptimeMillis() - ctl.textStart
+            val turning = ctl.textStart > 0L && since < MindShowController.TEXT_MS
+            plan.cards[cur.card]?.let {
+                it.photoIn = stage(520L)
+                it.titleIn = stage(650L)
+                it.textIn = if (turning) SlideMotion.easeOut(((since - 90f) / 270f).coerceIn(0f, 1f)) else stage(800L)
+            }
+            drawCard(canvas, cur.card, SlideMotion.easeOut(cp), 0.9f + 0.1f * SlideMotion.easeOutBack(cp), veilToo = true,
+                grow = if (turning) SlideMotion.easeInOut(since.toFloat() / MindShowController.TEXT_MS) else 1f)
         }
         val px = 1f / cs * (resources.displayMetrics.density / 2f).coerceAtLeast(1f)
         laser.draw(canvas, px)
@@ -446,7 +476,7 @@ class MindShowView(
     }
 
     /** Sorot: peta di belakang diredupkan, ide yang dibahas digambar ulang di atasnya, lalu kartunya. */
-    private fun drawCard(c: Canvas, id: Int, alpha: Float, scale: Float, veilToo: Boolean) {
+    private fun drawCard(c: Canvas, id: Int, alpha: Float, scale: Float, veilToo: Boolean, grow: Float = 1f) {
         val plan = ctl.plan
         val card = plan.cards[id] ?: return
         val r = plan.cardRect(id) ?: return
@@ -459,6 +489,10 @@ class MindShowView(
             MindMapRenderer.draw(c, plan.nodes, grow = { if (it == id) 1f else 0f })
         }
         cardRect.set(r)
+        if (grow < 1f) ctl.textFrom.let { f ->
+            fun mix(a: Float, b: Float) = a + (b - a) * grow
+            cardRect.set(mix(f.left, r.left), mix(f.top, r.top), mix(f.right, r.right), mix(f.bottom, r.bottom))
+        }
         val m = ctl.media
         card.draw(c, cardRect, alpha, scale, live = m?.frame(id), muted = m?.muted ?: true, audioOn = m != null && m.nodeId == id && m.audioOn)
     }
@@ -575,7 +609,7 @@ class MindShowActivity : ComponentActivity() {
     private var hint by mutableStateOf(true)
     private var counter by mutableStateOf("")
     private var fingerLaser by mutableStateOf(false)
-    private var textMode by mutableStateOf(MindShowController.TEXT_TAP)
+    private var textMode by mutableStateOf(MindShowController.TEXT_SHOWN)
     private val showPrefs by lazy { getSharedPreferences("mind_show", Context.MODE_PRIVATE) }
 
     private val displayWatch = object : DisplayManager.DisplayListener {
@@ -610,7 +644,7 @@ class MindShowActivity : ComponentActivity() {
             val plan = withContext(kotlinx.coroutines.Dispatchers.Default) { MindPlan(map.nodes, dir) }
             if (plan.steps.isEmpty()) { finish(); return@launch }
             val c = MindShowController(plan)
-            textMode = showPrefs.getInt("keterangan", MindShowController.TEXT_TAP).coerceIn(0, 2)
+            textMode = showPrefs.getInt("keterangan", MindShowController.TEXT_SHOWN).coerceIn(0, 2)
             c.textMode = textMode
             ctl = c
             c.onChanged = {

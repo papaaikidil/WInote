@@ -3449,7 +3449,20 @@ class EditorController(private val repo: Repository, val noteId: String) {
         finishEditing(commit = true)
         if (presenting) stopPresentation()
         flush()
-        MindShow.start(context, noteId, page.id, item.id)
+        // Ada kartu penjelasan: tanya dulu cara keterangannya tampil.
+        if (item.nodes.any { it.hasNote }) mindShowAsk = item.id else MindShow.start(context, noteId, page.id, item.id)
+    }
+
+    /** Mind map yang menunggu pilihan cara keterangan tampil sebelum dipresentasikan. */
+    var mindShowAsk by mutableStateOf<Long?>(null)
+        private set
+
+    fun answerMindShow(context: Context, mode: Int?) {
+        val id = mindShowAsk ?: return
+        mindShowAsk = null
+        if (mode == null) return
+        context.getSharedPreferences("mind_show", Context.MODE_PRIVATE).edit().putInt("keterangan", mode).apply()
+        MindShow.start(context, noteId, page.id, id)
     }
 
     // ---------- hapus latar gambar ----------
@@ -7070,6 +7083,7 @@ private fun EditorScreenBody(
             PresentationChip(c, Modifier.align(Alignment.TopCenter).padding(top = top))
         }
         if (c.mapNoteOpen) MapNoteDialog(c)
+        if (c.mindShowAsk != null) MindShowAskDialog(c)
         if (c.marksOpen) MarksDialog(c)
         c.markDraft?.let { MarkDialog(c, it) }
         if (c.animView && !c.presenting && c.selection == null) {
@@ -9874,6 +9888,37 @@ private fun PresentationChip(c: EditorController, modifier: Modifier) {
 }
 
 /** Bilah aksi untuk benda yang sedang dipilih. */
+@Composable
+private fun MindShowAskDialog(c: EditorController) {
+    val ctx = LocalContext.current
+    var mode by remember {
+        mutableStateOf(ctx.getSharedPreferences("mind_show", Context.MODE_PRIVATE).getInt("keterangan", MindShowController.TEXT_SHOWN))
+    }
+    AlertDialog(
+        onDismissRequest = { c.answerMindShow(ctx, null) },
+        title = { Text("Keterangan kartu") },
+        text = {
+            Column {
+                listOf(
+                    Triple(MindShowController.TEXT_SHOWN, "Langsung tampil", "Teks muncul bersama kartunya."),
+                    Triple(MindShowController.TEXT_TAP, "Saat diketuk", "Foto dan judul dulu, teks menyusul."),
+                    Triple(MindShowController.TEXT_HIDDEN, "Sembunyikan", "Hanya foto dan judul."),
+                ).forEach { (value, label, hint) ->
+                    Row(Modifier.fillMaxWidth().clickable { mode = value }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.RadioButton(selected = mode == value, onClick = { mode = value })
+                        Column(Modifier.padding(start = 6.dp)) {
+                            Text(label)
+                            Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { c.answerMindShow(ctx, mode) }) { Text("Mulai") } },
+        dismissButton = { TextButton(onClick = { c.answerMindShow(ctx, null) }) { Text("Batal") } },
+    )
+}
+
 @Composable
 private fun SelectionBar(c: EditorController, onDialog: (EditorDialog) -> Unit, insert: InsertActions, modifier: Modifier) {
     val context = LocalContext.current

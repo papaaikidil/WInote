@@ -2434,3 +2434,7 @@ Tidak ada lagi dua tombol dengan fungsi yang sama di layar yang sama:
 ## Perubahan 0.1.264
 
 - Kartu penjelasan: semua model punya pengaturan yang sama (bingkai, tepi pudar, geser foto, bentuk, warna, gambar latar, lebar).
+
+## Perubahan 0.1.265
+
+- Presentasi mind map: pilih cara keterangan tampil sebelum mulai (bawaan: langsung tampil); kartu dan teks muncul halus, tinggi kartu tetap saat teks berganti, ada titik halaman.

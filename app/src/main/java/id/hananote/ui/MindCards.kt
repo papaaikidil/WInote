@@ -156,6 +156,23 @@ class MindCard(val node: MindNode, imageDir: File, private val bodySize: Float =
 
     var height: Float = 0f
         private set
+    /** Tinggi potongan teks paling tinggi: kartu tidak berubah ukuran saat potongan berganti. */
+    private var tallest = 0f
+
+    /** Seberapa sudah tampil (0..1) foto, judul, dan penjelasan; dipakai animasi presentasi. */
+    var photoIn = 1f
+    var titleIn = 1f
+    var textIn = 1f
+
+    /** Gambar [draw] dengan muncul memudar sambil naik sedikit; dipotong di kotak kartu [r]. */
+    private inline fun reveal(c: Canvas, r: RectF, a: Float, draw: () -> Unit) {
+        if (a >= 1f) { draw(); return }
+        if (a <= 0f) return
+        val save = c.saveLayerAlpha(r.left, r.top, r.right, r.bottom, (a * 255f).roundToInt())
+        c.translate(0f, (1f - a) * 10f)
+        draw()
+        c.restoreToCount(save)
+    }
 
     init {
         val video = look.video
@@ -205,7 +222,10 @@ class MindCard(val node: MindNode, imageDir: File, private val bodySize: Float =
                 n.substring(b.getLineStart(k), b.getLineEnd(akhir - 1)).trim()
             }.filter { it.isNotEmpty() }
         }.orEmpty()
-        relayout()
+        var most = 0f
+        for (k in 1..chunks.size) { part = k; most = max(most, height) }
+        tallest = most
+        part = -1
     }
 
     private fun text(s: String, w: Int): StaticLayout = StaticLayout.Builder.obtain(s, 0, s.length, bodyPaint, w.coerceAtLeast(40))
@@ -228,6 +248,12 @@ class MindCard(val node: MindNode, imageDir: File, private val bodySize: Float =
 
     /** Hitung ulang letak foto, teks, dan tinggi kartu untuk potongan yang sedang tampil. */
     private fun relayout() {
+        measure()
+        if (part > 0) height = max(height, tallest)
+        if (part > 0 && tallest > 0f && chunks.size > 1) height += DOTS
+    }
+
+    private fun measure() {
         val shownText = when {
             part < 0 -> node.note.trim()
             part == 0 -> ""
@@ -312,6 +338,19 @@ class MindCard(val node: MindNode, imageDir: File, private val bodySize: Float =
         c.restore()
     }
 
+    /** Titik halaman di bawah kartu bila penjelasannya lebih dari satu potongan. */
+    private fun drawDots(c: Canvas, r: RectF) {
+        if (part <= 0 || chunks.size < 2) return
+        val gap = 13f
+        var x = r.centerX() - (chunks.size - 1) * gap / 2f
+        paint.style = Paint.Style.FILL
+        for (k in 1..chunks.size) {
+            paint.color = if (k == part) node.color else 0x55808890
+            c.drawCircle(x, r.bottom - 10f, if (k == part) 4f else 3f, paint)
+            x += gap
+        }
+    }
+
     private fun drawAt(c: Canvas, lay: StaticLayout, x: Float, y: Float) {
         c.save()
         c.translate(x, y)
@@ -325,7 +364,7 @@ class MindCard(val node: MindNode, imageDir: File, private val bodySize: Float =
         val clip = Path()
         val x = r.left + pad + 6f
         val plates = bg?.isRecycled == false && look.bgFade < 0.5f
-        fun words(lay: StaticLayout, lx: Float, ly: Float) {
+        fun words(lay: StaticLayout, lx: Float, ly: Float) = reveal(c, r, if (lay.paint === bodyPaint) textIn else titleIn) {
             if (plates) plate(c, lx, ly, lay)
             drawAt(c, lay, lx, ly)
         }
@@ -333,53 +372,59 @@ class MindCard(val node: MindNode, imageDir: File, private val bodySize: Float =
             CardLayout.FULL -> {
                 clip.addRect(m, Path.Direction.CW)
                 clip.op(path, Path.Op.INTERSECT)
-                drawPicture(c, m, bmp, clip)
+                reveal(c, r, photoIn) { drawPicture(c, m, bmp, clip) }
                 // Label kaca berisi judul di bagian bawah foto.
-                val lh = titleMid.height + 18f
-                tmp.set(r.left + 12f, m.bottom - lh - 12f, r.right - 12f, m.bottom - 12f)
-                paint.color = fill
-                paint.alpha = 200
-                c.drawRoundRect(tmp, 16f, 16f, paint)
-                paint.alpha = 255
-                paint.style = Paint.Style.STROKE
-                paint.strokeWidth = 1.5f
-                paint.color = 0xCCFFFFFF.toInt()
-                c.drawRoundRect(tmp, 16f, 16f, paint)
-                paint.style = Paint.Style.FILL
-                drawAt(c, titleMid, r.centerX() - titleMid.width / 2f, tmp.top + 9f)
+                reveal(c, r, titleIn) {
+                    val lh = titleMid.height + 18f
+                    tmp.set(r.left + 12f, m.bottom - lh - 12f, r.right - 12f, m.bottom - 12f)
+                    paint.color = fill
+                    paint.alpha = 200
+                    c.drawRoundRect(tmp, 16f, 16f, paint)
+                    paint.alpha = 255
+                    paint.style = Paint.Style.STROKE
+                    paint.strokeWidth = 1.5f
+                    paint.color = 0xCCFFFFFF.toInt()
+                    c.drawRoundRect(tmp, 16f, 16f, paint)
+                    paint.style = Paint.Style.FILL
+                    drawAt(c, titleMid, r.centerX() - titleMid.width / 2f, tmp.top + 9f)
+                }
                 below?.let { words(it, x, m.bottom + pad) }
             }
             CardLayout.POLAROID -> {
                 clip.addRoundRect(m, 4f, 4f, Path.Direction.CW)
-                drawPicture(c, m, bmp, clip)
+                reveal(c, r, photoIn) { drawPicture(c, m, bmp, clip) }
                 words(titleMid, r.centerX() - titleMid.width / 2f, m.bottom + 12f)
                 below?.let { words(it, r.centerX() - it.width / 2f, m.bottom + 20f + title.height) }
             }
             CardLayout.CIRCLE -> {
                 clip.addOval(m, Path.Direction.CW)
-                drawPicture(c, m, bmp, clip)
-                if (!framed) {
-                    paint.style = Paint.Style.STROKE
-                    paint.strokeWidth = 5f
-                    paint.color = node.color
-                    c.drawOval(m, paint)
-                    paint.style = Paint.Style.FILL
+                reveal(c, r, photoIn) {
+                    drawPicture(c, m, bmp, clip)
+                    if (!framed) {
+                        paint.style = Paint.Style.STROKE
+                        paint.strokeWidth = 5f
+                        paint.color = node.color
+                        c.drawOval(m, paint)
+                        paint.style = Paint.Style.FILL
+                    }
                 }
                 var wide = 0f
                 for (i in 0 until titleMid.lineCount) wide = max(wide, titleMid.getLineWidth(i))
                 val ty = m.bottom + 14f
-                tmp.set(r.centerX() - wide / 2f - 16f, ty - 6f, r.centerX() + wide / 2f + 16f, ty + title.height + 6f)
-                paint.color = node.color
-                paint.alpha = 40
-                c.drawRoundRect(tmp, 18f, 18f, paint)
-                paint.alpha = 255
-                if (plates) plate(c, r.centerX() - titleMid.width / 2f, ty, titleMid)
-                drawAt(c, titleMid, r.centerX() - titleMid.width / 2f, ty)
+                reveal(c, r, titleIn) {
+                    tmp.set(r.centerX() - wide / 2f - 16f, ty - 6f, r.centerX() + wide / 2f + 16f, ty + title.height + 6f)
+                    paint.color = node.color
+                    paint.alpha = 40
+                    c.drawRoundRect(tmp, 18f, 18f, paint)
+                    paint.alpha = 255
+                    if (plates) plate(c, r.centerX() - titleMid.width / 2f, ty, titleMid)
+                    drawAt(c, titleMid, r.centerX() - titleMid.width / 2f, ty)
+                }
                 below?.let { words(it, r.centerX() - it.width / 2f, ty + title.height + 20f) }
             }
             CardLayout.SIDE -> {
                 clip.addRoundRect(m, 12f, 12f, Path.Direction.CW)
-                drawPicture(c, m, bmp, clip)
+                reveal(c, r, photoIn) { drawPicture(c, m, bmp, clip) }
                 val tx = m.right + 12f
                 words(titleBeside, tx, r.top + 14f)
                 beside?.let { words(it, tx, r.top + 14f + titleBeside.height + 6f) }
@@ -527,6 +572,7 @@ class MindCard(val node: MindNode, imageDir: File, private val bodySize: Float =
         }
         if (layout != CardLayout.PLAIN) {
             drawPhotoLayout(c, r, live ?: poster, muted)
+            drawDots(c, r)
             if (hasAudio) audioButton(r, btn)?.let { drawSoundButton(c, it, on = audioOn, waves = audioOn) }
             c.restoreToCount(save)
             return
@@ -534,15 +580,20 @@ class MindCard(val node: MindNode, imageDir: File, private val bodySize: Float =
         val x = r.left + pad + 6f
         // Gambar latar yang jelas: tulisan diberi alas tembus pandang supaya tetap terbaca.
         val plates = b != null && !b.isRecycled && look.bgFade < 0.5f
-        if (plates) plate(c, x, r.top + pad, title)
-        c.save(); c.translate(x, r.top + pad); title.draw(c); c.restore()
-        if (kind != Kind.NONE) drawMedia(c, r, live ?: poster, muted)
+        reveal(c, r, titleIn) {
+            if (plates) plate(c, x, r.top + pad, title)
+            c.save(); c.translate(x, r.top + pad); title.draw(c); c.restore()
+        }
+        if (kind != Kind.NONE) reveal(c, r, photoIn) { drawMedia(c, r, live ?: poster, muted) }
         below?.let {
             val y = if (kind != Kind.NONE) mediaRect(r, mrect).bottom + 10f else r.top + pad + title.height + 10f
-            if (plates) plate(c, x, y, it)
-            c.save(); c.translate(x, y); it.draw(c); c.restore()
+            reveal(c, r, textIn) {
+                if (plates) plate(c, x, y, it)
+                c.save(); c.translate(x, y); it.draw(c); c.restore()
+            }
         }
         if (hasAudio) audioButton(r, btn)?.let { drawSoundButton(c, it, on = audioOn, waves = audioOn) }
+        drawDots(c, r)
         c.restoreToCount(save)
     }
 
@@ -660,6 +711,8 @@ class MindCard(val node: MindNode, imageDir: File, private val bodySize: Float =
     companion object {
         /** Baris teks paling banyak untuk satu potongan saat presentasi. */
         const val CHUNK_LINES = 4
+        /** Ruang titik halaman di bawah kartu. */
+        const val DOTS = 16f
 
         fun luminance(color: Int): Float =
             (0.2126f * Color.red(color) + 0.7152f * Color.green(color) + 0.0722f * Color.blue(color)) / 255f
