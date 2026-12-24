@@ -2450,3 +2450,9 @@ Tidak ada lagi dua tombol dengan fungsi yang sama di layar yang sama:
 ## Perubahan 0.1.268
 
 - Kartu penjelasan: warna teks (preset dan palet bebas) dan perataan (kiri, tengah, kanan, kanan-kiri).
+
+## Perubahan 0.1.269
+
+- Presentasi mind map: latar bergerak — Langit malam, Langit sore, Hutan berkabut, atau foto/video sendiri. Lapisan latar bergeser dengan kecepatan berbeda saat sorotan berpindah.
+- Jendela "Sebelum presentasi" kini selalu muncul (pilihan latar; keterangan kartu bila ada kartu).
+- Di atas latar, tiap ide dan garis cabang diberi alas tipis supaya terbaca.
