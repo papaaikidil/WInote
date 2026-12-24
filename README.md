@@ -2438,3 +2438,7 @@ Tidak ada lagi dua tombol dengan fungsi yang sama di layar yang sama:
 ## Perubahan 0.1.265
 
 - Presentasi mind map: pilih cara keterangan tampil sebelum mulai (bawaan: langsung tampil); kartu dan teks muncul halus, tinggi kartu tetap saat teks berganti, ada titik halaman.
+
+## Perubahan 0.1.266
+
+- Presentasi mind map: selain ide yang disorot, latar menggelap dengan halus; tingkat gelapnya bisa diatur sebelum mulai.

@@ -235,6 +235,9 @@ class MindShowController(val plan: MindPlan) {
             changed()
         }
 
+    /** Seberapa gelap bagian di luar ide yang disorot (0 = tidak digelapkan). */
+    var dim = DIM_DEFAULT
+
     /** Potongan teks yang sedang tampil di kartu langkah ini (0 = belum ada). */
     var part = 0
         private set
@@ -357,6 +360,8 @@ class MindShowController(val plan: MindPlan) {
         /** Lama kartu masuk (foto, judul, teks menyusul) dan lama pergantian potongan teks. */
         const val ENTER_MS = 1150L
         const val TEXT_MS = 360L
+        const val DIM_DEFAULT = 0.65f
+        const val DIM_MS = 600L
         const val TEXT_SHOWN = 0
         const val TEXT_TAP = 1
         const val TEXT_HIDDEN = 2
@@ -451,10 +456,22 @@ class MindShowView(
         canvas.scale(cs, cs)
         canvas.translate(-cx, -cy)
         MindMapRenderer.draw(canvas, plan.nodes, grow = ::grow)
+        // Sorot: selain ide yang dibahas menggelap pelan; antar kartu tetap gelap, di luar kartu terang lagi.
+        val t = SlideMotion.easeInOut(((el - 120L).toFloat() / MindShowController.DIM_MS).coerceIn(0f, 1f))
+        val was = if (prev.card >= 0 && ctl.from != ctl.step) 1f else 0f
+        val level = was + ((if (cur.card >= 0) 1f else 0f) - was) * t
+        if (level > 0f && ctl.dim > 0f) {
+            veil.color = Color.argb((level * ctl.dim * 255f).roundToInt().coerceIn(0, 255), 14, 16, 22)
+            val hw = width / 2f / cs
+            val hh = height / 2f / cs
+            canvas.drawRect(cx - hw, cy - hh, cx + hw, cy + hh, veil)
+            if (prev.card >= 0 && prev.card != cur.card) spotlight(canvas, prev.card, 1f - t)
+            if (cur.card >= 0) spotlight(canvas, cur.card, if (prev.card == cur.card) 1f else t)
+        }
         // Kartu langkah sebelumnya memudar keluar.
         if (prev.card >= 0 && prev.card != cur.card && el < 320L) {
             plan.cards[prev.card]?.let { it.photoIn = 1f; it.titleIn = 1f; it.textIn = 1f }
-            drawCard(canvas, prev.card, 1f - el / 320f, 1f, veilToo = true)
+            drawCard(canvas, prev.card, 1f - el / 320f, 1f)
         }
         if (cur.card >= 0) {
             val cp = ((el - 380L) / 480f).coerceIn(0f, 1f)
@@ -466,7 +483,7 @@ class MindShowView(
                 it.titleIn = stage(650L)
                 it.textIn = if (turning) SlideMotion.easeOut(((since - 90f) / 270f).coerceIn(0f, 1f)) else stage(800L)
             }
-            drawCard(canvas, cur.card, SlideMotion.easeOut(cp), 0.9f + 0.1f * SlideMotion.easeOutBack(cp), veilToo = true,
+            drawCard(canvas, cur.card, SlideMotion.easeOut(cp), 0.9f + 0.1f * SlideMotion.easeOutBack(cp),
                 grow = if (turning) SlideMotion.easeInOut(since.toFloat() / MindShowController.TEXT_MS) else 1f)
         }
         val px = 1f / cs * (resources.displayMetrics.density / 2f).coerceAtLeast(1f)
@@ -475,19 +492,24 @@ class MindShowView(
         if (laser.visible()) postInvalidateOnAnimation()
     }
 
-    /** Sorot: peta di belakang diredupkan, ide yang dibahas digambar ulang di atasnya, lalu kartunya. */
-    private fun drawCard(c: Canvas, id: Int, alpha: Float, scale: Float, veilToo: Boolean, grow: Float = 1f) {
+    /** Ide [id] tetap terang di atas lapisan gelap, dengan alas terang supaya tulisannya terbaca. */
+    private fun spotlight(c: Canvas, id: Int, alpha: Float) {
+        if (alpha <= 0f || id !in ctl.plan.byId) return
+        val hw = width / 2f / cs
+        val hh = height / 2f / cs
+        val save = if (alpha < 1f) c.saveLayerAlpha(cx - hw, cy - hh, cx + hw, cy + hh, (alpha * 255f).roundToInt()) else c.save()
+        cardRect.set(ctl.plan.box(id))
+        cardRect.inset(-9f, -7f)
+        veil.color = bg
+        c.drawRoundRect(cardRect, 14f, 14f, veil)
+        MindMapRenderer.draw(c, ctl.plan.nodes, grow = { if (it == id) 1f else 0f })
+        c.restoreToCount(save)
+    }
+
+    private fun drawCard(c: Canvas, id: Int, alpha: Float, scale: Float, grow: Float = 1f) {
         val plan = ctl.plan
         val card = plan.cards[id] ?: return
         val r = plan.cardRect(id) ?: return
-        if (veilToo) {
-            veil.color = bg
-            veil.alpha = (alpha * 150f).roundToInt().coerceIn(0, 255)
-            val hw = width / 2f / cs
-            val hh = height / 2f / cs
-            c.drawRect(cx - hw, cy - hh, cx + hw, cy + hh, veil)
-            MindMapRenderer.draw(c, plan.nodes, grow = { if (it == id) 1f else 0f })
-        }
         cardRect.set(r)
         if (grow < 1f) ctl.textFrom.let { f ->
             fun mix(a: Float, b: Float) = a + (b - a) * grow
@@ -646,6 +668,7 @@ class MindShowActivity : ComponentActivity() {
             val c = MindShowController(plan)
             textMode = showPrefs.getInt("keterangan", MindShowController.TEXT_SHOWN).coerceIn(0, 2)
             c.textMode = textMode
+            c.dim = showPrefs.getFloat("gelap", MindShowController.DIM_DEFAULT).coerceIn(0f, 0.9f)
             ctl = c
             c.onChanged = {
                 updateCounter()

@@ -3457,11 +3457,11 @@ class EditorController(private val repo: Repository, val noteId: String) {
     var mindShowAsk by mutableStateOf<Long?>(null)
         private set
 
-    fun answerMindShow(context: Context, mode: Int?) {
+    fun answerMindShow(context: Context, mode: Int?, dim: Float = 0f) {
         val id = mindShowAsk ?: return
         mindShowAsk = null
         if (mode == null) return
-        context.getSharedPreferences("mind_show", Context.MODE_PRIVATE).edit().putInt("keterangan", mode).apply()
+        context.getSharedPreferences("mind_show", Context.MODE_PRIVATE).edit().putInt("keterangan", mode).putFloat("gelap", dim).apply()
         MindShow.start(context, noteId, page.id, id)
     }
 
@@ -9894,6 +9894,9 @@ private fun MindShowAskDialog(c: EditorController) {
     var mode by remember {
         mutableStateOf(ctx.getSharedPreferences("mind_show", Context.MODE_PRIVATE).getInt("keterangan", MindShowController.TEXT_SHOWN))
     }
+    var dim by remember {
+        mutableStateOf(ctx.getSharedPreferences("mind_show", Context.MODE_PRIVATE).getFloat("gelap", MindShowController.DIM_DEFAULT))
+    }
     AlertDialog(
         onDismissRequest = { c.answerMindShow(ctx, null) },
         title = { Text("Keterangan kartu") },
@@ -9912,9 +9915,15 @@ private fun MindShowAskDialog(c: EditorController) {
                         }
                     }
                 }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "Gelapnya latar: " + if (dim < 0.02f) "mati" else "${(dim * 100).toInt()}%",
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                Slider(value = dim, onValueChange = { dim = it }, valueRange = 0f..0.9f)
             }
         },
-        confirmButton = { TextButton(onClick = { c.answerMindShow(ctx, mode) }) { Text("Mulai") } },
+        confirmButton = { TextButton(onClick = { c.answerMindShow(ctx, mode, dim) }) { Text("Mulai") } },
         dismissButton = { TextButton(onClick = { c.answerMindShow(ctx, null) }) { Text("Batal") } },
     )
 }

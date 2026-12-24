@@ -126,10 +126,10 @@ tap_node "Tampilkan bilah seleksi" 2
 tap_node "Presentasikan" 1
 sleep 2
 lihat pilihan
-tap_node "Saat diketuk" 1
 tap_node "Mulai" 1
 sleep 5
 X=$((W * 82 / 100)); Y=$((H * 55 / 100))
-for i in $(seq 1 17); do adb shell input tap $X $Y; sleep 3; lihat langkah$i; done
+n=50; cepat "input tap $((W * 82 / 100)) $((H * 55 / 100))" 0.4 sedang-menggelap; sleep 3
+for i in $(seq 1 12); do adb shell input tap $X $Y; sleep 3; lihat langkah$i; done
 adb logcat -d | grep -iE "FATAL|AndroidRuntime: java" | tail -40 > $OUT/logcat.txt
 echo selesai
