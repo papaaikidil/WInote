@@ -106,6 +106,7 @@ taruh $A/uji-suara.m4a uji-suara.m4a
 # ---------- 1. Mind map dengan kartu bermedia ----------
 adb shell am start -W -n $PKG/id.hananote.MainActivity -a id.hananote.action.NEW_NOTE >/dev/null 2>&1
 sleep 8
+tap_node "Buat" 7
 NID=$(idbaru 0)
 echo "catatan: $NID" | tee -a $OUT/hasil.txt
 perintah mindmap 5
