@@ -66,7 +66,7 @@ putar 1; lihat beranda-tegak; putar 0
 tap_node "Catatan Harian" 4; lihat isi-buku
 balik 3
 # Templat latar: beranda > Tampilan beranda > latar rak / foto kepala.
-buka_tampilan() { tap_node "Pilihan lain" 2 || tap_node "Lainnya" 2; tap_node "Tampilan beranda" 3; }
+buka_tampilan() { tap_node "Pengaturan beranda" 2; tap_node "Tampilan beranda" 3; }
 buka_tampilan; lihat tampilan
 tap_node "Ganti latar rak…" 4; lihat pilih-latar
 tap_node "Templat 04" 5; lihat atur-latar
