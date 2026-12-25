@@ -2472,3 +2472,10 @@ Tidak ada lagi dua tombol dengan fungsi yang sama di layar yang sama:
 
 - Mind map: **Atur Urutan** presentasi — daftar bernomor (1, 2, 2.1), geser pegangan atau ketik nomor, Urungkan, Kembalikan urutan awal. Letak dan hubungan cabang tidak berubah. Cabang baru masuk paling akhir. Nomor tampil di peta saat menyunting. Urutan tersimpan dan dipakai presentasi serta rekamannya.
 - Lapisan gradasi kini mengikuti bentuk asli ide, garis, dan isi kartu (bukan kotak pembungkusnya).
+
+## Perubahan 0.1.163
+
+- Presentasi kanvas: halaman jadi panggung, adegan bernomor, kamera terbang dan sekitarnya meredup. Bisa dari tombol "Presentasi kanvas" saat membuat catatan baru, atau "Susun kanvas" di tab Presentasi.
+- Mode baca: tombol "Putar kanvas" di halaman kanvas.
+- Halaman bisa dikecualikan lewat sakelar "Ikut presentasi".
+- Mind map: tombol "Teks ide" untuk warna dan font tulisan; kartu penjelasan punya font judul dan font isi.
