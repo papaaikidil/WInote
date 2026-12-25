@@ -4,12 +4,17 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -58,6 +63,7 @@ import kotlin.math.min
  * Mode Susun presentasi kanvas: halaman yang sama ditampilkan utuh, lalu ditandai dengan kotak bernomor.
  * Kamera mengunjungi kotak menurut nomornya. Animasi tiap benda diatur dengan alat Animasi seperti biasa.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SceneEditor(c: EditorController) {
     val context = LocalContext.current
@@ -80,15 +86,11 @@ internal fun SceneEditor(c: EditorController) {
         scenes = list
         selected = to
     }
-    Dialog(onDismissRequest = { close() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    // Jendela penuh yang mengurus sendiri tepi layar, supaya tombol paling bawah tidak terpotong.
+    Dialog(onDismissRequest = { close() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(Modifier.fillMaxSize(), color = scheme.surface.copy(alpha = 1f)) {
-            Column(Modifier.statusBarsPadding().navigationBarsPadding()) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Susun presentasi · halaman ${c.index + 1}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                    Button(onClick = { close(); c.startSlideShow(context) }) { Text("Tampilkan") }
-                    TextButton(onClick = { close() }) { Text("Selesai") }
-                }
-                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
+            val preview0: @Composable (Modifier) -> Unit = { modifier ->
+                BoxWithConstraints(modifier.padding(12.dp), contentAlignment = Alignment.Center) {
                     val density = LocalDensity.current
                     val maxW = with(density) { maxWidth.toPx() }
                     val maxH = with(density) { maxHeight.toPx() }
@@ -164,6 +166,8 @@ internal fun SceneEditor(c: EditorController) {
                         }
                     }
                 }
+            }
+            val controls: @Composable () -> Unit = {
                 Text(
                     if (scenes.isEmpty()) "Ketuk “+ Kotak” untuk menandai bagian yang mau dikunjungi kamera."
                     else "Geser kotak untuk memindahkan, tarik bulatan di sudut untuk mengubah ukurannya.",
@@ -171,7 +175,7 @@ internal fun SceneEditor(c: EditorController) {
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant,
                 )
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     scenes.indices.forEach { i ->
                         FilterChip(selected = i == selected, onClick = { selected = i }, label = { Text("Adegan ${i + 1}") })
                     }
@@ -185,7 +189,7 @@ internal fun SceneEditor(c: EditorController) {
                         selected = scenes.lastIndex
                     }) { Text("+ Kotak") }
                 }
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                     if (selected in scenes.indices) {
                         TextButton(onClick = { swap(selected - 1) }, enabled = selected > 0) { Text("← Lebih awal") }
                         TextButton(onClick = { swap(selected + 1) }, enabled = selected < scenes.lastIndex) { Text("Lebih akhir →") }
@@ -196,14 +200,30 @@ internal fun SceneEditor(c: EditorController) {
                     }
                     TextButton(onClick = { save(); c.addCanvasPage() }) { Text("+ Halaman kanvas") }
                 }
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Ikut presentasi", style = MaterialTheme.typography.bodyMedium)
-                    Spacer(Modifier.width(6.dp))
-                    Switch(checked = !skip, onCheckedChange = { skip = !it })
-                    Spacer(Modifier.width(20.dp))
-                    Text("Kamera terbang", style = MaterialTheme.typography.bodyMedium)
-                    Spacer(Modifier.width(6.dp))
-                    Switch(checked = !cut, onCheckedChange = { cut = !it })
+                listOf("Ikut presentasi", "Kamera terbang").forEachIndexed { i, label ->
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        Switch(checked = if (i == 0) !skip else !cut, onCheckedChange = { if (i == 0) skip = !it else cut = !it })
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+            Column(Modifier.statusBarsPadding().navigationBarsPadding()) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Susun presentasi · halaman ${c.index + 1}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    Button(onClick = { close(); c.startSlideShow(context) }) { Text("Tampilkan") }
+                    TextButton(onClick = { close() }) { Text("Selesai") }
+                }
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                    // Layar mendatar: pengaturan di samping. Layar tegak: di bawah halaman. Keduanya bisa digulir.
+                    val tall = maxHeight
+                    if (maxWidth > maxHeight) Row(Modifier.fillMaxSize()) {
+                        preview0(Modifier.weight(1f).fillMaxHeight())
+                        Column(Modifier.width(300.dp).fillMaxHeight().verticalScroll(rememberScrollState())) { controls() }
+                    } else Column(Modifier.fillMaxSize()) {
+                        preview0(Modifier.weight(1f).fillMaxWidth())
+                        Column(Modifier.fillMaxWidth().heightIn(max = tall * 0.45f).verticalScroll(rememberScrollState())) { controls() }
+                    }
                 }
             }
         }

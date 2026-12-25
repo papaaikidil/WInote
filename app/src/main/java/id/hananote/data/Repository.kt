@@ -224,9 +224,62 @@ class Repository private constructor(context: Context) {
     }
 
     init {
+        // Pemasangan baru (belum ada data apa pun): rak diisi buku contoh dan tampilan bawaannya.
+        val fresh = !booksFile.exists() && !notesFile.exists() && !prefs.contains(DESIGN_STAMP)
         load()
+        if (fresh && _books.value.isEmpty()) runCatching { seedSamples() }
         if (_books.value.isEmpty()) createBook("Buku Pertama", BookColors[0])
         purgeOldTrash()
+    }
+
+    // ---------- isi contoh untuk pemasangan baru ----------
+
+    private fun seedSamples() {
+        fun copy(path: String, out: File) = appContext.assets.open(path).use { i -> out.outputStream().use { i.copyTo(it) } }
+        copy("contoh/latar.jpg", File(coversDir, "cov_contoh_latar.jpg"))
+        copy("fonts/caveat.ttf", File(fontsDir, "Caveat.ttf"))
+        copy("fonts/patrickhand.ttf", File(fontsDir, "Patrick_Hand.ttf"))
+        _fonts.value = scanFonts()
+        SAMPLE_BOOKS.forEachIndexed { i, (file, title) ->
+            copy("contoh/$file.jpg", File(coversDir, "cov_contoh_$file.jpg"))
+            createBook(title, BookColors[i % BookColors.size], "cov_contoh_$file.jpg")
+        }
+        val look = mapOf(
+            "latar_rak" to Backdrop(Backdrop.Kind.IMAGE, image = "cov_contoh_latar.jpg", dim = 10).encode(),
+            "sapaan" to "Manfaatkanlah Waktu Mu",
+            "sapaan_bawah" to "\"Ide tanpa eksekusi bagai gelembung busa yang mudah hilang\"",
+            "huruf_sapaan" to "file:Caveat.ttf",
+            "huruf_sapaan_bawah" to "file:Patrick_Hand.ttf",
+            "huruf_judul_bagian" to "file:Caveat.ttf",
+            "huruf_nama_buku" to "file:Patrick_Hand.ttf",
+        )
+        val white = listOf("warna_judul_bagian", "warna_nama_buku", "warna_info_buku")
+        val e = prefs.edit()
+        look.forEach { (k, v) -> e.putString(k, v) }
+        white.forEach { e.putInt(it, -1) }
+        e.putInt("ukuran_sapaan", 120)
+        e.putBoolean("label_kaca_buku", false)
+        e.putStringSet(SAMPLE_BOOK_IDS, _books.value.mapTo(HashSet()) { it.id })
+        e.putStringSet(SAMPLE_KEYS, (look.keys + white + "ukuran_sapaan" + "label_kaca_buku").toHashSet())
+        e.apply()
+    }
+
+    /** Perangkat baru yang masuk ke akun lama: tampilan contoh yang belum diubah dibuang, ikut tampilan di akun. */
+    private fun forgetSampleLook() {
+        val stamps = keyStamps()
+        val keys = prefs.getStringSet(SAMPLE_KEYS, emptySet()).orEmpty().filter { stamps.optLong(it, 0L) == 0L }
+        if (keys.isEmpty()) return
+        val after = designValues()
+        val e = prefs.edit()
+        keys.forEach { after.remove(it); e.remove(it) }
+        appliedDesign = after.toString()
+        e.remove(SAMPLE_KEYS).commit()
+        textColors.value = loadTextColors()
+        textFonts.value = loadTextFonts()
+        textSizes.value = loadTextSizes()
+        shelfBackdrop.value = ""
+        bookLabels.value = prefs.getBoolean("label_kaca_buku", prefs.getBoolean("label_kaca", true))
+        designVersion.value = designVersion.value + 1
     }
 
     // ---------- sampah ----------
@@ -737,7 +790,8 @@ class Repository private constructor(context: Context) {
             // Versi sebelumnya hanya punya satu waktu untuk semua: pakai untuk setiap pengaturan yang sudah diisi.
             val base = prefs.getLong(DESIGN_STAMP, 1L)
             val ks = JSONObject()
-            for (k in designKeys) if (prefs.contains(k)) ks.put(k, base)
+            val samples = prefs.getStringSet(SAMPLE_KEYS, emptySet()).orEmpty()
+            for (k in designKeys) if (prefs.contains(k) && k !in samples) ks.put(k, base)
             prefs.edit().putString(DESIGN_KEY_STAMPS, ks.toString()).apply()
         }
         prefs.registerOnSharedPreferenceChangeListener(designListener)
@@ -2473,8 +2527,11 @@ class Repository private constructor(context: Context) {
      */
     fun dropPristineBooks(keep: Set<String>): List<String> = synchronized(lock) {
         val used = (_notes.value.map { it.bookId } + _trashNotes.value.map { it.note.bookId }).toSet()
+        val samples = prefs.getStringSet(SAMPLE_BOOK_IDS, emptySet()).orEmpty()
+        forgetSampleLook()
         val gone = _books.value.filter { b ->
-            b.title == "Buku Pertama" && b.id !in keep && b.id !in used && b.cover.isBlank() &&
+            (b.title == "Buku Pertama" && b.cover.isBlank() || b.id in samples && b.updated == b.created) &&
+                b.id !in keep && b.id !in used &&
                 _books.value.none { it.parent == b.id }
         }.map { it.id }.toSet()
         if (gone.isEmpty()) return@synchronized emptyList()
@@ -2593,6 +2650,14 @@ class Repository private constructor(context: Context) {
     companion object {
         /** Waktu pengaturan tampilan terakhir diubah (untuk sinkron: yang terbaru menang). */
         const val DESIGN_STAMP = "tampilan_diubah"
+        private const val SAMPLE_BOOK_IDS = "contoh_buku"
+        private const val SAMPLE_KEYS = "contoh_kunci"
+        /** Buku contoh di pemasangan baru: berkas sampul di assets/contoh dan judulnya. */
+        private val SAMPLE_BOOKS = listOf(
+            "harian" to "Catatan Harian", "belajar" to "Belajar", "seminar" to "Acara Seminar",
+            "ide" to "Kumpulan Ide", "rencana" to "Rencana Masa Depan", "bisnis" to "Bisnis",
+            "bacaan" to "Buku Bacaan", "pelajaran" to "Pelajaran Sekolah", "seni" to "Ruang Seni",
+        )
         /** Waktu ubah tiap pengaturan tampilan (JSON kunci → ms): sinkron digabung per pengaturan. */
         const val DESIGN_KEY_STAMPS = "tampilan_waktu"
         /** Batas panjang foto kepala (persen dari ukuran biasanya). */
