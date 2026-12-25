@@ -7156,7 +7156,8 @@ private fun EditorScreenBody(
                 onClick = { c.startSlideShow(ctx) },
                 icon = { Icon(Icons.Filled.PlayCircle, contentDescription = null) },
                 text = { Text("Putar kanvas") },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
+                // Di atas penunjuk halaman, supaya tidak saling menutupi.
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 88.dp),
             )
         }
         // Catatan yang baru dibuat sebagai presentasi langsung membuka mode Susun.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Font dan warna teks ide mind map serta font kartu.
+# Font dan warna teks mind map; letak tombol Putar kanvas di mode baca.
 set -x
 PKG=id.hananote.app
 OUT=uji-hasil
@@ -102,13 +102,15 @@ taruh $A/uji-gerak.gif uji-gerak.gif
 taruh $A/uji-video.mp4 uji-video.mp4
 taruh $A/uji-suara.m4a uji-suara.m4a
 
+# Presentasi kanvas dari tombol di rak.
+# ---------- font dan warna teks mind map ----------
+adb shell am force-stop $PKG; sleep 2
 adb shell am start -W -n $PKG/id.hananote.MainActivity -a id.hananote.action.NEW_NOTE >/dev/null 2>&1
 sleep 8
 tap_node "Buat" 7
 perintah mindmap 5
 perintah pilih-mindmap 3
-p=$(find_node "Sunting"); [ -z "$p" ] && tap_node "Tampilkan bilah seleksi" 2
-tap_node "Sunting" 3
+tap_node "Ubah mind map" 3
 lihat peta-awal
 gulir() { adb shell input swipe $((W/2)) $((H*65/100)) $((W/2)) $((H*35/100)) 600; sleep 2; }
 tap_node "Teks ide" 3; lihat dialog-teks
@@ -130,5 +132,13 @@ lihat mulai-ulang
 perintah pilih-mindmap 3
 tap_node "Presentasikan" 3; lihat jendela; tap_node "Mulai" 6
 for i in 1 2 3 4 5 6; do adb shell input tap $((W * 80 / 100)) $((H / 2)); sleep 3; shot presentasi-$i; done
+adb shell am force-stop $PKG; sleep 2
+adb shell am start -W -n $PKG/id.hananote.MainActivity -a id.hananote.action.NEW_NOTE >/dev/null 2>&1
+sleep 8
+tap_node "Buat" 7
+perintah gambar 5
+tap_node "Presentasi" 2; tap_node "Susun kanvas" 4; tap_node "+ Kotak" 2; tap_node "Selesai" 3
+perintah mode-baca 4; lihat mode-baca
+tap_node "Putar kanvas" 6; shot putar-dari-baca
 adb logcat -d | grep -iE "FATAL|AndroidRuntime: java" | tail -40 > $OUT/logcat.txt
 echo selesai
