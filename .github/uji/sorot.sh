@@ -66,8 +66,28 @@ cepat() { n=$((n+1)); local nm="$OUT/$(printf %02d $n)-$3.png"; adb shell "$1; s
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell am start -W -n $A >/dev/null 2>&1; sleep 10
 adb shell am start -W -n $A -a id.hananote.action.NEW_NOTE >/dev/null 2>&1; sleep 10
-tap_node "Buat" 6
-perintah mindmap 5
+tap_node "Presentasi kanvas" 8
+lihat susun
+adb shell input keyevent 4; sleep 4
+python3 -m pip install --quiet --break-system-packages pillow >/dev/null 2>&1 || python3 -m pip install --quiet pillow >/dev/null 2>&1
+python3 - <<'IMG'
+from PIL import Image, ImageDraw, ImageFont
+w, h = 1600, 1130
+im = Image.new('RGB', (w, h), (244, 241, 232)); d = ImageDraw.Draw(im)
+try: f = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 64)
+except Exception: f = ImageFont.load_default()
+for name, color, x, y in [('1. Bahan', (46, 125, 90), .04, .07), ('2. Proses', (200, 96, 40), .63, .07), ('3. Hasil', (60, 90, 180), .34, .65)]:
+    l, t = int(w * x) + 18, int(h * y) + 18
+    r, b = int(w * (x + .33)) - 18, int(h * (y + .28)) - 18
+    d.rounded_rectangle([l, t, r, b], 30, fill=color)
+    d.text((l + 50, (t + b) // 2 - 36), name, fill=(255, 255, 255), font=f)
+for k in range(9):
+    d.line([(600 + k * 40, 120 + k * 50), (680 + k * 40, 130 + k * 50)], fill=(90, 90, 100), width=8)
+im.save('/tmp/papan.png')
+IMG
+adb push /tmp/papan.png /data/local/tmp/papan.png >/dev/null
+adb shell "run-as $PKG cp /data/local/tmp/papan.png files/papan.png" </dev/null
+perintah foto-uji:papan.png 8
 perintah kunjung-uji 4
 perintah putar-slide 8
 lihat semua-frame

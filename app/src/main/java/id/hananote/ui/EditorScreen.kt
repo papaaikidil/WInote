@@ -3128,12 +3128,11 @@ class EditorController(private val repo: Repository, val noteId: String) {
                 val sc = minOf(1.4f, maxW / probe.mapW, page.height * 0.6f / probe.mapH)
                 place({ x, y -> MindMapRenderer.toItem(nodes, x, y, sc, true) }, probe.mapW * sc, probe.mapH * sc)
             }
-            // Tiga titik kunjung berjauhan di halaman ini, untuk menguji presentasi kanvas.
+            // Tiga titik kunjung mengelilingi tiga kotak gambar uji, untuk menguji presentasi kanvas.
             cmd == "kunjung-uji" -> {
-                val w = page.width
-                val h = page.height
-                fun frame(x: Float, y: Float) = Scene(w * x, h * y, w * (x + 0.36f), h * (y + 0.2f))
-                setPagePresentation(listOf(frame(0.03f, 0.05f), frame(0.6f, 0.05f), frame(0.3f, 0.6f)), skip = false, cut = false)
+                val img = v.contentSnapshot().items.lastOrNull { it is ImageItem } ?: return
+                fun frame(x: Float, y: Float) = Scene(img.x + img.w * x, img.y + img.h * y, img.x + img.w * (x + 0.33f), img.y + img.h * (y + 0.28f))
+                setPagePresentation(listOf(frame(0.04f, 0.07f), frame(0.63f, 0.07f), frame(0.34f, 0.65f)), skip = false, cut = false)
             }
             cmd == "putar-slide" -> startSlideShow(v.context)
             cmd == "pilih-mindmap" -> {
