@@ -110,7 +110,7 @@ sleep 8
 tap_node "Buat" 7
 perintah mindmap 5
 perintah pilih-mindmap 3
-tap_node "Ubah mind map" 3
+perintah penjelasan:1 5; tap_node "Batal" 3
 lihat peta-awal
 gulir() { adb shell input swipe $((W/2)) $((H*65/100)) $((W/2)) $((H*35/100)) 600; sleep 2; }
 tap_node "Teks ide" 3; lihat dialog-teks
@@ -130,6 +130,7 @@ adb shell am start -W -n $PKG/id.hananote.MainActivity >/dev/null 2>&1; sleep 8
 tap_node "Catatan $(adb shell date +%-d | tr -d '\r') Des" 7
 lihat mulai-ulang
 perintah pilih-mindmap 3
+[ -z "$(find_node "Presentasikan")" ] && tap_node "Tampilkan bilah seleksi" 2
 tap_node "Presentasikan" 3; lihat jendela; tap_node "Mulai" 6
 for i in 1 2 3 4 5 6; do adb shell input tap $((W * 80 / 100)) $((H / 2)); sleep 3; shot presentasi-$i; done
 adb shell am force-stop $PKG; sleep 2
@@ -137,8 +138,10 @@ adb shell am start -W -n $PKG/id.hananote.MainActivity -a id.hananote.action.NEW
 sleep 8
 tap_node "Buat" 7
 perintah gambar 5
+perintah pilih-gambar 3; perintah animasi 3
 tap_node "Presentasi" 2; tap_node "Susun kanvas" 4; tap_node "+ Kotak" 2; tap_node "Selesai" 3
 perintah mode-baca 4; lihat mode-baca
-tap_node "Putar kanvas" 6; shot putar-dari-baca
+adb shell input tap $((W * 2364 / 2560)) $((H * 1447 / 1800)); sleep 6; shot putar-dari-baca
+for i in 1 2 3; do cepat "input tap $((W * 80 / 100)) $((H / 2))" 0.4 gerak-$i; sleep 3; shot langkah-$i; done
 adb logcat -d | grep -iE "FATAL|AndroidRuntime: java" | tail -40 > $OUT/logcat.txt
 echo selesai

@@ -3345,6 +3345,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
             cmd == "teks-bentuk" -> textInShape()
             cmd == "putar-slide" -> startSlideShow(v.context)
             cmd == "mode-baca" -> toggleReadMode()
+            cmd == "animasi" -> setSelectionAnim(id.hananote.data.SlideAnim(1, id.hananote.data.AnimEffect.FADE))
             cmd == "jadi-teks" -> startConvert()
             // Uji papan klip sistem: teks/gambar "dari aplikasi lain", isi papan klip, salin semua, tempel, kotak teks.
             cmd.startsWith("klip-teks:") -> {
