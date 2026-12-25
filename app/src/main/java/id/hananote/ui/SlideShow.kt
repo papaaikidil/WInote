@@ -430,6 +430,9 @@ class SlideView(
     private val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66000000 }
     private val pose = SlideMotion.Pose()
     private val spot = Spotlight()
+
+    /** Ruang di sekeliling frame, supaya gradasi gelap dan buramnya kelihatan. */
+    private val FRAME_MARGIN = 1.22f
     private val cam = Camera()
     private val mx = Matrix()
     private val rect = RectF()
@@ -501,7 +504,7 @@ class SlideView(
         val pg = ctl.pages[p]
         val sc = ctl.sceneAt(p, k)
         return if (sc == null) floatArrayOf(pg.width / 2f, pg.height / 2f, min(width / pg.width, height / pg.height))
-        else floatArrayOf((sc.l + sc.r) / 2f, (sc.t + sc.b) / 2f, min(width / ((sc.r - sc.l) * 1.06f), height / ((sc.b - sc.t) * 1.06f)))
+        else floatArrayOf((sc.l + sc.r) / 2f, (sc.t + sc.b) / 2f, min(width / ((sc.r - sc.l) * FRAME_MARGIN), height / ((sc.b - sc.t) * FRAME_MARGIN)))
     }
 
     private fun lens(p: Int, cam: FloatArray, out: RectF): RectF {
@@ -618,8 +621,7 @@ class SlideView(
     private fun wide(p: Int, k: Int): Bitmap? {
         val key = "$p:W$k"
         frames[key]?.let { if (!it.isRecycled) return it }
-        val pg = ctl.pages[p]
-        val w = min(3072f, min(width * 2f, 3072f * pg.width / pg.height)).roundToInt()
+        val w = wideWidth(p)
         val b = renderFrame(p, k, w) ?: return null
         frames[key] = b
         return b
@@ -694,7 +696,28 @@ class SlideView(
             queueFrame(p + 1, 0)
         }
         queueFrame(p, k)
+        if (k < ctl.steps(p) && ctl.isCameraStep(p, k + 1)) queueWide(p, k)
     }
+
+    private fun queueWide(p: Int, k: Int) {
+        val key = "$p:W$k"
+        if (p !in ctl.pages.indices || ctl.content(p) == null || frames.containsKey(key) || key in pending) return
+        pending.add(key)
+        val w = wideWidth(p)
+        val vw = width
+        val vh = height
+        worker.execute {
+            val b = renderFrame(p, k, w)
+            main.post {
+                pending.remove(key)
+                if (b == null) return@post
+                if (gone || vw != width || vh != height || frames.containsKey(key)) { b.recycle(); return@post }
+                frames[key] = b
+            }
+        }
+    }
+
+    private fun wideWidth(p: Int): Int = min(3072f, min(width * 2f, 3072f * ctl.pages[p].width / ctl.pages[p].height)).roundToInt()
 
     private fun queueFrame(p: Int, k: Int) {
         val key = frameKey(p, k)

@@ -3133,7 +3133,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
                 val w = page.width
                 val h = page.height
                 fun frame(x: Float, y: Float) = Scene(w * x, h * y, w * (x + 0.36f), h * (y + 0.2f))
-                setPagePresentation(listOf(frame(0.05f, 0.06f), frame(0.58f, 0.38f), frame(0.1f, 0.68f)), skip = false, cut = false)
+                setPagePresentation(listOf(frame(0.03f, 0.05f), frame(0.6f, 0.05f), frame(0.3f, 0.6f)), skip = false, cut = false)
             }
             cmd == "putar-slide" -> startSlideShow(v.context)
             cmd == "pilih-mindmap" -> {

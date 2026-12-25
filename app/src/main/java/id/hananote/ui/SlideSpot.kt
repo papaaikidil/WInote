@@ -80,8 +80,8 @@ class Spotlight {
         key: String, source: Bitmap, at: RectF, settledWidth: Float, density: Float,
     ) {
         if (strength <= 0f || width <= 0 || height <= 0) return
-        val mw = max(2, width / 6)
-        val mh = max(2, height / 6)
+        val mw = max(2, width / 8)
+        val mh = max(2, height / 8)
         if (dimMask?.width != mw || dimMask?.height != mh) {
             dimMask = Bitmap.createBitmap(mw, mh, Bitmap.Config.ARGB_8888)
             blurMask = Bitmap.createBitmap(mw, mh, Bitmap.Config.ARGB_8888)
@@ -132,7 +132,7 @@ class Spotlight {
     /** Salinan kecil [source] yang sudah diburamkan; dibuat sekali per [key] dan tingkat buram. */
     private fun blurred(key: String, source: Bitmap, screenRadius: Float, settledWidth: Float): Bitmap? {
         if (source.isRecycled || settledWidth <= 0f) return null
-        val w = max(2, min(800, source.width / 2))
+        val w = max(2, min(480, source.width / 2))
         val h = max(2, (w.toFloat() * source.height / source.width).roundToInt())
         val radius = (screenRadius * w / settledWidth).roundToInt().coerceIn(1, 24)
         val name = "$key:$radius"

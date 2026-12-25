@@ -74,8 +74,10 @@ lihat semua-frame
 R="$((W*80/100)) $((H/2))"
 L="$((W*8/100)) $((H/2))"
 cepat "input tap $R" 3 frame-1
-cepat "input tap $R" 0.55 pindah-tengah
-sleep 3; lihat frame-2
+adb shell "screenrecord --time-limit 9 --size 1280x900 /sdcard/r.mp4" </dev/null &
+sleep 2; adb shell input tap $R; sleep 3; adb shell input tap $L; wait
+adb pull /sdcard/r.mp4 $OUT/gerak.mp4 >/dev/null 2>&1
+adb shell input tap $R; sleep 4; lihat frame-2
 cepat "input tap $L" 0.6 mundur-tengah
 sleep 3
 adb shell input tap $((W/2)) 60; sleep 2
