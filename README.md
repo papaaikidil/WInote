@@ -2467,3 +2467,8 @@ Tidak ada lagi dua tombol dengan fungsi yang sama di layar yang sama:
 - Presentasi mind map: lapisan gradasi kini baur lebar, menyatu mengikuti bentuk ide, garis cabang, dan kartu penjelasan.
 - Lapisan gradasi bisa diaktifkan atau dinonaktifkan.
 - Warna putih lapisan diganti putih murni.
+
+## Perubahan 0.1.272
+
+- Mind map: **Atur Urutan** presentasi — daftar bernomor (1, 2, 2.1), geser pegangan atau ketik nomor, Urungkan, Kembalikan urutan awal. Letak dan hubungan cabang tidak berubah. Cabang baru masuk paling akhir. Nomor tampil di peta saat menyunting. Urutan tersimpan dan dipakai presentasi serta rekamannya.
+- Lapisan gradasi kini mengikuti bentuk asli ide, garis, dan isi kartu (bukan kotak pembungkusnya).
