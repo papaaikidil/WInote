@@ -3344,6 +3344,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
             cmd.startsWith("garis-bentuk:") -> cmd.substringAfter(':').toLongOrNull(16)?.let { restyleShapes(line = it.toInt(), width = 3f) }
             cmd == "teks-bentuk" -> textInShape()
             cmd == "putar-slide" -> startSlideShow(v.context)
+            cmd == "mode-baca" -> toggleReadMode()
             cmd == "jadi-teks" -> startConvert()
             // Uji papan klip sistem: teks/gambar "dari aplikasi lain", isi papan klip, salin semua, tempel, kotak teks.
             cmd.startsWith("klip-teks:") -> {

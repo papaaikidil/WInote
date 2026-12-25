@@ -106,6 +106,9 @@ adb shell am start -W -n $PKG/id.hananote.MainActivity -a id.hananote.action.NEW
 sleep 8
 tap_node "Buat" 7
 perintah mindmap 5
+perintah pilih-mindmap 3
+p=$(find_node "Sunting"); [ -z "$p" ] && tap_node "Tampilkan bilah seleksi" 2
+tap_node "Sunting" 3
 lihat peta-awal
 gulir() { adb shell input swipe $((W/2)) $((H*65/100)) $((W/2)) $((H*35/100)) 600; sleep 2; }
 tap_node "Teks ide" 3; lihat dialog-teks
