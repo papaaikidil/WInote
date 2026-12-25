@@ -7704,13 +7704,6 @@ private fun TabletEditor(
                 IconButton(onClick = { c.toggleFocus() }) {
                     Icon(Icons.Filled.Fullscreen, contentDescription = if (c.readMode) "Layar penuh untuk membaca" else "Layar penuh untuk menulis")
                 }
-                IconButton(onClick = { showPages = !showPages }) {
-                    Icon(
-                        Icons.Filled.AutoStories,
-                        contentDescription = if (showPages) "Sembunyikan daftar halaman" else "Tampilkan daftar halaman",
-                        tint = if (showPages) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
                 if (c.readMode) {
                     IconButton(onClick = { onDialog(EditorDialog.Export) }) { Icon(Icons.Filled.Share, contentDescription = "Bagikan atau ekspor") }
                 } else {
@@ -7835,6 +7828,7 @@ private fun TabletEditor(
                     canvas(Modifier.fillMaxSize())
                     if (focus && !editing && !c.readMode) FocusToolbar(c, onDialog, Modifier.align(Alignment.TopCenter).padding(top = focusTopInset(c) + 10.dp))
                     SelectionBar(c, onDialog, insert, Modifier.align(Alignment.TopCenter).padding(top = if (focus) focusTopInset(c) + 80.dp else 12.dp))
+                    if (!focus) PagesHandle(showPages, Modifier.align(Alignment.CenterStart)) { showPages = !showPages }
                     if (!editing && c.mapState == null) {
                         PagePill(c, Modifier.align(Alignment.BottomEnd).padding(16.dp), onPages = null)
                     }
@@ -8426,6 +8420,26 @@ private fun LevelBar(level: Float) {
 @Composable
 private fun BarDivider(modifier: Modifier = Modifier) {
     Box(modifier.padding(horizontal = 6.dp).width(1.dp).height(30.dp).background(MaterialTheme.colorScheme.outlineVariant))
+}
+
+/**
+ * Gagang di tepi panel daftar halaman: menempel di tepi kanan panel untuk menutupnya, dan tersisa di tepi
+ * kiri layar untuk membukanya lagi.
+ */
+@Composable
+private fun PagesHandle(open: Boolean, modifier: Modifier, onToggle: () -> Unit) {
+    val label = if (open) "Sembunyikan daftar halaman" else "Tampilkan daftar halaman"
+    GlassSurface(modifier, shape = RoundedCornerShape(topEnd = 18.dp, bottomEnd = 18.dp), tonalElevation = 4.dp, shadowElevation = glassShadow(6.dp), border = glassBorder()) {
+        Box(
+            Modifier
+                .size(width = 28.dp, height = 76.dp)
+                .clickable(onClickLabel = label, role = Role.Button, onClick = onToggle)
+                .semantics { contentDescription = label },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(if (open) Icons.AutoMirrored.Filled.KeyboardArrowLeft else Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+        }
+    }
 }
 
 @Composable

@@ -2510,3 +2510,7 @@ Tidak ada lagi dua tombol dengan fungsi yang sama di layar yang sama:
 - HP: menu tekan lama jadi kotak ringkas, tombol Hapus tidak hilang lagi.
 - Ganti halaman tidak lagi mengembalikan posisi dan perbesaran.
 - Mode baca: animasi balik lama dibuang (hanya gulungan kertas), bayangan tidak keluar dari kertas.
+
+## Perubahan 0.1.279
+
+- Tablet: panel daftar halaman dibuka/ditutup lewat gagang di tepinya. Tombol bergambar buku di bilah atas dihapus (mirip ikon Mode baca).
