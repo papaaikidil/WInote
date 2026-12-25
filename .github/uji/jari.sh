@@ -64,6 +64,7 @@ A="$PKG/id.hananote.MainActivity"
 coret() { adb shell input swipe $((W*3/10)) $((H*$1/100)) $((W*7/10)) $((H*$1/100)) 400; sleep 2; }
 uji() { # $1 = nama
   adb shell am start -W -n $A -a id.hananote.action.NEW_NOTE >/dev/null 2>&1; sleep 10
+  tap_node "Buat" 6
   lihat $1-awal
   coret 55; lihat $1-jari-nyala-coret
   tap_node "Jari menulis: nyala" 1; shot $1-pesan-mati; sleep 3
