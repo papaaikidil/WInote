@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.text.KeyboardActions
@@ -260,6 +261,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import id.hananote.data.FontEntry
+import id.hananote.data.Scene
 import id.hananote.data.FontRegistry
 import id.hananote.data.ImageItem
 import id.hananote.data.FrameItem
@@ -6317,6 +6319,50 @@ class EditorController(private val repo: Repository, val noteId: String) {
         notice = if (all) "Transisi ${t.label} dipakai di semua halaman." else "Transisi halaman ${index + 1}: ${t.label}."
     }
 
+    // ---------- presentasi kanvas ----------
+
+    /** Mode Susun presentasi kanvas sedang terbuka. */
+    var scenesOpen by mutableStateOf(false)
+
+    fun takeOpenScenes() {
+        val key = "susun_$noteId"
+        if (view == null || !repo.prefs.getBoolean(key, false)) return
+        repo.prefs.edit().remove(key).apply()
+        openScenes()
+    }
+
+    fun openScenes() {
+        if (readMode) return
+        finishEditing(commit = true)
+        scenesOpen = true
+    }
+
+    /** Gambar halaman ini apa adanya, untuk mode Susun. */
+    fun pagePreview(width: Int): android.graphics.Bitmap? {
+        val v = view ?: return null
+        return runCatching { InkRenderer.renderThumbnail(page, v.contentSnapshot(), width, repo.noteDir(noteId)) }.getOrNull()
+    }
+
+    fun setPagePresentation(scenes: List<Scene>, skip: Boolean, cut: Boolean) {
+        val p = pages.getOrNull(index) ?: return
+        if (p.scenes == scenes && p.skip == skip && p.cut == cut) return
+        pages[index] = p.copy(scenes = scenes, skip = skip, cut = cut)
+        repo.savePages(noteId, pages.toList())
+        view?.updatePageMeta(page)
+    }
+
+    /** Halaman kanvas: kertas polos mendatar yang lebih luas, sesudah halaman ini. */
+    fun addCanvasPage() {
+        if (readMode) return
+        val p = PageMeta(UUID.randomUUID().toString(), 1684f, 1191f, PaperTemplate.BLANK, 0xFFFFFFFF.toInt())
+        val at = (index + 1).coerceIn(0, pages.size)
+        CrashLog.note("tambah halaman kanvas di ${at + 1}")
+        pages.add(at, p)
+        pageContent[p.id] = PageContent()
+        repo.savePages(noteId, pages.toList())
+        showPage(at)
+    }
+
     /** Putar catatan sebagai slide mulai dari halaman ini. */
     fun startSlideShow(context: Context) {
         finishEditing(commit = true)
@@ -6455,7 +6501,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
         if (readMode) return
         // Halaman baru setelah halaman PDF adalah kertas kosong, bukan salinan halaman PDF itu.
         val bg = if (page.background.startsWith("pdf:")) "" else page.background
-        val p = page.copy(id = UUID.randomUUID().toString(), background = bg)
+        val p = page.copy(id = UUID.randomUUID().toString(), background = bg, scenes = emptyList(), skip = false)
         val at = (after + 1).coerceIn(0, pages.size)
         CrashLog.note("tambah halaman di ${at + 1}")
         pages.add(at, p)
@@ -7103,6 +7149,17 @@ private fun EditorScreenBody(
         c.canvasMenu?.let { CanvasMenuPopup(c, it) }
         if (c.viewTilted) StraightenChip(c, Modifier.align(Alignment.TopStart).padding(12.dp))
         if (c.readMode) ReadModeChip(c, Modifier.align(Alignment.TopCenter).padding(top = if (c.focusMode) 14.dp else 10.dp))
+        if (c.readMode && c.page.scenes.isNotEmpty() && !c.presenting) {
+            val ctx = LocalContext.current
+            androidx.compose.material3.ExtendedFloatingActionButton(
+                onClick = { c.startSlideShow(ctx) },
+                icon = { Icon(Icons.Filled.PlayCircle, contentDescription = null) },
+                text = { Text("Putar kanvas") },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
+            )
+        }
+        // Catatan yang baru dibuat sebagai presentasi langsung membuka mode Susun.
+        LaunchedEffect(c.pages.size) { c.takeOpenScenes() }
         if (c.readMode && !c.searchOpen && !c.presenting) ResumeReadingChip(c, Modifier.align(Alignment.TopCenter).padding(top = if (c.focusMode) 72.dp else 66.dp))
         if (c.searchOpen) NoteSearchBar(c, Modifier.align(Alignment.TopCenter).padding(top = if (c.readMode) 64.dp else 10.dp))
         c.meeting?.let { MeetingBar(c, it, Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp)) }
@@ -7116,6 +7173,7 @@ private fun EditorScreenBody(
             PresentationChip(c, Modifier.align(Alignment.TopCenter).padding(top = top))
         }
         if (c.mapNoteOpen) MapNoteDialog(c)
+        if (c.scenesOpen) SceneEditor(c)
         c.mapTextEdit?.let { MindTextDialog(c, it) }
         if (c.mindShowAsk != null) MindShowAskDialog(c)
         c.mindOrder?.let { list -> MindOrderDialog(list, onCancel = { c.closeMindOrder(null) }, onDone = { c.closeMindOrder(it) }) }
@@ -7889,6 +7947,7 @@ private fun FeatureGroupButtons(c: EditorController, group: String?, insert: Ins
         "Presentasi" -> {
             val ctx = LocalContext.current
             FeatureButton(Icons.Filled.PlayCircle, "Putar slide", onClick = { c.startSlideShow(ctx) })
+            FeatureButton(Icons.Filled.CenterFocusStrong, "Susun kanvas", onClick = { c.openScenes() })
             FeatureButton(Icons.Filled.Animation, "Animasi", active = c.animView, onClick = { c.toggleAnimView() })
             FeatureButton(Icons.Filled.CastForEducation, "Papan tulis", active = c.presenting, onClick = { if (c.presenting) c.stopPresentation() else c.startPresentation(ctx) })
             FeatureButton(Icons.Filled.Adjust, "Laser", active = c.laserOn, onClick = { c.toggleLaser() })

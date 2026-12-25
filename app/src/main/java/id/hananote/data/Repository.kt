@@ -1513,6 +1513,13 @@ class Repository private constructor(context: Context) {
                     paperColor = o.optInt("c", PaperColors[0].second),
                     background = o.optString("bg", PageBackground.PLAIN),
                     transition = o.optString("tr", ""),
+                    scenes = o.optJSONArray("sc")?.let { a ->
+                        (0 until a.length()).mapNotNull { i ->
+                            a.optJSONArray(i)?.let { r -> Scene(r.optDouble(0).toFloat(), r.optDouble(1).toFloat(), r.optDouble(2).toFloat(), r.optDouble(3).toFloat()) }
+                        }.filter { it.r > it.l && it.b > it.t }
+                    }.orEmpty(),
+                    skip = o.optBoolean("sk", false),
+                    cut = o.optBoolean("cut", false),
                 )
             }.getOrNull()
         }
@@ -1535,6 +1542,13 @@ class Repository private constructor(context: Context) {
                     .put("c", p.paperColor)
                     .apply { if (p.background.isNotEmpty()) put("bg", p.background) }
                     .apply { if (p.transition.isNotEmpty()) put("tr", p.transition) }
+                    .apply {
+                        if (p.scenes.isNotEmpty()) put("sc", JSONArray().also { a ->
+                            p.scenes.forEach { s -> a.put(JSONArray().put(s.l.toDouble()).put(s.t.toDouble()).put(s.r.toDouble()).put(s.b.toDouble())) }
+                        })
+                        if (p.skip) put("sk", true)
+                        if (p.cut) put("cut", true)
+                    }
             )
         }
         val dir = File(notesRoot, noteId).apply { mkdirs() }

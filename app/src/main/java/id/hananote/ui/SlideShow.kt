@@ -68,6 +68,7 @@ import id.hananote.data.PageContent
 import id.hananote.data.PageItem
 import id.hananote.data.PageMeta
 import id.hananote.data.Repository
+import id.hananote.data.Scene
 import id.hananote.data.SlideTransition
 import id.hananote.data.Stroke
 import id.hananote.data.TextItem
@@ -83,6 +84,7 @@ import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /** Memutar catatan sebagai slide: animasi masuk tiap objek dan transisi antarhalaman. */
@@ -105,6 +107,40 @@ object SlideShow {
         for (t in c.texts) t.anim?.let { set.add(it.order) }
         for (i in c.items) i.anim?.let { set.add(it.order) }
         return set.toIntArray()
+    }
+
+    /** Langkah pindah kamera disimpan sebagai bilangan sangat negatif: CAMERA + nomor titik kunjung. */
+    const val CAMERA = Int.MIN_VALUE
+    private const val OVERVIEW = 100_000
+
+    fun isCamera(beat: Int) = beat <= CAMERA + OVERVIEW
+
+    fun sceneOf(beat: Int) = beat - CAMERA
+
+    /**
+     * Langkah-langkah satu halaman. Halaman biasa: nomor animasinya. Halaman kanvas: terbang ke tiap titik kunjung,
+     * diikuti animasi benda yang pusatnya ada di dalamnya, lalu di akhir kamera mundur melihat seluruh halaman.
+     */
+    fun beats(page: PageMeta, c: PageContent): IntArray {
+        val all = orders(c)
+        if (page.scenes.isEmpty()) return all
+        val owner = HashMap<Int, Int>()
+        fun claim(order: Int, x: Float, y: Float) {
+            val i = page.scenes.indexOfFirst { x >= it.l && x <= it.r && y >= it.t && y <= it.b }
+            if (i >= 0) owner[order] = min(i, owner[order] ?: i)
+        }
+        val r = RectF()
+        for (s in c.strokes) s.anim?.let { claim(it.order, s.bounds.centerX(), s.bounds.centerY()) }
+        for (t in c.texts) t.anim?.let { InkRenderer.textBounds(t, r); claim(it.order, r.centerX(), r.centerY()) }
+        for (i in c.items) i.anim?.let { InkRenderer.itemBounds(i, r); claim(it.order, r.centerX(), r.centerY()) }
+        val out = ArrayList<Int>()
+        for (k in page.scenes.indices) {
+            out.add(CAMERA + k)
+            all.filter { owner[it] == k }.forEach { out.add(it) }
+        }
+        out.add(CAMERA + OVERVIEW)
+        all.filter { it !in owner }.forEach { out.add(it) }
+        return out.toIntArray()
     }
 
     /** Panjang semua goresan (satuan halaman), untuk lama animasi "Tertulis". */
@@ -162,26 +198,37 @@ class SlideController(val pages: List<PageMeta>, val dir: File, startPage: Int) 
 
     fun setContent(p: Int, c: PageContent) {
         contents[p] = c
-        orderCache[p] = SlideShow.orders(c)
+        orderCache[p] = SlideShow.beats(pages[p], c)
         for (v in views) v.onContentLoaded(p)
         onChanged?.invoke()
     }
 
-    /** Nomor langkah animasi halaman [p] (kosong bila belum dimuat atau tanpa animasi). */
+    /** Langkah-langkah halaman [p] (kosong bila belum dimuat atau tanpa animasi). */
     fun orders(p: Int): IntArray = orderCache.getOrNull(p) ?: IntArray(0)
 
     fun steps(p: Int): Int = orders(p).size
 
-    /** Isi halaman [p] yang tampil setelah [k] langkah animasi. */
+    /** Titik kunjung yang dilihat kamera sesudah [k] langkah; null = seluruh halaman. */
+    fun sceneAt(p: Int, k: Int): Scene? {
+        val os = orders(p)
+        for (i in min(k, os.size) - 1 downTo 0) if (SlideShow.isCamera(os[i])) return pages[p].scenes.getOrNull(SlideShow.sceneOf(os[i]))
+        return null
+    }
+
+    /** Langkah ke-[k] (1..) halaman [p] memindahkan kamera, bukan memunculkan benda. */
+    fun isCameraStep(p: Int, k: Int): Boolean = orders(p).getOrNull(k - 1)?.let { SlideShow.isCamera(it) } == true
+
+    /** Isi halaman [p] yang tampil setelah [k] langkah. */
     fun visibleContent(p: Int, k: Int): PageContent? {
         val c = contents.getOrNull(p) ?: return null
         val os = orders(p)
         if (os.isEmpty()) return c
-        val upto = if (k <= 0) Int.MIN_VALUE else os[min(k, os.size) - 1]
+        val seen = HashSet<Int>()
+        for (i in 0 until min(k, os.size)) seen.add(os[i])
         return PageContent(
-            c.strokes.filterTo(ArrayList()) { it.anim == null || it.anim!!.order <= upto },
-            c.texts.filterTo(ArrayList()) { it.anim == null || it.anim!!.order <= upto },
-            c.items.filterTo(ArrayList()) { it.anim == null || it.anim!!.order <= upto },
+            c.strokes.filterTo(ArrayList()) { it.anim == null || it.anim!!.order in seen },
+            c.texts.filterTo(ArrayList()) { it.anim == null || it.anim!!.order in seen },
+            c.items.filterTo(ArrayList()) { it.anim == null || it.anim!!.order in seen },
         )
     }
 
@@ -228,7 +275,8 @@ class SlideController(val pages: List<PageMeta>, val dir: File, startPage: Int) 
         val n = steps(page)
         if (step < n) {
             val k = step + 1
-            begin(Anim(Kind.STEP, SystemClock.uptimeMillis(), stepDuration(page, k), page, step, page, k, false, SlideTransition.NONE))
+            val dur = if (isCameraStep(page, k)) flight(page) else stepDuration(page, k)
+            begin(Anim(Kind.STEP, SystemClock.uptimeMillis(), dur, page, step, page, k, false, SlideTransition.NONE))
         } else if (page < pages.size - 1) {
             val to = page + 1
             val tr = pages[to].slideTransition
@@ -243,8 +291,12 @@ class SlideController(val pages: List<PageMeta>, val dir: File, startPage: Int) 
         if (anim != null) settle()
         if (ended) { ended = false; changed(); return }
         if (step > 0) {
-            step--
-            changed()
+            if (isCameraStep(page, step)) {
+                begin(Anim(Kind.STEP, SystemClock.uptimeMillis(), flight(page), page, step, page, step - 1, true, SlideTransition.NONE))
+            } else {
+                step--
+                changed()
+            }
         } else if (page > 0) {
             val to = page - 1
             val tr = pages[page].slideTransition
@@ -261,6 +313,8 @@ class SlideController(val pages: List<PageMeta>, val dir: File, startPage: Int) 
         step = 0
         changed()
     }
+
+    private fun flight(p: Int): Long = if (pages[p].cut) 0L else 1100L
 
     private fun begin(a: Anim) {
         anim = a
@@ -324,7 +378,7 @@ class SlideView(
 
     private val frames = object : LinkedHashMap<String, Bitmap>(8, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap>?): Boolean {
-            if (size > 5) {
+            if (size > 8) {
                 eldest?.value?.recycle()
                 return true
             }
@@ -414,7 +468,54 @@ class SlideView(
         return out
     }
 
-    private fun scaleOf(p: Int): Float = min(width / ctl.pages[p].width, height / ctl.pages[p].height)
+    private fun scaleOf(p: Int, k: Int = ctl.step): Float = place(p, k, RectF()).width() / ctl.pages[p].width
+
+    private fun canvasPage(p: Int) = ctl.pages[p].scenes.isNotEmpty()
+
+    /** Kamera: titik tengah (satuan halaman) dan skala layar per satuan halaman. */
+    private fun camera(p: Int, k: Int): FloatArray {
+        val pg = ctl.pages[p]
+        val sc = ctl.sceneAt(p, k)
+        return if (sc == null) floatArrayOf(pg.width / 2f, pg.height / 2f, min(width / pg.width, height / pg.height))
+        else floatArrayOf((sc.l + sc.r) / 2f, (sc.t + sc.b) / 2f, min(width / ((sc.r - sc.l) * 1.06f), height / ((sc.b - sc.t) * 1.06f)))
+    }
+
+    private fun lens(p: Int, cam: FloatArray, out: RectF): RectF {
+        val pg = ctl.pages[p]
+        val l = width / 2f - cam[0] * cam[2]
+        val t = height / 2f - cam[1] * cam[2]
+        out.set(l, t, l + pg.width * cam[2], t + pg.height * cam[2])
+        return out
+    }
+
+    /** Letak halaman [p] di layar sesudah [k] langkah (halaman kanvas mengikuti kameranya). */
+    private fun place(p: Int, k: Int, out: RectF): RectF = if (canvasPage(p)) lens(p, camera(p, k), out) else fit(p, out)
+
+    /** Daerah layar yang dipakai gambar jadi halaman [p]. */
+    private fun frameRect(p: Int, out: RectF): RectF {
+        if (!canvasPage(p)) return fit(p, out)
+        out.set(0f, 0f, width.toFloat(), height.toFloat())
+        return out
+    }
+
+    private val veil = Paint()
+
+    /** Gelapkan sekeliling titik kunjung, supaya perhatian ke dalamnya. */
+    private fun dimAround(c: Canvas, box: RectF, strength: Float) {
+        if (strength <= 0f) return
+        veil.color = Color.argb((170 * strength).roundToInt().coerceIn(0, 255), 0, 0, 0)
+        val w = width.toFloat()
+        val h = height.toFloat()
+        c.drawRect(0f, 0f, w, max(0f, box.top), veil)
+        c.drawRect(0f, min(h, box.bottom), w, h, veil)
+        c.drawRect(0f, max(0f, box.top), max(0f, box.left), min(h, box.bottom), veil)
+        c.drawRect(min(w, box.right), max(0f, box.top), w, min(h, box.bottom), veil)
+    }
+
+    private fun sceneBox(sc: Scene, page: RectF, s: Float, out: RectF): RectF {
+        out.set(page.left + sc.l * s, page.top + sc.t * s, page.left + sc.r * s, page.top + sc.b * s)
+        return out
+    }
 
     private fun frameKey(p: Int, k: Int) = "$p:$k"
     private fun layerKey(p: Int, k: Int) = "$p:L$k"
@@ -483,12 +584,68 @@ class SlideView(
         return out
     }
 
+    /** Gambar jadi setajam layar untuk halaman kanvas: hanya bagian yang dilihat kamera. */
+    private fun renderView(p: Int, k: Int, vw: Int, vh: Int): Bitmap? {
+        val c = ctl.visibleContent(p, k) ?: return null
+        val pg = ctl.pages[p]
+        val cam = camera(p, k)
+        val at = lens(p, cam, RectF())
+        return blocking {
+            runCatching {
+                val b = Bitmap.createBitmap(vw, vh, Bitmap.Config.ARGB_8888)
+                val cv = Canvas(b)
+                cv.save()
+                cv.translate(at.left, at.top)
+                cv.scale(cam[2], cam[2])
+                InkRenderer.drawPage(cv, pg, c, ctl.dir, cam[2])
+                cv.restore()
+                ctl.sceneAt(p, k)?.let { dimAround(cv, sceneBox(it, at, cam[2], RectF()), 1f) }
+                b
+            }.getOrNull()
+        }
+    }
+
+    /** Seluruh halaman kanvas beresolusi cukup tinggi, dipakai selama kamera terbang. */
+    private fun wide(p: Int, k: Int): Bitmap? {
+        val key = "$p:W$k"
+        frames[key]?.let { if (!it.isRecycled) return it }
+        val pg = ctl.pages[p]
+        val w = min(3072f, min(width * 2f, 3072f * pg.width / pg.height)).roundToInt()
+        val b = renderFrame(p, k, w) ?: return null
+        frames[key] = b
+        return b
+    }
+
+    private fun drawFlight(c: Canvas, a: SlideController.Anim, t: Float) {
+        val p = a.toPage
+        val b = wide(p, min(a.fromStep, a.toStep)) ?: return
+        val e = SlideMotion.easeInOut(t)
+        val from = camera(p, a.fromStep)
+        val to = camera(p, a.toStep)
+        val cam = floatArrayOf(
+            from[0] + (to[0] - from[0]) * e,
+            from[1] + (to[1] - from[1]) * e,
+            from[2] * (to[2] / from[2]).toDouble().pow(e.toDouble()).toFloat(),
+        )
+        val at = lens(p, cam, RectF())
+        c.drawBitmap(b, null, at, paint)
+        // Kotak sorotan ikut bergeser dari titik asal ke tujuan.
+        val s0 = ctl.sceneAt(p, a.fromStep)
+        val s1 = ctl.sceneAt(p, a.toStep)
+        val pg = ctl.pages[p]
+        val whole = Scene(0f, 0f, pg.width, pg.height)
+        val x = s0 ?: whole
+        val y = s1 ?: whole
+        val now = Scene(x.l + (y.l - x.l) * e, x.t + (y.t - x.t) * e, x.r + (y.r - x.r) * e, x.b + (y.b - x.b) * e)
+        val strength = (if (s0 != null) 1f - e else 0f) + (if (s1 != null) e else 0f)
+        dimAround(c, sceneBox(now, at, cam[2], RectF()), strength)
+    }
+
     private fun frame(p: Int, k: Int): Bitmap? {
         if (width == 0 || height == 0 || p !in ctl.pages.indices) return null
         val key = frameKey(p, k)
         frames[key]?.let { if (!it.isRecycled) return it }
-        val w = fit(p, rect2).width().roundToInt()
-        val b = renderFrame(p, k, w) ?: return null
+        val b = (if (canvasPage(p)) renderView(p, k, width, height) else renderFrame(p, k, fit(p, rect2).width().roundToInt())) ?: return null
         frames[key] = b
         return b
     }
@@ -496,7 +653,7 @@ class SlideView(
     private fun stepLayers(p: Int, k: Int): List<Layer>? {
         val key = layerKey(p, k)
         layers[key]?.let { l -> if (l.none { it.bmp?.isRecycled == true }) return l }
-        val l = renderLayers(p, k, scaleOf(p)) ?: return null
+        val l = renderLayers(p, k, scaleOf(p, k)) ?: return null
         layers[key] = l
         return l
     }
@@ -522,8 +679,9 @@ class SlideView(
         val w = fit(p, RectF()).width().roundToInt()
         val vw = width
         val vh = height
+        val zoomed = canvasPage(p)
         worker.execute {
-            val b = renderFrame(p, k, w)
+            val b = if (zoomed) renderView(p, k, vw, vh) else renderFrame(p, k, w)
             main.post {
                 pending.remove(key)
                 if (b == null) return@post
@@ -538,7 +696,7 @@ class SlideView(
         val key = layerKey(p, k)
         if (p !in ctl.pages.indices || ctl.content(p) == null || layers.containsKey(key) || key in pending) return
         pending.add(key)
-        val s = scaleOf(p)
+        val s = scaleOf(p, k)
         val vw = width
         val vh = height
         worker.execute {
@@ -575,15 +733,19 @@ class SlideView(
             c.drawText("Memuat…", width / 2f, height / 2f, textPaint)
             return
         }
-        c.drawBitmap(b, null, fit(p, rect), paint)
+        c.drawBitmap(b, null, frameRect(p, rect), paint)
     }
 
     private fun drawStep(c: Canvas, a: SlideController.Anim, t: Float) {
         val p = a.toPage
+        if (ctl.isCameraStep(p, if (a.back) a.fromStep else a.toStep)) {
+            drawFlight(c, a, t)
+            return
+        }
         drawSettled(c, p, a.fromStep)
         val ls = stepLayers(p, a.toStep) ?: return
-        val f = fit(p, rect)
-        val s = scaleOf(p)
+        val f = place(p, a.toStep, rect)
+        val s = f.width() / ctl.pages[p].width
         val dur = a.duration.coerceAtLeast(1L)
         for (l in ls) {
             // Efek yang lebih singkat dari langkahnya selesai lebih dulu.
@@ -595,7 +757,7 @@ class SlideView(
             dst.set(f.left + l.box.left * s, f.top + l.box.top * s, f.left + l.box.right * s, f.top + l.box.bottom * s)
             SlideMotion.pose(l.effect, lt, pose, dst.right, width - dst.left, dst.bottom, height - dst.top)
             l.bmp?.let { bmp -> if (!bmp.isRecycled) drawPosed(c, bmp, dst, pose) }
-            if (l.ink.isNotEmpty()) drawInk(c, p, l, lt)
+            if (l.ink.isNotEmpty()) drawInk(c, p, a.toStep, l, lt)
         }
     }
 
@@ -613,9 +775,9 @@ class SlideView(
     }
 
     /** "Tertulis": goresan digambar titik demi titik menurut urutan menulisnya. */
-    private fun drawInk(c: Canvas, p: Int, l: Layer, t: Float) {
-        val f = fit(p, rect)
-        val s = scaleOf(p)
+    private fun drawInk(c: Canvas, p: Int, k: Int, l: Layer, t: Float) {
+        val f = place(p, k, rect)
+        val s = f.width() / ctl.pages[p].width
         var budget = (l.inkPoints * t).roundToInt()
         if (budget <= 0) return
         val save = c.save()
@@ -634,8 +796,8 @@ class SlideView(
     private fun drawTransition(c: Canvas, a: SlideController.Anim, t: Float) {
         val from = frame(a.fromPage, a.fromStep)
         val to = frame(a.toPage, a.toStep)
-        val fr = fit(a.fromPage, RectF())
-        val tr = fit(a.toPage, RectF())
+        val fr = frameRect(a.fromPage, RectF())
+        val tr = frameRect(a.toPage, RectF())
         val e = SlideMotion.easeInOut(t)
         val w = width.toFloat()
         fun draw(b: Bitmap?, r: RectF, dx: Float = 0f, alpha: Float = 1f, scale: Float = 1f) {
@@ -709,8 +871,8 @@ class SlideView(
 
     private fun drawLaser(c: Canvas, p: Int) {
         if (p !in ctl.pages.indices) return
-        val f = fit(p, rect)
-        val s = scaleOf(p)
+        val f = place(p, ctl.step, rect)
+        val s = f.width() / ctl.pages[p].width
         val save = c.save()
         c.translate(f.left, f.top)
         c.scale(s, s)
@@ -746,8 +908,8 @@ class SlideView(
     private fun toPage(x: Float, y: Float, out: FloatArray): Boolean {
         val p = ctl.page
         if (p !in ctl.pages.indices) return false
-        val f = fit(p, rect)
-        val s = scaleOf(p)
+        val f = place(p, ctl.step, rect)
+        val s = f.width() / ctl.pages[p].width
         out[0] = (x - f.left) / s
         out[1] = (y - f.top) / s
         return true
@@ -825,9 +987,15 @@ class SlideShowActivity : ComponentActivity() {
         val repo = Repository.get(applicationContext)
         noteTitle = repo.notes.value.firstOrNull { it.id == noteId }?.title?.takeIf { it.isNotBlank() } ?: noteTitle
         lifecycleScope.launch {
-            val pages = withContext(repo.writeDispatcher) { repo.loadPages(noteId) }
-            if (pages.isEmpty()) { finish(); return@launch }
-            val c = SlideController(pages, repo.noteDir(noteId), start)
+            val every = withContext(repo.writeDispatcher) { repo.loadPages(noteId) }
+            val pages = every.filter { !it.skip }
+            if (pages.isEmpty()) {
+                if (every.isNotEmpty()) android.widget.Toast.makeText(applicationContext, "Semua halaman ditandai tidak ikut presentasi.", android.widget.Toast.LENGTH_LONG).show()
+                finish()
+                return@launch
+            }
+            // Halaman awal digeser sebanyak halaman yang dilewati di depannya.
+            val c = SlideController(pages, repo.noteDir(noteId), every.take(start).count { !it.skip })
             ctl = c
             c.onChanged = { updateCounter() }
             c.onExit = { finish() }
@@ -873,7 +1041,7 @@ class SlideShowActivity : ComponentActivity() {
         val n = c.steps(c.page)
         counter = if (c.ended) "Selesai" else buildString {
             append("Slide ${c.page + 1} dari ${c.pages.size}")
-            if (n > 0) append(" · animasi ${c.step}/$n")
+            if (n > 0) append(if (c.pages[c.page].scenes.isEmpty()) " · animasi ${c.step}/$n" else " · langkah ${c.step}/$n")
         }
     }
 

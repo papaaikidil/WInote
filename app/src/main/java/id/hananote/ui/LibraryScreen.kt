@@ -2,6 +2,7 @@
 
 package id.hananote.ui
 
+import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Mic
 import java.io.File
@@ -2252,6 +2253,12 @@ private fun LibraryDialogs(
             onSheet = { actions.importSheet(dialog.bookId); onDismiss() },
             onPptx = { actions.importPptx(dialog.bookId); onDismiss() },
             onScan = { actions.scanDoc(dialog.bookId); onDismiss() },
+            onShow = { title ->
+                val n = repo.createNote(dialog.bookId, title, 1684f, 1191f, PaperTemplate.BLANK, 0xFFFFFFFF.toInt())
+                repo.prefs.edit().putBoolean("susun_${n.id}", true).apply()
+                onDismiss()
+                actions.openNote(n)
+            },
         ) { title, w, h, template, color ->
             val n = repo.createNote(dialog.bookId, title, w, h, template, color)
             onDismiss()
@@ -2828,6 +2835,7 @@ private fun NewNoteDialog(
     onPptx: () -> Unit,
     onScan: () -> Unit,
     imports: Boolean = true,
+    onShow: (String) -> Unit = {},
     onCreate: (String, Float, Float, PaperTemplate, Int) -> Unit,
 ) {
     val defaultTitle = remember { "Catatan " + SimpleDateFormat("d MMM", Locale.forLanguageTag("id-ID")).format(System.currentTimeMillis()) }
@@ -2862,6 +2870,11 @@ private fun NewNoteDialog(
                     onPaper = { paper = it }, onTemplate = { template = it }, onColor = { color = it },
                 )
                 if (imports) {
+                OutlinedButton(onClick = { onShow(title.trim()) }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Filled.CenterFocusStrong, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Presentasi kanvas")
+                }
                 OutlinedButton(onClick = onPdf, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Filled.PictureAsPdf, contentDescription = null)
                     Spacer(Modifier.width(8.dp))

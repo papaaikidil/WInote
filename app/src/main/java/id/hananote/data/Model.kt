@@ -1735,9 +1735,18 @@ data class PageMeta(
     val background: String = PageBackground.PLAIN,
     /** Transisi saat slide ini masuk ketika catatan diputar sebagai presentasi (nama [SlideTransition]; "" = tanpa). */
     val transition: String = "",
+    /** Titik kunjung presentasi kanvas, menurut urutan dikunjungi (kosong = halaman biasa). */
+    val scenes: List<Scene> = emptyList(),
+    /** Halaman ini dilewati saat presentasi. */
+    val skip: Boolean = false,
+    /** Kamera langsung pindah antar titik kunjung, tanpa terbang. */
+    val cut: Boolean = false,
 ) {
     val slideTransition: SlideTransition get() = SlideTransition.of(transition)
 }
+
+/** Satu titik kunjung di halaman kanvas, dalam satuan halaman. */
+data class Scene(val l: Float, val t: Float, val r: Float, val b: Float)
 
 /** Cara halaman berikutnya masuk saat catatan diputar sebagai slide. */
 enum class SlideTransition(val label: String, val durationMs: Long) {
