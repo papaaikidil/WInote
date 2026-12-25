@@ -38,7 +38,7 @@ xml = open(path, encoding='utf-8', errors='ignore').read()
 for m in re.finditer(r'<node [^>]*>', xml):
     n = m.group(0)
     t = re.search(r' text="([^"]*)"', n); d = re.search(r'content-desc="([^"]*)"', n)
-    if (t and html.unescape(t.group(1)) == want) or (d and html.unescape(d.group(1)) == want):
+    if (t and html.unescape(t.group(1)).strip() == want) or (d and html.unescape(d.group(1)) == want):
         b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
         if b:
             print(*map(int, b.groups()))
