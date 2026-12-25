@@ -7944,7 +7944,6 @@ private fun FeatureGroupButtons(c: EditorController, group: String?, insert: Ins
             FeatureButton(Icons.Filled.Straighten, "Penggaris", active = c.ruler, onClick = { c.toggleRuler() })
             FeatureButton(Icons.Filled.Category, "Bentuk otomatis", active = c.autoShape, onClick = { c.toggleAutoShape() })
             FeatureButton(Icons.Filled.Style, "Kartu hafalan", onClick = { onDialog(EditorDialog.Flashcards) })
-            FeatureButton(Icons.Filled.TouchApp, "Jari", active = c.fingerDraws, onClick = { c.toggleFinger() })
             FeatureButton(Icons.Filled.Share, "Ekspor", onClick = { onDialog(EditorDialog.Export) })
         }
         "Presentasi" -> {
@@ -8587,10 +8586,9 @@ private fun PhoneEditor(
                     }
                 },
                 actions = {
-                    // Layar HP sempit: cari dan layar penuh tetap di sini; daftar isi dan mode baca pindah ke menu,
+                    // Layar HP sempit: saklar Jari dan layar penuh di sini; cari, daftar isi dan mode baca pindah ke menu,
                     // supaya judul catatan tidak terpotong.
-                    SearchButton(c)
-                    if (c.readMode) ReadModeButton(c)
+                    if (c.readMode) { SearchButton(c); ReadModeButton(c) } else FingerButton(c)
                     EdIconButton(onClick = { c.toggleFocus() }) {
                         Icon(Icons.Filled.Fullscreen, contentDescription = if (c.readMode) "Layar penuh untuk membaca" else "Layar penuh untuk menulis")
                     }
@@ -9820,6 +9818,27 @@ private fun ReadModeButton(c: EditorController) {
     }
 }
 
+/** Saklar menulis dengan jari: terisi warna bila jari menulis, polos bila hanya pena. */
+@Composable
+private fun FingerButton(c: EditorController) {
+    val on = c.fingerDraws
+    EdIconButton(onClick = {
+        c.toggleFinger()
+        c.notice = if (c.fingerDraws) "Jari bisa menulis." else "Jari hanya menggeser dan memperbesar. Menulis pakai pena."
+    }) {
+        Box(
+            Modifier.size(36.dp).clip(CircleShape).background(if (on) MaterialTheme.colorScheme.primary else Color.Transparent),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Filled.TouchApp,
+                contentDescription = if (on) "Jari menulis: nyala" else "Jari menulis: mati",
+                tint = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
 /** Tombol cari di catatan (buka/tutup kolom cari). */
 @Composable
 private fun SearchButton(c: EditorController) {
@@ -10496,6 +10515,11 @@ private fun MoreMenu(
     Box {
         EdIconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Pilihan lain") }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text("Cari di catatan") },
+                leadingIcon = { Icon(Icons.Filled.Search, null) },
+                onClick = { open = false; c.openSearch() },
+            )
             if (phone) {
                 // Di HP tombol-tombol ini tidak muat di bilah atas.
                 DropdownMenuItem(
@@ -12657,10 +12681,10 @@ private fun OrientationChoice(label: String, landscape: Boolean, selected: Boole
 }
 
 
-/** Tombol cari di catatan dan daftar isi di bilah judul. */
+/** Saklar Jari (atau tombol cari di mode baca) dan daftar isi di bilah judul. */
 @Composable
 private fun NoteNavButtons(c: EditorController, onDialog: (EditorDialog) -> Unit) {
-    SearchButton(c)
+    if (c.readMode) SearchButton(c) else FingerButton(c)
     IconButton(onClick = { onDialog(EditorDialog.Outline()) }) {
         Icon(Icons.AutoMirrored.Filled.Toc, contentDescription = "Daftar isi", tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
