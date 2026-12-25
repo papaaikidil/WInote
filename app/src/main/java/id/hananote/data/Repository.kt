@@ -237,6 +237,9 @@ class Repository private constructor(context: Context) {
     private fun seedSamples() {
         fun copy(path: String, out: File) = appContext.assets.open(path).use { i -> out.outputStream().use { i.copyTo(it) } }
         copy("contoh/latar.jpg", File(coversDir, "cov_contoh_latar.jpg"))
+        // Foto kepala beranda bawaan; foto aslinya ikut disimpan supaya posisinya bisa diatur ulang.
+        copy("contoh/kepala.jpg", headerFile(SAMPLE_HEADER))
+        copy("contoh/kepala.jpg", headerOriginal)
         copy("fonts/caveat.ttf", File(fontsDir, "Caveat.ttf"))
         copy("fonts/patrickhand.ttf", File(fontsDir, "Patrick_Hand.ttf"))
         _fonts.value = scanFonts()
@@ -245,6 +248,7 @@ class Repository private constructor(context: Context) {
             createBook(title, BookColors[i % BookColors.size], "cov_contoh_$file.jpg")
         }
         val look = mapOf(
+            "kepala_beranda" to SAMPLE_HEADER,
             "latar_rak" to Backdrop(Backdrop.Kind.IMAGE, image = "cov_contoh_latar.jpg", dim = 10).encode(),
             "sapaan" to "Manfaatkanlah Waktu Mu",
             "sapaan_bawah" to "\"Ide tanpa eksekusi bagai gelembung busa yang mudah hilang\"",
@@ -258,12 +262,13 @@ class Repository private constructor(context: Context) {
         look.forEach { (k, v) -> e.putString(k, v) }
         white.forEach { e.putInt(it, -1) }
         e.putInt("ukuran_sapaan", 120)
+        e.putInt("kepala_panjang", SAMPLE_HEAD_LENGTH)
         e.putBoolean("label_kaca", false)
         e.putBoolean("label_kaca_buku", true)
         // Seperti tampilan acuan: menu samping tablet tertutup dulu.
         e.putBoolean("rak_samping", false)
         e.putStringSet(SAMPLE_BOOK_IDS, _books.value.mapTo(HashSet()) { it.id })
-        e.putStringSet(SAMPLE_KEYS, (look.keys + white + "ukuran_sapaan" + "label_kaca" + "label_kaca_buku").toHashSet())
+        e.putStringSet(SAMPLE_KEYS, (look.keys + white + "ukuran_sapaan" + "kepala_panjang" + "label_kaca" + "label_kaca_buku").toHashSet())
         e.apply()
     }
 
@@ -277,6 +282,11 @@ class Repository private constructor(context: Context) {
         keys.forEach { after.remove(it); e.remove(it) }
         appliedDesign = after.toString()
         e.remove(SAMPLE_KEYS).commit()
+        if ("kepala_beranda" in keys) {
+            runCatching { headerFile(SAMPLE_HEADER).delete() }
+            runCatching { headerOriginal.delete() }
+        }
+        headLength.value = prefs.getInt("kepala_panjang", 0).coerceIn(HEAD_LENGTH_MIN, HEAD_LENGTH_MAX)
         textColors.value = loadTextColors()
         textFonts.value = loadTextFonts()
         textSizes.value = loadTextSizes()
@@ -2656,11 +2666,13 @@ class Repository private constructor(context: Context) {
         const val DESIGN_STAMP = "tampilan_diubah"
         private const val SAMPLE_BOOK_IDS = "contoh_buku"
         private const val SAMPLE_KEYS = "contoh_kunci"
+        private const val SAMPLE_HEADER = "kepala_contoh.jpg"
+        private const val SAMPLE_HEAD_LENGTH = 60
         /** Buku contoh di pemasangan baru: berkas sampul di assets/contoh dan judulnya. */
         private val SAMPLE_BOOKS = listOf(
             "harian" to "Catatan Harian", "belajar" to "Belajar", "seminar" to "Acara Seminar",
             "ide" to "Kumpulan Ide", "rencana" to "Rencana Masa Depan", "bisnis" to "Bisnis",
-            "bacaan" to "Buku Bacaan", "pelajaran" to "Pelajaran Sekolah", "seni" to "Ruang Seni",
+            "bacaan" to "Kumpulan Buku Bacaan", "pelajaran" to "Pelajaran Sekolah", "seni" to "Ruang Seni",
         )
         /** Waktu ubah tiap pengaturan tampilan (JSON kunci → ms): sinkron digabung per pengaturan. */
         const val DESIGN_KEY_STAMPS = "tampilan_waktu"

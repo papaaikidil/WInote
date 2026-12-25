@@ -151,6 +151,15 @@ internal fun BackdropPickerDialog(
             if (loaded != null) crop = loaded else failed = true
         }
     }
+    val useTemplate: (java.io.File) -> Unit = { file ->
+        busy = true
+        failed = false
+        scope.launch {
+            val loaded = withContext(Dispatchers.IO) { runCatching { loadForCrop(file) }.getOrNull().also { file.delete() } }
+            busy = false
+            if (loaded != null) crop = loaded else failed = true
+        }
+    }
     crop?.let { bmp ->
         ImageCropDialog(
             bitmap = bmp,
@@ -198,6 +207,7 @@ internal fun BackdropPickerDialog(
                         }
                     }
                 }
+                TemplateBackdropRow(busy, useTemplate)
                 SavedBackdropRow(repo, busy, useSaved)
                 if (failed) {
                     Text("Gambar itu tidak bisa dibuka. Coba gambar lain.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)

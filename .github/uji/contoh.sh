@@ -64,6 +64,18 @@ putar() { adb shell settings put system user_rotation $1; sleep 4; }
 adb shell am start -W -n $PKG/id.hananote.MainActivity >/dev/null 2>&1; sleep 10; lihat beranda-mendatar
 putar 1; lihat beranda-tegak; putar 0
 tap_node "Catatan Harian" 4; lihat isi-buku
+balik 3
+# Templat latar: beranda > Tampilan beranda > latar rak / foto kepala.
+buka_tampilan() { tap_node "Pilihan lain" 2 || tap_node "Lainnya" 2; tap_node "Tampilan beranda" 3; }
+buka_tampilan; lihat tampilan
+tap_node "Ganti latar rak…" 4; lihat pilih-latar
+tap_node "Templat 04" 5; lihat atur-latar
+tap_node "Terapkan" 4 || tap_node "Pakai" 4; lihat setelah-atur
+tap_node "Pakai" 4; lihat latar-terpasang
+buka_tampilan
+tap_node "Ganti foto kepala…" 4 || tap_node "Pilih foto kepala…" 4; lihat pilih-kepala
+tap_node "Templat 05" 5; lihat atur-kepala
+tap_node "Terapkan" 4; lihat kepala-terpasang
 adb shell am force-stop $PKG; adb shell pm clear $PKG >/dev/null
 adb shell wm size 1080x2340; adb shell wm density 420; sleep 3
 adb shell am start -W -n $PKG/id.hananote.MainActivity >/dev/null 2>&1; sleep 10; lihat hp-beranda

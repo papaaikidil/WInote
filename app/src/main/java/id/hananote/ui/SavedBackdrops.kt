@@ -67,6 +67,58 @@ private object SavedThumbs {
         val bmp = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
         return bmp.asImageBitmap().also { cache.put(name, it) }
     }
+    fun loadAsset(ctx: android.content.Context, path: String): ImageBitmap? {
+        val o = BitmapFactory.Options().apply { inSampleSize = 6 }
+        val bmp = ctx.assets.open(path).use { BitmapFactory.decodeStream(it, null, o) } ?: return null
+        return bmp.asImageBitmap().also { cache.put(path, it) }
+    }
+}
+
+private const val TEMPLATE_DIR = "templat_latar"
+
+/**
+ * Templat foto bawaan aplikasi untuk latar dan foto kepala. [onUse] menerima salinan sementara di cache (boleh dihapus
+ * setelah diatur posisinya).
+ */
+@Composable
+internal fun TemplateBackdropRow(busy: Boolean = false, onUse: (java.io.File) -> Unit) {
+    val ctx = LocalContext.current.applicationContext
+    val scope = rememberCoroutineScope()
+    val names = remember { runCatching { ctx.assets.list(TEMPLATE_DIR)?.sorted() }.getOrNull().orEmpty() }
+    if (names.isEmpty()) return
+    var copying by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Templat", style = MaterialTheme.typography.labelLarge)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(names, key = { it }) { name ->
+                SavedTile(
+                    enabled = !busy && !copying,
+                    onClick = {
+                        copying = true
+                        scope.launch {
+                            val f = withContext(Dispatchers.IO) {
+                                runCatching {
+                                    java.io.File(ctx.cacheDir, "templat_$name").also { out ->
+                                        ctx.assets.open("$TEMPLATE_DIR/$name").use { i -> out.outputStream().use { i.copyTo(it) } }
+                                    }
+                                }.getOrNull()
+                            }
+                            copying = false
+                            if (f != null) onUse(f)
+                        }
+                    },
+                ) {
+                    val key = "$TEMPLATE_DIR/$name"
+                    val img by produceState(SavedThumbs.peek(key), name) {
+                        value = SavedThumbs.peek(key) ?: withContext(Dispatchers.IO) { runCatching { SavedThumbs.loadAsset(ctx, key) }.getOrNull() }
+                    }
+                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant)) {
+                        img?.let { Image(it, contentDescription = "Templat " + name.substringBefore('.'), contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+                    }
+                }
+            }
+        }
+    }
 }
 
 /**
@@ -188,6 +240,7 @@ internal fun HeadPhotoPickerDialog(repo: Repository, title: String, onDismiss: (
                     "Pilih foto, lalu atur posisinya.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
+                TemplateBackdropRow(busy, onPicked)
                 SavedBackdropRow(repo, busy) { name ->
                     busy = true
                     scope.launch {
