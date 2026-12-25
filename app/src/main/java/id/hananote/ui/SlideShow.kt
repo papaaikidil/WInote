@@ -2,6 +2,20 @@
 
 package id.hananote.ui
 
+import kotlin.math.sqrt
+import kotlin.math.sin
+import kotlin.math.ln
+import kotlin.math.exp
+import kotlin.math.PI
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Adjust
+import androidx.compose.material3.Slider
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.Column
 import android.app.Presentation
 import android.content.Context
 import android.content.Intent
@@ -186,6 +200,13 @@ class SlideController(val pages: List<PageMeta>, val dir: File, startPage: Int) 
         private set
 
     private val views = ArrayList<SlideView>()
+
+    /** Sorotan frame dan gerak kamera; sama di semua layar. */
+    var look = SlideLook()
+        set(value) {
+            field = value
+            for (v in views) v.invalidate()
+        }
     /** Halaman atau langkah berubah (untuk tulisan "Slide 3 dari 12" di layar). */
     var onChanged: (() -> Unit)? = null
     /** Lewat slide terakhir: pemutaran selesai. */
@@ -314,7 +335,7 @@ class SlideController(val pages: List<PageMeta>, val dir: File, startPage: Int) 
         changed()
     }
 
-    private fun flight(p: Int): Long = if (pages[p].cut) 0L else 1100L
+    private fun flight(p: Int): Long = if (pages[p].cut) 0L else if (look.arc) 1600L else 1100L
 
     private fun begin(a: Anim) {
         anim = a
@@ -408,6 +429,7 @@ class SlideView(
     }
     private val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66000000 }
     private val pose = SlideMotion.Pose()
+    private val spot = Spotlight()
     private val cam = Camera()
     private val mx = Matrix()
     private val rect = RectF()
@@ -439,11 +461,13 @@ class SlideView(
         frames.clear()
         layers.values.forEach { l -> l.forEach { it.bmp?.recycle() } }
         layers.clear()
+        spot.clear()
         pending.clear()
         onStateChanged()
     }
 
     fun onContentLoaded(p: Int) {
+        spot.clear()
         frames.keys.filter { it.startsWith("$p:") }.forEach { k -> frames.remove(k)?.recycle() }
         if (p == ctl.page || p == ctl.page + 1) invalidate()
         if (p == ctl.page) prefetch()
@@ -496,20 +520,6 @@ class SlideView(
         if (!canvasPage(p)) return fit(p, out)
         out.set(0f, 0f, width.toFloat(), height.toFloat())
         return out
-    }
-
-    private val veil = Paint()
-
-    /** Gelapkan sekeliling titik kunjung, supaya perhatian ke dalamnya. */
-    private fun dimAround(c: Canvas, box: RectF, strength: Float) {
-        if (strength <= 0f) return
-        veil.color = Color.argb((170 * strength).roundToInt().coerceIn(0, 255), 0, 0, 0)
-        val w = width.toFloat()
-        val h = height.toFloat()
-        c.drawRect(0f, 0f, w, max(0f, box.top), veil)
-        c.drawRect(0f, min(h, box.bottom), w, h, veil)
-        c.drawRect(0f, max(0f, box.top), max(0f, box.left), min(h, box.bottom), veil)
-        c.drawRect(min(w, box.right), max(0f, box.top), w, min(h, box.bottom), veil)
     }
 
     private fun sceneBox(sc: Scene, page: RectF, s: Float, out: RectF): RectF {
@@ -599,7 +609,6 @@ class SlideView(
                 cv.scale(cam[2], cam[2])
                 InkRenderer.drawPage(cv, pg, c, ctl.dir, cam[2])
                 cv.restore()
-                ctl.sceneAt(p, k)?.let { dimAround(cv, sceneBox(it, at, cam[2], RectF()), 1f) }
                 b
             }.getOrNull()
         }
@@ -622,23 +631,38 @@ class SlideView(
         val e = SlideMotion.easeInOut(t)
         val from = camera(p, a.fromStep)
         val to = camera(p, a.toStep)
+        val s0 = ctl.sceneAt(p, a.fromStep)
+        val s1 = ctl.sceneAt(p, a.toStep)
+        val pg = ctl.pages[p]
+        val look = ctl.look
+        // Antara dua frame: menjauh dulu, makin jauh jaraknya makin lebar, lalu mendekat di frame tujuan.
+        var dip = 0f
+        if (look.arc && s0 != null && s1 != null) {
+            val whole = min(width / pg.width, height / pg.height)
+            val both = min(width / (max(s0.r, s1.r) - min(s0.l, s1.l)), height / (max(s0.b, s1.b) - min(s0.t, s1.t)))
+            val middle = sqrt(from[2] * to[2])
+            val need = ln(middle / max(both, whole)).coerceAtLeast(0f)
+            dip = max(0.15f + 0.45f * look.depth, need * (0.4f + 1.1f * look.depth))
+            dip = min(dip, ln(middle / whole).coerceAtLeast(0.15f))
+        }
+        // Saat menjauh, geserannya dipusatkan di tengah perjalanan.
+        val move = if (dip > 0f) SlideMotion.easeInOut(e) * 0.5f + e * 0.5f else e
+        val scale = from[2] * (to[2] / from[2]).toDouble().pow(e.toDouble()).toFloat() * exp(-dip * sin(PI.toFloat() * e))
         val cam = floatArrayOf(
-            from[0] + (to[0] - from[0]) * e,
-            from[1] + (to[1] - from[1]) * e,
-            from[2] * (to[2] / from[2]).toDouble().pow(e.toDouble()).toFloat(),
+            from[0] + (to[0] - from[0]) * move,
+            from[1] + (to[1] - from[1]) * move,
+            scale,
         )
         val at = lens(p, cam, RectF())
         c.drawBitmap(b, null, at, paint)
         // Kotak sorotan ikut bergeser dari titik asal ke tujuan.
-        val s0 = ctl.sceneAt(p, a.fromStep)
-        val s1 = ctl.sceneAt(p, a.toStep)
-        val pg = ctl.pages[p]
         val whole = Scene(0f, 0f, pg.width, pg.height)
         val x = s0 ?: whole
         val y = s1 ?: whole
-        val now = Scene(x.l + (y.l - x.l) * e, x.t + (y.t - x.t) * e, x.r + (y.r - x.r) * e, x.b + (y.b - x.b) * e)
+        val now = Scene(x.l + (y.l - x.l) * move, x.t + (y.t - x.t) * move, x.r + (y.r - x.r) * move, x.b + (y.b - x.b) * move)
         val strength = (if (s0 != null) 1f - e else 0f) + (if (s1 != null) e else 0f)
-        dimAround(c, sceneBox(now, at, cam[2], RectF()), strength)
+        val settled = pg.width * (if (s1 != null) to[2] else from[2])
+        spot.draw(c, width, height, sceneBox(now, at, cam[2], RectF()), strength, look, "F$p:${min(a.fromStep, a.toStep)}", b, at, settled, resources.displayMetrics.density)
     }
 
     private fun frame(p: Int, k: Int): Bitmap? {
@@ -734,6 +758,11 @@ class SlideView(
             return
         }
         c.drawBitmap(b, null, frameRect(p, rect), paint)
+        if (!canvasPage(p)) return
+        val sc = ctl.sceneAt(p, k) ?: return
+        val cam = camera(p, k)
+        val box = sceneBox(sc, lens(p, cam, RectF()), cam[2], RectF())
+        spot.draw(c, width, height, box, 1f, ctl.look, "S$p:$k", b, rect, rect.width(), resources.displayMetrics.density)
     }
 
     private fun drawStep(c: Canvas, a: SlideController.Anim, t: Float) {
@@ -959,6 +988,9 @@ class SlideShowActivity : ComponentActivity() {
     private var noteTitle = "presentasi"
 
     private var menu by mutableStateOf(true)
+    private var lookPanel by mutableStateOf(false)
+    private var look by mutableStateOf(SlideLook())
+    private var canvasNote by mutableStateOf(false)
     private var counter by mutableStateOf("")
     private var fingerLaser by mutableStateOf(false)
     private var hint by mutableStateOf(true)
@@ -997,6 +1029,9 @@ class SlideShowActivity : ComponentActivity() {
             // Halaman awal digeser sebanyak halaman yang dilewati di depannya.
             val c = SlideController(pages, repo.noteDir(noteId), every.take(start).count { !it.skip })
             ctl = c
+            canvasNote = pages.any { it.scenes.isNotEmpty() }
+            look = SlideLook.load(applicationContext)
+            c.look = look
             c.onChanged = { updateCounter() }
             c.onExit = { finish() }
             build(c)
@@ -1058,22 +1093,43 @@ class SlideShowActivity : ComponentActivity() {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         IconButton(onClick = { finish() }) { Icon(Icons.Filled.Close, contentDescription = "Keluar", tint = ComposeColor.White) }
-                        Text(counter, color = ComposeColor.White, style = MaterialTheme.typography.titleSmall)
-                        Spacer(Modifier.weight(1f))
-                        FilterChip(
-                            selected = fingerLaser,
-                            onClick = {
-                                fingerLaser = !fingerLaser
-                                stage?.fingerLaser = fingerLaser
-                            },
-                            label = { Text("Laser jari") },
+                        // Ponsel: ikon saja dan hitungan pendek, supaya semua tombol muat satu baris.
+                        val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
+                        Text(
+                            if (narrow) counter.removePrefix("Slide ").replace(" dari ", "/").replace("langkah ", "").replace("animasi ", "") else counter,
+                            color = ComposeColor.White,
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
                         )
-                        Spacer(Modifier.width(8.dp))
+                        val toggleLaser = {
+                            fingerLaser = !fingerLaser
+                            stage?.fingerLaser = fingerLaser
+                        }
+                        if (narrow) {
+                            IconButton(onClick = { toggleLaser() }) {
+                                Icon(
+                                    Icons.Filled.Adjust,
+                                    contentDescription = if (fingerLaser) "Laser jari: nyala" else "Laser jari: mati",
+                                    tint = if (fingerLaser) ComposeColor(0xFFFF4D4F) else ComposeColor.White,
+                                )
+                            }
+                        } else {
+                            FilterChip(selected = fingerLaser, onClick = { toggleLaser() }, label = { Text("Laser jari") })
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        if (canvasNote) {
+                            IconButton(onClick = { lookPanel = !lookPanel; menu = false }) {
+                                Icon(Icons.Filled.Tune, contentDescription = "Sorotan dan gerak", tint = ComposeColor.White)
+                            }
+                        }
                         recorder.MenuButton { menu = false }
                         IconButton(onClick = { ctl?.prev() }) { Icon(Icons.Filled.ChevronLeft, contentDescription = "Sebelumnya", tint = ComposeColor.White) }
                         IconButton(onClick = { ctl?.next() }) { Icon(Icons.Filled.ChevronRight, contentDescription = "Berikutnya", tint = ComposeColor.White) }
                     }
                 }
+                if (lookPanel) LookPanel(Modifier.align(Alignment.BottomEnd).padding(12.dp))
                 recorder.Badge(Modifier.align(Alignment.BottomEnd).padding(16.dp))
                 AnimatedVisibility(hint, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp)) {
                     Row(
@@ -1091,6 +1147,51 @@ class SlideShowActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun changeLook(value: SlideLook) {
+        look = value
+        ctl?.look = value
+        value.save(applicationContext)
+    }
+
+    /** Panel pengaturan sorotan frame; perubahannya langsung terlihat di layar. */
+    @androidx.compose.runtime.Composable
+    private fun LookPanel(modifier: Modifier) {
+        Column(
+            modifier
+                .widthIn(max = 320.dp)
+                .heightIn(max = 420.dp)
+                .background(ComposeColor(0xE616171A), RoundedCornerShape(22.dp))
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Sorotan dan gerak", color = ComposeColor.White, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                IconButton(onClick = { lookPanel = false }) { Icon(Icons.Filled.Close, contentDescription = "Tutup pengaturan sorotan", tint = ComposeColor.White) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for ((name, preset) in SlideLook.PRESETS) {
+                    val on = look.dim == preset.dim && look.soft == preset.soft && look.blur == preset.blur && look.distance == preset.distance
+                    FilterChip(selected = on, onClick = { changeLook(preset.copy(arc = look.arc, depth = look.depth)) }, label = { Text(name) })
+                }
+            }
+            LookSlider("Kepekatan", look.dim) { changeLook(look.copy(dim = it)) }
+            LookSlider("Kelembutan", look.soft) { changeLook(look.copy(soft = it)) }
+            LookSlider("Tingkat blur", look.blur) { changeLook(look.copy(blur = it)) }
+            LookSlider("Jarak blur", look.distance) { changeLook(look.copy(distance = it)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(selected = look.arc, onClick = { changeLook(look.copy(arc = true)) }, label = { Text("Zoom out lalu masuk") })
+                FilterChip(selected = !look.arc, onClick = { changeLook(look.copy(arc = false)) }, label = { Text("Geser halus") })
+            }
+            if (look.arc) LookSlider("Jauhnya zoom out", look.depth) { changeLook(look.copy(depth = it)) }
+        }
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun LookSlider(label: String, value: Float, onChange: (Float) -> Unit) {
+        Text("$label  ${(value * 100).roundToInt()}%", color = ComposeColor.White, style = MaterialTheme.typography.labelMedium)
+        Slider(value = value, onValueChange = onChange, modifier = Modifier.height(32.dp))
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
