@@ -568,12 +568,6 @@ class InkView(context: Context) : View(context) {
     private var turnArmed = false
     private var turnStart = 0L
     private var turnAsked = 0L
-    private val turnCamera = android.graphics.Camera()
-    private val turnMatrix = Matrix()
-    private val turnPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
-    private val turnShade = Paint()
-    private val turnPts = FloatArray(4)
-    private val turnDuration = 460L
     /** Lembaran melengkung (Android 10 ke atas: butuh drawVertices di akselerasi perangkat keras). */
     private val canCurl = android.os.Build.VERSION.SDK_INT >= 29
     private val curlDuration = 640L
@@ -599,7 +593,6 @@ class InkView(context: Context) : View(context) {
     private val shadePos = FloatArray(64)
     /** Halaman baru dipasang: gambar pertamanya menunggu foto/PDF terbuka supaya tidak muncul belakangan. */
     private var freshPage = false
-    private val curlClip = RectF()
     private var downY = 0f
     private var startTx = 0f
     private var startTy = 0f
@@ -738,6 +731,8 @@ class InkView(context: Context) : View(context) {
         endMapSession()
         cancelInteraction()
         clearSelection()
+        val kept = if (keepView) keptPlace(p) else null
+        keepView = false
         page = p
         strokes = content.strokes
         texts = content.texts
@@ -750,6 +745,13 @@ class InkView(context: Context) : View(context) {
         undoStack.clear(); redoStack.clear()
         notifyHistory()
         needsFit = true
+        if (kept != null) {
+            fitScale = peekFit(p)[0]
+            scale = kept[0]; tx = kept[1]; ty = kept[2]; rot = 0f
+            needsFit = false
+            clamp(Clamp.KEEP)
+            updateMatrix()
+        }
         freshPage = true
         invalidateCache()
     }
@@ -2627,6 +2629,25 @@ class InkView(context: Context) : View(context) {
     private val neighborJobs = HashSet<String>()
 
     /** Skala dan letak kiri-atas halaman [meta] saat nanti dibuka (pas lebar layar, seperti fit). */
+    /** Halaman dibalik: posisi dan perbesaran halaman yang sedang dilihat dipakai lagi. */
+    private var keepView = false
+
+    /**
+     * Tempat halaman [meta] mengikuti halaman sekarang: perbesaran (terhadap ukuran pas) sama, titik tengah ke
+     * samping sama, tepi atas sejajar. Null bila tidak ada yang diubah pengguna (pakai posisi pas seperti biasa).
+     */
+    private fun keptPlace(meta: PageMeta): FloatArray? {
+        val p = page ?: return null
+        if (needsFit || rot != 0f || width == 0 || height == 0) return null
+        val now = peekFit(p)
+        if (abs(scale / now[0] - 1f) < 0.002f && abs(tx - now[1]) < 1.5f && abs(ty - now[2]) < 1.5f) return null
+        val sc = peekFit(meta)[0] * (scale / now[0])
+        return floatArrayOf(sc, tx + (p.width * scale - meta.width * sc) / 2f, ty)
+    }
+
+    /** Tempat halaman sebelah yang akan dibalik: sama dengan tempatnya setelah dipasang. */
+    private fun placeFor(meta: PageMeta): FloatArray = keptPlace(meta) ?: peekFit(meta)
+
     private fun peekFit(meta: PageMeta): FloatArray {
         val sc = min((width - margin * 2) / meta.width, (height - margin * 2) / meta.height * 2.2f)
         val pw = meta.width * sc
@@ -8579,10 +8600,12 @@ class InkView(context: Context) : View(context) {
      */
     fun beginPageTurn(dir: Int) {
         if (dir == 0) return
+        // Halaman berikutnya dipasang di posisi dan perbesaran yang sama.
+        keepView = true
         // Lembarannya sudah dibalik dengan jari: halaman baru cukup dipasang, jangan dibalik sekali lagi.
         if (turnDrag?.awaiting == true) return
         // Mode baca: dibalik seperti buku. Saat menyunting (atau halaman diputar): bergeser ke samping.
-        if (!readOnly || rot != 0f) { beginPageSlide(dir); return }
+        if (!readOnly || rot != 0f || !canCurl) { beginPageSlide(dir); return }
         val p = page ?: return
         if (gestureActive || width == 0 || height == 0 || rot != 0f) return
         settleNow()
@@ -8741,7 +8764,7 @@ class InkView(context: Context) : View(context) {
             if (cacheMatrix != viewMatrix && cacheValid && !viewStale) {
                 if (!requestViewRender()) blockingImages { renderCache() }
             }
-            val fit = peekFit(meta)
+            val fit = placeFor(meta)
             val nbToScreen = Matrix()
             sheetToPage(nb.bmp, meta, nbToScreen)
             nbToScreen.postScale(fit[0], fit[0])
@@ -8877,12 +8900,13 @@ class InkView(context: Context) : View(context) {
         val sh = 3f * density
         framePaint.style = Paint.Style.FILL
         framePaint.color = 0x1A000000
-        canvas.drawRect(r.left + sh * 0.3f, r.top + sh, r.right + sh * 0.3f, r.bottom + sh, framePaint)
+        val rad = page?.let { cornerOf(it) * scale } ?: 0f
+        canvas.drawRoundRect(r.left + sh * 0.3f, r.top + sh, r.right + sh * 0.3f, r.bottom + sh, rad, rad, framePaint)
         canvas.drawBitmap(bmp, m, backdropPaint)
         framePaint.style = Paint.Style.STROKE
         framePaint.strokeWidth = 1f
         framePaint.color = 0x22000000
-        canvas.drawRect(r, framePaint)
+        canvas.drawRoundRect(r, rad, rad, framePaint)
     }
 
     private fun clearTurnDrag() {
@@ -8899,11 +8923,7 @@ class InkView(context: Context) : View(context) {
     /** Gambar halaman sebelah seukuran layar, persis seperti nanti tampil saat halaman itu dibuka. */
     private fun renderPeek(meta: PageMeta, content: PageContent, out: RectF): Bitmap? {
         if (width <= 0 || height <= 0 || meta.width <= 0f || meta.height <= 0f) return null
-        val sc = min((width - margin * 2) / meta.width, (height - margin * 2) / meta.height * 2.2f)
-        val pw = meta.width * sc
-        val ph = meta.height * sc
-        val ptx = (width - pw) / 2f
-        val pty = if (ph + margin * 2 <= height) (height - ph) / 2f else margin
+        val (sc, ptx, pty) = placeFor(meta)
         val m = Matrix().apply { setScale(sc, sc); postTranslate(ptx, pty) }
         val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
@@ -9044,13 +9064,10 @@ class InkView(context: Context) : View(context) {
                 floatArrayOf(0f, peak, 1f),
                 android.graphics.Shader.TileMode.CLAMP,
             )
-            curlClip.set(under)
-            if (curlClip.intersect(0f, 0f, width.toFloat(), height.toFloat())) {
-                canvas.save()
-                canvas.clipRect(curlClip)
-                canvas.drawPaint(curlGradPaint)
-                canvas.restore()
-            }
+            canvas.save()
+            clipToPaper(canvas, under, null)
+            canvas.drawPaint(curlGradPaint)
+            canvas.restore()
             curlGradPaint.shader = null
         }
         // Sisi depan: bagian yang masih datar dan gulungan bawah.
@@ -9065,11 +9082,26 @@ class InkView(context: Context) : View(context) {
                 floatArrayOf(0f, w / (w + 0.5f), 1f),
                 android.graphics.Shader.TileMode.CLAMP,
             )
+            canvas.save()
+            clipToPaper(canvas, under, curlSheetRect)
             canvas.drawPaint(curlGradPaint)
+            canvas.restore()
             curlGradPaint.shader = null
         }
         // Punggung kertas di atasnya.
         drawCurlPart(canvas, curl.back, curlBackPaint, alpha, fade)
+    }
+
+    private val paperClip = Path()
+
+    /** Batasi bayangan ke bentuk kertas (sudut bulat): halaman [under], ditambah lembaran [sheet] bila ada. */
+    private fun clipToPaper(canvas: Canvas, under: RectF, sheet: RectF?) {
+        val r = page?.let { cornerOf(it) * scale } ?: 0f
+        paperClip.rewind()
+        paperClip.addRoundRect(under, r, r, Path.Direction.CW)
+        // Lembaran bertepi 1 piksel transparan.
+        if (sheet != null) paperClip.addRoundRect(sheet.left + 1f, sheet.top + 1f, sheet.right - 1f, sheet.bottom - 1f, r, r, Path.Direction.CW)
+        canvas.clipPath(paperClip)
     }
 
     @Suppress("UNUSED_PARAMETER")
@@ -9096,71 +9128,24 @@ class InkView(context: Context) : View(context) {
         if (turnStart == 0L) turnStart = now
         turnNow.set(0f, 0f, p.width, p.height)
         viewMatrix.mapRect(turnNow)
-        // Mundur: lembaran yang kembali adalah halaman baru, disiapkan begitu halamannya siap.
-        if (canCurl && turnDir < 0 && curlSheet == null && !curlTried) {
-            val cur = cache
-            if (cur != null && cacheValid && !viewStale) makeCurlSheet(cur, turnNow, p.paperColor)
+        // Mundur: lembaran yang kembali adalah halaman baru, jadi gambarnya dibuat dulu sebelum mulai bergerak.
+        if (turnDir < 0 && curlSheet == null) {
+            if (!cacheValid || viewStale) blockingImages { renderCache() }
+            cache?.let { makeCurlSheet(it, turnNow, p.paperColor) }
         }
-        val curling = canCurl && curlSheet != null
-        val raw = ((now - turnStart).toFloat() / (if (curling) curlDuration else turnDuration)).coerceIn(0f, 1f)
+        // Tanpa lembaran tidak ada yang bisa digulung: langsung tampil, tidak memakai animasi lain.
+        if (curlSheet == null) { endPageTurn(); return }
+        val raw = ((now - turnStart).toFloat() / curlDuration).coerceIn(0f, 1f)
         val t = raw * raw * (3f - 2f * raw)
         if (turnDir > 0) {
             // Maju: halaman lama terangkat dari pojok kanan bawah dan menggulung ke kiri, memperlihatkan halaman baru.
-            if (curling) drawCurl(canvas, t, turnNow)
-            else drawFlip(canvas, snap, turnRect, t * 90f, t, shadowOnUnder = 1f - t)
+            drawCurl(canvas, t, turnNow)
         } else {
             // Mundur: halaman sebelumnya datang dari kiri dan rebah menutup halaman lama.
             canvas.drawBitmap(snap, 0f, 0f, null)
-            if (curling) {
-                drawCurl(canvas, 1f - t, turnRect)
-            } else {
-                val cur = cache
-                if (cur != null) drawFlip(canvas, cur, turnNow, (1f - t) * 90f, 1f - t, shadowOnUnder = t)
-            }
+            drawCurl(canvas, 1f - t, turnRect)
         }
         if (raw >= 1f) endPageTurn() else postInvalidateOnAnimation()
-    }
-
-    /** Gambar [bmp] (seukuran layar) yang terlipat [angle] derajat pada tepi kiri halaman [rect]. */
-    private fun drawFlip(canvas: Canvas, bmp: Bitmap, rect: RectF, angle: Float, shade: Float, shadowOnUnder: Float) {
-        turnCamera.save()
-        turnCamera.setLocation(0f, 0f, -max(width, height) * 1.6f / 72f)
-        turnCamera.rotateY(-angle)
-        turnCamera.getMatrix(turnMatrix)
-        turnCamera.restore()
-        val px = rect.left
-        val py = rect.centerY()
-        turnMatrix.preTranslate(-px, -py)
-        turnMatrix.postTranslate(px, py)
-        // Bayangan yang jatuh ke halaman di bawahnya, di sebelah kanan tepi lembaran yang terangkat.
-        turnPts[0] = rect.right; turnPts[1] = rect.top; turnPts[2] = rect.right; turnPts[3] = rect.bottom
-        turnMatrix.mapPoints(turnPts)
-        val edge = max(turnPts[0], turnPts[2])
-        val reach = 46f * density
-        if (shadowOnUnder > 0.01f) {
-            turnShade.shader = android.graphics.LinearGradient(
-                edge, 0f, edge + reach, 0f,
-                Color.argb((70 * shadowOnUnder).toInt().coerceIn(0, 255), 0, 0, 0), Color.TRANSPARENT,
-                android.graphics.Shader.TileMode.CLAMP,
-            )
-            canvas.drawRect(edge, rect.top, min(edge + reach, rect.right + reach), rect.bottom, turnShade)
-            turnShade.shader = null
-        }
-        canvas.save()
-        canvas.concat(turnMatrix)
-        canvas.clipRect(rect)
-        canvas.drawBitmap(bmp, 0f, 0f, turnPaint)
-        // Lembaran makin gelap saat makin miring, dengan kilau lembut di dekat lipatan.
-        turnShade.color = Color.argb((120 * shade).toInt().coerceIn(0, 255), 0, 0, 0)
-        canvas.drawRect(rect, turnShade)
-        turnShade.shader = android.graphics.LinearGradient(
-            rect.left, 0f, rect.left + rect.width() * 0.18f, 0f,
-            Color.argb((60 * shade).toInt().coerceIn(0, 255), 0, 0, 0), Color.TRANSPARENT,
-            android.graphics.Shader.TileMode.CLAMP,
-        )
-        canvas.drawRect(rect.left, rect.top, rect.left + rect.width() * 0.18f, rect.bottom, turnShade)
-        turnShade.shader = null
-        canvas.restore()
     }
 
     // ---- geser & perbesar halaman ----

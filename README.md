@@ -2502,3 +2502,11 @@ Tidak ada lagi dua tombol dengan fungsi yang sama di layar yang sama:
 - Saklar Jari juga ada di bilah layar penuh (tablet di atas, HP di bawah).
 - **Cari di catatan** pindah ke menu titik tiga kanan atas. Di Mode baca tombol cari tetap di bilah judul.
 - Jari tidak lagi ada di kelompok Alat.
+
+## Perubahan 0.1.278
+
+- Layar penuh: bilah atas (menulis, baca, papan tulis) turun ke bawah area kamera.
+- HP: menu atas presentasi mind map jadi satu baris ikon; bilah Papan tulis hanya judul, Laser, dan Selesai.
+- HP: menu tekan lama jadi kotak ringkas, tombol Hapus tidak hilang lagi.
+- Ganti halaman tidak lagi mengembalikan posisi dan perbesaran.
+- Mode baca: animasi balik lama dibuang (hanya gulungan kertas), bayangan tidak keluar dari kertas.

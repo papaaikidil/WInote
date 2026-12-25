@@ -76,6 +76,15 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material.icons.filled.SubtitlesOff
+import androidx.compose.material.icons.filled.Subtitles
+import androidx.compose.material.icons.filled.Adjust
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -801,36 +810,69 @@ class MindShowActivity : ComponentActivity() {
     private fun Overlay() {
         MaterialTheme(colorScheme = darkColorScheme()) {
             Box(Modifier.fillMaxSize()) {
+                val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
+                val ctx = LocalContext.current
                 AnimatedVisibility(menu, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.TopCenter)) {
                     Row(
                         Modifier
                             .fillMaxWidth()
                             .background(ComposeColor(0xCC16171A))
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Top))
+                            .padding(horizontal = if (narrow) 2.dp else 8.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        val cycleText = {
+                            textMode = (textMode + 1) % 3
+                            showPrefs.edit().putInt("keterangan", textMode).apply()
+                            ctl?.textMode = textMode
+                        }
+                        val toggleLaser = {
+                            fingerLaser = !fingerLaser
+                            stage?.fingerLaser = fingerLaser
+                        }
+                        val textLabel = "Keterangan: " + listOf("tampil", "saat diketuk", "sembunyi")[textMode]
                         IconButton(onClick = { finish() }) { Icon(Icons.Filled.Close, contentDescription = "Keluar", tint = ComposeColor.White) }
-                        Text(counter, color = ComposeColor.White, style = MaterialTheme.typography.titleSmall)
-                        Spacer(Modifier.weight(1f))
-                        FilterChip(
-                            selected = textMode != MindShowController.TEXT_HIDDEN,
-                            onClick = {
-                                textMode = (textMode + 1) % 3
-                                showPrefs.edit().putInt("keterangan", textMode).apply()
-                                ctl?.textMode = textMode
-                            },
-                            label = { Text("Keterangan: " + listOf("tampil", "saat diketuk", "sembunyi")[textMode]) },
+                        Text(
+                            if (narrow) counter.removePrefix("Langkah ").replace(" dari ", "/") else counter,
+                            color = ComposeColor.White,
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
                         )
-                        Spacer(Modifier.width(8.dp))
-                        FilterChip(
-                            selected = fingerLaser,
-                            onClick = {
-                                fingerLaser = !fingerLaser
-                                stage?.fingerLaser = fingerLaser
-                            },
-                            label = { Text("Laser jari") },
-                        )
-                        Spacer(Modifier.width(8.dp))
+                        if (narrow) {
+                            // Ponsel: ikon saja, satu baris tipis; namanya muncul sebentar saat diketuk.
+                            val say = { t: String -> android.widget.Toast.makeText(ctx, t, android.widget.Toast.LENGTH_SHORT).show() }
+                            IconButton(onClick = {
+                                cycleText()
+                                say("Keterangan: " + listOf("tampil", "saat diketuk", "sembunyi")[textMode])
+                            }) {
+                                Icon(
+                                    listOf(Icons.Filled.Subtitles, Icons.Filled.TouchApp, Icons.Filled.SubtitlesOff)[textMode],
+                                    contentDescription = textLabel,
+                                    tint = ComposeColor.White,
+                                )
+                            }
+                            IconButton(onClick = {
+                                toggleLaser()
+                                say(if (fingerLaser) "Laser jari nyala" else "Laser jari mati")
+                            }) {
+                                Icon(
+                                    Icons.Filled.Adjust,
+                                    contentDescription = if (fingerLaser) "Laser jari: nyala" else "Laser jari: mati",
+                                    tint = if (fingerLaser) ComposeColor(0xFFFF4D4F) else ComposeColor.White,
+                                )
+                            }
+                        } else {
+                            FilterChip(
+                                selected = textMode != MindShowController.TEXT_HIDDEN,
+                                onClick = { cycleText() },
+                                label = { Text(textLabel) },
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            FilterChip(selected = fingerLaser, onClick = { toggleLaser() }, label = { Text("Laser jari") })
+                            Spacer(Modifier.width(8.dp))
+                        }
                         recorder.MenuButton { menu = false }
                         IconButton(onClick = { ctl?.prev() }) { Icon(Icons.Filled.ChevronLeft, contentDescription = "Sebelumnya", tint = ComposeColor.White) }
                         IconButton(onClick = { ctl?.next() }) { Icon(Icons.Filled.ChevronRight, contentDescription = "Berikutnya", tint = ComposeColor.White) }
@@ -845,7 +887,8 @@ class MindShowActivity : ComponentActivity() {
                         horizontalArrangement = Arrangement.Center,
                     ) {
                         Text(
-                            "Ketuk kanan: lanjut · kiri: kembali · ketuk dua kali ide: loncat ke sana · ikon suara di kartu: suara hidup/mati · atas: menu",
+                            if (narrow) "Kanan: lanjut · kiri: kembali · atas: menu"
+                            else "Ketuk kanan: lanjut · kiri: kembali · ketuk dua kali ide: loncat ke sana · ikon suara di kartu: suara hidup/mati · atas: menu",
                             color = ComposeColor.White,
                             style = MaterialTheme.typography.bodyMedium,
                         )

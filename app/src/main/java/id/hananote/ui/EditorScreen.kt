@@ -124,6 +124,11 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.LibraryAdd
+import androidx.compose.material.icons.filled.ContentCut
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.selection.selectable
@@ -6822,6 +6827,25 @@ private fun TypeSelectionMenu(c: EditorController) {
     }
 }
 
+private class CanvasAction(
+    val label: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val danger: Boolean = false,
+    val run: () -> Unit,
+)
+
+/**
+ * Di layar penuh bilah status disembunyikan, jadi bilah di atas diberi jarak setinggi area status/kamera
+ * supaya tidak mepet ke tepi layar. Di luar layar penuh nol.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun focusTopInset(c: EditorController): Dp =
+    if (c.focusMode) maxOf(
+        WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding(),
+        WindowInsets.displayCutout.asPaddingValues().calculateTopPadding(),
+    ) else 0.dp
+
 /** Pilihan salin, potong, tempel, duplikat, dan hapus yang muncul saat kanvas ditahan. */
 @Composable
 private fun CanvasMenuPopup(c: EditorController, menu: CanvasMenu) {
@@ -6834,6 +6858,41 @@ private fun CanvasMenuPopup(c: EditorController, menu: CanvasMenu) {
         onDismissRequest = { c.dismissCanvasMenu() },
         properties = PopupProperties(focusable = true),
     ) {
+        if (LocalConfiguration.current.screenWidthDp < 600) {
+            // Ponsel: kotak ringkas, tiga per baris, ikon dengan nama di bawahnya.
+            val actions = buildList<CanvasAction> {
+                if (menu.onObject) {
+                    add(CanvasAction("Salin", Icons.Filled.ContentCopy) { c.dismissCanvasMenu(); c.copySelection() })
+                    add(CanvasAction("Potong", Icons.Filled.ContentCut) { c.dismissCanvasMenu(); c.copySelection(cut = true) })
+                }
+                if (clip != null || systemHas) add(CanvasAction("Tempel", Icons.Filled.ContentPaste) { c.paste(menu.pageX, menu.pageY); c.dismissCanvasMenu() })
+                if (menu.onObject) {
+                    val locked = c.selection?.locked == true
+                    add(CanvasAction(if (locked) "Buka kunci" else "Kunci", if (locked) Icons.Filled.LockOpen else Icons.Filled.Lock) { c.dismissCanvasMenu(); c.setSelectionLocked(!locked) })
+                    add(CanvasAction("Duplikat", Icons.Filled.LibraryAdd) { c.dismissCanvasMenu(); c.duplicateSelection() })
+                    add(CanvasAction("Hapus", Icons.Filled.Delete, danger = true) { c.dismissCanvasMenu(); c.deleteSelection() })
+                }
+            }
+            GlassSurface(shape = RoundedCornerShape(22.dp), tonalElevation = 6.dp, shadowElevation = glassShadow(10.dp), border = glassBorder()) {
+                Column(Modifier.padding(6.dp)) {
+                    actions.chunked(3).forEach { row ->
+                        Row {
+                            row.forEach { act ->
+                                val tint = if (act.danger) MaterialTheme.colorScheme.error else LocalContentColor.current
+                                Column(
+                                    Modifier.width(78.dp).clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button, onClick = act.run).padding(vertical = 8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    Icon(act.icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+                                    Spacer(Modifier.height(3.dp))
+                                    Text(act.label, color = tint, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else
         GlassSurface(shape = RoundedCornerShape(50), tonalElevation = 6.dp, shadowElevation = glassShadow(10.dp), border = glassBorder()) {
             Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (menu.onObject) {
@@ -7149,8 +7208,9 @@ private fun EditorScreenBody(
             },
         )
         c.canvasMenu?.let { CanvasMenuPopup(c, it) }
-        if (c.viewTilted) StraightenChip(c, Modifier.align(Alignment.TopStart).padding(12.dp))
-        if (c.readMode) ReadModeChip(c, Modifier.align(Alignment.TopCenter).padding(top = if (c.focusMode) 14.dp else 10.dp))
+        if (c.viewTilted) StraightenChip(c, Modifier.align(Alignment.TopStart).padding(top = focusTopInset(c)).padding(12.dp))
+        val topInset = focusTopInset(c)
+        if (c.readMode) ReadModeChip(c, Modifier.align(Alignment.TopCenter).padding(top = topInset + 10.dp))
         if (c.readMode && c.page.scenes.isNotEmpty() && !c.presenting) {
             val ctx = LocalContext.current
             androidx.compose.material3.ExtendedFloatingActionButton(
@@ -7163,17 +7223,17 @@ private fun EditorScreenBody(
         }
         // Catatan yang baru dibuat sebagai presentasi langsung membuka mode Susun.
         LaunchedEffect(c.pages.size) { c.takeOpenScenes() }
-        if (c.readMode && !c.searchOpen && !c.presenting) ResumeReadingChip(c, Modifier.align(Alignment.TopCenter).padding(top = if (c.focusMode) 72.dp else 66.dp))
-        if (c.searchOpen) NoteSearchBar(c, Modifier.align(Alignment.TopCenter).padding(top = if (c.readMode) 64.dp else 10.dp))
-        c.meeting?.let { MeetingBar(c, it, Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp)) }
+        if (c.readMode && !c.searchOpen && !c.presenting) ResumeReadingChip(c, Modifier.align(Alignment.TopCenter).padding(top = topInset + 66.dp))
+        if (c.searchOpen) NoteSearchBar(c, Modifier.align(Alignment.TopCenter).padding(top = topInset + if (c.readMode) 64.dp else 10.dp))
+        c.meeting?.let { MeetingBar(c, it, Modifier.align(Alignment.TopEnd).padding(top = topInset + 10.dp, end = 10.dp)) }
         if (c.presenting) {
             // Di atas (di bawah bilah layar penuh / chip mode baca), supaya tidak tertutup pesan di bawah.
             val top = when {
-                c.readMode -> if (c.focusMode) 72.dp else 66.dp
+                c.readMode -> 66.dp
                 c.focusMode && isTablet -> 80.dp
                 else -> 12.dp
             }
-            PresentationChip(c, Modifier.align(Alignment.TopCenter).padding(top = top))
+            PresentationChip(c, Modifier.align(Alignment.TopCenter).padding(top = topInset + top))
         }
         if (c.mapNoteOpen) MapNoteDialog(c)
         if (c.scenesOpen) SceneEditor(c)
@@ -7773,8 +7833,8 @@ private fun TabletEditor(
                 SideSplit(c, side, Modifier.weight(1f).fillMaxHeight().then(if (editing) Modifier.imePadding() else Modifier)) {
                 Box(Modifier.fillMaxSize()) {
                     canvas(Modifier.fillMaxSize())
-                    if (focus && !editing && !c.readMode) FocusToolbar(c, onDialog, Modifier.align(Alignment.TopCenter).padding(top = 10.dp))
-                    SelectionBar(c, onDialog, insert, Modifier.align(Alignment.TopCenter).padding(top = if (focus) 80.dp else 12.dp))
+                    if (focus && !editing && !c.readMode) FocusToolbar(c, onDialog, Modifier.align(Alignment.TopCenter).padding(top = focusTopInset(c) + 10.dp))
+                    SelectionBar(c, onDialog, insert, Modifier.align(Alignment.TopCenter).padding(top = if (focus) focusTopInset(c) + 80.dp else 12.dp))
                     if (!editing && c.mapState == null) {
                         PagePill(c, Modifier.align(Alignment.BottomEnd).padding(16.dp), onPages = null)
                     }
@@ -9970,7 +10030,9 @@ private fun AnimBar(c: EditorController, onTransition: () -> Unit, modifier: Mod
 /** Kendali presentasi di tablet: pindah halaman, laser, dan selesai. */
 @Composable
 private fun PresentationChip(c: EditorController, modifier: Modifier) {
-    GlassSurface(modifier, shape = RoundedCornerShape(50), tonalElevation = 4.dp, shadowElevation = glassShadow(8.dp), border = glassBorder()) {
+    // Di ponsel cukup judul, laser, dan selesai: pindah halaman sudah ada di penunjuk halaman bawah.
+    val narrow = LocalConfiguration.current.screenWidthDp < 600
+    GlassSurface(modifier.padding(horizontal = 8.dp), shape = RoundedCornerShape(50), tonalElevation = 4.dp, shadowElevation = glassShadow(8.dp), border = glassBorder()) {
         Row(
             Modifier.horizontalScroll(rememberScrollState()).padding(start = 14.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -9978,19 +10040,21 @@ private fun PresentationChip(c: EditorController, modifier: Modifier) {
             Icon(Icons.Filled.CastForEducation, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(
-                if (c.presentScreen.isNotEmpty()) "Papan tulis di ${c.presentScreen}" else "Papan tulis di perangkat ini",
+                if (narrow) "Papan tulis" else if (c.presentScreen.isNotEmpty()) "Papan tulis di ${c.presentScreen}" else "Papan tulis di perangkat ini",
                 style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.widthIn(max = 220.dp),
             )
             Spacer(Modifier.width(4.dp))
-            IconButton(onClick = { c.showPage(c.index - 1) }, enabled = c.index > 0) {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Halaman sebelumnya")
-            }
-            Text("${c.index + 1}/${c.pages.size}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            IconButton(onClick = { c.showPage(c.index + 1) }, enabled = c.index < c.pages.lastIndex) {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Halaman berikutnya")
+            if (!narrow) {
+                IconButton(onClick = { c.showPage(c.index - 1) }, enabled = c.index > 0) {
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Halaman sebelumnya")
+                }
+                Text("${c.index + 1}/${c.pages.size}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                IconButton(onClick = { c.showPage(c.index + 1) }, enabled = c.index < c.pages.lastIndex) {
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Halaman berikutnya")
+                }
             }
             FilterChip(
                 selected = c.laserOn,
