@@ -258,9 +258,12 @@ class Repository private constructor(context: Context) {
         look.forEach { (k, v) -> e.putString(k, v) }
         white.forEach { e.putInt(it, -1) }
         e.putInt("ukuran_sapaan", 120)
-        e.putBoolean("label_kaca_buku", false)
+        e.putBoolean("label_kaca", false)
+        e.putBoolean("label_kaca_buku", true)
+        // Seperti tampilan acuan: menu samping tablet tertutup dulu.
+        e.putBoolean("rak_samping", false)
         e.putStringSet(SAMPLE_BOOK_IDS, _books.value.mapTo(HashSet()) { it.id })
-        e.putStringSet(SAMPLE_KEYS, (look.keys + white + "ukuran_sapaan" + "label_kaca_buku").toHashSet())
+        e.putStringSet(SAMPLE_KEYS, (look.keys + white + "ukuran_sapaan" + "label_kaca" + "label_kaca_buku").toHashSet())
         e.apply()
     }
 
@@ -278,6 +281,7 @@ class Repository private constructor(context: Context) {
         textFonts.value = loadTextFonts()
         textSizes.value = loadTextSizes()
         shelfBackdrop.value = ""
+        tileLabels.value = prefs.getBoolean("label_kaca", true)
         bookLabels.value = prefs.getBoolean("label_kaca_buku", prefs.getBoolean("label_kaca", true))
         designVersion.value = designVersion.value + 1
     }

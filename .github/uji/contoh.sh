@@ -63,19 +63,10 @@ python3 -m pip install --quiet --break-system-packages pillow >/dev/null 2>&1 ||
 putar() { adb shell settings put system user_rotation $1; sleep 4; }
 adb shell am start -W -n $PKG/id.hananote.MainActivity >/dev/null 2>&1; sleep 10; lihat beranda-mendatar
 putar 1; lihat beranda-tegak; putar 0
-susun() {
-  tap_node "Tambah" 2; tap_node "Catatan baru" 3; tap_node "Belajar" 3; tap_node "Presentasi kanvas" 8
-  lihat $1-susun-kosong; tap_node "+ Kotak" 2; lihat $1-susun-kotak
-}
-susun datar
-putar 1; lihat tegak-susun
-adb shell input swipe 600 2300 600 1500 500; sleep 2; lihat tegak-gulir
-putar 0
+tap_node "Catatan Harian" 4; lihat isi-buku
 adb shell am force-stop $PKG; adb shell pm clear $PKG >/dev/null
-adb shell wm size 1080x2340; adb shell wm density 420; putar 0; sleep 3
+adb shell wm size 1080x2340; adb shell wm density 420; sleep 3
 adb shell am start -W -n $PKG/id.hananote.MainActivity >/dev/null 2>&1; sleep 10; lihat hp-beranda
-susun hp
-adb shell input swipe 540 2100 540 1400 500; sleep 2; lihat hp-gulir
 adb shell wm size reset; adb shell wm density reset
 adb logcat -d | grep -iE "FATAL|AndroidRuntime: java" | tail -40 > $OUT/logcat.txt
 echo selesai
