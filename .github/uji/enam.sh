@@ -65,6 +65,7 @@ W=1080; H=2340; DEN=420
 adb shell am start -W -n $A >/dev/null 2>&1; sleep 10
 adb shell am start -W -n $A -a id.hananote.action.NEW_NOTE >/dev/null 2>&1; sleep 10
 tap_node "Buat" 6
+tap_node "Sisipkan" 2
 # menulis satu coretan, lalu tahan tekan
 adb shell input swipe 300 1100 760 1100 500; sleep 2
 adb shell input swipe 530 1100 530 1100 1500; sleep 2
@@ -79,7 +80,8 @@ lihat hal2
 tap_node "Halaman sebelumnya" 4
 lihat hal1-lagi
 # mode baca: balikan maju dan mundur
-tap_node "Mode baca (hanya membaca)" 4
+tap_node "Pilihan lain" 2
+tap_node "Mode baca" 4
 lihat baca
 P=$(find_node "Halaman berikutnya"); Q=$(find_node "Halaman sebelumnya")
 cepat "input tap $P" 0.15 balik-maju-awal
@@ -105,6 +107,9 @@ adb shell am start -W -n $A -a id.hananote.action.NEW_NOTE >/dev/null 2>&1; slee
 tap_node "Buat" 6
 perintah mindmap 5
 perintah pilih-mindmap 3
+lihat mindmap-terpilih
+adb shell input tap 996 1290; sleep 2
+[ -z "$(find_node Presentasikan)" ] && { lihat mindmap-pilihan; }
 tap_node "Presentasikan" 5
 adb shell input tap 540 90; sleep 2
 lihat mindmap-menu
