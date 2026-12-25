@@ -2495,3 +2495,10 @@ Tidak ada lagi dua tombol dengan fungsi yang sama di layar yang sama:
 
 - Saat aplikasi dibuka, sampul bergambar, latar, dan foto kepala langsung tampil; warna polos tidak lagi berkedip.
 - Latar Liquid Glass bawaan memakai foto meja. Latar hutan hijau berdaun dan pilihan "Hutan" dihapus.
+
+## Perubahan 0.1.277
+
+- Saklar **Jari** (menulis dengan sentuhan) pindah ke bilah judul, di tempat tombol cari. Terisi warna bila jari bisa menulis, polos bila hanya pena.
+- Saklar Jari juga ada di bilah layar penuh (tablet di atas, HP di bawah).
+- **Cari di catatan** pindah ke menu titik tiga kanan atas. Di Mode baca tombol cari tetap di bilah judul.
+- Jari tidak lagi ada di kelompok Alat.
