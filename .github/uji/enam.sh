@@ -66,16 +66,18 @@ adb shell am start -W -n $A >/dev/null 2>&1; sleep 10
 adb shell am start -W -n $A -a id.hananote.action.NEW_NOTE >/dev/null 2>&1; sleep 10
 tap_node "Buat" 6
 tap_node "Sisipkan" 2
-# menulis satu coretan, lalu tahan tekan
+# menulis satu coretan, matikan jari, lalu tahan tekan coretannya
 adb shell input swipe 300 1100 760 1100 500; sleep 2
+tap_node "Jari menulis: nyala" 3
 adb shell input swipe 530 1100 530 1100 1500; sleep 2
 lihat menu-tahan
-balik 1
-# posisi halaman: jari tidak menulis, geser kertas, tambah halaman, balik ke halaman 1
-tap_node "Jari menulis: nyala" 3
+adb shell input tap 540 1750; sleep 2
+tap_node "Tambah halaman" 4
+tap_node "Halaman sebelumnya" 4
+# posisi halaman: geser kertas, maju, lalu mundur
 adb shell input swipe 540 1500 540 1100 600; sleep 3
 lihat hal1-digeser
-tap_node "Tambah halaman" 4
+tap_node "Halaman berikutnya" 4
 lihat hal2
 tap_node "Halaman sebelumnya" 4
 lihat hal1-lagi
