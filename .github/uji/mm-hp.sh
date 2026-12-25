@@ -70,7 +70,8 @@ perintah mindmap 5
 perintah pilih-mindmap 3
 adb shell input tap 996 551; sleep 3
 lihat mindmap-pilihan
-tap_node "Presentasikan" 5
+tap_node "Presentasikan" 3
+tap_node "Mulai" 6
 lihat mm-mulai
 adb shell input tap 540 90; sleep 2
 lihat mm-menu
