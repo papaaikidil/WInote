@@ -2479,3 +2479,8 @@ Tidak ada lagi dua tombol dengan fungsi yang sama di layar yang sama:
 - Mode baca: tombol "Putar kanvas" di halaman kanvas.
 - Halaman bisa dikecualikan lewat sakelar "Ikut presentasi".
 - Mind map: tombol "Teks ide" untuk warna dan font tulisan; kartu penjelasan punya font judul dan font isi.
+
+## Perubahan 0.1.274
+
+- Layar Susun presentasi: tombol bawah tidak terpotong lagi (tablet mendatar: pengaturan di samping; bisa digulir).
+- Pemasangan baru berisi 9 buku contoh bersampul, latar dan sapaan bawaan. Pengguna lama tidak berubah.
