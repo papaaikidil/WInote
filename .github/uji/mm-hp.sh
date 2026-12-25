@@ -11,6 +11,7 @@ adb shell settings put global hide_error_dialogs 1
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 0
 sleep 5
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb logcat -c
 SIZE=$(adb shell wm size | tail -1 | sed 's/.*: //' | tr -d '\r')
 W=${SIZE%x*}; H=${SIZE#*x}
