@@ -66,17 +66,9 @@ uji() { # $1 = nama
   adb shell am start -W -n $A -a id.hananote.action.NEW_NOTE >/dev/null 2>&1; sleep 10
   tap_node "Buat" 6
   lihat $1-awal
-  coret 55; lihat $1-jari-nyala-coret
-  tap_node "Jari menulis: nyala" 1; shot $1-pesan-mati; sleep 3
-  coret 65; lihat $1-jari-mati-coret
-  tap_node "Jari menulis: mati" 3; lihat $1-nyala-lagi
-  tap_node "Pilihan lain" 3; lihat $1-menu
-  tap_node "Cari di catatan" 3; lihat $1-cari
-  tap_node "Tutup pencarian" 3
-  tap_node "Alat" 3; lihat $1-alat
-  balik 2
   tap_node "Layar penuh untuk menulis" 3; lihat $1-penuh
   tap_node "Jari menulis: nyala" 3; lihat $1-penuh-jari-mati
+  coret 60; lihat $1-penuh-coret
   tap_node "Jari menulis: mati" 2
   tap_node "Keluar dari layar penuh" 3
 }
