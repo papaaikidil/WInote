@@ -8935,6 +8935,7 @@ private fun FocusToolbar(c: EditorController, onDialog: (EditorDialog) -> Unit, 
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = { c.toggleFocus() }) { Icon(Icons.Filled.FullscreenExit, contentDescription = "Keluar dari layar penuh") }
+                FingerButton(c)
                 IconButton(onClick = { c.undo() }, enabled = c.canUndo) { Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Urungkan") }
                 IconButton(onClick = { c.redo() }, enabled = c.canRedo) { Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = "Ulangi") }
                 BarDivider()

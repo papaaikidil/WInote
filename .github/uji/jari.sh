@@ -74,6 +74,11 @@ uji() { # $1 = nama
   tap_node "Cari di catatan" 3; lihat $1-cari
   tap_node "Tutup pencarian" 3
   tap_node "Alat" 3; lihat $1-alat
+  balik 2
+  tap_node "Layar penuh untuk menulis" 3; lihat $1-penuh
+  tap_node "Jari menulis: nyala" 3; lihat $1-penuh-jari-mati
+  tap_node "Jari menulis: mati" 2
+  tap_node "Keluar dari layar penuh" 3
 }
 adb shell am start -W -n $A >/dev/null 2>&1; sleep 10
 uji tablet
