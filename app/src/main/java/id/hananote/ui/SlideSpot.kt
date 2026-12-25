@@ -11,6 +11,7 @@ import android.graphics.RectF
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /** Pengaturan sorotan frame dan gerak kamera saat presentasi kanvas. Semua nilai 0..1. */
@@ -22,11 +23,19 @@ data class SlideLook(
     val soft: Float = 0.45f,
     val blur: Float = 0.35f,
     val distance: Float = 0.2f,
+    /** Seberapa jauh gradasi gelap merambat masuk ke dalam frame. */
+    val inward: Float = 0f,
+    /** Kecepatan kamera: 0,5 = biasa. */
+    val speed: Float = 0.5f,
 ) {
+    /** Pengali lama gerak kamera: 2 (paling pelan) sampai 0,5 (paling cepat). */
+    val slowness: Float get() = 2f.pow(1f - 2f * speed)
+
     fun save(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putBoolean("arc", arc).putFloat("depth", depth).putFloat("dim", dim)
-            .putFloat("soft", soft).putFloat("blur", blur).putFloat("distance", distance).apply()
+            .putFloat("soft", soft).putFloat("blur", blur).putFloat("distance", distance)
+            .putFloat("inward", inward).putFloat("speed", speed).apply()
     }
 
     companion object {
@@ -38,6 +47,7 @@ data class SlideLook(
             return SlideLook(
                 p.getBoolean("arc", d.arc), p.getFloat("depth", d.depth), p.getFloat("dim", d.dim),
                 p.getFloat("soft", d.soft), p.getFloat("blur", d.blur), p.getFloat("distance", d.distance),
+                p.getFloat("inward", d.inward), p.getFloat("speed", d.speed),
             )
         }
 
@@ -92,6 +102,9 @@ class Spotlight {
         val feather = max(2f, look.soft * short * 0.45f)
         val from = look.distance * short * 0.35f
         val ramp = max(short * 0.08f, feather * 0.7f)
+        // Gradasi gelap boleh mulai dari dalam frame; buramnya tetap dihitung dari tepi frame.
+        val inset = look.inward * min(box.width(), box.height()).coerceAtLeast(0f) * 0.45f
+        val reach = feather + inset
         val sx = width.toFloat() / mw
         val sy = height.toFloat() / mh
         var i = 0
@@ -102,7 +115,10 @@ class Spotlight {
                 val px = (x + 0.5f) * sx
                 val dx = max(0f, max(box.left - px, px - box.right))
                 val d = if (dx == 0f) dy else if (dy == 0f) dx else hypot(dx, dy)
-                dimPx[i] = (look.dim * 255f * smooth(d / feather) * strength).roundToInt() shl 24
+                val ix = max(0f, max(box.left + inset - px, px - (box.right - inset)))
+                val iy = max(0f, max(box.top + inset - py, py - (box.bottom - inset)))
+                val inner = if (ix == 0f) iy else if (iy == 0f) ix else hypot(ix, iy)
+                dimPx[i] = (look.dim * 255f * smooth(inner / reach) * strength).roundToInt() shl 24
                 blurPx[i] = (255f * smooth((d - from) / ramp) * strength).roundToInt() shl 24
                 i++
             }

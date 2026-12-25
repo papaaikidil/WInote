@@ -335,7 +335,7 @@ class SlideController(val pages: List<PageMeta>, val dir: File, startPage: Int) 
         changed()
     }
 
-    private fun flight(p: Int): Long = if (pages[p].cut) 0L else if (look.arc) 1600L else 1100L
+    private fun flight(p: Int): Long = if (pages[p].cut) 0L else ((if (look.arc) 1600L else 1100L) * look.slowness).toLong()
 
     private fun begin(a: Anim) {
         anim = a
@@ -1013,9 +1013,6 @@ class SlideShowActivity : ComponentActivity() {
     private var noteTitle = "presentasi"
 
     private var menu by mutableStateOf(true)
-    private var lookPanel by mutableStateOf(false)
-    private var look by mutableStateOf(SlideLook())
-    private var canvasNote by mutableStateOf(false)
     private var counter by mutableStateOf("")
     private var fingerLaser by mutableStateOf(false)
     private var hint by mutableStateOf(true)
@@ -1054,9 +1051,7 @@ class SlideShowActivity : ComponentActivity() {
             // Halaman awal digeser sebanyak halaman yang dilewati di depannya.
             val c = SlideController(pages, repo.noteDir(noteId), every.take(start).count { !it.skip })
             ctl = c
-            canvasNote = pages.any { it.scenes.isNotEmpty() }
-            look = SlideLook.load(applicationContext)
-            c.look = look
+            c.look = SlideLook.load(applicationContext)
             c.onChanged = { updateCounter() }
             c.onExit = { finish() }
             build(c)
@@ -1144,18 +1139,12 @@ class SlideShowActivity : ComponentActivity() {
                             FilterChip(selected = fingerLaser, onClick = { toggleLaser() }, label = { Text("Laser jari") })
                             Spacer(Modifier.width(8.dp))
                         }
-                        if (canvasNote) {
-                            IconButton(onClick = { lookPanel = !lookPanel; menu = false }) {
-                                Icon(Icons.Filled.Tune, contentDescription = "Sorotan dan gerak", tint = ComposeColor.White)
-                            }
-                        }
                         recorder.MenuButton { menu = false }
                         IconButton(onClick = { ctl?.prev() }) { Icon(Icons.Filled.ChevronLeft, contentDescription = "Sebelumnya", tint = ComposeColor.White) }
                         IconButton(onClick = { ctl?.next() }) { Icon(Icons.Filled.ChevronRight, contentDescription = "Berikutnya", tint = ComposeColor.White) }
                     }
                 }
-                if (lookPanel) LookPanel(Modifier.align(Alignment.BottomEnd).padding(12.dp))
-                recorder.Badge(Modifier.align(Alignment.BottomEnd).padding(16.dp))
+                                recorder.Badge(Modifier.align(Alignment.BottomEnd).padding(16.dp))
                 AnimatedVisibility(hint, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp)) {
                     Row(
                         Modifier
@@ -1172,51 +1161,6 @@ class SlideShowActivity : ComponentActivity() {
                 }
             }
         }
-    }
-
-    private fun changeLook(value: SlideLook) {
-        look = value
-        ctl?.look = value
-        value.save(applicationContext)
-    }
-
-    /** Panel pengaturan sorotan frame; perubahannya langsung terlihat di layar. */
-    @androidx.compose.runtime.Composable
-    private fun LookPanel(modifier: Modifier) {
-        Column(
-            modifier
-                .widthIn(max = 320.dp)
-                .heightIn(max = 420.dp)
-                .background(ComposeColor(0xE616171A), RoundedCornerShape(22.dp))
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Sorotan dan gerak", color = ComposeColor.White, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                IconButton(onClick = { lookPanel = false }) { Icon(Icons.Filled.Close, contentDescription = "Tutup pengaturan sorotan", tint = ComposeColor.White) }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for ((name, preset) in SlideLook.PRESETS) {
-                    val on = look.dim == preset.dim && look.soft == preset.soft && look.blur == preset.blur && look.distance == preset.distance
-                    FilterChip(selected = on, onClick = { changeLook(preset.copy(arc = look.arc, depth = look.depth)) }, label = { Text(name) })
-                }
-            }
-            LookSlider("Kepekatan", look.dim) { changeLook(look.copy(dim = it)) }
-            LookSlider("Kelembutan", look.soft) { changeLook(look.copy(soft = it)) }
-            LookSlider("Tingkat blur", look.blur) { changeLook(look.copy(blur = it)) }
-            LookSlider("Jarak blur", look.distance) { changeLook(look.copy(distance = it)) }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(selected = look.arc, onClick = { changeLook(look.copy(arc = true)) }, label = { Text("Zoom out lalu masuk") })
-                FilterChip(selected = !look.arc, onClick = { changeLook(look.copy(arc = false)) }, label = { Text("Geser halus") })
-            }
-            if (look.arc) LookSlider("Jauhnya zoom out", look.depth) { changeLook(look.copy(depth = it)) }
-        }
-    }
-
-    @androidx.compose.runtime.Composable
-    private fun LookSlider(label: String, value: Float, onChange: (Float) -> Unit) {
-        Text("$label  ${(value * 100).roundToInt()}%", color = ComposeColor.White, style = MaterialTheme.typography.labelMedium)
-        Slider(value = value, onValueChange = onChange, modifier = Modifier.height(32.dp))
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {

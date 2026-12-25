@@ -94,36 +94,33 @@ adb push /tmp/papan.png /data/local/tmp/papan.png >/dev/null
 adb shell "run-as $PKG cp /data/local/tmp/papan.png files/papan.png" </dev/null
 perintah foto-uji:papan.png 8
 perintah kunjung-uji 4
-perintah putar-slide 8
+perintah susun-uji 5
+tap_node "Sorotan dan gerak" 3
+lihat susun-sorotan
+# geser "Masuk ke dalam frame" ke kanan: ketuk di bawah labelnya
+XY=$(find_node "Masuk ke dalam frame  0%" | head -1); echo "label: $XY" >> $OUT/layar.txt
+set -- $XY
+[ -n "$2" ] && adb shell input tap $(($1+200)) $(($2+55)) && sleep 2
+lihat susun-masuk-dalam
+XY=$(find_node "Kecepatan kamera  1,0×" | head -1); set -- $XY
+[ -n "$2" ] || { adb shell input swipe $((W*90/100)) $((H*80/100)) $((W*90/100)) $((H*30/100)) 500; sleep 2; }
+lihat susun-gerak
+tap_node "Tampilkan" 8
 lihat semua-frame
 R="$((W*80/100)) $((H/2))"
 L="$((W*8/100)) $((H/2))"
-cepat "input tap $R" 3 frame-1
-adb shell "screenrecord --time-limit 9 --size 1280x900 /sdcard/r.mp4" </dev/null &
-sleep 2; adb shell input tap $R; sleep 3; adb shell input tap $L; wait
+cepat "input tap $R" 4 frame-1
+adb shell "screenrecord --time-limit 7 --size 1280x900 /sdcard/r.mp4" </dev/null &
+sleep 2; adb shell input tap $R; wait
 adb pull /sdcard/r.mp4 $OUT/gerak.mp4 >/dev/null 2>&1
-adb shell input tap $R; sleep 4; lihat frame-2
-cepat "input tap $L" 0.6 mundur-tengah
-sleep 3
+lihat frame-2
 adb shell input tap $((W/2)) 60; sleep 2
 lihat menu
-tap_node "Sorotan dan gerak" 2
-lihat panel
-tap_node "Sinema" 3
-lihat sinema
-tap_node "Lembut" 3
-lihat lembut
-tap_node "Geser halus" 2
-tap_node "Tutup pengaturan sorotan" 2
-cepat "input tap $R" 0.55 geser-halus-tengah
-sleep 3; lihat akhir
-adb shell input keyevent 111; sleep 2
+adb shell input keyevent 111; sleep 3
 adb shell wm size 1080x2340; adb shell wm density 420; sleep 5
-perintah putar-slide 8
-adb shell input tap 540 90; sleep 2
-lihat hp-menu
-tap_node "Sorotan dan gerak" 2
-lihat hp-panel
+perintah susun-uji 6
+tap_node "Sorotan dan gerak" 3
+lihat hp-susun
 adb shell wm size reset; adb shell wm density reset
 adb logcat -d | grep -E "FATAL EXCEPTION" -A20 | tail -60 > $OUT/logcat.txt
 echo selesai

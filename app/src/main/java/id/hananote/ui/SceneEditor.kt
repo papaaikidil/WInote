@@ -74,6 +74,12 @@ internal fun SceneEditor(c: EditorController) {
     var selected by remember(page.id) { mutableStateOf(if (page.scenes.isEmpty()) -1 else 0) }
     var skip by remember(page.id) { mutableStateOf(page.skip) }
     var cut by remember(page.id) { mutableStateOf(page.cut) }
+    var lookTab by remember { mutableStateOf(false) }
+    var look by remember { mutableStateOf(SlideLook.load(context)) }
+    fun changeLook(value: SlideLook) {
+        look = value
+        value.save(context.applicationContext)
+    }
     fun save() = c.setPagePresentation(scenes, skip, cut)
     fun close() {
         save()
@@ -167,7 +173,7 @@ internal fun SceneEditor(c: EditorController) {
                     }
                 }
             }
-            val controls: @Composable () -> Unit = {
+            val boxControls: @Composable () -> Unit = {
                 Text(
                     if (scenes.isEmpty()) "Ketuk “+ Kotak” untuk menandai bagian yang mau dikunjungi kamera."
                     else "Geser kotak untuk memindahkan, tarik bulatan di sudut untuk mengubah ukurannya.",
@@ -208,6 +214,24 @@ internal fun SceneEditor(c: EditorController) {
                 }
                 Spacer(Modifier.height(16.dp))
             }
+            val controls: @Composable () -> Unit = {
+                Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = !lookTab, onClick = { lookTab = false }, label = { Text("Kotak") })
+                    FilterChip(selected = lookTab, onClick = { lookTab = true }, label = { Text("Sorotan dan gerak") })
+                }
+                if (lookTab) {
+                    if (scenes.size > 1) FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        scenes.indices.forEach { i ->
+                            FilterChip(selected = i == selected, onClick = { selected = i }, label = { Text("${i + 1}") })
+                        }
+                    }
+                    SlideLookControls(look, ::changeLook)
+                } else boxControls()
+            }
+            val shown: @Composable (Modifier) -> Unit = { modifier ->
+                if (lookTab && scenes.isNotEmpty()) SlideLookSample(preview, page.width, page.height, scenes[selected.coerceIn(scenes.indices)], look, modifier)
+                else preview0(modifier)
+            }
             Column(Modifier.statusBarsPadding().navigationBarsPadding()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Susun presentasi · halaman ${c.index + 1}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
@@ -218,10 +242,10 @@ internal fun SceneEditor(c: EditorController) {
                     // Layar mendatar: pengaturan di samping. Layar tegak: di bawah halaman. Keduanya bisa digulir.
                     val tall = maxHeight
                     if (maxWidth > maxHeight) Row(Modifier.fillMaxSize()) {
-                        preview0(Modifier.weight(1f).fillMaxHeight())
+                        shown(Modifier.weight(1f).fillMaxHeight())
                         Column(Modifier.width(300.dp).fillMaxHeight().verticalScroll(rememberScrollState())) { controls() }
                     } else Column(Modifier.fillMaxSize()) {
-                        preview0(Modifier.weight(1f).fillMaxWidth())
+                        shown(Modifier.weight(1f).fillMaxWidth())
                         Column(Modifier.fillMaxWidth().heightIn(max = tall * 0.45f).verticalScroll(rememberScrollState())) { controls() }
                     }
                 }

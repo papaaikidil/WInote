@@ -3128,6 +3128,7 @@ class EditorController(private val repo: Repository, val noteId: String) {
                 val sc = minOf(1.4f, maxW / probe.mapW, page.height * 0.6f / probe.mapH)
                 place({ x, y -> MindMapRenderer.toItem(nodes, x, y, sc, true) }, probe.mapW * sc, probe.mapH * sc)
             }
+            cmd == "susun-uji" -> openScenes()
             // Tiga titik kunjung mengelilingi tiga kotak gambar uji, untuk menguji presentasi kanvas.
             cmd == "kunjung-uji" -> {
                 val img = v.contentSnapshot().items.lastOrNull { it is ImageItem } ?: return
