@@ -1247,12 +1247,21 @@ class MindNode(
     val look: CardLook = CardLook.NONE,
     /** Nomor urut presentasi di antara saudaranya (0 = ikut urutan otomatis dari letaknya). */
     val order: Int = 0,
+    /** Warna dan font tulisan ide di mind map (0 dan kosong = bawaan). */
+    val ink: Int = 0,
+    val font: String = "",
 ) {
-    fun moved(x: Float, y: Float) = MindNode(id, parent, x, y, text, color, note, image, look, order)
-    fun withText(text: String) = MindNode(id, parent, x, y, text, color, note, image, look, order)
-    fun withColor(color: Int) = MindNode(id, parent, x, y, text, color, note, image, look, order)
-    fun withNote(note: String, image: String, look: CardLook = this.look) = MindNode(id, parent, x, y, text, color, note, image, look, order)
-    fun withOrder(order: Int) = MindNode(id, parent, x, y, text, color, note, image, look, order)
+    fun moved(x: Float, y: Float) = copy(x = x, y = y)
+    fun withText(text: String) = copy(text = text)
+    fun withColor(color: Int) = copy(color = color)
+    fun withNote(note: String, image: String, look: CardLook = this.look) = copy(note = note, image = image, look = look)
+    fun withOrder(order: Int) = copy(order = order)
+    fun withTextLook(ink: Int, font: String) = copy(ink = ink, font = font)
+
+    private fun copy(
+        x: Float = this.x, y: Float = this.y, text: String = this.text, color: Int = this.color, note: String = this.note,
+        image: String = this.image, look: CardLook = this.look, order: Int = this.order, ink: Int = this.ink, font: String = this.font,
+    ) = MindNode(id, parent, x, y, text, color, note, image, look, order, ink, font)
 
     /** Punya kartu penjelasan (teks, gambar/GIF, video, atau suara). */
     val hasNote: Boolean get() = note.isNotBlank() || image.isNotEmpty() || look.video.isNotEmpty() || look.audio.isNotEmpty()
@@ -1309,6 +1318,9 @@ data class CardLook(
     /** Warna tulisan (0 = otomatis) dan perataannya ("", "LEFT", "CENTER", "RIGHT", "JUSTIFY"). */
     val textColor: Int = 0,
     val align: String = "",
+    /** Font judul dan isi kartu (id [FontRegistry], kosong = bawaan). */
+    val titleFont: String = "",
+    val bodyFont: String = "",
 ) {
     val cardLayout: CardLayout get() = CardLayout.entries.firstOrNull { it.name == layout } ?: CardLayout.PLAIN
     val cardShape: CardShape get() = CardShape.of(shape)

@@ -499,6 +499,11 @@ internal fun MapNoteDialog(c: EditorController) {
                     }
                 }
 
+                Section("Font judul")
+                MindFontPicker(c, look.titleFont) { look = look.copy(titleFont = it) }
+                Section("Font isi")
+                MindFontPicker(c, look.bodyFont) { look = look.copy(bodyFont = it) }
+
                 Section("Gambar latar kartu")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     TextButton(onClick = { pickBg.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {

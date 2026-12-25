@@ -27,6 +27,7 @@ import android.view.Surface
 import android.view.TextureView
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import id.hananote.data.FontRegistry
 import id.hananote.data.CardLayout
 import id.hananote.data.CardLook
 import id.hananote.data.CardShape
@@ -198,7 +199,7 @@ class MindCard(val node: MindNode, imageDir: File, private val bodySize: Float =
         val shadow = bg != null && look.bgFade < 0.5f
         val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = 19f
-            typeface = Typeface.DEFAULT_BOLD
+            typeface = if (look.titleFont.isEmpty()) Typeface.DEFAULT_BOLD else Typeface.create(FontRegistry.typeface(look.titleFont), Typeface.BOLD)
             color = if (look.textColor != 0) look.textColor else if (dark) 0xFFFFFFFF.toInt() else 0xFF1F232B.toInt()
             if (shadow) setShadowLayer(3f, 0f, 1f, if (dark) 0xAA000000.toInt() else 0xCCFFFFFF.toInt())
         }
@@ -207,6 +208,7 @@ class MindCard(val node: MindNode, imageDir: File, private val bodySize: Float =
             .setIncludePad(false).setLineSpacing(0f, 1.05f).rata().build()
         bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = bodySize
+            if (look.bodyFont.isNotEmpty()) typeface = FontRegistry.typeface(look.bodyFont)
             color = if (look.textColor != 0) look.textColor else if (dark) 0xFFE8EAF0.toInt() else 0xFF3A404C.toInt()
             if (shadow) setShadowLayer(3f, 0f, 1f, if (dark) 0xAA000000.toInt() else 0xCCFFFFFF.toInt())
         }

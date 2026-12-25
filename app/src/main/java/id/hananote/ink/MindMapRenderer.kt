@@ -12,6 +12,7 @@ import android.text.TextPaint
 import android.util.LruCache
 import id.hananote.data.MindMapItem
 import id.hananote.data.MindMaps
+import id.hananote.data.FontRegistry
 import id.hananote.data.MindNode
 import kotlin.math.ceil
 import kotlin.math.min
@@ -38,17 +39,21 @@ object MindMapRenderer {
 
     private val layouts = LruCache<String, StaticLayout>(500)
 
-    private fun layout(text: String, depth: Int, placeholder: Boolean): StaticLayout {
+    private fun layout(text: String, depth: Int, placeholder: Boolean, font: String = "", ink: Int = 0): StaticLayout {
         val d = depth.coerceIn(0, 2)
         val shown = if (text.isBlank()) (if (placeholder) "…" else " ") else text
-        val key = "$d|$placeholder|$shown"
+        val key = "$d|$placeholder|$font|$ink|$shown"
         layouts.get(key)?.let { return it }
         val st = style(d)
         val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = st.textSize
-            typeface = if (st.bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            typeface = when {
+                font.isEmpty() -> if (st.bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                else -> Typeface.create(FontRegistry.typeface(font), if (st.bold) Typeface.BOLD else Typeface.NORMAL)
+            }
             color = when {
                 text.isBlank() -> PLACEHOLDER
+                ink != 0 -> ink
                 d == 0 -> 0xFFFFFFFF.toInt()
                 else -> DARK
             }
@@ -64,7 +69,7 @@ object MindMapRenderer {
     }
 
     /** Tata letak teks sebuah ide seperti yang digambar di halaman (tanpa tanda "…"). */
-    fun textLayout(text: String, depth: Int): StaticLayout = layout(text, depth, placeholder = false)
+    fun textLayout(n: MindNode, depth: Int): StaticLayout = layout(n.text, depth, false, n.font, n.ink)
 
     /** Titik kiri atas tata letak teks ide [n] (satuan peta). */
     fun textOrigin(n: MindNode, depth: Int, lay: StaticLayout): FloatArray {
@@ -75,7 +80,7 @@ object MindMapRenderer {
 
     /** Tanda "…" pada ide yang belum diisi, saat mind map disunting di halaman. */
     fun drawPlaceholder(c: Canvas, n: MindNode, depth: Int) {
-        val lay = layout("", depth, placeholder = true)
+        val lay = layout("", depth, true, n.font, n.ink)
         val o = textOrigin(n, depth, lay)
         c.save()
         c.translate(o[0], o[1])
@@ -92,7 +97,7 @@ object MindMapRenderer {
     /** Lebar dan tinggi kotak sebuah ide. */
     fun size(n: MindNode, depth: Int): FloatArray {
         val st = style(depth)
-        val l = layout(n.text, depth, placeholder = false)
+        val l = layout(n.text, depth, false, n.font, n.ink)
         val w = maxOf(st.minW, textWidth(l) + st.padX * 2f)
         val h = l.height + st.padY * 2f
         return floatArrayOf(w, h)
@@ -238,13 +243,13 @@ object MindMapRenderer {
                 }
             }
             if (n.text.isNotBlank() || editing) {
-                val lay = layout(n.text, d, placeholder = editing)
+                val lay = layout(n.text, d, editing, n.font, n.ink)
                 val st = style(d)
                 c.save()
                 c.translate(n.x - st.maxW / 2f, n.y - lay.height / 2f - if (d >= 2) 1.5f else 0f)
                 // Ide tanpa kotak isi memakai huruf terang bila alasnya gelap atau tipis.
                 val old = lay.paint.color
-                if (lightText && d >= 2 && n.text.isNotBlank()) lay.paint.color = 0xFFFFFFFF.toInt()
+                if (lightText && d >= 2 && n.ink == 0 && n.text.isNotBlank()) lay.paint.color = 0xFFFFFFFF.toInt()
                 lay.draw(c)
                 lay.paint.color = old
                 c.restore()

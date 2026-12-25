@@ -3041,6 +3041,7 @@ object PageIO {
         if (it is MindMapItem) {
             writeMindNotes(out, it)
             writeMindOrder(out, it)
+            writeMindFonts(out, it)
         }
     }
 
@@ -3066,6 +3067,23 @@ object PageIO {
         for (n in ns) {
             out.writeInt(n.id)
             out.writeInt(n.order)
+        }
+    }
+
+    /** Warna dan font tulisan ide serta font kartu ("MMA1"), bagian paling akhir; versi lama melewatinya. */
+    private const val MIND_FONTS = 0x4D4D4131
+
+    private fun writeMindFonts(out: DataOutputStream, m: MindMapItem) {
+        val ns = m.nodes.filter { it.ink != 0 || it.font.isNotEmpty() || it.look.titleFont.isNotEmpty() || it.look.bodyFont.isNotEmpty() }
+        if (ns.isEmpty()) return
+        out.writeInt(MIND_FONTS)
+        out.writeInt(ns.size)
+        for (n in ns) {
+            out.writeInt(n.id)
+            out.writeInt(n.ink)
+            out.writeStr(n.font)
+            out.writeStr(n.look.titleFont)
+            out.writeStr(n.look.bodyFont)
         }
     }
 
@@ -3136,6 +3154,8 @@ object PageIO {
         }
         val order = HashMap<Int, Int>()
         val looks = HashMap<Int, CardLook>()
+        val inks = HashMap<Int, Pair<Int, String>>()
+        val cardFonts = HashMap<Int, Pair<String, String>>()
         runCatching {
             if (next == MIND_LOOKS) {
                 val k = d.readInt()
@@ -3182,13 +3202,29 @@ object PageIO {
                     val id = d.readInt()
                     order[id] = d.readInt()
                 }
+                next = marker()
+            }
+            if (next == MIND_FONTS) {
+                val k = d.readInt()
+                if (k in 0..10_000) repeat(k) {
+                    val id = d.readInt()
+                    val ink = d.readInt()
+                    inks[id] = ink to d.readStr()
+                    val title = d.readStr()
+                    cardFonts[id] = title to d.readStr()
+                }
             }
         }
         return m.withNodes(
             m.nodes.map { node ->
                 val note = notes[node.id]
-                val full = if (note == null) node else node.withNote(note.first, note.second, looks[node.id] ?: CardLook.NONE)
-                order[node.id]?.let { full.withOrder(it) } ?: full
+                var full = if (note == null) node else node.withNote(note.first, note.second, looks[node.id] ?: CardLook.NONE)
+                order[node.id]?.let { full = full.withOrder(it) }
+                inks[node.id]?.let { full = full.withTextLook(it.first, it.second) }
+                cardFonts[node.id]?.let { (t, b) ->
+                    if (t.isNotEmpty() || b.isNotEmpty()) full = full.withNote(full.note, full.image, full.look.copy(titleFont = t, bodyFont = b))
+                }
+                full
             },
         )
     }

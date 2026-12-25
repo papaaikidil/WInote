@@ -3476,19 +3476,19 @@ class InkView(context: Context) : View(context) {
         override val text: String get() = node()?.second?.text ?: ""
         override fun layout(): StaticLayout {
             val (m, n) = node() ?: return emptyLayout
-            return MindMapRenderer.textLayout(n.text, depthOf(m, n))
+            return MindMapRenderer.textLayout(n, depthOf(m, n))
         }
         override fun toPage(out: Matrix) {
             val (m, n) = node() ?: run { out.reset(); return }
             val d = depthOf(m, n)
-            val o = MindMapRenderer.textOrigin(n, d, MindMapRenderer.textLayout(n.text, d))
+            val o = MindMapRenderer.textOrigin(n, d, MindMapRenderer.textLayout(n, d))
             mapMatrix(m, out)
             out.preTranslate(o[0], o[1])
         }
         override fun box(out: RectF) {
             val (m, n) = node() ?: run { out.setEmpty(); return }
             val d = depthOf(m, n)
-            val o = MindMapRenderer.textOrigin(n, d, MindMapRenderer.textLayout(n.text, d))
+            val o = MindMapRenderer.textOrigin(n, d, MindMapRenderer.textLayout(n, d))
             val sz = MindMapRenderer.size(n, d)
             out.set(n.x - sz[0] / 2f - o[0], n.y - sz[1] / 2f - o[1], n.x + sz[0] / 2f - o[0], n.y + sz[1] / 2f - o[1])
         }
@@ -5192,7 +5192,11 @@ class InkView(context: Context) : View(context) {
         val parentId = if (sibling && sel.parent >= 0) sel.parent else sel.id
         val (next, id) = MindMaps.addChild(m.nodes, parentId, MindMapRenderer.sizeOf)
         if (id < 0) return -1
-        mapApply(MindMaps.appendLast(m.nodes, next, parentId, id), m.tidy)
+        // Cabang baru meniru warna dan font tulisan saudaranya (atau induknya), supaya seragam.
+        val contoh = m.nodes.lastOrNull { it.parent == parentId }
+            ?: m.nodes.firstOrNull { it.id == parentId && it.parent >= 0 }
+        val styled = if (contoh == null) next else next.map { if (it.id == id) it.withTextLook(contoh.ink, contoh.font) else it }
+        mapApply(MindMaps.appendLast(m.nodes, styled, parentId, id), m.tidy)
         mapSel = id
         notifyMap()
         return id
@@ -5237,6 +5241,15 @@ class InkView(context: Context) : View(context) {
         val m = mapItem() ?: return
         val sel = m.nodes.firstOrNull { it.id == mapSel } ?: return
         mapApply(MindMaps.recolor(m.nodes, sel.id, color), m.tidy)
+        notifyMap()
+    }
+
+    /** Warna dan font tulisan ide yang dipilih, atau semua ide. */
+    fun mapSetTextLook(ink: Int, font: String, all: Boolean) {
+        val m = mapItem() ?: return
+        val sel = mapSel
+        val nodes = m.nodes.map { if (all || it.id == sel) it.withTextLook(ink, font) else it }
+        mapApply(if (m.tidy) MindMaps.arrange(nodes, MindMapRenderer.sizeOf) else nodes, m.tidy)
         notifyMap()
     }
 

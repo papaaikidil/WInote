@@ -2959,6 +2959,18 @@ class EditorController(private val repo: Repository, val noteId: String) {
     var mapNoteOpen by mutableStateOf(false)
         private set
 
+    /** Ide yang warna dan font tulisannya sedang diatur. */
+    var mapTextEdit by mutableStateOf<MindNode?>(null)
+
+    fun openMapText() {
+        finishEditing(commit = true)
+        mapTextEdit = view?.mapSelectedNode()
+    }
+
+    fun setMapText(ink: Int, font: String, all: Boolean) {
+        view?.mapSetTextLook(ink, font, all)
+    }
+
     fun openMapNote() {
         finishEditing(commit = true)
         if (view?.mapSelectedNote() != null) mapNoteOpen = true
@@ -7104,6 +7116,7 @@ private fun EditorScreenBody(
             PresentationChip(c, Modifier.align(Alignment.TopCenter).padding(top = top))
         }
         if (c.mapNoteOpen) MapNoteDialog(c)
+        c.mapTextEdit?.let { MindTextDialog(c, it) }
         if (c.mindShowAsk != null) MindShowAskDialog(c)
         c.mindOrder?.let { list -> MindOrderDialog(list, onCancel = { c.closeMindOrder(null) }, onDone = { c.closeMindOrder(it) }) }
         if (c.marksOpen) MarksDialog(c)
@@ -11704,7 +11717,7 @@ private fun AlignButtons(current: Align?, onPick: (Align) -> Unit) {
 }
 
 @Composable
-private fun FontChip(f: FontEntry, selected: Boolean, onClick: () -> Unit) {
+internal fun FontChip(f: FontEntry, selected: Boolean, onClick: () -> Unit) {
     val fg = MaterialTheme.colorScheme.onSurface.toArgb()
     val shape = RoundedCornerShape(10.dp)
     Column(
@@ -11733,7 +11746,7 @@ private fun FontChip(f: FontEntry, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun AddFontChip(onClick: () -> Unit) {
+internal fun AddFontChip(onClick: () -> Unit) {
     val shape = RoundedCornerShape(10.dp)
     Column(
         Modifier
@@ -12480,6 +12493,7 @@ private fun MindMapBar(c: EditorController, st: InkView.MapState) {
         return
     }
     TextButton(onClick = { picking = true }) { Text("Warna") }
+    TextButton(onClick = { c.openMapText() }) { Text("Teks ide") }
     TextButton(onClick = { c.openMapNote() }) { Text("Penjelasan") }
     TextButton(onClick = { c.mapDelete() }) {
         Text(if (st.isRoot) "Hapus mind map" else "Hapus", color = MaterialTheme.colorScheme.error)
