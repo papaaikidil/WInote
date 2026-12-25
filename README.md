@@ -2484,3 +2484,9 @@ Tidak ada lagi dua tombol dengan fungsi yang sama di layar yang sama:
 
 - Layar Susun presentasi: tombol bawah tidak terpotong lagi (tablet mendatar: pengaturan di samping; bisa digulir).
 - Pemasangan baru berisi 9 buku contoh bersampul, latar dan sapaan bawaan. Pengguna lama tidak berubah.
+
+## Perubahan 0.1.275
+
+- 13 templat gambar untuk latar beranda (rak) dan foto kepala, di atas "Latar tersimpan".
+- Pemasangan baru memakai 9 sampul baru, latar meja, dan foto kepala jurnal. Pengguna lama tidak berubah.
+- Buku contoh "Buku Bacaan" menjadi "Kumpulan Buku Bacaan".
