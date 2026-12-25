@@ -252,73 +252,36 @@ val LocalLiquidBackdrop = staticCompositionLocalOf<LiquidBackdrop?> { null }
 
 /** Pemandangan hutan berbokeh, digambar dengan kode (tajam di semua ukuran, tanpa berkas gambar). */
 object LiquidScene {
-    /** [vivid] = hijau pekat seperti foto (kepala beranda, mode gelap); selain itu hijau lembut untuk latar. */
-    fun paint(c: android.graphics.Canvas, w: Float, h: Float, dark: Boolean, vivid: Boolean, fade: Boolean = false) {
-        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-        val stops = when {
-            dark -> intArrayOf(0xFF233A27.toInt(), 0xFF16291B.toInt(), 0xFF0F1D13.toInt(), 0xFF1B3020.toInt())
-            vivid -> intArrayOf(0xFFB7D38F.toInt(), 0xFF6F9D52.toInt(), 0xFF446F3B.toInt(), 0xFF6E9A58.toInt(), 0xFF9CC37A.toInt())
-            else -> intArrayOf(0xFFEAF3DE.toInt(), 0xFFD4E7C3.toInt(), 0xFFBFDCA8.toInt(), 0xFFDDEBCB.toInt())
+    /** Foto meja bawaan, latar Liquid Glass bila pengguna belum memilih gambar sendiri. */
+    @Volatile private var desk: android.graphics.Bitmap? = null
+
+    fun load(context: android.content.Context) {
+        if (desk != null) return
+        desk = runCatching { context.assets.open("templat_latar/01.webp").use { android.graphics.BitmapFactory.decodeStream(it) } }.getOrNull()
+    }
+
+    /** [fade]: latar seluruh layar di tema terang diberi selubung tipis supaya tulisan gelap tetap terbaca. */
+    fun paint(c: android.graphics.Canvas, w: Float, h: Float, dark: Boolean, fade: Boolean = false) {
+        c.drawColor(if (dark) 0xFF1B1A19.toInt() else 0xFF8C8680.toInt())
+        desk?.let { img ->
+            // Sama dengan ContentScale.Crop: penuhi kotak, potong yang lebih.
+            val k = max(w / img.width, h / img.height)
+            val dw = img.width * k; val dh = img.height * k
+            c.drawBitmap(img, null, android.graphics.RectF((w - dw) / 2f, (h - dh) / 2f, (w + dw) / 2f, (h + dh) / 2f),
+                android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
         }
-        p.shader = android.graphics.LinearGradient(0f, 0f, w * 0.55f, h, stops, null, android.graphics.Shader.TileMode.CLAMP)
-        c.drawRect(0f, 0f, w, h, p)
-        val m = max(w, h)
-        // Lingkaran cahaya bokeh: (x, y, jari-jari) relatif, warna, kekuatan.
-        val spots = listOf(
-            Triple(0.62f, 0.12f, 0.18f) to 0xFFFFF6C4.toInt(),
-            Triple(0.80f, 0.36f, 0.16f) to 0xFFD8F0B0.toInt(),
-            Triple(0.04f, 0.58f, 0.14f) to 0xFFEEF5B8.toInt(),
-            Triple(0.86f, 0.80f, 0.17f) to 0xFFC6E79E.toInt(),
-            Triple(0.30f, 0.94f, 0.20f) to 0xFFF0F7C8.toInt(),
-            Triple(0.52f, 0.52f, 0.10f) to 0xFFF6FAD6.toInt(),
-            Triple(0.66f, 0.08f, 0.09f) to 0xFFFFFFFF.toInt(),
-        )
-        val strength = when { dark -> 0.22f; vivid -> 0.5f; else -> 0.55f }
-        for ((t, col) in spots) {
-            val cx = t.first * w; val cy = t.second * h; val r = t.third * m
-            val a = (strength * 255).toInt().coerceIn(0, 255)
-            val inner = (col and 0x00FFFFFF) or (a shl 24)
-            p.shader = android.graphics.RadialGradient(cx, cy, r, intArrayOf(inner, inner and 0x00FFFFFF), floatArrayOf(0.35f, 1f), android.graphics.Shader.TileMode.CLAMP)
-            c.drawCircle(cx, cy, r, p)
-        }
-        // Daun di pojok kanan atas.
-        val s = m * 0.16f
-        c.save()
-        c.translate(w - s * 1.35f, -s * 0.12f)
-        c.rotate(-8f)
-        val leaf = android.graphics.Path().apply {
-            moveTo(0.07f * s, 0.07f * s)
-            cubicTo(0.5f * s, 0f, 0.93f * s, 0.21f * s, 0.86f * s, 0.79f * s)
-            cubicTo(0.43f * s, 0.79f * s, 0.07f * s, 0.5f * s, 0.07f * s, 0.07f * s)
-            close()
-        }
-        val la = if (dark) 0x99 else 0xFF
-        p.shader = android.graphics.LinearGradient(0f, 0f, s, s,
-            intArrayOf((la shl 24) or 0xD9F27A, (la shl 24) or 0x8CC63E, (la shl 24) or 0x4F8F25), floatArrayOf(0f, 0.6f, 1f),
-            android.graphics.Shader.TileMode.CLAMP)
-        c.drawPath(leaf, p)
-        p.shader = null
-        p.style = android.graphics.Paint.Style.STROKE
-        p.strokeWidth = s * 0.014f
-        p.color = (la shl 24) or 0x4D7F22
-        c.drawLine(0.1f * s, 0.1f * s, 0.84f * s, 0.76f * s, p)
-        p.style = android.graphics.Paint.Style.FILL
-        p.color = 0xBFFFFFFF.toInt()
-        c.drawOval(0.57f * s, 0.29f * s, 0.63f * s, 0.34f * s, p)
-        c.restore()
-        // Latar layar: hutan pekat di atas, memudar ke hijau muda di bawah supaya tulisan gelap tetap terbaca.
-        if (fade) {
-            val top = if (dark) 0x0010170F else 0x00EEF3E4
-            p.shader = android.graphics.LinearGradient(0f, h * 0.22f, 0f, h * 0.62f,
-                intArrayOf(top, (if (dark) 0x66 else 0xB8) shl 24 or top), null, android.graphics.Shader.TileMode.CLAMP)
+        if (dark) c.drawColor(0x8C000000.toInt())
+        else if (fade) {
+            val p = android.graphics.Paint()
+            p.shader = android.graphics.LinearGradient(0f, h * 0.12f, 0f, h * 0.6f,
+                intArrayOf(0x1AFFFFFF, 0x66FFFFFF), null, android.graphics.Shader.TileMode.CLAMP)
             c.drawRect(0f, 0f, w, h, p)
-            p.shader = null
         }
     }
 
     /** Latar setengah resolusi dan salinan buramnya (diperkecil 8×, lalu diburamkan kotak tiga kali). */
     fun build(w: Int, h: Int, dark: Boolean, blurPx: Float): LiquidBackdrop =
-        buildWith(w, h, blurPx) { c, sw, sh -> paint(c, sw, sh, dark, vivid = true, fade = true) }
+        buildWith(w, h, blurPx) { c, sw, sh -> paint(c, sw, sh, dark, fade = true) }
 
     /** Seperti [build], tetapi gambarnya dari [painter] (mis. pemandangan pratinjau di pengaturan kaca). */
     fun buildWith(w: Int, h: Int, blurPx: Float, painter: (android.graphics.Canvas, Float, Float) -> Unit): LiquidBackdrop {

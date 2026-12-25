@@ -95,6 +95,8 @@ fun BookCover(
     image: ImageBitmap? = null,
     /** Tampilkan label judul di sampul (di rak, judul ada di bawah sampul). */
     label: Boolean = true,
+    /** Gambar sampulnya ada tetapi belum selesai dibuka: tampil bening, bukan sampul warna. */
+    pending: Boolean = false,
 ) {
     val lq = id.hananote.ui.theme.LocalGlass.current.liquid
     val shape = if (lq) RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 16.dp, bottomEnd = 16.dp)
@@ -104,9 +106,11 @@ fun BookCover(
             .aspectRatio(0.78f)
             .shadow(if (selected) 14.dp else if (lq) 9.dp else 5.dp, shape, ambientColor = if (lq) Color(0xFF14321A) else Color.Black, spotColor = if (lq) Color(0xFF14321A) else Color.Black)
             .clip(shape)
-            .background(Color(color))
+            .background(if (pending && image == null) Color.White.copy(alpha = 0.28f) else Color(color))
     ) {
-        if (image != null) {
+        if (pending && image == null) {
+            // Menunggu gambar.
+        } else if (image != null) {
             Image(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
         } else {
             // Sampul warna: cahaya lembut dari atas supaya tidak datar.

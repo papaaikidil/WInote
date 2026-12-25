@@ -12703,7 +12703,7 @@ internal fun paintWriteBackdrop(c: android.graphics.Canvas, w: Float, h: Float, 
                 c.drawBitmap(img, null, android.graphics.RectF((w - dw) / 2f, (h - dh) / 2f, (w + dw) / 2f, (h + dh) / 2f), p)
             }
         }
-        id.hananote.data.Backdrop.Kind.FOREST -> id.hananote.ui.theme.LiquidScene.paint(c, w, h, dark = dark, vivid = true)
+        id.hananote.data.Backdrop.Kind.FOREST -> id.hananote.ui.theme.LiquidScene.paint(c, w, h, dark = dark)
         else -> c.drawColor(if (dark) DESK_DARK else DESK_LIGHT)
     }
     val dim = when (b.kind) {
@@ -12758,7 +12758,7 @@ internal fun rememberWriteGlass(
                 id.hananote.data.Backdrop.Kind.COLOR -> b.color
                 id.hananote.data.Backdrop.Kind.GRADIENT ->
                     id.hananote.data.Backdrop.GRADIENTS.getOrNull(b.gradient)?.second?.firstOrNull() ?: DESK_LIGHT
-                id.hananote.data.Backdrop.Kind.FOREST -> if (dark) 0xFF16291B.toInt() else 0xFF6F9D52.toInt()
+                id.hananote.data.Backdrop.Kind.FOREST -> if (dark) 0xFF1B1A19.toInt() else 0xFF8C8680.toInt()
                 id.hananote.data.Backdrop.Kind.IMAGE -> if (dark) 0xFF121317.toInt() else 0xFFF4F5F7.toInt()
                 else -> if (dark) DESK_DARK else DESK_LIGHT
             }

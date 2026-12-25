@@ -666,7 +666,7 @@ fun LibraryScreen(
     LaunchedEffect(selectedBookId, books) { NoteLock.keepBooks(bookPath(books, selectedBookId ?: "").map { it.id }) }
     val shelfBg by repo.shelfBackdrop.collectAsState()
     // Liquid Glass: kaca (menu samping, label judul, menu) memburamkan latar yang benar-benar tampil (foto, warna,
-    // atau gradasi rak/buku), bukan hutan bawaan, supaya warnanya tidak kehijauan di atas foto.
+    // atau gradasi rak/buku), bukan latar bawaan, supaya warnanya sesuai foto.
     // Latar rak sudah disediakan untuk seluruh aplikasi (MainActivity); di sini hanya latar milik buku.
     // Di dalam buku: gaya kaca daftar catatan sendiri (titik tiga › Gaya kaca daftar catatan), terpisah dari beranda.
     val bookG by repo.bookGlass.collectAsState()
@@ -1563,6 +1563,7 @@ private fun SubBooksRow(repo: Repository, children: List<Book>, all: List<Book>,
             items(children.size, key = { children[it].id }) { k ->
                 val b = children[k]
                 val cover = rememberCover(repo, b.cover)
+                val coverPending = remember(b.cover) { repo.coverFile(b.cover)?.exists() == true }
                 var menu by remember { mutableStateOf(false) }
                 val sub = childBooks(all, b.id).size
                 Column(
@@ -1576,7 +1577,7 @@ private fun SubBooksRow(repo: Repository, children: List<Book>, all: List<Book>,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Box {
-                        BookCover(title = b.title, subtitle = "", color = b.color, selected = false, image = cover, label = false, modifier = Modifier.fillMaxWidth())
+                        BookCover(title = b.title, subtitle = "", color = b.color, selected = false, image = cover, pending = coverPending, label = false, modifier = Modifier.fillMaxWidth())
                         if (b.locked) LockBadge(Modifier.align(Alignment.TopStart).padding(top = 6.dp, start = 10.dp), small = true)
                         SelectMark(actions.sel, b.id, Modifier.align(Alignment.BottomEnd).padding(4.dp))
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -1652,7 +1653,7 @@ private fun SearchScreen(repo: Repository, onClose: () -> Unit, onOpen: (SearchH
         hits = withContext(Dispatchers.IO) { runCatching { repo.search(q) }.getOrDefault(emptyList()) }
         searched = true
     }
-    // Latar sama dengan beranda (latar rak); tanpa latar rak: latar tema (hutan di Liquid Glass).
+    // Latar sama dengan beranda (latar rak); tanpa latar rak: latar tema (foto meja di Liquid Glass).
     val shelfBg by repo.shelfBackdrop.collectAsState()
     val customBg = Backdrop.parse(shelfBg).kind != Backdrop.Kind.DEFAULT
     val lq = LocalGlass.current.liquid
@@ -1761,6 +1762,19 @@ private fun SearchRow(hit: SearchHit, onOpen: (SearchHit) -> Unit) {
 
 // ================= kartu =================
 
+/**
+ * Buka sampul rak lebih dulu sebelum layar pertama digambar, supaya tidak ada sampul kosong sekilas. Menunggu paling
+ * lama [waitMs]; yang belum selesai menyusul di latar.
+ */
+internal fun preloadCovers(repo: Repository, waitMs: Long = 900) {
+    val names = repo.books.value.sortedByDescending { it.pinned }.map { it.cover }.filter { it.isNotBlank() }.take(16)
+    if (names.isEmpty()) return
+    val pool = java.util.concurrent.Executors.newFixedThreadPool(4)
+    names.forEach { n -> pool.execute { runCatching { CoverCache.load(n, repo.coverFile(n)) } } }
+    pool.shutdown()
+    runCatching { pool.awaitTermination(waitMs, java.util.concurrent.TimeUnit.MILLISECONDS) }
+}
+
 /** Gambar sampul yang sudah dibuka, supaya tidak dibaca ulang saat menggulir. */
 private object CoverCache {
     private val cache = object : android.util.LruCache<String, ImageBitmap>(32) {}
@@ -1807,6 +1821,7 @@ private fun BookTile(
     val dragging = reorder.dragKey == book.id
     val isTarget = reorder.dragging && !dragging && reorder.target == index
     val cover = rememberCover(repo, book.cover)
+    val coverPending = remember(book.cover) { repo.coverFile(book.cover)?.exists() == true }
     val tap = modifier
         .reorderItem(reorder, book.id, index)
         .let {
@@ -1824,6 +1839,7 @@ private fun BookTile(
                 color = book.color,
                 selected = dragging,
                 image = cover,
+                pending = coverPending,
                 label = false,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -3355,7 +3371,7 @@ private fun rememberAddTextFont(repo: Repository): (String) -> Unit {
     return { key -> target = key; runCatching { pick.launch(arrayOf("*/*")) } }
 }
 
-/** Latar buram kaca dari latar rak atau buku (foto, warna, gradasi); null = latar bawaan (hutan) dipakai. */
+/** Latar buram kaca dari latar rak atau buku (foto, warna, gradasi); null = latar bawaan (foto meja) dipakai. */
 @Composable
 internal fun rememberLibraryGlass(repo: Repository, spec: String, size: androidx.compose.ui.unit.IntSize): id.hananote.ui.theme.LiquidBackdrop? {
     val g = LocalGlass.current

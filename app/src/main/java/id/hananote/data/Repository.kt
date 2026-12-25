@@ -67,6 +67,7 @@ class Repository private constructor(context: Context) {
 
     init {
         applyTestRoots(context)
+        id.hananote.ui.theme.LiquidScene.load(context.applicationContext)
     }
     private val notesRoot = File(root, "notes").apply { mkdirs() }
     private val booksFile = File(root, "books.json")

@@ -61,24 +61,16 @@ for k in $(seq 1 60); do adb shell service check activity 2>/dev/null | grep -q 
 python3 -m pip install --quiet --break-system-packages pillow >/dev/null 2>&1 || python3 -m pip install --quiet pillow >/dev/null 2>&1
 
 putar() { adb shell settings put system user_rotation $1; sleep 4; }
-adb shell am start -W -n $PKG/id.hananote.MainActivity >/dev/null 2>&1; sleep 10; lihat beranda-mendatar
-putar 1; lihat beranda-tegak; putar 0
+A="$PKG/id.hananote.MainActivity"
+adb shell am start -W -n $A >/dev/null 2>&1; sleep 10; lihat beranda-mendatar
+# Buka ulang dari nol: bingkai-bingkai pertama tidak boleh menampilkan sampul warna.
+adb shell am force-stop $PKG
+adb shell am start -n $A >/dev/null 2>&1
+for k in 1 2 3 4 5 6; do shot buka-$k; done
+sleep 6
+# Latar rak "Bawaan" (kaca): harus foto meja, bukan hutan hijau.
+tap_node "Pengaturan beranda" 2; tap_node "Tampilan beranda" 3; tap_node "Ganti latar rak…" 4; lihat pilih-latar
+tap_node "Bawaan" 3; tap_node "Pakai" 4; tap_node "Selesai" 4; lihat latar-bawaan
 tap_node "Catatan Harian" 4; lihat isi-buku
-balik 3
-# Templat latar: beranda > Tampilan beranda > latar rak / foto kepala.
-buka_tampilan() { tap_node "Pengaturan beranda" 2; tap_node "Tampilan beranda" 3; }
-buka_tampilan; lihat tampilan
-tap_node "Ganti latar rak…" 4; lihat pilih-latar
-tap_node "Templat 04" 5; lihat atur-latar
-tap_node "Terapkan" 4 || tap_node "Pakai" 4; lihat setelah-atur
-tap_node "Pakai" 4; lihat latar-terpasang
-buka_tampilan
-tap_node "Ganti foto kepala…" 4 || tap_node "Pilih foto kepala…" 4; lihat pilih-kepala
-tap_node "Templat 05" 5; lihat atur-kepala
-tap_node "Terapkan" 4; lihat kepala-terpasang
-adb shell am force-stop $PKG; adb shell pm clear $PKG >/dev/null
-adb shell wm size 1080x2340; adb shell wm density 420; sleep 3
-adb shell am start -W -n $PKG/id.hananote.MainActivity >/dev/null 2>&1; sleep 10; lihat hp-beranda
-adb shell wm size reset; adb shell wm density reset
 adb logcat -d | grep -iE "FATAL|AndroidRuntime: java" | tail -40 > $OUT/logcat.txt
 echo selesai

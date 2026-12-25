@@ -444,6 +444,7 @@ class MainActivity : ComponentActivity() {
         Handwriting.language = runCatching {
             InkLanguage.valueOf(repo.prefs.getString("hw_lang", InkLanguage.AUTO.name) ?: InkLanguage.AUTO.name)
         }.getOrDefault(InkLanguage.AUTO)
+        if (savedInstanceState == null) id.hananote.ui.preloadCovers(repo)
         setContent {
             val theme by repo.theme.collectAsState()
             val dark = isDarkTheme(theme)
