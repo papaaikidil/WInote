@@ -115,16 +115,15 @@ lihat peta-awal
 gulir() { adb shell input swipe $((W/2)) $((H*65/100)) $((W/2)) $((H*35/100)) 600; sleep 2; }
 bilah() { adb shell input tap $((W * $1 / 2560)) $((H * 619 / 1800)); sleep ${2:-3}; }
 bilah 1550; lihat dialog-teks
-tap_node "Warna ide" 1; tap_node "Pakai font Serif" 1; lihat pilih
-tap_node "Terapkan ke semua ide" 1
-gulir; lihat dialog-bawah
+ketuk() { adb shell input tap $((W * $1 / 2560)) $((H * $2 / 1800)); sleep 1; }
+ketuk 1393 645; tap_node "Serif" 1; ketuk 1736 1065; lihat pilih
 tap_node "Simpan" 3; lihat peta-sesudah
-bilah 1096; lihat cabang-baru
+bilah 1096; ketik Cabang; lihat cabang-baru
 balik 2; lihat tutup-ketik
 bilah 1723; lihat kartu-buka
-adb shell input text Kebun; sleep 1
-for i in 1 2 3; do gulir; lihat kartu-gulir-$i; done
-tap_node "Pakai font Sambung" 1; gulir; tap_node "Pakai font Serif" 1; lihat kartu-pilih
+ketik Kebun; balik 2
+for i in 1 2 3; do gulir; lihat kartu-gulir-$i; [ -n "$(find_node "Font isi")" ] && break; done
+tap_node "Sambung" 1; lihat kartu-judul; gulir; tap_node "Serif" 1; lihat kartu-isi
 tap_node "Simpan" 3; bilah 2051; lihat sesudah-selesai
 adb shell am force-stop $PKG; sleep 2
 adb shell am start -W -n $PKG/id.hananote.MainActivity >/dev/null 2>&1; sleep 8
