@@ -662,7 +662,9 @@ class SlideView(
         val x = s0 ?: whole
         val y = s1 ?: whole
         val now = Scene(x.l + (y.l - x.l) * move, x.t + (y.t - x.t) * move, x.r + (y.r - x.r) * move, x.b + (y.b - x.b) * move)
-        val strength = (if (s0 != null) 1f - e else 0f) + (if (s1 != null) e else 0f)
+        // Selagi menjauh sorotannya menipis, supaya frame asal dan tujuan tetap terlihat.
+        val thin = if (dip > 0f) 1f - 0.7f * sin(PI.toFloat() * e) else 1f
+        val strength = ((if (s0 != null) 1f - e else 0f) + (if (s1 != null) e else 0f)) * thin
         val settled = pg.width * (if (s1 != null) to[2] else from[2])
         spot.draw(c, width, height, sceneBox(now, at, cam[2], RectF()), strength, look, "F$p:${min(a.fromStep, a.toStep)}", b, at, settled, resources.displayMetrics.density)
     }

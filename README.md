@@ -2519,3 +2519,10 @@ Tidak ada lagi dua tombol dengan fungsi yang sama di layar yang sama:
 
 - Ruang gambar: menahan jari di **kertas kosong** tidak lagi mengambil warna (dulu warna kuas berubah jadi putih). Pipet tahan jari hanya aktif di atas goresan.
 - Aksi › Preferensi: saklar **Tahan jari untuk ambil warna** (bawaan menyala). Tombol pipet tidak berubah.
+
+## Perubahan 0.1.281
+
+- Presentasi kanvas: antar frame kamera kini menjauh, bergeser, lalu mendekat dalam satu gerakan. "Geser halus" (cara lama) tetap bisa dipilih.
+- Sekeliling frame bergradasi gelap dan buram. Tombol baru "Sorotan dan gerak" di menu atas: pilihan Lembut, Fokus, Sinema, serta Kepekatan, Kelembutan, Tingkat blur, Jarak blur, dan Jauhnya zoom out.
+- Presentasi tetap dimulai dengan melihat seluruh kanvas; zoom ke frame pertama setelah layar diketuk.
+- HP: menu atas presentasi berupa ikon, muat satu baris.
