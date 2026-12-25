@@ -65,7 +65,12 @@ perintah() { adb shell "am start -n $A --es uji_perintah $1" >/dev/null 2>&1; sl
 cepat() { n=$((n+1)); local nm="$OUT/$(printf %02d $n)-$3.png"; adb shell "$1; sleep $2; screencap -p /sdcard/c.png" </dev/null; adb pull /sdcard/c.png "$nm" >/dev/null 2>&1; }
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell am start -W -n $A >/dev/null 2>&1; sleep 10
-adb shell am start -W -n $A -a id.hananote.action.NEW_NOTE >/dev/null 2>&1; sleep 10
+tap_node "Catatan Harian" 4
+tap_node "Tambah catatan atau gambar" 3
+lihat pilih-tambah
+tap_node "Catatan baru" 3
+lihat dialog-baru
+find_node "Presentasi kanvas" | grep -q . || { adb shell input swipe $((W/2)) $((H*65/100)) $((W/2)) $((H*30/100)) 400; sleep 2; }
 tap_node "Presentasi kanvas" 8
 lihat susun
 adb shell input keyevent 4; sleep 4
