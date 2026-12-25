@@ -975,9 +975,32 @@ class CanvasView(ctx: Context, private val state: AppState) : GLSurfaceView(ctx)
     private var holdArmed = false
     private var downX = 0f
     private var downY = 0f
+    private var holdSerial = 0
+
     private val holdRunnable = Runnable {
+        if (penRecent() || !state.prefs.fingerPick) {
+            holdArmed = false
+            return@Runnable
+        }
+        // Di tampilan 3D titik layar bukan titik gambar: perilaku lama.
+        if (state.view3D) {
+            startHoldPick()
+            return@Runnable
+        }
+        // Pipet hanya bila jari menahan di atas goresan. Di kertas kosong goresan jalan terus, warna kuas tetap.
+        val serial = holdSerial
+        val c = toCanvas(downX, downY)
+        gl { en ->
+            en.hasPaintAt(c.x, c.y) { found ->
+                // Jari sudah bergerak, terangkat, atau ganti sentuhan selagi diperiksa: batal.
+                if (holdArmed && serial == holdSerial && found) startHoldPick()
+                else if (serial == holdSerial) holdArmed = false
+            }
+        }
+    }
+
+    private fun startHoldPick() {
         holdArmed = false
-        if (penRecent()) return@Runnable
         if (mode == Mode.DRAW && drawFinger) {
             engine.input.add(RawPoint(RawPoint.CANCEL, 0f, 0f, 0f, 0f, 0f, SystemClock.uptimeMillis(), 0))
         }
@@ -989,6 +1012,7 @@ class CanvasView(ctx: Context, private val state: AppState) : GLSurfaceView(ctx)
 
     private fun armHold() {
         holdArmed = true
+        holdSerial++
         postDelayed(holdRunnable, 450)
     }
 

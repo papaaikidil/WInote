@@ -5041,6 +5041,18 @@ class Engine(private val ctx: Context, private val listener: Listener) {
         post { listener.onPicked(color, sx, sy) }
     }
 
+    /** Ada goresan/isi di titik ini? Kertas kosong (hanya warna/tekstur latar) = tidak. */
+    fun hasPaintAt(cx: Float, cy: Float, result: (Boolean) -> Unit) {
+        val d = doc
+        val x = cx.toInt()
+        val y = cy.toInt()
+        val found = d != null && x in 0 until W && y in 0 until H && d.layers.any { l ->
+            d.shown(l) && l.opacity > 0f &&
+                (readRegion(l.tex.fb, IRect(x, y, x + 1, y + 1)).get(3).toInt() and 0xFF) > 8
+        }
+        post { result(found) }
+    }
+
     // ================= ColorDrop =================
 
     fun fillStart(cx: Float, cy: Float, color: Int, threshold: Float, refAll: Boolean) {

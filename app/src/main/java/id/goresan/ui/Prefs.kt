@@ -32,6 +32,11 @@ class Prefs(ctx: Context) {
         return true
     }
 
+    private val _fingerPick = bool("fingerPick", true)
+    var fingerPick: Boolean
+        get() = _fingerPick.value
+        set(v) { _fingerPick.value = v; sp.edit().putBoolean("fingerPick", v).apply() }
+
     private val _penButtonErase = bool("penButtonErase", true)
     var penButtonErase: Boolean
         get() = _penButtonErase.value

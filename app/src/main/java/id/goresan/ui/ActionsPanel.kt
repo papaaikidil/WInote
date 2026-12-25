@@ -224,6 +224,11 @@ fun ActionsPanel(state: AppState, modifier: Modifier) {
             SectionTitle("Preferensi")
             ToggleRow("Menggambar dengan jari", "Bila mati, satu jari untuk menggeser kanvas", state.prefs.fingerDraws) { state.prefs.fingerDraws = it }
             ToggleRow(
+                "Tahan jari untuk ambil warna",
+                "Tahan jari di atas goresan untuk mengambil warnanya. Kertas kosong tidak mengubah warna kuas",
+                state.prefs.fingerPick,
+            ) { state.prefs.fingerPick = it }
+            ToggleRow(
                 "Bentuk otomatis",
                 "Tahan pena sebentar di ujung goresan: garis, lingkaran, elips, kotak, segitiga, busur jadi rapi",
                 state.prefs.quickShape,

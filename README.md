@@ -2514,3 +2514,8 @@ Tidak ada lagi dua tombol dengan fungsi yang sama di layar yang sama:
 ## Perubahan 0.1.279
 
 - Tablet: panel daftar halaman dibuka/ditutup lewat gagang di tepinya. Tombol bergambar buku di bilah atas dihapus (mirip ikon Mode baca).
+
+## Perubahan 0.1.280
+
+- Ruang gambar: menahan jari di **kertas kosong** tidak lagi mengambil warna (dulu warna kuas berubah jadi putih). Pipet tahan jari hanya aktif di atas goresan.
+- Aksi › Preferensi: saklar **Tahan jari untuk ambil warna** (bawaan menyala). Tombol pipet tidak berubah.
