@@ -63,14 +63,15 @@ python3 -m pip install --quiet --break-system-packages pillow >/dev/null 2>&1 ||
 putar() { adb shell settings put system user_rotation $1; sleep 4; }
 A="$PKG/id.hananote.MainActivity"
 adb shell am start -W -n $A >/dev/null 2>&1; sleep 10; lihat beranda-mendatar
-# Buka ulang dari nol: bingkai-bingkai pertama tidak boleh menampilkan sampul warna.
-adb shell am force-stop $PKG
-adb shell am start -n $A >/dev/null 2>&1
-for k in 1 2 3 4 5 6; do shot buka-$k; done
-sleep 6
+# Buka ulang dari nol, direkam: bingkai-bingkai pertama tidak boleh menampilkan sampul warna.
+adb shell am force-stop $PKG; sleep 2
+adb shell screenrecord --time-limit 14 --size 1280x900 /sdcard/buka.mp4 &
+sleep 2; adb shell am start -n $A >/dev/null 2>&1; wait; sleep 2
+adb pull /sdcard/buka.mp4 $OUT/buka.mp4 >/dev/null 2>&1
 # Latar rak "Bawaan" (kaca): harus foto meja, bukan hutan hijau.
-tap_node "Pengaturan beranda" 2; tap_node "Tampilan beranda" 3; tap_node "Ganti latar rak…" 4; lihat pilih-latar
-tap_node "Bawaan" 3; tap_node "Pakai" 4; tap_node "Selesai" 4; lihat latar-bawaan
+adb shell am force-stop $PKG
+adb shell "run-as $PKG sed -i '/latar_rak/d;/kepala_beranda/d' shared_prefs/hana_prefs.xml"
+adb shell am start -W -n $A >/dev/null 2>&1; sleep 10; lihat latar-bawaan
 tap_node "Catatan Harian" 4; lihat isi-buku
 adb logcat -d | grep -iE "FATAL|AndroidRuntime: java" | tail -40 > $OUT/logcat.txt
 echo selesai
