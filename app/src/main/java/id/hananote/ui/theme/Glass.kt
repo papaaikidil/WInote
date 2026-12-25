@@ -205,7 +205,8 @@ fun Modifier.glassBackdrop(g: Glass, liquid: LiquidBackdrop? = null): Modifier =
     onDrawBehind {
         val b = liquid
         if (b == null) {
-            drawRect(if (g.dark) Color(0xFF12201A) else Color(0xFFDCEBCF))
+            // Ukuran layar belum diketahui (bingkai pertama): langsung foto meja, bukan warna polos.
+            drawIntoCanvas { LiquidScene.paint(it.nativeCanvas, size.width, size.height, g.dark, fade = true) }
         } else drawIntoCanvas { c ->
             val n = c.nativeCanvas
             n.save()

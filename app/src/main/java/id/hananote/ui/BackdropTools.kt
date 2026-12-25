@@ -73,6 +73,12 @@ private object BackdropCache {
     }
 }
 
+/** Buka foto latar rak sebelum layar pertama digambar, supaya tidak sempat tampil latar lain. */
+internal fun preloadBackdrop(repo: Repository) {
+    val name = Backdrop.imageOf(repo.shelfBackdrop.value)
+    if (name.isNotBlank()) runCatching { BackdropCache.load(name, repo.coverFile(name)) }
+}
+
 /**
  * Latar rak/buku di belakang isi layar. Di tema gelap warna dan gradasi diredupkan supaya tulisan terang tetap
  * terbaca; gambar diberi lapisan peredup sesuai pilihan.
