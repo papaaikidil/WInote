@@ -2490,3 +2490,8 @@ Tidak ada lagi dua tombol dengan fungsi yang sama di layar yang sama:
 - 13 templat gambar untuk latar beranda (rak) dan foto kepala, di atas "Latar tersimpan".
 - Pemasangan baru memakai 9 sampul baru, latar meja, dan foto kepala jurnal. Pengguna lama tidak berubah.
 - Buku contoh "Buku Bacaan" menjadi "Kumpulan Buku Bacaan".
+
+## Perubahan 0.1.276
+
+- Saat aplikasi dibuka, sampul bergambar, latar, dan foto kepala langsung tampil; warna polos tidak lagi berkedip.
+- Latar Liquid Glass bawaan memakai foto meja. Latar hutan hijau berdaun dan pilihan "Hutan" dihapus.
