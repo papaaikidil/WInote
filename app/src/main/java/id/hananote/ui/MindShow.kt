@@ -2,6 +2,7 @@
 
 package id.hananote.ui
 
+import kotlin.math.pow
 import android.app.Presentation
 import android.content.Context
 import android.content.Intent
@@ -243,6 +244,9 @@ class MindShowController(val plan: MindPlan) {
     /** Seberapa gelap bagian di luar ide yang disorot (0 = tidak digelapkan). */
     var dim = DIM_DEFAULT
 
+    /** Lama kamera berpindah antar ide (mengikuti pengaturan kecepatan). */
+    var cameraMs = CAMERA_MS
+
     /** Potongan teks yang sedang tampil di kartu langkah ini (0 = belum ada). */
     var part = 0
         private set
@@ -360,7 +364,7 @@ class MindShowController(val plan: MindPlan) {
         applyPart(if (textMode == TEXT_SHOWN) 1 else 0)
         val s = plan.steps[to]
         val growTotal = if (forward && s.growing.isNotEmpty()) GROW_DELAY + (s.growing.size - 1) * GROW_STAGGER + GROW_MS + 150L else 0L
-        duration = max(max(CAMERA_MS, growTotal), ENTER_MS)
+        duration = max(max(cameraMs, growTotal), ENTER_MS)
         textStart = 0L
         start = SystemClock.uptimeMillis()
         changed()
@@ -439,7 +443,7 @@ class MindShowView(
         val steps = ctl.plan.steps
         val a = steps[ctl.from].cam
         val b = steps[ctl.step].cam
-        val t = (ctl.elapsed().toFloat() / MindShowController.CAMERA_MS).coerceIn(0f, 1f)
+        val t = (ctl.elapsed().toFloat() / ctl.cameraMs).coerceIn(0f, 1f)
         val e = SlideMotion.easeInOut(t)
         val s0 = fitScale(a)
         val s1 = fitScale(b)
@@ -763,6 +767,8 @@ class MindShowActivity : ComponentActivity() {
             textMode = showPrefs.getInt("keterangan", MindShowController.TEXT_SHOWN).coerceIn(0, 2)
             c.textMode = textMode
             c.dim = showPrefs.getFloat("gelap", MindShowController.DIM_DEFAULT).coerceIn(0f, 0.9f)
+            // 0,5 = biasa; 0 = dua kali lebih lama; 1 = dua kali lebih cepat.
+            c.cameraMs = (MindShowController.CAMERA_MS * 2f.pow(1f - 2f * showPrefs.getFloat("kecepatan", 0.5f))).toLong()
             ctl = c
             c.onChanged = {
                 updateCounter()

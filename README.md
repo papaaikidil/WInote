@@ -2526,3 +2526,9 @@ Tidak ada lagi dua tombol dengan fungsi yang sama di layar yang sama:
 - Sekeliling frame bergradasi gelap dan buram. Tombol baru "Sorotan dan gerak" di menu atas: pilihan Lembut, Fokus, Sinema, serta Kepekatan, Kelembutan, Tingkat blur, Jarak blur, dan Jauhnya zoom out.
 - Presentasi tetap dimulai dengan melihat seluruh kanvas; zoom ke frame pertama setelah layar diketuk.
 - HP: menu atas presentasi berupa ikon, muat satu baris.
+
+## Perubahan 0.1.282
+
+- Presentasi kanvas: pengaturan sorotan dan gerak pindah ke layar Susun presentasi (tab "Sorotan dan gerak") dengan contoh langsung. Tombolnya di menu presentasi dihapus.
+- Baru: "Masuk ke dalam frame" (gradasi gelap merambat ke dalam frame) dan "Kecepatan kamera".
+- Mind map: "Kecepatan gerak kamera" di jendela "Sebelum presentasi".

@@ -10103,6 +10103,9 @@ private fun MindShowAskDialog(c: EditorController) {
     var latar by remember {
         mutableStateOf(ctx.getSharedPreferences("mind_show", Context.MODE_PRIVATE).getInt("latar", MindBackdrop.NONE))
     }
+    var speed by remember {
+        mutableStateOf(ctx.getSharedPreferences("mind_show", Context.MODE_PRIVATE).getFloat("kecepatan", 0.5f))
+    }
     var alas by remember { mutableStateOf(MindAlas.read(ctx.getSharedPreferences("mind_show", Context.MODE_PRIVATE))) }
     var palet by remember { mutableStateOf(false) }
     if (palet) {
@@ -10141,6 +10144,12 @@ private fun MindShowAskDialog(c: EditorController) {
         title = { Text("Sebelum presentasi") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    "Kecepatan gerak kamera: " + String.format(java.util.Locale("id"), "%.1f×", Math.pow(2.0, 2.0 * speed - 1.0)),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Slider(value = speed, onValueChange = { speed = it })
+                Spacer(Modifier.height(6.dp))
                 Text("Latar presentasi", style = MaterialTheme.typography.titleSmall)
                 baris(latar == MindBackdrop.NONE, "Polos", "Kertas terang seperti biasa.") { latar = MindBackdrop.NONE }
                 baris(latar == MindBackdrop.NIGHT, "Langit malam", "Bintang berkelip dan bintang jatuh.") { latar = MindBackdrop.NIGHT }
@@ -10198,7 +10207,7 @@ private fun MindShowAskDialog(c: EditorController) {
             }
         },
         confirmButton = { TextButton(enabled = !menyalin, onClick = {
-            alas.save(ctx.getSharedPreferences("mind_show", Context.MODE_PRIVATE).edit()).apply()
+            alas.save(ctx.getSharedPreferences("mind_show", Context.MODE_PRIVATE).edit()).putFloat("kecepatan", speed).apply()
             c.answerMindShow(ctx, mode, dim, latar)
         }) { Text("Mulai") } },
         dismissButton = { TextButton(onClick = { c.answerMindShow(ctx, null) }) { Text("Batal") } },
