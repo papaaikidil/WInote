@@ -69,7 +69,8 @@ internal fun DropdownMenu(
             shape = shape,
             containerColor = Color.Transparent,
             tonalElevation = 0.dp,
-            shadowElevation = 8.dp,
+            // Tanpa bayangan bawaan: ia digambar di kotak luar yang gerakannya beda, sehingga muncul lebih dulu (dobel).
+            shadowElevation = 0.dp,
             content = content,
         )
     }
