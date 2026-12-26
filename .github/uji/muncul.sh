@@ -64,11 +64,13 @@ A="$PKG/id.hananote.MainActivity"
 # rekam <nama> <x> <y>: rekam 3 detik sambil mengetuk titik itu
 rekam() {
   [ -n "$3" ] || { echo "TIDAK KETEMU: $1" | tee -a $OUT/hilang.txt; return 1; }
-  adb shell "screenrecord --time-limit 4 --size 1280x900 /sdcard/r.mp4" </dev/null &
-  sleep 1.5; adb shell input tap $2 $3; wait
+  adb shell "screenrecord --time-limit 8 --size 1280x900 /sdcard/r.mp4" </dev/null &
+  sleep 2; adb shell input tap $2 $3; wait
   adb pull /sdcard/r.mp4 $OUT/$1.mp4 >/dev/null 2>&1
 }
 adb shell settings put secure immersive_mode_confirmations confirmed
+# animasi diperlambat 6x supaya tahap munculnya tertangkap rekaman
+for k in animator_duration_scale transition_animation_scale window_animation_scale; do adb shell settings put global $k 6; done
 adb shell am start -W -n $A >/dev/null 2>&1; sleep 12
 lihat beranda
 rekam 1-menu $(find_node "Pengaturan beranda"); sleep 1; lihat menu
@@ -83,5 +85,6 @@ adb shell input keyevent 4; sleep 2; adb shell input keyevent 4; sleep 2
 adb shell am start -W -n $A -a id.hananote.action.NEW_NOTE >/dev/null 2>&1; sleep 8
 tap_node "Buat" 7; lihat editor
 rekam 5-menu-editor $(find_node "Pilihan lain"); sleep 1; lihat menu-editor
+for k in animator_duration_scale transition_animation_scale window_animation_scale; do adb shell settings put global $k 1; done
 adb logcat -d | grep -E "FATAL EXCEPTION" -A20 | tail -60 > $OUT/logcat.txt
 echo selesai
