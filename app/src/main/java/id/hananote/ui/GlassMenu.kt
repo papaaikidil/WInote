@@ -7,6 +7,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import id.hananote.ui.theme.GlassInk
@@ -48,6 +49,8 @@ internal fun DropdownMenu(
         }
         return
     }
+    // Saat ditutup langsung hilang: kalau masih memudar, ia menumpuk dengan jendela yang baru dibuka.
+    if (!expanded) return
     val shape = RoundedCornerShape(22.dp)
     // Menu muncul di atas apa saja (foto, kertas, hutan), jadi kacanya lebih rapat supaya tulisannya selalu terbaca.
     // Kerapatannya ikut slider "Transparansi bilah dan wadah" (0% = padat), warnanya ikut "Warna kaca"
@@ -115,8 +118,8 @@ internal fun AlertDialog(
     pop: Boolean = false,
 ) {
     val g = LocalGlass.current
-    val popMod = if (pop) Modifier.popIn(rememberPop(), androidx.compose.ui.graphics.TransformOrigin.Center, from = 0.84f) else Modifier
     if (!g.liquid) {
+        val popMod = if (pop) Modifier.popIn(rememberPop(), androidx.compose.ui.graphics.TransformOrigin.Center, from = 0.84f) else Modifier
         androidx.compose.material3.AlertDialog(
             onDismissRequest = onDismissRequest, confirmButton = confirmButton, modifier = popMod.then(modifier),
             dismissButton = dismissButton, icon = icon, title = title, text = text, properties = properties,
@@ -125,11 +128,26 @@ internal fun AlertDialog(
     }
     val shape = RoundedCornerShape(28.dp)
     val fill = glassPanelFill()
+    // Kaca: jendela langsung pekat dan hanya membesar sedikit. Kalau memudar masuk, kacanya terlihat samar dulu
+    // seperti bayangan, baru panelnya (terasa dobel).
+    val grow = rememberPop()
+    val popMod = Modifier.graphicsLayer {
+        val from = if (pop) 0.84f else 0.92f
+        scaleX = from + (1f - from) * grow.value
+        scaleY = scaleX
+    }
     androidx.compose.runtime.CompositionLocalProvider(id.hananote.ui.theme.LocalBarInk provides id.hananote.ui.theme.BarInk()) {
     GlassInk(dark = g.dark) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = onDismissRequest,
-            confirmButton = confirmButton,
+            confirmButton = {
+                // Gerak bawaan jendela Android dimatikan supaya panel dan gelap latarnya muncul serentak.
+                val view = androidx.compose.ui.platform.LocalView.current
+                androidx.compose.runtime.SideEffect {
+                    (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.setWindowAnimations(0)
+                }
+                confirmButton()
+            },
             modifier = popMod.then(modifier).liquid(shape, fill = fill, lens = false),
             dismissButton = dismissButton,
             icon = icon,
