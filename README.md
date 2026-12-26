@@ -2532,3 +2532,7 @@ Tidak ada lagi dua tombol dengan fungsi yang sama di layar yang sama:
 - Presentasi kanvas: pengaturan sorotan dan gerak pindah ke layar Susun presentasi (tab "Sorotan dan gerak") dengan contoh langsung. Tombolnya di menu presentasi dihapus.
 - Baru: "Masuk ke dalam frame" (gradasi gelap merambat ke dalam frame) dan "Kecepatan kamera".
 - Mind map: "Kecepatan gerak kamera" di jendela "Sebelum presentasi".
+
+## Perubahan 0.1.283
+
+- Liquid Glass: menu dan jendela tidak lagi muncul dobel. Bayangan luar menu dibuang, menu langsung tertutup saat ditinggalkan, dan jendela muncul pekat serentak dengan sedikit membesar.
